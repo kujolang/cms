@@ -1,0 +1,181 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B02",
+  "name": "Clothing Store",
+  "version": "1.0.0",
+  "theme": {
+    "key": "thread",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Still Loom"
+    }
+  },
+  "plugins": [
+    {
+      "key": "commerce",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "payments",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "discounts_coupons",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "shipping",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "taxes",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "analytics",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4326"
+      }
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "product",
+      "label": "Products",
+      "singular_label": "Product",
+      "description": "Products for Still Loom.",
+      "fields": {
+        "price_cents": "integer"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "everyday-layers",
+          "name": "Everyday Layers"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/clothing-store-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "clothing-store-about",
+      "title": "About Still Loom",
+      "excerpt": "Everyday Layers from Still Loom.",
+      "body": "Still Loom is a fictional demonstration of a clothing store. Woven from 290 gsm cotton, the Dockside Overshirt fits over a tee or a light knit. Reinforced seams and a straight hem let it work as a first jacket. Available in moss and ink in sizes XS through XL. Wash cold and hang dry. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "product",
+      "slug": "dockside-overshirt",
+      "title": "Dockside Overshirt",
+      "excerpt": "Heavy cotton twill with an easy shape and large work pockets.",
+      "body": "Woven from 290 gsm cotton, the Dockside Overshirt fits over a tee or a light knit. Reinforced seams and a straight hem let it work as a first jacket. Available in moss and ink in sizes XS through XL. Wash cold and hang dry.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/everyday-layers"
+      ],
+      "meta": {
+        "price_cents": 9200
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "product",
+      "slug": "market-tote",
+      "title": "Weekend Market Tote",
+      "excerpt": "A lined canvas tote with a repairable strap.",
+      "body": "A broad bottom keeps a market basket or stack of books steady. The inside sleeve fits a small bottle and the shoulder strap can be replaced at our workshop. The natural canvas develops an even patina after use.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/everyday-layers"
+      ],
+      "meta": {
+        "price_cents": 2800
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "clothing-store-field-notes",
+      "title": "Still Loom field notes",
+      "excerpt": "Heavy cotton twill with an easy shape and large work pockets.",
+      "body": "Woven from 290 gsm cotton, the Dockside Overshirt fits over a tee or a light knit. Reinforced seams and a straight hem let it work as a first jacket. Available in moss and ink in sizes XS through XL. Wash cold and hang dry.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/everyday-layers"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "0ffdddd7f485bcd28af635e8f7d4561b8bdd3b7e30b57d04c81795064acc03ba",
+      "alt": "Illustrated cover for Still Loom"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Check sample product variants, shipping, a sandbox checkout, a coupon, tax calculations and anonymous analytics."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

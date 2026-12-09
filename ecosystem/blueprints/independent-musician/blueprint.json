@@ -1,0 +1,173 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B05",
+  "name": "Independent Musician",
+  "version": "1.0.0",
+  "theme": {
+    "key": "backstage",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Mothline Ensemble"
+    }
+  },
+  "plugins": [
+    {
+      "key": "events",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "digital_downloads",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "commerce",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "payments",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "newsletter",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "event",
+      "label": "Events",
+      "singular_label": "Event",
+      "description": "Events for Mothline Ensemble.",
+      "fields": {
+        "venue": "string"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "live-sessions",
+          "name": "Live Sessions"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/independent-musician-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "independent-musician-about",
+      "title": "About Mothline Ensemble",
+      "excerpt": "Live Sessions from Mothline Ensemble.",
+      "body": "Mothline Ensemble is a fictional demonstration of a independent musician. Doors at seven, music at seven thirty. The set pairs open-string guitar with bowed vibraphone. The room holds sixty seated listeners and has a step-free entrance through the courtyard. Bring ear protection if you prefer. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "event",
+      "slug": "signal-house-session",
+      "title": "Signal House listening session",
+      "excerpt": "An evening of small acoustic pieces recorded on seven microphones.",
+      "body": "Doors at seven, music at seven thirty. The set pairs open-string guitar with bowed vibraphone. The room holds sixty seated listeners and has a step-free entrance through the courtyard. Bring ear protection if you prefer.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/live-sessions"
+      ],
+      "meta": {
+        "venue": "Signal House"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "event",
+      "slug": "smokestack-ep",
+      "title": "The Smokestack EP",
+      "excerpt": "Three studio experiments from the winter residency.",
+      "body": "The EP follows street sounds the ensemble collected during a January residency. The liner notes list the locations and recording dates. The first track is available for listening on the sample page before the full download.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/live-sessions"
+      ],
+      "meta": {
+        "venue": "Smokestack Studios"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "independent-musician-field-notes",
+      "title": "Mothline Ensemble field notes",
+      "excerpt": "An evening of small acoustic pieces recorded on seven microphones.",
+      "body": "Doors at seven, music at seven thirty. The set pairs open-string guitar with bowed vibraphone. The room holds sixty seated listeners and has a step-free entrance through the courtyard. Bring ear protection if you prefer.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/live-sessions"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "2af040d77de90c54ca49c332d38314fb6830e29774880238d131c0c9cf0a5f61",
+      "alt": "Illustrated cover for Mothline Ensemble"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Preview the concert listing, try sandbox ticket and download flows, and exercise newsletter signup."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

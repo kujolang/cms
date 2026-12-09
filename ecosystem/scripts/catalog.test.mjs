@@ -15,8 +15,8 @@ test("catalog searches features and combines kind and category filters", () => {
 
 test("catalog resolves local private-distribution references", () => {
   const data = structuredClone(raw);
-  data.packages[0].artifact_url = "./releases/1.0.3/field-notes.zip";
-  assert.equal(parseCatalog(data, url)[0].artifact_url, "https://catalog.example/extensions/releases/1.0.3/field-notes.zip");
+  data.packages[1].artifact_url = "./releases/1.0.1/contact-form.zip";
+  assert.equal(parseCatalog(data, url)[1].artifact_url, "https://catalog.example/extensions/releases/1.0.1/contact-form.zip");
 });
 
 test("catalog rejects duplicate release identities and invalid download metadata", () => {
@@ -29,7 +29,7 @@ test("catalog rejects duplicate release identities and invalid download metadata
     { artifact_url: "https://user:password@example.com/download/a.zip" },
     { sha256: undefined },
   ]) {
-    assert.throws(() => parseCatalog({ ...raw, packages: [{ ...raw.packages[0], ...replacement }] }, url));
+    assert.throws(() => parseCatalog({ ...raw, packages: [{ ...raw.packages[1], ...replacement }] }, url));
   }
 });
 

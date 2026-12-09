@@ -1,0 +1,158 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B10",
+  "name": "Agent-Operated Publication",
+  "version": "1.0.0",
+  "theme": {
+    "key": "dispatch",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "The Yard Signal"
+    }
+  },
+  "plugins": [
+    {
+      "key": "publishing_house",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "editorial_workflow",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "ai_editorial_assistant",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "agent_control_center",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "automation",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "seo_toolkit",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "infrastructure-desk",
+          "name": "Infrastructure Desk"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/agent-operated-publication-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "agent-operated-publication-about",
+      "title": "About The Yard Signal",
+      "excerpt": "Infrastructure Desk from The Yard Signal.",
+      "body": "The Yard Signal is a fictional demonstration of a agent-operated publication. The transit board added a north loop to the late service after a four-week passenger count. The last run leaves Beacon Exchange at 1:20 a.m. The pilot lasts eight weeks, and the board will publish ridership totals before voting on a permanent route. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "night-bus-pilot",
+      "title": "Night bus pilot adds a north loop",
+      "excerpt": "A two-month timetable trial starts on Monday.",
+      "body": "The transit board added a north loop to the late service after a four-week passenger count. The last run leaves Beacon Exchange at 1:20 a.m. The pilot lasts eight weeks, and the board will publish ridership totals before voting on a permanent route.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/infrastructure-desk"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos",
+        "featured": true,
+        "breaking": true
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "river-gauge-repairs",
+      "title": "River gauge returns to service",
+      "excerpt": "The repaired station now reports levels every fifteen minutes.",
+      "body": "Technicians replaced the receiver after a winter outage and checked the new transmitter against the staff gauge. Maintenance logs are available from the fictional public works desk. The sample coverage uses fictional records for editorial review.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/infrastructure-desk"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos",
+        "featured": false,
+        "breaking": false
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "9310d8072db46b02968cbf03ef023d93b86695764903520c83a45d662b28847e",
+      "alt": "Illustrated cover for The Yard Signal"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Stage an outline, request review, approve a fictional draft, inspect the workflow receipt and confirm public metadata."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

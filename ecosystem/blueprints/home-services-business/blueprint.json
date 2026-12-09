@@ -1,0 +1,173 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B06",
+  "name": "Home Services Business",
+  "version": "1.0.0",
+  "theme": {
+    "key": "tradesman",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Northline Weatherproofing"
+    }
+  },
+  "plugins": [
+    {
+      "key": "forms_builder",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "bookings",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "lead_manager",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "crm",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "reviews_testimonials",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "service",
+      "label": "Services",
+      "singular_label": "Service",
+      "description": "Services for Northline Weatherproofing.",
+      "fields": {
+        "service_area": "string"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "weatherproofing",
+          "name": "Weatherproofing"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/home-services-business-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "home-services-business-about",
+      "title": "About Northline Weatherproofing",
+      "excerpt": "Weatherproofing from Northline Weatherproofing.",
+      "body": "Northline Weatherproofing is a fictional demonstration of a home services business. An installer checks seals, door sweeps and drainage before estimating any work. Most entry visits fit into one hour. The quoted scope distinguishes adjustments from replacement materials and gives a simple care schedule. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "service",
+      "slug": "porch-and-entry",
+      "title": "Porch and entry sealing",
+      "excerpt": "Audit leaks and drafts around exterior doors and thresholds.",
+      "body": "An installer checks seals, door sweeps and drainage before estimating any work. Most entry visits fit into one hour. The quoted scope distinguishes adjustments from replacement materials and gives a simple care schedule.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/weatherproofing"
+      ],
+      "meta": {
+        "service_area": "North End"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "service",
+      "slug": "attic-air-leaks",
+      "title": "Attic air-seal assessment",
+      "excerpt": "Trace air movement before adding insulation.",
+      "body": "The assessment begins with a visual inspection from a safe access point. The team documents gaps around wiring and pipe runs and recommends a licensed trade when the job includes wiring or vent changes.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/weatherproofing"
+      ],
+      "meta": {
+        "service_area": "Western District"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "home-services-business-field-notes",
+      "title": "Northline Weatherproofing field notes",
+      "excerpt": "Audit leaks and drafts around exterior doors and thresholds.",
+      "body": "An installer checks seals, door sweeps and drainage before estimating any work. Most entry visits fit into one hour. The quoted scope distinguishes adjustments from replacement materials and gives a simple care schedule.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/weatherproofing"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "e98261ab6103d472ee728460a6d0c7d157d3be6cdb5e9a7e503b6938e5fdae1a",
+      "alt": "Illustrated cover for Northline Weatherproofing"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Submit a fictional quote inquiry, find it in the CRM, schedule a demo visit and review service-area navigation."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

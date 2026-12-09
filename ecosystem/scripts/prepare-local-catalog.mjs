@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCatalog } from "../catalog/model.mjs";
+import { loadBlueprint } from "../blueprints/manifest.mjs";
 
 const ecosystem = fileURLToPath(new URL("../", import.meta.url));
 const buildDirectory = resolve(ecosystem, "dist/catalog");
@@ -11,9 +13,10 @@ const sourceDirectory = resolve(ecosystem, "catalog");
 const packageInspector = resolve(ecosystem, "../scripts/read-extension-package.mjs");
 
 const registry = JSON.parse(await readFile(join(sourceDirectory, "catalog.json"), "utf8"));
-const additions = process.argv.slice(2);
-if (additions.length === 0) {
-  console.error("Usage: node ecosystem/scripts/prepare-local-catalog.mjs PACKAGE_CATALOG_ENTRY_JSON [...]");
+const includesBlueprints = process.argv.slice(2).includes("--blueprints");
+const additions = process.argv.slice(2).filter(argument => argument !== "--blueprints");
+if (!includesBlueprints && additions.length === 0) {
+  console.error("Usage: node ecosystem/scripts/prepare-local-catalog.mjs PACKAGE_CATALOG_ENTRY_JSON [...] [--blueprints]");
   process.exit(2);
 }
 
@@ -39,6 +42,37 @@ for (const descriptor of additions) {
     copies.push([screenshotPath, entry.screenshot_url]);
   }
   registry.packages.push(entry);
+}
+if (includesBlueprints) {
+  const blueprintSources = join(ecosystem, "blueprints");
+  const artifacts = join(ecosystem, "dist", "blueprints");
+  for (const directory of await readdir(blueprintSources, { withFileTypes: true })) {
+    if (!directory.isDirectory()) continue;
+    const source = join(blueprintSources, directory.name);
+    const { value } = await loadBlueprint(join(source, "blueprint.json"));
+    const archive = `${directory.name}-${value.version}.zip`;
+    const receipt = JSON.parse(await readFile(join(artifacts, archive + ".json"), "utf8"));
+    const file = join(artifacts, archive);
+    const bytes = await readFile(file);
+    if (receipt.schema !== "kujo.cms.blueprint-release/v1" || receipt.id !== value.id ||
+        receipt.version !== value.version || receipt.artifact !== archive || bytes.length > 8 * 1024 * 1024 ||
+        receipt.size_bytes !== bytes.length || receipt.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
+      throw new Error(`Invalid local blueprint release receipt for ${value.id}`);
+    }
+    const path = `./releases/${receipt.sha256}/${archive}`;
+    const screenshot = value.media[0]?.file;
+    const screenshotUrl = screenshot ? `./releases/${receipt.sha256}/${screenshot}` : undefined;
+    registry.packages.push({
+      kind: "blueprint", key: directory.name, name: value.name, version: value.version,
+      description: `${value.name} site profile with fictional content and setup for its required extensions.`,
+      category: "Site blueprints", cms_compatibility: ">=1.2.1",
+      dependencies: [value.theme.key, ...value.plugins.filter(item => item.required).map(item => item.key)],
+      verification: "unverified", updated_at: "2026-12-09",
+      artifact_url: path, sha256: receipt.sha256, ...(screenshotUrl && { screenshot_url: screenshotUrl }),
+    });
+    copies.push([file, path]);
+    if (screenshotUrl) copies.push([join(source, "media", screenshot), screenshotUrl]);
+  }
 }
 parseCatalog(registry, "http://127.0.0.1:4376/catalog.json");
 

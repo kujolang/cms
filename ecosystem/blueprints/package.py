@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Build stable self-contained blueprint archives and detached receipts."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+root = Path(__file__).resolve().parent
+packages = sorted(root.glob("*/blueprint.json"))
+if len(sys.argv) > 1:
+    requested = set(sys.argv[1:])
+    packages = [item for item in packages if item.parent.name in requested]
+    if {item.parent.name for item in packages} != requested:
+        raise SystemExit("Unknown blueprint package")
+
+dist = root.parent / "dist" / "blueprints"
+dist.mkdir(parents=True, exist_ok=True)
+for manifest_path in packages:
+    subprocess.run(["node", root / "cli.mjs", "validate", manifest_path], check=True, stdout=subprocess.DEVNULL)
+    manifest = json.loads(manifest_path.read_text())
+    folder = manifest_path.parent
+    files = {
+        "blueprint.json": manifest_path,
+        "README.md": folder / "README.md",
+        **{f"media/{item['file']}": folder / "media" / item["file"] for item in manifest["media"]},
+        **{f"runtime/{name}": root / name for name in ["cli.mjs", "manifest.mjs", "installer.mjs"]},
+    }
+    release_version = manifest["version"]
+    filename = f"{folder.name}-{release_version}.zip"
+    with TemporaryDirectory(dir=dist) as scratch:
+        staged = Path(scratch) / filename
+        with ZipFile(staged, "w") as archive:
+            for name, source in sorted(files.items()):
+                entry = ZipInfo(name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                archive.writestr(entry, source.read_bytes(), ZIP_DEFLATED)
+        receipt = {
+            "schema": "kujo.cms.blueprint-release/v1",
+            "id": manifest["id"],
+            "version": release_version,
+            "artifact": filename,
+            "sha256": hashlib.sha256(staged.read_bytes()).hexdigest(),
+            "size_bytes": staged.stat().st_size,
+            "file_count": len(files),
+        }
+        record = Path(scratch) / (filename + ".json")
+        record.write_text(json.dumps(receipt, indent=2) + "\n")
+        staged.replace(dist / filename)
+        record.replace(dist / record.name)
+        print(dist / filename)

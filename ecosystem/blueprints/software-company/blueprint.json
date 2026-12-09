@@ -1,0 +1,177 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B07",
+  "name": "Software Company",
+  "version": "1.0.0",
+  "theme": {
+    "key": "launchpad",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Switchyard Metrics",
+      "cta_label": "See product guides",
+      "cta_url": "/archive"
+    }
+  },
+  "plugins": [
+    {
+      "key": "analytics",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4326"
+      }
+    },
+    {
+      "key": "forms_builder",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "campaign_manager",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "seo_toolkit",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "content_templates",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "feature",
+      "label": "Features",
+      "singular_label": "Feature",
+      "description": "Features for Switchyard Metrics.",
+      "fields": {
+        "feature_group": "string"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "product-guides",
+          "name": "Product Guides"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/software-company-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "software-company-about",
+      "title": "About Switchyard Metrics",
+      "excerpt": "Product Guides from Switchyard Metrics.",
+      "body": "Switchyard Metrics is a fictional demonstration of a software company. Each workspace can assign a daily request ceiling to its polling jobs. The activity panel separates scheduled from manually triggered work. When the ceiling is reached, pending jobs wait for the next window and the owner can see which queue paused. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "feature",
+      "slug": "request-budget",
+      "title": "Set a request budget",
+      "excerpt": "Keep background refreshes within a shared API limit.",
+      "body": "Each workspace can assign a daily request ceiling to its polling jobs. The activity panel separates scheduled from manually triggered work. When the ceiling is reached, pending jobs wait for the next window and the owner can see which queue paused.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/product-guides"
+      ],
+      "meta": {
+        "feature_group": "Operations"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "feature",
+      "slug": "status-digests",
+      "title": "Read the weekly status digest",
+      "excerpt": "See adoption and queue reliability in one compact email.",
+      "body": "Each Monday digest lists active workspaces, queue delay and the most common retry reasons from the previous week. Recipients can opt out or switch to a monthly cadence. The sample workspace uses fictional usage and simulated delivery.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/product-guides"
+      ],
+      "meta": {
+        "feature_group": "Reporting"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "software-company-field-notes",
+      "title": "Switchyard Metrics field notes",
+      "excerpt": "Keep background refreshes within a shared API limit.",
+      "body": "Each workspace can assign a daily request ceiling to its polling jobs. The activity panel separates scheduled from manually triggered work. When the ceiling is reached, pending jobs wait for the next window and the owner can see which queue paused.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/product-guides"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "6065a7c704ce0a4e2b35ec77bad7a29c579bf8cf6f3bd3be7e83903dee6db4c1",
+      "alt": "Illustrated cover for Switchyard Metrics"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Validate the demo inquiry form, campaign attribution, preview metadata and template-based release note creation."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B01",
+  "name": "Online Magazine",
+  "version": "1.0.0",
+  "theme": {
+    "key": "editorial",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Breakwater Quarterly",
+      "site_description": "Reported stories from the changing waterfront.",
+      "current_issue": "spring-issue",
+      "newsletter_url": "/newsletter/subscribe"
+    }
+  },
+  "plugins": [
+    {
+      "key": "editorial_workflow",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4324"
+      }
+    },
+    {
+      "key": "newsletter",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4325"
+      }
+    },
+    {
+      "key": "seo_toolkit",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "schema_builder",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "search",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4319"
+      }
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "issue",
+      "label": "Issues",
+      "singular_label": "Issue",
+      "description": "Issues for Breakwater Quarterly.",
+      "fields": {
+        "issue_number": "integer"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "city-and-coast",
+          "name": "City & Coast"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/online-magazine-about"
+        },
+        {
+          "label": "Issues",
+          "url": "/issues"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "online-magazine-about",
+      "title": "About Breakwater Quarterly",
+      "excerpt": "City & Coast from Breakwater Quarterly.",
+      "body": "Breakwater Quarterly is a fictional demonstration of a online magazine. On the second Tuesday of each month, Lila Anand walks the causeway at low water with a pocket notebook. She marks fog, floating ice and the color of the harbor ladder before the first ferry. This spring, the ladder was dry at a tide that once covered the top two rungs. The harbor authority will publish the full gauge record in March. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "issue",
+      "slug": "spring-issue",
+      "title": "Spring Issue",
+      "excerpt": "Two views of the Plover Point waterfront.",
+      "body": "The first issue visits the harbor edge and the reading room that helps people explore it. The issue archive will keep the story collection together as new editions are added.",
+      "author": "demo-editor",
+      "terms": [
+        "category/city-and-coast"
+      ],
+      "meta": {
+        "issue_number": 1
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "third-watch",
+      "title": "The third watch at Plover Point",
+      "excerpt": "Keeper Lila Anand records the shore after the dredgers leave.",
+      "body": "On the second Tuesday of each month, Lila Anand walks the causeway at low water with a pocket notebook. She marks fog, floating ice and the color of the harbor ladder before the first ferry. This spring, the ladder was dry at a tide that once covered the top two rungs. The harbor authority will publish the full gauge record in March.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/city-and-coast"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos",
+        "featured": true,
+        "editorial_issue": "spring-issue",
+        "structured_data": {
+          "type": "Article",
+          "fields": {
+            "headline": "The third watch at Plover Point",
+            "description": "Keeper Lila Anand records the shore after the dredgers leave.",
+            "author": {
+              "name": "Avery Ramos"
+            },
+            "datePublished": "2026-03-18",
+            "mainEntityOfPage": "/article/third-watch"
+          }
+        }
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "shoreline-library",
+      "title": "A library that lends binoculars",
+      "excerpt": "A branch library keeps gear ready for weekend walks.",
+      "body": "The Halcyon Reading Room started with four pairs of binoculars and a hand-drawn route map. Volunteer Jo Ibarra now leads a walk every second Saturday. Meet on the west steps at nine. All four loan pairs are available at the front desk, and the shorter route stays on pavement.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/city-and-coast"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos",
+        "featured": false,
+        "editorial_issue": "spring-issue",
+        "structured_data": {
+          "type": "Article",
+          "fields": {
+            "headline": "A library that lends binoculars",
+            "description": "A branch library keeps gear ready for weekend walks.",
+            "author": {
+              "name": "Avery Ramos"
+            },
+            "datePublished": "2026-03-18",
+            "mainEntityOfPage": "/article/shoreline-library"
+          }
+        }
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "041350460ef4a8058c7785cb4c69c7148aa0f106c97810945996edbf602bda40",
+      "alt": "Illustrated cover for Breakwater Quarterly"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Send /newsletter/subscribe to the newsletter connector's /subscribe route. Route its /confirm and /unsubscribe paths on the same public site."
+  ],
+  "validation": [
+    "Open the first issue and verify issue navigation, article search, newsletter signup and editorial review."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

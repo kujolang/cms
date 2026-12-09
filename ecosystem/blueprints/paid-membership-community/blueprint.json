@@ -1,0 +1,173 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B03",
+  "name": "Paid Membership Community",
+  "version": "1.0.0",
+  "theme": {
+    "key": "collective",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Commons Workshop"
+    }
+  },
+  "plugins": [
+    {
+      "key": "memberships",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "subscriptions",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "payments",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "community",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "privacy_manager",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "discussion",
+      "label": "Discussions",
+      "singular_label": "Discussion",
+      "description": "Discussions for Commons Workshop.",
+      "fields": {
+        "member_thread": "boolean"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "workshop-notes",
+          "name": "Workshop Notes"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/paid-membership-community-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "paid-membership-community-about",
+      "title": "About Commons Workshop",
+      "excerpt": "Workshop Notes from Commons Workshop.",
+      "body": "Commons Workshop is a fictional demonstration of a paid membership community. The open bench meets every Thursday at six. Bring one repair, a photo of the damaged part, and questions for the room. Workshop hosts can help identify fasteners and suggest tools, then log the repair as a community reference. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "discussion",
+      "slug": "open-bench",
+      "title": "The open bench on Thursdays",
+      "excerpt": "Members share equipment and compare repair notes.",
+      "body": "The open bench meets every Thursday at six. Bring one repair, a photo of the damaged part, and questions for the room. Workshop hosts can help identify fasteners and suggest tools, then log the repair as a community reference.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/workshop-notes"
+      ],
+      "meta": {
+        "member_thread": true
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "discussion",
+      "slug": "membership-calendar",
+      "title": "A month at Commons Workshop",
+      "excerpt": "An overview for prospective members.",
+      "body": "The public orientation is on the first Sunday. Members get the open bench, a booking calendar and the monthly practice group. Captioned recordings and written notes are available after each class.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/workshop-notes"
+      ],
+      "meta": {
+        "member_thread": false
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "paid-membership-community-field-notes",
+      "title": "Commons Workshop field notes",
+      "excerpt": "Members share equipment and compare repair notes.",
+      "body": "The open bench meets every Thursday at six. Bring one repair, a photo of the damaged part, and questions for the room. Workshop hosts can help identify fasteners and suggest tools, then log the repair as a community reference.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/workshop-notes"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "ce1093d1e66da85cd1e90a02a7839a5cd9dfa9cab6474b72f8315e0eeef88a9f",
+      "alt": "Illustrated cover for Commons Workshop"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Use sandbox billing to join and cancel a fixture member. Check public orientation, gated discussion and privacy access."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

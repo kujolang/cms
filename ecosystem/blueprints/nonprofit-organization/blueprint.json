@@ -1,0 +1,175 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B09",
+  "name": "Nonprofit Organization",
+  "version": "1.0.0",
+  "theme": {
+    "key": "cause",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Fresh Route Cooperative"
+    }
+  },
+  "plugins": [
+    {
+      "key": "donations",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "payments",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "events",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "newsletter",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4325"
+      }
+    },
+    {
+      "key": "privacy_manager",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "program",
+      "label": "Programs",
+      "singular_label": "Program",
+      "description": "Programs for Fresh Route Cooperative.",
+      "fields": {
+        "weekly_boxes": "integer"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "food-access",
+          "name": "Food Access"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/nonprofit-organization-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "nonprofit-organization-about",
+      "title": "About Fresh Route Cooperative",
+      "excerpt": "Food Access from Fresh Route Cooperative.",
+      "body": "Fresh Route Cooperative is a fictional demonstration of a nonprofit organization. On Tuesday evenings the cooperative loads produce at Ermine Market. Riders use marked bike routes and check in at each hub. Delivery figures are published as weekly totals with no recipient names or addresses. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "program",
+      "slug": "bike-pantry",
+      "title": "Bike pantry delivery",
+      "excerpt": "Volunteer riders bring seasonal boxes to three community hubs.",
+      "body": "On Tuesday evenings the cooperative loads produce at Ermine Market. Riders use marked bike routes and check in at each hub. Delivery figures are published as weekly totals with no recipient names or addresses.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/food-access"
+      ],
+      "meta": {
+        "weekly_boxes": 60
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "program",
+      "slug": "garden-workdays",
+      "title": "Garden workdays at Hemlock Lot",
+      "excerpt": "An open, step-free workday for the neighborhood garden.",
+      "body": "Meet at the south gate on the third Sunday. Spare gloves and raised-bed space are available. Volunteers can water seedlings, record harvest weights or sort tools indoors. The cooperative welcomes people who can stay for only part of the morning.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/food-access"
+      ],
+      "meta": {
+        "weekly_boxes": 25
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "nonprofit-organization-field-notes",
+      "title": "Fresh Route Cooperative field notes",
+      "excerpt": "Volunteer riders bring seasonal boxes to three community hubs.",
+      "body": "On Tuesday evenings the cooperative loads produce at Ermine Market. Riders use marked bike routes and check in at each hub. Delivery figures are published as weekly totals with no recipient names or addresses.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/food-access"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "701a3ed485b24ed5c8348c53917ea71c0c95de6e80767dbca69d89ed520ff2f0",
+      "alt": "Illustrated cover for Fresh Route Cooperative"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Open program and volunteer pages, submit a sandbox donation, review consent settings and check simulated receipts."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

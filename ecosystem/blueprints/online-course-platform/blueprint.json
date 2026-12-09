@@ -1,0 +1,173 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B04",
+  "name": "Online Course Platform",
+  "version": "1.0.0",
+  "theme": {
+    "key": "academy",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Signal School"
+    }
+  },
+  "plugins": [
+    {
+      "key": "learning_management",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "memberships",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "payments",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "digital_downloads",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "newsletter",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "lesson",
+      "label": "Lessons",
+      "singular_label": "Lesson",
+      "description": "Lessons for Signal School.",
+      "fields": {
+        "lesson_minutes": "integer"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "field-audio",
+          "name": "Field Audio"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/online-course-platform-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "online-course-platform-about",
+      "title": "About Signal School",
+      "excerpt": "Field Audio from Signal School.",
+      "body": "Signal School is a fictional demonstration of a online course platform. Record one minute in a quiet room. Keep your microphone still and listen with headphones. Write down three sounds you missed while standing there. Upload a transcript describing the sounds rather than recordings of other people. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "lesson",
+      "slug": "room-tone",
+      "title": "Listening for room tone",
+      "excerpt": "A short microphone exercise for the introductory field audio course.",
+      "body": "Record one minute in a quiet room. Keep your microphone still and listen with headphones. Write down three sounds you missed while standing there. Upload a transcript describing the sounds rather than recordings of other people.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/field-audio"
+      ],
+      "meta": {
+        "lesson_minutes": 15
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "lesson",
+      "slug": "windshield-lab",
+      "title": "Build a wind protection test",
+      "excerpt": "Compare two recordings with the same position and gain.",
+      "body": "Place an empty cardboard box a meter from the recorder. Make one take with the foam shield and one without. Keep the gain and microphone position fixed. Compare the low-frequency peaks and report which setup left the bird calls clear.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/field-audio"
+      ],
+      "meta": {
+        "lesson_minutes": 25
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "online-course-platform-field-notes",
+      "title": "Signal School field notes",
+      "excerpt": "A short microphone exercise for the introductory field audio course.",
+      "body": "Record one minute in a quiet room. Keep your microphone still and listen with headphones. Write down three sounds you missed while standing there. Upload a transcript describing the sounds rather than recordings of other people.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/field-audio"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "df277accf47c4acdf96d2fc6fcf2a4de52e670d580f2019b9121cb917f2b1be1",
+      "alt": "Illustrated cover for Signal School"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Enroll a fixture learner through sandbox checkout, open a lesson and test progress and restricted downloads."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}

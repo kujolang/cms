@@ -1,0 +1,189 @@
+{
+  "schema": "kujo.cms.blueprint/v1",
+  "id": "B08",
+  "name": "Real Estate Agency",
+  "version": "1.0.0",
+  "theme": {
+    "key": "estate",
+    "version": "1.0.0",
+    "settings": {
+      "site_title": "Juniper Street Realty"
+    }
+  },
+  "plugins": [
+    {
+      "key": "directories",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
+      "config": {
+        "service_url": "http://127.0.0.1:4322"
+      }
+    },
+    {
+      "key": "crm",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "lead_manager",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "forms_builder",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "redirect_manager",
+      "version": "1.0.0",
+      "required": false,
+      "config": {}
+    }
+  ],
+  "environment": [
+    "CMS_BASE_URL",
+    "CMS_API_TOKEN"
+  ],
+  "models": [
+    {
+      "key": "property",
+      "label": "Properties",
+      "singular_label": "Property",
+      "description": "Properties for Juniper Street Realty.",
+      "fields": {
+        "bedrooms": "integer"
+      }
+    }
+  ],
+  "taxonomies": [
+    {
+      "key": "category",
+      "label": "Categories",
+      "terms": [
+        {
+          "slug": "open-listings",
+          "name": "Open Listings"
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "key": "main",
+      "name": "Main Navigation",
+      "location": "header",
+      "items": [
+        {
+          "label": "Home",
+          "url": "/"
+        },
+        {
+          "label": "About",
+          "url": "/page/real-estate-agency-about"
+        }
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "type": "page",
+      "slug": "real-estate-agency-about",
+      "title": "About Juniper Street Realty",
+      "excerpt": "Open Listings from Juniper Street Realty.",
+      "body": "Juniper Street Realty is a fictional demonstration of a real estate agency. A short hall leads to the front room and a broad kitchen with views across the garden. Two bedrooms share a renovated bath. The block is near the public library and the Long Hollow greenway. All listing details and addresses are fictional. All integrations in this demo use fixture data and sandbox services where external effects are available.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
+      "cover": "hero"
+    },
+    {
+      "type": "property",
+      "slug": "ashwood-court",
+      "title": "21 Ashwood Court",
+      "excerpt": "Two-bedroom railway cottage with a deep side garden.",
+      "body": "A short hall leads to the front room and a broad kitchen with views across the garden. Two bedrooms share a renovated bath. The block is near the public library and the Long Hollow greenway. All listing details and addresses are fictional.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/open-listings"
+      ],
+      "meta": {
+        "bedrooms": 2,
+        "beds": 2,
+        "baths": 1,
+        "sqft": 980,
+        "price_cents": 31000000,
+        "location": "Halcyon",
+        "property_type": "Cottage",
+        "street_address": "21 Ashwood Court"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "property",
+      "slug": "orchard-loft",
+      "title": "7 Orchard Exchange",
+      "excerpt": "A north-facing loft above a former produce market.",
+      "body": "The central staircase opens to an east wall of loft windows. A flexible mezzanine offers space for a small office. The building association holds its meetings in the old produce office on Wednesdays.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/open-listings"
+      ],
+      "meta": {
+        "bedrooms": 1,
+        "beds": 1,
+        "baths": 1,
+        "sqft": 740,
+        "price_cents": 27500000,
+        "location": "Halcyon",
+        "property_type": "Loft",
+        "street_address": "7 Orchard Exchange"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "article",
+      "slug": "real-estate-agency-field-notes",
+      "title": "Juniper Street Realty field notes",
+      "excerpt": "Two-bedroom railway cottage with a deep side garden.",
+      "body": "A short hall leads to the front room and a broad kitchen with views across the garden. Two bedrooms share a renovated bath. The block is near the public library and the Long Hollow greenway. All listing details and addresses are fictional.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/open-listings"
+      ],
+      "meta": {
+        "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    }
+  ],
+  "media": [
+    {
+      "key": "hero",
+      "file": "cover.webp",
+      "sha256": "531f224aa4be6b8b2bf14889c1de6ed46c143b1afe27c5304843a9ecbcb8ab66",
+      "alt": "Illustrated cover for Juniper Street Realty"
+    }
+  ],
+  "setup": [
+    "Install and activate the declared release versions in a disposable site.",
+    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+  ],
+  "validation": [
+    "Filter fictional listings by typed fields, send a demo inquiry and find the corresponding lead and CRM activity."
+  ],
+  "recovery": [
+    "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",
+    "Take a CMS database and media backup before publication. Restore that backup to roll back an import, or remove only the reviewed resource IDs in the apply receipt."
+  ]
+}
