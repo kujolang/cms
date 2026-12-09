@@ -7,7 +7,9 @@
     "key": "thread",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Still Loom"
+      "site_title": "Still Loom",
+      "shop_url": "/checkout",
+      "currency": "USD"
     }
   },
   "plugins": [
@@ -53,6 +55,12 @@
       "key": "redirect_manager",
       "version": "1.0.0",
       "required": false,
+      "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
       "config": {}
     }
   ],
@@ -123,7 +131,29 @@
         "category/everyday-layers"
       ],
       "meta": {
-        "price_cents": 9200
+        "price_cents": 9200,
+        "variants": [
+          {
+            "key": "dockside-overshirt-standard",
+            "label": "Standard",
+            "available": true,
+            "price_cents": 9200
+          }
+        ],
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "currency": "USD",
+          "kind": "physical",
+          "variants": [
+            {
+              "sku": "dockside-overshirt-standard",
+              "label": "Standard",
+              "price_minor": 9200,
+              "tax_code": "standard",
+              "weight_grams": 900
+            }
+          ]
+        }
       },
       "cover": "hero"
     },
@@ -138,7 +168,29 @@
         "category/everyday-layers"
       ],
       "meta": {
-        "price_cents": 2800
+        "price_cents": 2800,
+        "variants": [
+          {
+            "key": "market-tote-standard",
+            "label": "Standard",
+            "available": true,
+            "price_cents": 2800
+          }
+        ],
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "currency": "USD",
+          "kind": "physical",
+          "variants": [
+            {
+              "sku": "market-tote-standard",
+              "label": "Standard",
+              "price_minor": 2800,
+              "tax_code": "standard",
+              "weight_grams": 500
+            }
+          ]
+        }
       },
       "cover": "hero"
     },

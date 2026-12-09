@@ -17,3 +17,26 @@ Install the digest-pinned package with `scripts/cms-extensions.sh plugin:install
 Payments reads `GET /v1/integrations/orders/{id}`, binds the exact integer total and currency to a provider session, verifies settlement and calls `POST /v1/integrations/payments`. Commerce checks the total again and records idempotent payment receipts. If settlement arrives after inventory has been released, Commerce records `payment_review` for operator reconciliation. Keep the service behind a trusted server. Connectors continue accepting verified receipts after deactivation to reconcile existing orders. Fulfillment, shipping and tax are outside this connector.
 
 Run `npm test` and `npm run package` under a supported Node version.
+
+### Quote with shipping, tax and a coupon
+
+Enable `COMMERCE_ADVANCED_PRICING=true` and configure `SHIPPING_ORIGIN`,
+`TAX_ORIGIN`, `DISCOUNTS_ORIGIN`, `TAX_BEARER`, the dedicated
+`DISCOUNTS_INTEGRATION_BEARER` and `SHIPPING_TAX_CODE`. Commerce reads item
+weights and tax classes from each published variant and calculates exact
+totals from the three trusted services.
+
+Post a cart with `checkout` country, optional region, shipping method and
+optional coupon to `/v1/orders/quote`. Review the returned quote, then add
+its fingerprint as `checkout.quote` and post the same cart and UUID to
+`/v1/orders`. The payment connector sees a payable hold only after the
+associated tax record and coupon redemption are verified. A retry uses the
+durable pricing plan and the original request ID. A provider interruption
+keeps the hold in `pricing_pending`; a rejected price releases the reserved
+stock. Coupon usage accrues at checkout reservation after pricing confirmation.
+A cancelled or expired hold does not restore a redeemed usage slot.
+
+This connector applies coupons when all cart lines are eligible. Configure a
+tax code for the shipping amount. The store does not collect a shipping address
+or furnish postage. Keep any customer address in an authorized fulfillment
+workflow.

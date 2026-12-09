@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { CheckoutError, fields, key, orderRequest, parseProduct, uuid } from "./catalog.mjs";
 import { ordersStore } from "./orders.mjs";
+import { createPricing } from "./pricing.mjs";
 
 function origin(value) {
   const url = new URL(value);
@@ -34,7 +35,7 @@ function reply(response, status, value) {
 
 const digest = value => createHash("sha256").update(value).digest();
 
-export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, now }) {
+export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, pricing: pricingConfiguration, now }) {
   const cmsBase = origin(cmsOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a separate payments bearer");
   const paymentCredential = digest("Bearer " + paymentsBearer);
@@ -43,6 +44,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
   }
   const shippingCredential = shippingBearer && digest("Bearer " + shippingBearer);
   const store = ordersStore(databasePath, now);
+  const pricing = pricingConfiguration && createPricing(pricingConfiguration);
   const cms = async (path, session) => {
     try {
       const response = await fetch(cmsBase + path, {
@@ -74,6 +76,34 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
   }
   function orderResult(order) {
     return { order_id: order.id, status: order.state, total_minor: order.total_minor, currency: order.currency };
+  }
+
+  async function selections(cart) {
+    const products = new Map();
+    for (const item of cart.items) {
+      if (!products.has(item.product)) products.set(item.product, await product(item.product));
+    }
+    return cart.items.map(item => {
+      const current = products.get(item.product);
+      const variant = current.variants.find(value => value.sku === item.sku);
+      if (!variant) throw new CheckoutError(404, "Product variant is unavailable");
+      return { ...item, ...variant, currency: current.currency, kind: current.kind };
+    });
+  }
+  function publicQuote(plan) {
+    const { currency, subtotal_minor, discount_minor, shipment, tax_minor, total_minor } = plan;
+    return { currency, subtotal_minor, discount_minor, shipment, tax_minor, total_minor, quote: digest(JSON.stringify(plan)).toString("hex") };
+  }
+  async function confirm(order) {
+    if (order.state !== "pricing_pending") return order;
+    if (!pricing) throw new CheckoutError(503, "This order needs its original checkout services");
+    const plan = store.pendingPricing(order.id);
+    if (!plan) return store.order(order.id);
+    try { return store.confirmPricing(order.id, await pricing.finalize(order.id, plan)); }
+    catch (error) {
+      if (error instanceof CheckoutError && error.status === 409) store.failPricing(order.id);
+      throw error;
+    }
   }
 
   const server = createServer({ requestTimeout: 12_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
@@ -145,23 +175,21 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         }
         return reply(response, 200, store.setStock(value.sku, value.available, value.version));
       }
-      if (pathname === "/v1/orders" && method === "POST") {
+      if (method === "POST" && ["/v1/orders", "/v1/orders/quote"].includes(pathname)) {
         await active();
         const cart = orderRequest(await readJson(request, 16_384));
-        const previous = store.replay(cart, actor.id);
-        if (previous) return reply(response, 200, { ...previous, reused: true });
-        const products = new Map();
-        for (const item of cart.items) {
-          if (!products.has(item.product)) products.set(item.product, await product(item.product));
+        if (Boolean(cart.checkout) !== Boolean(pricing)) throw new CheckoutError(400, "Checkout inputs must match the store configuration");
+        if (pathname === "/v1/orders/quote") {
+          if (!pricing) throw new CheckoutError(404, "Advanced pricing is inactive");
+          return reply(response, 200, publicQuote(await pricing.plan(cart, await selections(cart))));
         }
-        const selections = cart.items.map(item => {
-          const current = products.get(item.product);
-          const variant = current.variants.find(value => value.sku === item.sku);
-          if (!variant) throw new CheckoutError(404, "Product variant is unavailable");
-          return { ...item, ...variant, currency: current.currency };
-        });
-        const result = store.create(cart, actor.id, selections);
-        return reply(response, result.reused ? 200 : 201, result);
+        const previous = store.replay(cart, actor.id);
+        if (previous) return reply(response, 200, { ...await confirm(previous), reused: true });
+        const items = await selections(cart);
+        const plan = pricing && await pricing.plan(cart, items);
+        if (plan && publicQuote(plan).quote !== cart.checkout.quote) throw new CheckoutError(409, "Review the current order quote");
+        const result = store.create(cart, actor.id, items, plan);
+        return reply(response, result.reused ? 200 : 201, { ...await confirm(result), reused: result.reused });
       }
       if (pathname === "/v1/orders" && method === "GET") {
         const offset = searchParams.get("offset") ?? "0";
@@ -195,5 +223,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     cmsOrigin: process.env.CMS_ORIGIN,
     databasePath: process.env.COMMERCE_DB ?? "./private/commerce.sqlite",
     paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER, shippingBearer: process.env.COMMERCE_SHIPPING_BEARER,
+    pricing: process.env.COMMERCE_ADVANCED_PRICING === "true" ? {
+      shippingOrigin: process.env.SHIPPING_ORIGIN, taxesOrigin: process.env.TAX_ORIGIN,
+      discountsOrigin: process.env.DISCOUNTS_ORIGIN, taxesBearer: process.env.TAX_BEARER,
+      discountsBearer: process.env.DISCOUNTS_INTEGRATION_BEARER, shippingTaxCode: process.env.SHIPPING_TAX_CODE,
+    } : undefined,
   }).listen(port, "127.0.0.1");
 }

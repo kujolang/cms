@@ -30,8 +30,11 @@ for manifest_path in packages:
     }
     if manifest["id"] in {"B06", "B08"}:
         files["runtime/forms-lead-bridge.mjs"] = root / "forms-lead-bridge.mjs"
-    if manifest["id"] in {"B01", "B06", "B07", "B08"}:
+    if manifest["id"] in {"B01", "B02", "B06", "B07", "B08"}:
         files["runtime/site-gateway.mjs"] = root / "site-gateway.mjs"
+    if manifest["id"] == "B02":
+        for runtime in ("checkout-gateway.mjs", "checkout-browser.mjs"):
+            files["runtime/" + runtime] = root / runtime
     release_version = manifest["version"]
     filename = f"{folder.name}-{release_version}.zip"
     with TemporaryDirectory(dir=dist) as scratch:
