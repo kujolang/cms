@@ -63,6 +63,21 @@ test("every mission has an exact acceptance criterion in its Kujo Spec contract"
   }
 });
 
+test("blueprint certification depends on every required package in the versioned manifest", () => {
+  const { missions } = JSON.parse(readFileSync(new URL("../mission.json", import.meta.url), "utf8"));
+  const packages = new Map(missions.filter(item => item.release?.key).map(item => [item.release.key, item]));
+  for (const mission of missions.filter(item => item.kind === "blueprint")) {
+    const path = mission.artifacts.find(artifact => artifact.endsWith("/blueprint.json"));
+    const manifest = JSON.parse(readFileSync(new URL("../" + path, import.meta.url), "utf8"));
+    assert.equal(manifest.id, mission.id);
+    for (const required of [manifest.theme, ...manifest.plugins.filter(plugin => plugin.required)]) {
+      const extension = packages.get(required.key);
+      assert.equal(extension?.release.version, required.version, `${mission.id} needs ${required.key}@${required.version}`);
+      assert.ok(mission.requires.includes(extension.id), `${mission.id} omits ${extension.id} from its certification dependencies`);
+    }
+  }
+});
+
 test("live theme deployment evidence binds all 30 current exact pins and required outcomes", () => {
   const { missions } = JSON.parse(readFileSync(new URL("../mission.json", import.meta.url)));
   const evidence = JSON.parse(readFileSync(new URL("../evidence/theme-deployment-2026-12-09.json", import.meta.url)));

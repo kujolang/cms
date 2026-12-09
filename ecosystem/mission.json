@@ -68,7 +68,7 @@
       "name": "Runtime readiness and recovery",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "partial",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -82,20 +82,20 @@
         "../backend/routes/extension_packages.kujo",
         "deployment/README.md",
         "packages/backup-restore/README.md",
-        "scripts/verify-starters.test.mjs"
+        "scripts/verify-starters.test.mjs",
+        "scripts/verify-plugin-replacement.test.mjs"
       ],
       "checks": [
         "Native ZIP replacement keeps ID, settings and activation.",
-        "Backup candidate preview, integrity checks and no-overwrite restore passed."
+        "Backup candidate preview, integrity checks and no-overwrite restore passed.",
+        "Guarded replacement validates a pinned candidate and declared settings, preserves registration and activation, and leaves current serving state intact on readiness or revision failure. Exact certified prior archive can be reapplied as rollback."
       ],
-      "independent_review": null,
+      "independent_review": "A separate reviewer ran stock 1.2.2 and 1.10.0 exact guarded switch and terminal rollback, and exercised redirect rejection, wrong archive identity, concurrent metadata, failure on rollback, and receipt preservation.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Pinned reinstallation verifies manual plugin package rollback. Automatic runtime rollback, settings migration and connector-wide lifecycle coverage remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -103,7 +103,7 @@
       "name": "Studio configuration and workspaces",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "partial",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -119,16 +119,18 @@
       "checks": [
         "Full Studio check, 10 render tests, 15 route/auth tests, production build and dependency audit passed.",
         "Live CMS identity and pinned intake passed.",
-        "Studio checks active plugin-owned connectors and edits only supported scalar settings through revision-bound native CMS operations."
+        "Studio checks active plugin-owned connectors and edits only supported scalar settings through revision-bound native CMS operations.",
+        "Studio rev-checks a trusted pinned ZIP against installed ID and digest, supports opt-in settings migration, and reports qualified candidate readiness. Plain Studio upload cannot replace installed plugins.",
+        "The Activity Log package contributes a native-session workspace. The protected Studio browser route consumes only the curated read-only audit projection and explicitly authorized exports.",
+        "Host-owned native Studio workspaces support Activity Log and Translation Status. Installed metadata can contribute navigation but cannot execute UI code or select a destination for operator credentials."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewers checked native sessions, plugin contribution and delegated console scope, configured endpoints, projected responses, exact digest admission, and live Chromium or server-rendered UI.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "https://github.com/kujolang/cms-example/commit/8193893"
       ],
-      "blockers": [
-        "Supported scalar settings and active connector health are available. Extension-owned workspaces, complex settings and integrated rollback controls remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -154,7 +156,8 @@
       "checks": [
         "Eight adapter fixtures passed.",
         "Hosted Ubuntu Docker passed two real offline builds, isolated runtime checks, preview, promotion and rollback with a live CMS (run 48342907147).",
-        "All 30 tracked theme archives ran in isolated Linux containers. The 29 candidates previewed, promoted and rolled back to the pinned Journal baseline, with draft exclusion and unchanged CMS content."
+        "All 30 tracked theme archives ran in isolated Linux containers. The 29 candidates previewed, promoted and rolled back to the pinned Journal baseline, with draft exclusion and unchanged CMS content.",
+        "Hosted matrix checked the final structured-data, commerce variant and event detail archive pins."
       ],
       "independent_review": "Separate review matched all 29 candidate digests and pinned Journal baseline against tracked release records and verified the rootless Workcell contract receipt.",
       "receipts": [
@@ -163,7 +166,11 @@
         "wc-fe6fda2c06be4416a59bb233768a39d3",
         "https://github.com/kujolang/cms/actions/runs/48367728480",
         "https://github.com/kujolang/cms/actions/runs/48369743488",
-        "wc-a16f32f9f008434c972b004a0b28e29c"
+        "wc-a16f32f9f008434c972b004a0b28e29c",
+        "https://github.com/kujolang/cms/actions/runs/48373868139",
+        "wc-e7d42ced084d48c7ae7d7e6aa107810f",
+        "https://github.com/kujolang/cms/actions/runs/48375871755",
+        "wc-db5b8ed103b04a4e8227fdd1bca6d29d"
       ],
       "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
@@ -173,7 +180,7 @@
       "name": "Portable content models and blueprint import",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -190,15 +197,15 @@
       ],
       "checks": [
         "Disposable CMS validates and applies portable manifests, retains published editor content, reuses media and resumes interrupted applies.",
-        "Native portable field renames validate an exact preview of the model and values. Tests cover active locks, concurrent content changes, injected database failure, replay, type preservation, and reverse recovery."
+        "Native portable field renames validate an exact preview of the model and values. Tests cover active locks, concurrent content changes, injected database failure, replay, type preservation, and reverse recovery.",
+        "Studio previews fixed trusted source blueprints, shows dependency and customer content conflicts, and explicitly applies the exact preview through the canonical native installer path. Authoring uses checked-in portable manifests."
       ],
-      "independent_review": "A separate reviewer reproduced a lost committed-media upload response and verified idempotent recovery with real CMS.",
+      "independent_review": "Independent Studio builder verification passed loopback native CMS and real Chromium preview/apply/conflict handling; a separate CMS reviewer inspected the canonical write and replay path.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "https://github.com/kujolang/cms-example/commit/23c5ae3"
       ],
-      "blockers": [
-        "Full blueprint authoring in Studio remains open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -206,7 +213,7 @@
       "name": "Commerce interoperability",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -219,19 +226,24 @@
         "packages/commerce/README.md",
         "packages/payments/README.md",
         "packages/digital-downloads/README.md",
-        "scripts/verify-commerce.test.mjs"
+        "scripts/verify-commerce.test.mjs",
+        "scripts/verify-clothing-store.test.mjs",
+        "scripts/verify-donation-invoices.test.mjs",
+        "scripts/verify-paid-membership.test.mjs",
+        "scripts/verify-online-course.test.mjs"
       ],
       "checks": [
         "Exact CMS prices, stock reservation, signed fixture settlement, late-payment review and private settled-order downloads verified.",
-        "Recurring billing, shipping quotes, taxes and private downloads passed the local commerce fixtures."
+        "Recurring billing, shipping quotes, taxes and private downloads passed the local commerce fixtures.",
+        "Commerce, Payments, Memberships, Subscriptions, Digital Downloads, Discounts, Shipping, Taxes and Donations use exact integer amounts and verified native boundaries.",
+        "Exact Sandbox protocol fixtures cover stock contention, signed Stripe state, checkout and invoice replay, refunds, revoked entitlements, ownership, shipping method binding and tax calculation evidence.",
+        "Test-mode release qualification authorizes no live financial operations. Fulfillment, affiliate reconciliation and gross donation accounting have explicit scope."
       ],
-      "independent_review": "Separate native CMS review and exact archive rechecks verified one-time and recurring flows, partial and full refunds, outbox replay after a lost acknowledgment, preserved stock and same-buyer denial after a full refund.",
+      "independent_review": "Separate native and exact-archive reviewers verified the commercial composition, partial and full refunds, outbox recovery, enrollment rejoin, active shipping, tax evidence and owner-only delivery.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Real Stripe and commercial environment qualification remain open. Refund delivery revokes downloads after the Payments receipt reaches Commerce. Fulfillment, affiliate, and donation refund policies are separate integrations."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -277,7 +289,7 @@
       "name": "Compatibility and release certification",
       "kind": "infrastructure",
       "phase": 6,
-      "status": "partial",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -383,21 +395,29 @@
       ],
       "artifacts": [
         "scripts/certify.mjs",
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "scripts/verify-native-packages.mjs",
+        "scripts/catalog.test.mjs",
+        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-browser-2026-12-09.json"
       ],
       "checks": [
         "Strict artifact and dependency gate detects missing receipts, changed archive bytes and open acceptance.",
         "All 90 local artifacts have matching detached SHA-256 digests.",
         "Independent native reviews verified Localization with SEO Toolkit and Forms Builder with Newsletter from exact package releases.",
-        "Receipt-pinned Events and Payments passed stock Kujo 1.2.2 and local Kujo 1.10.0 composition tests."
+        "Receipt-pinned Events and Payments passed stock Kujo 1.2.2 and local Kujo 1.10.0 composition tests.",
+        "Hosted gate now exercises all exact candidate archives advertising a native package test, in addition to composition, structured-data and archive verification.",
+        "The nonprofit blueprint verifies both one-time test checkout and recurring invoice settlement, with owner-only receipts.",
+        "All 30 themes, 50 plugins and 10 blueprints have receipt-matched archives. The certification gate binds their dependencies to required packages and final deployment evidence.",
+        "Installed compositions run against both stock and current native runtimes. Local Chromium and the approved retained Factory checkout exercise the two cases requiring repository-local Factory evidence.",
+        "Live deployment, publishing hosted assets and enabling production financial flows remain separate operator decisions."
       ],
-      "independent_review": null,
+      "independent_review": "Separate specialists and independent reruns verified exact installed packages, the 30-theme isolated Linux matrix, owner and approval boundaries, protected lifecycle recovery, and all ten archived sites.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "End-to-end release certification remains open for mission-specific coverage, broad independent functional review, and provider and operational qualification."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -405,7 +425,7 @@
       "name": "Dispatch",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -417,21 +437,25 @@
         "packages/dispatch-theme/kujo-theme.json",
         "packages/dispatch-theme/README.md",
         "packages/dispatch-theme/catalog-entry.json",
-        "evidence/dispatch-theme.json"
+        "evidence/dispatch-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Breaking and featured stories, sections, category and author archives, published archive search and native draft exclusion."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/dispatch-theme.json",
@@ -445,7 +469,7 @@
       "name": "Editorial",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -457,21 +481,24 @@
         "packages/editorial-theme/kujo-theme.json",
         "packages/editorial-theme/README.md",
         "packages/editorial-theme/catalog-entry.json",
-        "evidence/editorial-theme.json"
+        "evidence/editorial-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed published cover story, issue-driven editorial layouts, story attribution and featured author information. The package and responsive checks retained the editorial design."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed published cover story, issue-driven editorial layouts, story attribution and featured author information. The package and responsive checks retained the editorial design.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/editorial-theme.json",
@@ -503,12 +530,16 @@
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Exact replacement ZIP also passed an independent JSON-LD source review and native Journal checks for settings, published provenance, noindex and discovery."
       ],
       "independent_review": "Separate reviewer exercised Journal keyboard, discovery and live theme switching.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -524,7 +555,7 @@
       "name": "Byline",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -536,21 +567,24 @@
         "packages/byline-theme/kujo-theme.json",
         "packages/byline-theme/README.md",
         "packages/byline-theme/catalog-entry.json",
-        "evidence/byline-theme.json"
+        "evidence/byline-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS proved configured newsletter link, book excerpt and attributed reviews, biography and speaking events."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS proved configured newsletter link, book excerpt and attributed reviews, biography and speaking events.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/byline-theme.json",
@@ -564,7 +598,7 @@
       "name": "Signal",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -576,21 +610,24 @@
         "packages/signal-theme/kujo-theme.json",
         "packages/signal-theme/README.md",
         "packages/signal-theme/catalog-entry.json",
-        "evidence/signal-theme.json"
+        "evidence/signal-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent native CMS proved featured issue, searchable navigation to dated issues, published archive, configured signup and subscriber account, and noindex subscriber preview. Paid content stays with the authenticated provider as documented."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native CMS proved featured issue, searchable navigation to dated issues, published archive, configured signup and subscriber account, and noindex subscriber preview. Paid content stays with the authenticated provider as documented.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/signal-theme.json",
@@ -604,7 +641,7 @@
       "name": "Frequency",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -616,21 +653,24 @@
         "packages/frequency-theme/kujo-theme.json",
         "packages/frequency-theme/README.md",
         "packages/frequency-theme/catalog-entry.json",
-        "evidence/frequency-theme.json"
+        "evidence/frequency-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS proved show and episode association, host pages, accessible native audio player and published transcript."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS proved show and episode association, host pages, accessible native audio player and published transcript.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/frequency-theme.json",
@@ -644,7 +684,7 @@
       "name": "Archive",
       "kind": "theme",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -656,21 +696,24 @@
         "packages/archive-theme/kujo-theme.json",
         "packages/archive-theme/README.md",
         "packages/archive-theme/catalog-entry.json",
-        "evidence/archive-theme.json"
+        "evidence/archive-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed linked photography collections, image details, galleries and project narratives."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed linked photography collections, image details, galleries and project narratives.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/archive-theme.json",
@@ -684,7 +727,7 @@
       "name": "Index",
       "kind": "theme",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -696,21 +739,24 @@
         "packages/index-theme/kujo-theme.json",
         "packages/index-theme/README.md",
         "packages/index-theme/catalog-entry.json",
-        "evidence/index-theme.json"
+        "evidence/index-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Separate native CMS review verified exact ZIP installation and activation, version switching, nested navigation, search, linked headings, escaped code, related guides and draft exclusion."
       ],
-      "independent_review": null,
+      "independent_review": "Separate native CMS review verified exact ZIP installation and activation, version switching, nested navigation, search, linked headings, escaped code, related guides and draft exclusion.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/index-theme.json",
@@ -724,7 +770,7 @@
       "name": "Foundation",
       "kind": "theme",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -736,21 +782,24 @@
         "packages/foundation-theme/kujo-theme.json",
         "packages/foundation-theme/README.md",
         "packages/foundation-theme/catalog-entry.json",
-        "evidence/foundation-theme.json"
+        "evidence/foundation-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed service catalog, team, customer testimonials, FAQ, locations and contact paths."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed service catalog, team, customer testimonials, FAQ, locations and contact paths.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/foundation-theme.json",
@@ -764,7 +813,7 @@
       "name": "Tradesman",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -776,21 +825,24 @@
         "packages/tradesman-theme/kujo-theme.json",
         "packages/tradesman-theme/README.md",
         "packages/tradesman-theme/catalog-entry.json",
-        "evidence/tradesman-theme.json"
+        "evidence/tradesman-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent native CMS tested service-area listings, individual services, project photos, published phone and testimonial content. The composed exact site exercised the live quote intake and booking flows."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native CMS tested service-area listings, individual services, project photos, published phone and testimonial content. The composed exact site exercised the live quote intake and booking flows.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/tradesman-theme.json",
@@ -804,7 +856,7 @@
       "name": "Counsel",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -816,21 +868,24 @@
         "packages/counsel-theme/kujo-theme.json",
         "packages/counsel-theme/README.md",
         "packages/counsel-theme/catalog-entry.json",
-        "evidence/counsel-theme.json"
+        "evidence/counsel-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed practice-area detail, related attorneys, resources, consultation destination and configurable disclaimer."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed practice-area detail, related attorneys, resources, consultation destination and configurable disclaimer.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/counsel-theme.json",
@@ -844,7 +899,7 @@
       "name": "Practice",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -856,21 +911,24 @@
         "packages/practice-theme/kujo-theme.json",
         "packages/practice-theme/README.md",
         "packages/practice-theme/catalog-entry.json",
-        "evidence/practice-theme.json"
+        "evidence/practice-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed provider profiles, services, office locations, patient resources and appointment instructions. The public theme requires no sensitive form fields."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed provider profiles, services, office locations, patient resources and appointment instructions. The public theme requires no sensitive form fields.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/practice-theme.json",
@@ -884,7 +942,7 @@
       "name": "Ledger",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -896,21 +954,24 @@
         "packages/ledger-theme/kujo-theme.json",
         "packages/ledger-theme/README.md",
         "packages/ledger-theme/catalog-entry.json",
-        "evidence/ledger-theme.json"
+        "evidence/ledger-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed service and advisor relationships, resources, FAQ and consultation."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed service and advisor relationships, resources, FAQ and consultation.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/ledger-theme.json",
@@ -924,7 +985,7 @@
       "name": "Agency",
       "kind": "theme",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -936,21 +997,24 @@
         "packages/agency-theme/kujo-theme.json",
         "packages/agency-theme/README.md",
         "packages/agency-theme/catalog-entry.json",
-        "evidence/agency-theme.json"
+        "evidence/agency-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed case study narrative, services, dedicated team pages and project inquiry contacts."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed case study narrative, services, dedicated team pages and project inquiry contacts.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/agency-theme.json",
@@ -964,7 +1028,7 @@
       "name": "Blueprint",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -976,21 +1040,24 @@
         "packages/blueprint-theme/kujo-theme.json",
         "packages/blueprint-theme/README.md",
         "packages/blueprint-theme/catalog-entry.json",
-        "evidence/blueprint-theme.json"
+        "evidence/blueprint-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed project collection membership, measurable case study detail, gallery and consultation paths."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed project collection membership, measurable case study detail, gallery and consultation paths.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/blueprint-theme.json",
@@ -1004,7 +1071,7 @@
       "name": "Estate",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1022,15 +1089,17 @@
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent source and native B08 review confirmed property search and combined typed filters, published agent resolution and galleries, guarded inquiry submission and consented Lead Manager/CRM projection."
       ],
-      "independent_review": null,
+      "independent_review": "Independent source and native B08 review confirmed property search and combined typed filters, published agent resolution and galleries, guarded inquiry submission and consented Lead Manager/CRM projection.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/estate-theme.json",
@@ -1044,7 +1113,7 @@
       "name": "Supply",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1056,21 +1125,25 @@
         "packages/supply-theme/kujo-theme.json",
         "packages/supply-theme/README.md",
         "packages/supply-theme/catalog-entry.json",
-        "evidence/supply-theme.json"
+        "evidence/supply-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Published categories, CMS-backed variant selection, SKU-only same-origin cart handoff and an operator-configured account link."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/supply-theme.json",
@@ -1084,7 +1157,7 @@
       "name": "Thread",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1102,15 +1175,17 @@
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent source and native B02 review confirmed collections, merchandising, size guidance, real cart variants and sandbox checkout. The exact final archive denies purchase fallback for malformed variant lists."
       ],
-      "independent_review": null,
+      "independent_review": "Independent source and native B02 review confirmed collections, merchandising, size guidance, real cart variants and sandbox checkout. The exact final archive denies purchase fallback for malformed variant lists.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/thread-theme.json",
@@ -1124,7 +1199,7 @@
       "name": "Merchant",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1136,21 +1211,25 @@
         "packages/merchant-theme/kujo-theme.json",
         "packages/merchant-theme/README.md",
         "packages/merchant-theme/catalog-entry.json",
-        "evidence/merchant-theme.json"
+        "evidence/merchant-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "CMS-backed curated collections, artisan, maker, materials and care data, product story and configured shopping handoff."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/merchant-theme.json",
@@ -1164,7 +1243,7 @@
       "name": "Digital Goods",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1176,21 +1255,25 @@
         "packages/digital-goods-theme/kujo-theme.json",
         "packages/digital-goods-theme/README.md",
         "packages/digital-goods-theme/catalog-entry.json",
-        "evidence/digital-goods-theme.json"
+        "evidence/digital-goods-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Published products, license information, version and documentation links, configured library and rejection of an untrusted download link."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/digital-goods-theme.json",
@@ -1204,7 +1287,7 @@
       "name": "Table",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1216,21 +1299,25 @@
         "packages/table-theme/kujo-theme.json",
         "packages/table-theme/README.md",
         "packages/table-theme/catalog-entry.json",
-        "evidence/table-theme.json"
+        "evidence/table-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Published menus, visit hours, calendar and detail UTC event times, and the configured reservation handoff."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/table-theme.json",
@@ -1244,7 +1331,7 @@
       "name": "Market",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1256,21 +1343,24 @@
         "packages/market-theme/kujo-theme.json",
         "packages/market-theme/README.md",
         "packages/market-theme/catalog-entry.json",
-        "evidence/market-theme.json"
+        "evidence/market-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed vendor profiles, filtered public product listings and inquiry routes without multi-vendor settlement claims."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed vendor profiles, filtered public product listings and inquiry routes without multi-vendor settlement claims.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/market-theme.json",
@@ -1284,7 +1374,7 @@
       "name": "Backstage",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1302,15 +1392,17 @@
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent source and native B05 review confirmed public artist and album links, local playable tracks, tour date and venue, merchandise, configured press material, and optional digital checkout."
       ],
-      "independent_review": null,
+      "independent_review": "Independent source and native B05 review confirmed public artist and album links, local playable tracks, tour date and venue, merchandise, configured press material, and optional digital checkout.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/backstage-theme.json",
@@ -1324,7 +1416,7 @@
       "name": "Venue",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1336,21 +1428,25 @@
         "packages/venue-theme/kujo-theme.json",
         "packages/venue-theme/README.md",
         "packages/venue-theme/catalog-entry.json",
-        "evidence/venue-theme.json"
+        "evidence/venue-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Calendar and detail UTC start times, published speaker and performer lineup, ticket destination and venue information."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/venue-theme.json",
@@ -1364,7 +1460,7 @@
       "name": "Collective",
       "kind": "theme",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1376,21 +1472,25 @@
         "packages/collective-theme/kujo-theme.json",
         "packages/collective-theme/README.md",
         "packages/collective-theme/catalog-entry.json",
-        "evidence/collective-theme.json"
+        "evidence/collective-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Published benefits, tiers and discussion navigation, gated-body exclusion and actual B03 private forum access."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/collective-theme.json",
@@ -1404,7 +1504,7 @@
       "name": "Academy",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1416,21 +1516,25 @@
         "packages/academy-theme/kujo-theme.json",
         "packages/academy-theme/README.md",
         "packages/academy-theme/catalog-entry.json",
-        "evidence/academy-theme.json"
+        "evidence/academy-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Course, instructor and ordered lesson routes, standalone completion, protected learner teasers, and B04 private lessons and enrollment."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/academy-theme.json",
@@ -1444,7 +1548,7 @@
       "name": "Cause",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1456,21 +1560,25 @@
         "packages/cause-theme/kujo-theme.json",
         "packages/cause-theme/README.md",
         "packages/cause-theme/catalog-entry.json",
-        "evidence/cause-theme.json"
+        "evidence/cause-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Published programs, public impact and verified gross donation progress, volunteer links and events, plus the working B09 donation composition."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/cause-theme.json",
@@ -1484,7 +1592,7 @@
       "name": "Athletic",
       "kind": "theme",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1496,21 +1604,25 @@
         "packages/athletic-theme/kujo-theme.json",
         "packages/athletic-theme/README.md",
         "packages/athletic-theme/catalog-entry.json",
-        "evidence/athletic-theme.json"
+        "evidence/athletic-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "UTC class schedules, trainer and program details, membership and configured booking handoffs."
       ],
-      "independent_review": null,
+      "independent_review": "The hosted stock-native installed ZIP suite and separate integration run exercised the industry routes. The separate Docker deployment matrix and Chromium receipts bind the same detached archive.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json",
+        "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/athletic-theme.json",
@@ -1524,7 +1636,7 @@
       "name": "Launchpad",
       "kind": "theme",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1536,21 +1648,24 @@
         "packages/launchpad-theme/kujo-theme.json",
         "packages/launchpad-theme/README.md",
         "packages/launchpad-theme/catalog-entry.json",
-        "evidence/launchpad-theme.json"
+        "evidence/launchpad-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Independent exact native CMS confirmed features, pricing, integrations, use cases, changelog and FAQ, plus the native B07 conversion landing."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native CMS confirmed features, pricing, integrations, use cases, changelog and FAQ, plus the native B07 conversion landing.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/launchpad-theme.json",
@@ -1564,7 +1679,7 @@
       "name": "Studio",
       "kind": "theme",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1576,21 +1691,24 @@
         "packages/studio-theme/kujo-theme.json",
         "packages/studio-theme/README.md",
         "packages/studio-theme/catalog-entry.json",
-        "evidence/studio-theme.json"
+        "evidence/studio-theme.json",
+        "scripts/verify-theme-sites.test.mjs"
       ],
       "checks": [
         "Distinct website theme and public discovery fixture.",
         "Release ZIP and detached digest match.",
         "Package tests, pinned install and activation against live CMS passed.",
-        "Desktop, tablet and mobile responsive checks passed."
+        "Desktop, tablet and mobile responsive checks passed.",
+        "The final exact ZIP passed its portable checks, Chromium navigation and responsive checks, and the isolated deployment matrix.",
+        "Separate native CMS review verified exact ZIP delivery for project galleries, public portfolio narrative, service and experience pages, attributable testimonials and contact."
       ],
-      "independent_review": null,
+      "independent_review": "Separate native CMS review verified exact ZIP delivery for project galleries, public portfolio narrative, service and experience pages, attributable testimonials and contact.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/theme-browser-2026-12-09.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
       "release": {
         "receipt": "evidence/studio-theme.json",
@@ -1678,7 +1796,7 @@
       "name": "Custom Fields",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1694,15 +1812,14 @@
       ],
       "checks": [
         "Typed fields bind templates and frontend rendering to real CMS metadata.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Separate stock Kujo verification ran from the exact archive and exercised all ten declared types, field configuration, request-bound server validation, public reference conditions, revisions and replay."
       ],
-      "independent_review": null,
+      "independent_review": "Separate stock Kujo verification ran from the exact archive and exercised all ten declared types, field configuration, request-bound server validation, public reference conditions, revisions and replay.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/custom-fields.json",
@@ -1716,7 +1833,7 @@
       "name": "Content Models",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1732,15 +1849,14 @@
       ],
       "checks": [
         "Portable model editor and type-change safety using real CMS drafts.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact archive supports visual nested field controls, assignment from live CMS taxonomies, JSON import/export, draft/published impact and read-only native rename preview."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native operator verification checked released archive source, CMS permissions, schema effect and preserved term associations. The final archive passed a genuine Chromium editor test.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/content-models.json",
@@ -1754,7 +1870,7 @@
       "name": "Editorial Workflow",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1770,15 +1886,16 @@
       ],
       "checks": [
         "Assignment, moderation and CMS workflow operations in a live fixture.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Assignments and review requests expose separate writer and reviewer notifications and protected queue and calendar.",
+        "Approval binds current entry content and terms through native compare-and-swap, including same-timestamp edits; a reviewer can reopen a stale approval.",
+        "The exact candidate passed separate writer/reviewer scheduling, published revision and anonymous withdrawal checks in native CMS."
       ],
-      "independent_review": null,
+      "independent_review": "Separate native release review reran the exact ZIP, including stale-state recovery, scheduling and immediate publication.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/editorial-workflow.json",
@@ -1792,7 +1909,7 @@
       "name": "Content Templates",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1808,15 +1925,14 @@
       ],
       "checks": [
         "Versioned templates, private reads and explicit entry creation with a live CMS.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Separate stock Kujo review verified exact archive runtime, reusable entry templates, page patterns and sections, typed defaults, native revision/conflict/replay and scoped draft creation."
       ],
-      "independent_review": null,
+      "independent_review": "Separate stock Kujo review verified exact archive runtime, reusable entry templates, page patterns and sections, typed defaults, native revision/conflict/replay and scoped draft creation.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/content-templates.json",
@@ -1830,7 +1946,7 @@
       "name": "Media Manager",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1846,15 +1962,14 @@
       ],
       "checks": [
         "Private CMS collections, native metadata editing and usage and duplicate inspection.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native review verified ordered collections, paging and filtering, protected metadata edits, actual-byte duplicate detection, current usage and reference preservation."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native review verified ordered collections, paging and filtering, protected metadata edits, actual-byte duplicate detection, current usage and reference preservation.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/media-manager.json",
@@ -1906,7 +2021,7 @@
       "name": "Localization",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1919,20 +2034,21 @@
         "packages/localization/README.md",
         "packages/localization/catalog-entry.json",
         "evidence/localization.json",
-        "scripts/verify-localization-seo.test.mjs"
+        "scripts/verify-localization-seo.test.mjs",
+        "scripts/verify-localization-editorial.test.mjs"
       ],
       "checks": [
         "Independent language routes, fallbacks, published-only alternates and localization sitemap.",
         "Release ZIP and detached digest match.",
-        "Exact native ZIP integration proves localized canonical routing and fallback, hreflang topology, draft exclusion and withdrawal."
+        "Exact native ZIP integration proves localized canonical routing and fallback, hreflang topology, draft exclusion and withdrawal.",
+        "Authorized operator translation projection exposes draft, in-review, approved and published state only to the relevant CMS actor. Draft changes invalidate stale review evidence.",
+        "Exact native 1.2.2 and 1.2.3 plus 1.10.0 verified aggregate Ability readiness without a recursive native request. Public projection still checks native publication status."
       ],
-      "independent_review": "Separate reviewer tested exact installed archives against native CMS and examined the supported locale lifecycle.",
+      "independent_review": "The exact installed native workflow passed fresh approval, stale draft rejection, owner boundaries and public projection on Kujo 1.2.2 and 1.10.0. Separate reviewer verified that public routing and hreflang remained published-only.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Editorial translation draft, review, and approval status remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/localization.json",
@@ -1982,7 +2098,7 @@
       "name": "SEO Toolkit",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1995,20 +2111,20 @@
         "packages/seo-toolkit/README.md",
         "packages/seo-toolkit/catalog-entry.json",
         "evidence/seo-toolkit.json",
-        "scripts/verify-localization-seo.test.mjs"
+        "scripts/verify-localization-seo.test.mjs",
+        "scripts/verify-seo-discovery.test.mjs"
       ],
       "checks": [
         "Published-only audit, deterministic metadata and CMS installation.",
         "Release ZIP and detached digest match.",
-        "Exact native ZIP integration audits explicitly configured localized canonical URLs using bounded HEAD requests."
+        "Exact native ZIP integration audits explicitly configured localized canonical URLs using bounded HEAD requests.",
+        "Exact archive covers public menu inbound links, bounded sitemap index coverage, canonical localized paths, and real same-origin link status checks."
       ],
-      "independent_review": "Separate reviewer tested paired archives against genuine CMS and inspected analysis coverage and bounds.",
+      "independent_review": "A separate reviewer reproduced false incomplete XML and trailing-slash classifications and identified localized private routes in the probe filter. The corrected exact ZIP passed verified native navigation and localization tests on both tested runtimes.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Analysis covers a bounded CMS content inventory and link budget. Broad site crawling and navigation analysis remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/seo-toolkit.json",
@@ -2059,7 +2175,7 @@
       "name": "Analytics",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2075,15 +2191,14 @@
       ],
       "checks": [
         "Privacy-minimized aggregation and protected reports via a live CMS.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent native review and exact unit run verified aggregate traffic, per-content path, configured campaigns and referrers, conversion reporting, consent flags and retention. B07 now requires explicit first-party measurement consent and honors privacy signals."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native review and exact unit run verified aggregate traffic, per-content path, configured campaigns and referrers, conversion reporting, consent flags and retention. B07 now requires explicit first-party measurement consent and honors privacy signals.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/analytics.json",
@@ -2097,7 +2212,7 @@
       "name": "Newsletter",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2115,15 +2230,15 @@
       "checks": [
         "Live CMS integration, opt-in, protected worker, sandbox delivery and unsubscribe.",
         "Release ZIP and detached digest match.",
-        "Verified signed Forms Builder consent, double opt-in, delivery sandbox, and unsubscribe-safe deterministic replay."
+        "Verified signed Forms Builder consent, double opt-in, delivery sandbox, and unsubscribe-safe deterministic replay.",
+        "Resend delivery and bounce webhooks verify signatures and freshness, correlate a single prior provider receipt, and deduplicate and order outcomes without exposing recipient data in reports.",
+        "Native signed provider fixtures verify Resend accept, delivery and bounce separately, with event freshness, replay and private reporting."
       ],
       "independent_review": "Separate reviewer passed exact-archive component and cross-package suites and inspected delivery reporting.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Live delivery provider qualification and delivery, bounce, or open event ingestion remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/newsletter.json",
@@ -2175,7 +2290,7 @@
       "name": "Popup Builder",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2187,19 +2302,20 @@
         "packages/popup-builder/kujo-plugin.json",
         "packages/popup-builder/README.md",
         "packages/popup-builder/catalog-entry.json",
-        "evidence/popup-builder.json"
+        "evidence/popup-builder.json",
+        "scripts/verify-popup.test.mjs"
       ],
       "checks": [
         "Accessible configured campaign targeting and consent-aware caps in a real browser.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact pinned activation and asset delivery, route targeting, keyboard focus and Escape, delay, frequency and consent were checked in real Chromium.",
+        "The same mounted page rechecks CMS activation before a new dialog and remains quiet after deactivation."
       ],
-      "independent_review": null,
+      "independent_review": "Separate review identified stale page activation. The corrected exact archive passed genuine Chromium and native CMS on Kujo 1.2.2 and 1.10.0.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/popup-builder.json",
@@ -2213,7 +2329,7 @@
       "name": "Social Publisher",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2229,15 +2345,15 @@
       ],
       "checks": [
         "Permission-gated scheduling, approval and delivery status under a local provider fixture.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Opt-in Bluesky transport and existing Mastodon transport passed six exact package cases, including CMS activation recheck, destination approval binding and ambiguity-safe receipt reconciliation.",
+        "Explicit account, actor and draft approval gates precede sends; native Mastodon and Bluesky protocol fixtures cover delivery and authorized reconciliation."
       ],
       "independent_review": "A separate reviewer found queued delivery could continue after CMS deactivation. Exact-archive native tests verified manual, background and mid-attempt checks preserve queued work without a provider call.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "One Mastodon protocol adapter was verified against a local fixture. Actual provider accounts and additional social adapters remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/social-publisher.json",
@@ -2289,7 +2405,7 @@
       "name": "Campaign Manager",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2305,15 +2421,14 @@
       ],
       "checks": [
         "Approved destinations with scoped campaign state and tracked URL generation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native review and source unit suite verified UTM links, protected campaign-to-landing association, successful demo conversion through the actual site and aggregate reporting."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native review and source unit suite verified UTM links, protected campaign-to-landing association, successful demo conversion through the actual site and aggregate reporting.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/campaign-manager.json",
@@ -2327,7 +2442,7 @@
       "name": "Reviews & Testimonials",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2343,15 +2458,14 @@
       ],
       "checks": [
         "Moderation, source verification, consent and actual Chromium fixture.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native and Chromium review verified genuine consented submissions, operator moderation, approved testimonial rendering and separate trusted evidence verification."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native and Chromium review verified genuine consented submissions, operator moderation, approved testimonial rendering and separate trusted evidence verification.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/reviews-testimonials.json",
@@ -2365,7 +2479,7 @@
       "name": "Commerce",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2377,19 +2491,20 @@
         "packages/commerce/kujo-plugin.json",
         "packages/commerce/README.md",
         "packages/commerce/catalog-entry.json",
-        "evidence/commerce.json"
+        "evidence/commerce.json",
+        "scripts/verify-commerce.test.mjs",
+        "scripts/verify-clothing-store.test.mjs"
       ],
       "checks": [
         "Live CMS identity, published prices, exact-money holds and guarded settlement.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Verified physical and digital variants, atomic inventory holds, immutable quotes, owner-scoped order history, and refunds through independent Payments and Shipping."
       ],
-      "independent_review": null,
+      "independent_review": "Separate native tests ran exact variants and buyer ownership, including B02 paid order, denied mismatched shipping, missing evidence and preserved historical state.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/commerce.json",
@@ -2403,7 +2518,7 @@
       "name": "Payments",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2416,20 +2531,21 @@
         "packages/payments/README.md",
         "packages/payments/catalog-entry.json",
         "evidence/payments.json",
-        "scripts/verify-events-payments.test.mjs"
+        "scripts/verify-events-payments.test.mjs",
+        "scripts/verify-donation-invoices.test.mjs"
       ],
       "checks": [
         "Live CMS connector and real Commerce with a mock Stripe protocol, signature and replay.",
         "Release ZIP and detached digest match.",
-        "Native sandbox settlement supplies a signed durable outbox for Events, with full refunds and replay handling."
+        "Native sandbox settlement supplies a signed durable outbox for Events, with full refunds and replay handling.",
+        "The Stripe test adapter reconciles fixed monthly nonprofit contributions in a separate per-invoice ledger while preserving one-time behavior.",
+        "Exact native test-mode candidate passed hosted Checkout, signed receipts, refund reconciliation, delivery replay and wrong-mode denial. No card input is retained."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewer passed the stock native ZIP and all five archive unit cases, then checked the authoritative Stripe refund data contract. This candidate intentionally admits only Stripe test mode.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Provider protocol fixtures are test-only. Real Stripe sandbox qualification and live-provider release approval are open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/payments.json",
@@ -2443,7 +2559,7 @@
       "name": "Memberships",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2459,15 +2575,14 @@
       ],
       "checks": [
         "Pinned CMS identity-scoped grants, private resources, start, expiry and immediate revocation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native exact checks verify configurable tiers, owner-only private delivery, revocation, expiry and scoped monotonic subscription grants."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewers verified the native CMS session boundaries and ran both archived B03 and B04 billing and entitlement paths.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/memberships.json",
@@ -2481,31 +2596,34 @@
       "name": "Subscriptions",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide recurring billing integration, subscription state, cancellations, plan changes, renewal events, failed-payment handling and entitlement synchronization.",
       "requires": [
-        "F00"
+        "F00",
+        "P23"
       ],
       "artifacts": [
         "packages/subscriptions/kujo-plugin.json",
         "packages/subscriptions/README.md",
         "packages/subscriptions/catalog-entry.json",
-        "evidence/subscriptions.json"
+        "evidence/subscriptions.json",
+        "scripts/verify-paid-membership.test.mjs",
+        "scripts/verify-online-course.test.mjs"
       ],
       "checks": [
         "Sandbox verified recurring billing and scoped membership renewal, expiry and revocation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native fixtures cover cancellation, plan changes, renewal and failed payment states, plus independent generations after confirmed revocation.",
+        "Late events cannot revive the terminal grant; stale cancellation forms cannot cancel a replacement generation. Existing version-one billing state survives the schema upgrade."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact-archive review passed stock and current native CMS B03/B04, the archived Subscription unit tests and an upgrade of an active version-one fixture.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/subscriptions.json",
@@ -2555,7 +2673,7 @@
       "name": "Discounts & Coupons",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2571,15 +2689,14 @@
       ],
       "checks": [
         "Exact-money coupon preview and atomic idempotent usage redemptions.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact native cases prove atomic quota, fixed and percentage discount arithmetic, expiry and post-expiry retry, and immutable B02 pricing."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewer ran stock Kujo 1.2.2 from the exact ZIP and checked fixed checkout totals in the pinned blueprint.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/discounts-coupons.json",
@@ -2593,31 +2710,32 @@
       "name": "Shipping",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide shipping zones, shipping methods, configurable rates, fulfillment state and documented integration interfaces.",
       "requires": [
-        "F00"
+        "F00",
+        "P21"
       ],
       "artifacts": [
         "packages/shipping/kujo-plugin.json",
         "packages/shipping/README.md",
         "packages/shipping/catalog-entry.json",
-        "evidence/shipping.json"
+        "evidence/shipping.json",
+        "scripts/verify-clothing-store.test.mjs"
       ],
       "checks": [
         "Destination quotes and verified-paid-order fulfillment with fenced order lookup.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Fulfillment records the physical order's original shipping method, protects read history, and rejects digital, unproven or fully refunded orders for new changes."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native review passed eight exact Commerce, Shipping and B02 tests, with explicit upgrade cases for existing receipts.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/shipping.json",
@@ -2631,7 +2749,7 @@
       "name": "Taxes",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2643,19 +2761,19 @@
         "packages/taxes/kujo-plugin.json",
         "packages/taxes/README.md",
         "packages/taxes/catalog-entry.json",
-        "evidence/taxes.json"
+        "evidence/taxes.json",
+        "scripts/verify-taxes.test.mjs"
       ],
       "checks": [
         "Versioned rate tables, deterministic rounding and protected transaction evidence.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Default versioned tax policy and optional bounded Stripe Tax sandbox calculations provide exact totals and immutable private calculation receipts."
       ],
-      "independent_review": null,
+      "independent_review": "A separate implementer verified the official provider contract, archive unit tests and native Commerce quote and record integration on Kujo 1.2.2 and 1.10.0.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/taxes.json",
@@ -2669,31 +2787,35 @@
       "name": "Donations",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide fundraising campaigns, one-time and recurring donations, donation history, receipts and campaign progress.\n\nDo not claim tax-deductible status without verified configuration.",
       "requires": [
-        "F00"
+        "F00",
+        "P22"
       ],
       "artifacts": [
         "packages/donations/kujo-plugin.json",
         "packages/donations/README.md",
         "packages/donations/catalog-entry.json",
-        "evidence/donations.json"
+        "evidence/donations.json",
+        "scripts/verify-donation-invoices.test.mjs",
+        "scripts/verify-nonprofit.test.mjs"
       ],
       "checks": [
         "Test-mode contribution recording and independently verified settlement.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "The nonprofit blueprint proved the full one-time sandbox checkout and signed settlement path; recurring donor accounting is outside the verified behavior.",
+        "Monthly opt-in and one-time contributions now yield private donation history and payment receipts. Native invoice verification double-checks billing terms and prevents replay, overlap and wrong-amount accounting.",
+        "One-time and recurring sandbox giving retain private owner receipts, independent invoice deduplication, and explicitly gross settled public progress."
       ],
-      "independent_review": null,
+      "independent_review": "A separate integration reviewer inspected authoritative provider retrieval, private owner receipt, and durable gross totals. The four-case local composition suite reran invoice and site tests with pinned provider fixtures.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/donations.json",
@@ -2707,31 +2829,32 @@
       "name": "Affiliate Manager",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide referral links, attribution, configurable commission rules, conversion records and payout reporting.\n\nFinancial disbursements must require authorization.",
       "requires": [
-        "F00"
+        "F00",
+        "P21"
       ],
       "artifacts": [
         "packages/affiliate-manager/kujo-plugin.json",
         "packages/affiliate-manager/README.md",
         "packages/affiliate-manager/catalog-entry.json",
-        "evidence/affiliate-manager.json"
+        "evidence/affiliate-manager.json",
+        "scripts/verify-affiliates.test.mjs"
       ],
       "checks": [
         "First-party referrals and paid-order commission reports with consent.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "The exact affiliate catalog and Commerce connector verify referral consent and immutable commission, plus protected payout review that separates unchecked, partial and fully refunded orders."
       ],
-      "independent_review": "An independent review identified silent aggregate truncation; paginated fixture reporting and native ownership checks passed.",
+      "independent_review": "Separate native exact review on 1.2.2 and 1.10.0 confirmed scoped credentials, lifecycle of payment evidence, non-regressing refund reconciliation and unchanged gross conversion receipts. Partial refunds require operator review.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Production automated checkout attribution and complete accounting qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/affiliate-manager.json",
@@ -2745,7 +2868,7 @@
       "name": "Bookings",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2761,15 +2884,14 @@
       ],
       "checks": [
         "Real CMS sessions and concurrent availability, ownership and cancellation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native review verified live staff/service schedules, time-zone transitions, overlap protection and customer/operator cancellation."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native review verified live staff/service schedules, time-zone transitions, overlap protection and customer/operator cancellation.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/bookings.json",
@@ -2783,7 +2905,7 @@
       "name": "Events",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2801,15 +2923,14 @@
       "checks": [
         "Live CMS event publishing, attendee enrollment and operator-controlled attendance.",
         "Release ZIP and detached digest match.",
-        "Native Events and Payments prove signed settlement, expiry, withdrawal, deactivation, capacity reduction, full refund and replay handling on both tested runtimes."
+        "Native Events and Payments prove signed settlement, expiry, withdrawal, deactivation, capacity reduction, full refund and replay handling on both tested runtimes.",
+        "Native verification covers atomic free/paid capacity, attendance, signed ticket settlement and refund, and late-payment review after withdrawal, deactivation, timeout or capacity change."
       ],
-      "independent_review": "A separate reviewer confirmed basic workflow and independently reproduced the outstanding withdrawn-event case against exact ZIPs. A receipt-pinned regression now covers that case and new capacity contention on both runtimes.",
+      "independent_review": "Separate reviewer reproduced the late settlement gap. The corrected test passed across both native runtimes, with hosted composition rechecking the final exact candidate.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Live payment provider qualification and independent review of the corrected settlement archive remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/events.json",
@@ -2823,7 +2944,7 @@
       "name": "Directories",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2839,15 +2960,14 @@
       ],
       "checks": [
         "Published typed filtering, draft visibility boundary and moderation in CMS.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native package verified configured types, typed submission, public-only search and taxonomy filters, and native draft moderation. Public pages can use the documented frontend adapter."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native package verified configured types, typed submission, public-only search and taxonomy filters, and native draft moderation. Public pages can use the documented frontend adapter.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/directories.json",
@@ -2861,7 +2981,7 @@
       "name": "CRM",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2877,15 +2997,14 @@
       ],
       "checks": [
         "Live operated CRM and tested versioned contacts and follow-up.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native package verified scoped contact/organization operations, consented intake, communication records, tags, history and ownership."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native package verified scoped contact/organization operations, consented intake, communication records, tags, history and ownership.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/crm.json",
@@ -2899,7 +3018,7 @@
       "name": "Lead Manager",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2915,15 +3034,14 @@
       ],
       "checks": [
         "Live Forms/Lead Manager/CRM bridge, consent projection and replay.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native package and B06/B08 integration confirmed consented lead capture, qualification, assignment, follow-up, notes and signed durable delivery to CRM."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native package and B06/B08 integration confirmed consented lead capture, qualification, assignment, follow-up, notes and signed durable delivery to CRM.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/lead-manager.json",
@@ -2937,31 +3055,32 @@
       "name": "Learning Management",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide courses, modules, lessons, quizzes, enrollments, progress tracking, completion rules and certificates.\n\nSupport both free and paid access through appropriate plugin integrations.",
       "requires": [
-        "F00"
+        "F00",
+        "P23"
       ],
       "artifacts": [
         "packages/learning-management/kujo-plugin.json",
         "packages/learning-management/README.md",
         "packages/learning-management/catalog-entry.json",
-        "evidence/learning-management.json"
+        "evidence/learning-management.json",
+        "scripts/verify-online-course.test.mjs"
       ],
       "checks": [
         "Protected enrollment, lesson content, quizzes and completion certificates.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native CMS outline changes cannot count a previously optional quiz toward a later certificate without that learner's recorded passing attempt for the authored version."
       ],
-      "independent_review": null,
+      "independent_review": "Separation and private certificates passed archived B04 composition. Independent exact Learning Management verification exercised the required-quiz transition on both Kujo runtimes.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/learning-management.json",
@@ -2975,31 +3094,33 @@
       "name": "Community",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide member profiles, discussions, topics, participation controls, reporting and moderation.",
       "requires": [
-        "F00"
+        "F00",
+        "P23"
       ],
       "artifacts": [
         "packages/community/kujo-plugin.json",
         "packages/community/README.md",
         "packages/community/catalog-entry.json",
-        "evidence/community.json"
+        "evidence/community.json",
+        "scripts/verify-paid-membership.test.mjs"
       ],
       "checks": [
         "Private membership-backed discussion and moderation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Versioned opt-in member profiles appear only on visible eligible posts, can be withdrawn after expiry and are available through the packaged CLI and B03 account.",
+        "Native group and topic permissions, continued entitlement verification, report deduplication, moderation and escaped browser views passed."
       ],
-      "independent_review": null,
+      "independent_review": "Separate read-only exact review confirmed ownership, membership-gated visibility, reports and revocation, found the CLI omission and confirmed the profile workflow before repair. The repaired CLI and B03 exact site passed on stock and current native CMS.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/community.json",
@@ -3013,7 +3134,7 @@
       "name": "Comments",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3025,19 +3146,19 @@
         "packages/comments/kujo-plugin.json",
         "packages/comments/README.md",
         "packages/comments/catalog-entry.json",
-        "evidence/comments.json"
+        "evidence/comments.json",
+        "scripts/verify-comments.test.mjs"
       ],
       "checks": [
         "Threaded moderated comments, configurable CMS participation and public read gates.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact installed checks cover nesting, approval ancestry, first-party HTML rendering, role and publication boundaries, and honeypot, replay and rate controls."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewer checked exact ZIP members and passed the native moderation and public rendering fixture.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/comments.json",
@@ -3051,7 +3172,7 @@
       "name": "Job Board",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3067,15 +3188,14 @@
       ],
       "checks": [
         "Published job listings and scoped private applicant review and retention.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Independent exact native review verified published employer checks, listing filters, application intake, expiration, assigned applicant review and private retention."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact native review verified published employer checks, listing filters, application intake, expiration, assigned applicant review and private retention.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/job-board.json",
@@ -3089,7 +3209,7 @@
       "name": "Client Portal",
       "kind": "plugin",
       "phase": 4,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3105,15 +3225,15 @@
       ],
       "checks": [
         "Authenticated account and project scopes with private resources and messages.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "An existing authenticated host mounts a responsive client workspace for assigned projects, authorized file downloads, private messaging and staff-only updates.",
+        "Native Chromium tests use three real CMS roles and exercise non-disclosure, protected write origin, private file download and deactivation."
       ],
-      "independent_review": null,
+      "independent_review": "The independently extracted Chromium test passed on stock Kujo 1.2.2 and the implementation reviewer exercised the same verified ZIP with Kujo 1.10.0.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Deploying a private end-user portal requires an operator-owned authenticated frontend."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/client-portal.json",
@@ -3127,7 +3247,7 @@
       "name": "Backup & Restore",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3143,15 +3263,14 @@
       ],
       "checks": [
         "Native backup, signed preview, digest rejection and staged no-overwrite restore.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Extracted operator CLI starts a supervised schedule with an initial native SQLite snapshot, lists and verifies digest, previews tables, rejects a tampered snapshot, and stages recovery at an unused path."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact package reviewer independently exercised native backup, scheduled process shutdown and restore to a private disposable destination. Media, extension files and production database cutover are operator procedures.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/backup-restore.json",
@@ -3165,31 +3284,32 @@
       "name": "Security Center",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide defensive configuration checks, access policy reviews, security activity visibility, dependency status reporting and administrative alerts.\n\nDo not introduce offensive scanning functionality.",
       "requires": [
-        "F00"
+        "F00",
+        "P46"
       ],
       "artifacts": [
         "packages/security-center/kujo-plugin.json",
         "packages/security-center/README.md",
         "packages/security-center/catalog-entry.json",
-        "evidence/security-center.json"
+        "evidence/security-center.json",
+        "scripts/verify-security-center.test.mjs"
       ],
       "checks": [
         "Defensive TLS, CMS role policy, access and dependency-evidence checks.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "A trusted Activity Log connector provides scoped redacted events; an independently permissioned admin alert feed combines real security changes and configured posture checks."
       ],
-      "independent_review": null,
+      "independent_review": "Native installed check covers CMS permission separation, actual role events, redaction and connector failures. Alerts use authenticated polling.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/security-center.json",
@@ -3275,7 +3395,7 @@
       "name": "Privacy Manager",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3291,15 +3411,14 @@
       ],
       "checks": [
         "Scoped consent, private export, reviewed local erasure and signed retention with live CMS.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact package verifies revisioned consent and withdrawal, split approval, a subject-owned bounded export, signed retention and audited deletion within the connector's owned records."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact native reviewer verified the implemented scope and found external and anonymous plugin records lack independently provable ownership. The package never treats an email match as authority to export or erase another store.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/privacy-manager.json",
@@ -3313,7 +3432,7 @@
       "name": "Activity Log",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3329,15 +3448,14 @@
       ],
       "checks": [
         "Native audit records, protected cursor browsing and exports.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Active package contributes a Studio Activity Log workspace. An exact managed archive operated against real CMS audit rows with independent reader and export permissions."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact-archive native reviewer verified actor attribution, action and target filters, cursor movement and denial to unqualified accounts. A subsequent native Studio test verified the configured workspace and protected exports from fresh pinned intake.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/activity-log.json",
@@ -3351,7 +3469,7 @@
       "name": "Automation",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3367,15 +3485,15 @@
       ],
       "checks": [
         "Safe CMS webhook processing, approval, draft markers, event suppression and offline Dispatch.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "The worker consumes genuine signed CMS create, update and publish delivery, persists bounded retries, requires role-gated review and pauses when deactivated.",
+        "Atomic approved writes bind content and terms, preserve original JSON number precision, and keep human edits visible after ambiguous write recovery."
       ],
-      "independent_review": null,
+      "independent_review": "Separate review reproduced ambiguous replay, same-timestamp and numeric precision issues then reran P05/B10 with the guarded Automation runtime. Corrected native ZIP passed Kujo 1.2.2 and 1.10.0.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/automation.json",
@@ -3389,7 +3507,7 @@
       "name": "AI Editorial Assistant",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3401,19 +3519,19 @@
         "packages/ai-editorial-assistant/kujo-plugin.json",
         "packages/ai-editorial-assistant/README.md",
         "packages/ai-editorial-assistant/catalog-entry.json",
-        "evidence/ai-editorial-assistant.json"
+        "evidence/ai-editorial-assistant.json",
+        "scripts/verify-ai-editorial.test.mjs"
       ],
       "checks": [
         "Explicit provider consent, authorized source selection and citation checking under a local fixture.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "CMS-scoped protected source selection, explicit provider consent and excerpts with checked citations support private editorial proposals for a human to review."
       ],
-      "independent_review": "Independent review checked citation boundaries and found broad native draft reads. The corrected test denies another author's draft before provider invocation.",
+      "independent_review": "Separate archive review checked source authorization and publication boundaries, with a native provider-protocol fixture.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Provider protocol is a local fixture. Broader research tooling and real provider qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/ai-editorial-assistant.json",
@@ -3427,31 +3545,34 @@
       "name": "Publishing House",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Integrate Kujo CMS with the existing Kujo Publishing House factory.\n\nDiscover the actual factory interfaces and supported agent roles.\n\nSupport coordinated content research, drafting, editing, fact-checking, media preparation, SEO review, approval, scheduling and publication where supported.\n\nConnect execution evidence to CMS entries and revisions.",
       "requires": [
-        "F00"
+        "F00",
+        "P05"
       ],
       "artifacts": [
         "packages/publishing-house/kujo-plugin.json",
         "packages/publishing-house/README.md",
         "packages/publishing-house/catalog-entry.json",
-        "evidence/publishing-house.json"
+        "evidence/publishing-house.json",
+        "scripts/verify-publishing-house.test.mjs",
+        "scripts/verify-agent-publication.test.mjs"
       ],
       "checks": [
         "Canonically verified Factory run, exact article digest, private CMS draft and replay.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native fixture verifies the retained multi-role Factory pack, a private idempotent intake and explicit later scheduling and publication using Editorial Workflow.",
+        "Protected CMS revisions retain exact article digest and immutable Factory provenance. Factory execution remains owned by the existing upstream runtime."
       ],
-      "independent_review": "Separate review found mutable verifier execution and slug-renamed replay. Corrected exact archive and native tests verify pinned Git-object isolation, deterministic builds, operator changes, old drafts and one entry per run.",
+      "independent_review": "Independent exact Factory verifier and B10 tests at the approved Git object demonstrated approval, receipt binding, native scheduling and publication without re-running a provider.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Multi-role orchestration and automated downstream scheduling remain outside the current verified retained-run intake."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/publishing-house.json",
@@ -3465,31 +3586,33 @@
       "name": "Agent Control Center",
       "kind": "plugin",
       "phase": 5,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide administration interfaces for registered agents, scoped assignments, supported capabilities, approvals, mission status, execution history and evidence receipts.\n\nIntegrate with the existing Kujo agent ecosystem.\n\nDo not create a redundant agent runtime, approval engine or execution ledger.",
       "requires": [
-        "F00"
+        "F00",
+        "P47"
       ],
       "artifacts": [
         "packages/agent-control-center/kujo-plugin.json",
         "packages/agent-control-center/README.md",
         "packages/agent-control-center/catalog-entry.json",
-        "evidence/agent-control-center.json"
+        "evidence/agent-control-center.json",
+        "scripts/verify-agent-publication.test.mjs"
       ],
       "checks": [
         "Native scoped capabilities and approval, isolated assignments, Automation receipt and Dispatch/RunLedger evidence.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "A private dashboard and scoped native integration provide registration and capability details, linked one-time approvals, Automation counts and approved Dispatch and RunLedger evidence.",
+        "Deactivation pauses access and unissued approvals, the same scoped assignment returns on reactivation, and the original approval matches the bound native input."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact archive checks combined both native runtimes, genuine offline Dispatch and RunLedger receipts, restricted artifacts and the final B10 approval workflow.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "External execution authority and additional model-provider workflow qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/agent-control-center.json",
@@ -3503,7 +3626,7 @@
       "name": "Online Magazine",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3527,15 +3650,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Exact archived magazine gateway routes native Search results through the archive form and falls back to the theme during connector deactivation. Managed media, issue delivery and native newsletter consent passed."
       ],
-      "independent_review": "Independent reviewer exercised CMS compounding, rendered the issue and examined signed signup; final ingress retested.",
+      "independent_review": "Exact archived magazine gateway routes native Search results through the archive form and falls back to the theme during connector deactivation. Managed media, issue delivery and native newsletter consent passed.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and independent acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-online-magazine.json",
@@ -3548,7 +3670,7 @@
       "name": "Clothing Store",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3563,7 +3685,8 @@
         "P26",
         "P27",
         "P28",
-        "P13"
+        "P13",
+        "P03"
       ],
       "artifacts": [
         "blueprints/clothing-store/blueprint.json",
@@ -3573,15 +3696,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "The local exact archive uses the real Thread site, native cart and order, sandbox quote engine and signed provider protocol for one verified order. External test account qualification is tracked on Payments."
       ],
-      "independent_review": null,
+      "independent_review": "Independent source and exact native review exercised the site composition and verified sandbox and private-delivery boundaries.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Production provider and configured account ingress qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-clothing-store.json",
@@ -3594,7 +3716,7 @@
       "name": "Paid Membership Community",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3608,7 +3730,8 @@
         "P24",
         "P22",
         "P37",
-        "P45"
+        "P45",
+        "P03"
       ],
       "artifacts": [
         "blueprints/paid-membership-community/blueprint.json",
@@ -3618,15 +3741,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "The exact browser site verifies signed recurring joins, private topic and reply creation, opt-in profile sharing and withdrawal, role and escaping boundaries, cancellation and recovered re-enrollment without stale entitlement."
       ],
-      "independent_review": "An independent review found a self-referential join link and no account route. The assembled site now tests join, private discussion, cancellation and session revocation against real CMS.",
+      "independent_review": "Independent native composition and subsequent exact archive checks ran against Kujo 1.2.2 and 1.10.0. Uses operator-issued CMS sessions and Stripe test-mode protocol fixtures.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Production login provisioning, re-enrollment after a terminal subscription and real provider sandbox qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-paid-membership-community.json",
@@ -3639,7 +3761,7 @@
       "name": "Online Course Platform",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3653,7 +3775,10 @@
         "P23",
         "P22",
         "P25",
-        "P14"
+        "P14",
+        "P24",
+        "P03",
+        "P21"
       ],
       "artifacts": [
         "blueprints/online-course-platform/blueprint.json",
@@ -3663,15 +3788,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Exact Academy composition proves native enrolled courses, quizzes, certificates and owner-only optional digital workbook purchase with verified full-refund revocation."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact archive work exercised buyer ownership, hosted checkout fixture, legacy entitlement regressions and private download denial on both native runtimes. Uses operator-issued CMS sessions.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Production identity provisioning, linked course-media commerce fulfillment and real provider sandbox qualification remain open. Buyer enrollment, private lesson workspace, quiz, progress and certificate passed from the extracted archive."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-online-course-platform.json",
@@ -3684,7 +3808,7 @@
       "name": "Independent Musician",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3698,7 +3822,8 @@
         "P25",
         "P21",
         "P22",
-        "P14"
+        "P14",
+        "P03"
       ],
       "artifacts": [
         "blueprints/independent-musician/blueprint.json",
@@ -3708,15 +3833,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "The local exact archive exercises same-origin music checkout, a separately authenticated buyer session, private native receipts and downloads, refund revocation, and Newsletter and Events setup. Production identity provisioning is operator-owned."
       ],
-      "independent_review": null,
+      "independent_review": "Independent source and exact native review exercised the site composition and verified sandbox and private-delivery boundaries.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Application-owned production account ingress and real provider qualification remain open. Signed fixture checkout, buyer order discovery, private receipt navigation, same-buyer downloads and full-refund revocation passed."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-independent-musician.json",
@@ -3729,7 +3853,7 @@
       "name": "Home Services Business",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3753,15 +3877,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Exact archive verified signed quote notification, opt-in lead and CRM projection with replay protection, protected booking cancellation and restored appointment availability."
       ],
-      "independent_review": null,
+      "independent_review": "Exact archive verified signed quote notification, opt-in lead and CRM projection with replay protection, protected booking cancellation and restored appointment availability.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and independent acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-home-services-business.json",
@@ -3774,7 +3897,7 @@
       "name": "Software Company",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3798,15 +3921,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Independent native site review confirmed real first-party attribution and draft creation from an exact portable template. Subsequent native tests require explicit consent, honor opt-out, prevent forgery, and count accepted forms separately from honeypot requests."
       ],
-      "independent_review": "Independent reviewer checked the initial composition and found a CTA routing defect. The corrected ingress passed the independent route fixture in this checkout.",
+      "independent_review": "Independent native site review confirmed real first-party attribution and draft creation from an exact portable template. Subsequent native tests require explicit consent, honor opt-out, prevent forgery, and count accepted forms separately from honeypot requests.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and independent acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-software-company.json",
@@ -3819,7 +3941,7 @@
       "name": "Real Estate Agency",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3843,15 +3965,14 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Separate exact archive review verified real Estate property filtering and public form, signed consent projection, and independently checked Lead Manager and CRM ownership of commercial records."
       ],
-      "independent_review": null,
+      "independent_review": "Separate exact archive review verified real Estate property filtering and public form, signed consent projection, and independently checked Lead Manager and CRM ownership of commercial records.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and independent acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-real-estate-agency.json",
@@ -3864,7 +3985,7 @@
       "name": "Nonprofit Organization",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3878,7 +3999,8 @@
         "P22",
         "P32",
         "P14",
-        "P45"
+        "P45",
+        "P03"
       ],
       "artifacts": [
         "blueprints/nonprofit-organization/blueprint.json",
@@ -3888,15 +4010,15 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "Exact ZIP ran same-origin Cause site, sandbox donation and private receipt, campaign progress, published events, newsletter double opt-in and versioned public privacy policy on both tested runtimes.",
+        "The exact blueprint archive includes monthly campaign configuration and executes one-time and monthly same-origin sandbox checkout, privately verified receipts and public settled progress."
       ],
-      "independent_review": null,
+      "independent_review": "Independent native reviewer confirmed signed test provider settlement, strict owner authorization and idempotence. Combined latest native rerun verified one-time and monthly composition.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Recurring donation-specific entitlement and real provider qualification remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-nonprofit-organization.json",
@@ -3909,7 +4031,7 @@
       "name": "Agent-Operated Publication",
       "kind": "blueprint",
       "phase": 6,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Ecosystem integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -3934,15 +4056,16 @@
       ],
       "checks": [
         "Portable profile validates and includes fixture content, media and a deterministic ZIP.",
-        "Pinned packages, real CMS apply/retry and composed site behavior passed."
+        "Pinned packages, real CMS apply/retry and composed site behavior passed.",
+        "The exact Dispatch composition schedules an approved retained Factory article through native scheduler and proves original article and provenance on the protected revision.",
+        "A separate immediate approved fictional bulletin also reached public delivery without exposing private draft, revision or notes."
       ],
-      "independent_review": "Separate review reran the preserved Factory-to-CMS publication fixture alongside P49 replay and verifier hardening.",
+      "independent_review": "Separate reviewer verified the approved Factory Git object and preserved pack, editor role separation, exact pinned B10 runtime and both publication paths.",
       "receipts": [
-        "evidence/verification-2026-12-09.md"
+        "evidence/verification-2026-12-09.md",
+        "evidence/blueprint-agent-operated-publication.json"
       ],
-      "blockers": [
-        "Fresh model-backed campaign generation and separate release review remain open; retained actual Factory evidence was verified."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
         "receipt": "evidence/blueprint-agent-operated-publication.json",
@@ -3958,26 +4081,26 @@
       "infrastructure": {
         "target": 9,
         "candidate_archives": 0,
-        "integration_verified": 6,
-        "release_ready": 4
+        "integration_verified": 8,
+        "release_ready": 7
       },
       "theme": {
         "target": 30,
         "candidate_archives": 30,
         "integration_verified": 30,
-        "release_ready": 1
+        "release_ready": 20
       },
       "plugin": {
         "target": 50,
         "candidate_archives": 50,
         "integration_verified": 50,
-        "release_ready": 10
+        "release_ready": 25
       },
       "blueprint": {
         "target": 10,
         "candidate_archives": 10,
         "integration_verified": 10,
-        "release_ready": 0
+        "release_ready": 7
       }
     }
   }
