@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,6 +9,7 @@ import { createNewsletterStore, NewsletterError } from "./store.mjs";
 const digest = (value) => createHash("sha256").update(value).digest();
 const html = "text/html; charset=utf-8";
 const json = "application/json; charset=utf-8";
+const submissionId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 
 function send(response, status, data, type = json) {
   const body = type === json ? JSON.stringify(data) : data;
@@ -37,8 +38,9 @@ async function parse(request, keys, allowForm = false) {
     chunks.push(chunk);
   }
   let value;
+  let text;
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+    text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
     if (form) {
       const fields = new URLSearchParams(text);
       if (new Set(fields.keys()).size !== fields.size) throw new Error("duplicate");
@@ -49,12 +51,13 @@ async function parse(request, keys, allowForm = false) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((key) => !keys.includes(key))) {
     throw new NewsletterError(400, "Unknown request fields.");
   }
-  return { value, form };
+  return { value, form, text };
 }
 
 export function createNewsletterServer({
   cmsOrigin, publicOrigin, adminBearer, linkSecret, consentVersion = "v1", segments = ["general"],
   databasePath = ".data/newsletter.sqlite", deliver, workerSeconds = 30, now = Date.now,
+  formsOrigin, formsBearer, formsNotificationKey,
 } = {}) {
   const cms = origin(cmsOrigin);
   const publicSite = origin(publicOrigin);
@@ -65,6 +68,12 @@ export function createNewsletterServer({
     throw new Error("Configure a consent version and delivery provider.");
   }
   if (!Number.isSafeInteger(workerSeconds) || workerSeconds < 0 || workerSeconds > 3600) throw new Error("Invalid worker interval.");
+  const forms = formsOrigin && origin(formsOrigin);
+  if ((forms || formsBearer || formsNotificationKey) && (!forms ||
+      ![formsBearer, formsNotificationKey].every(value => typeof value === "string" && /^[A-Za-z0-9._~-]{32,200}$/u.test(value)) ||
+      new Set([formsBearer, formsNotificationKey, adminBearer, linkSecret]).size !== 4)) {
+    throw new Error("Configure a Forms origin and distinct newsletter Forms credentials.");
+  }
   const admin = digest("Bearer " + adminBearer);
   const store = createNewsletterStore({ databasePath, secret: linkSecret, segments, publicOrigin: publicSite, send: deliver, now });
   let signupMinute = -1;
@@ -91,6 +100,34 @@ export function createNewsletterServer({
       const { pathname, searchParams } = new URL(request.url, publicSite);
       const method = request.method;
       if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+
+      if (method === "POST" && pathname === "/v1/integrations/forms/submitted") {
+        const signature = /^sha256=([a-f0-9]{64})$/u.exec(request.headers["x-kujo-signature"] ?? "")?.[1];
+        if (!forms || request.headers.origin || !signature) throw new NewsletterError(401, "Signed Forms delivery is required.");
+        const { value, text } = await parse(request, ["event", "data"]);
+        const expected = createHmac("sha256", formsNotificationKey).update(text).digest();
+        if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) throw new NewsletterError(401, "Signed Forms delivery is required.");
+        const event = value.data;
+        const submitted = Date.parse(event?.created_at);
+        if (value.event !== "forms.submitted" || !event || Object.keys(event).length !== 4 ||
+            !submissionId.test(event.id ?? "") || request.headers["idempotency-key"] !== event.id ||
+            typeof event.form_key !== "string" || !/^[a-z][a-z0-9_-]{1,47}$/u.test(event.form_key) ||
+            !Number.isSafeInteger(event.revision) || event.revision <= 0 || typeof event.created_at !== "string" ||
+            !Number.isFinite(submitted) || submitted > now() + 60_000 || submitted <= now() - 86_400_000) {
+          throw new NewsletterError(400, "Invalid or expired Forms notification.");
+        }
+        if (!await active()) throw new NewsletterError(503, "Newsletter is inactive.");
+        const projection = await fetchJson(forms + "/v1/integrations/newsletter/" + event.id, { maxBytes: 4096,
+          headers: { authorization: "Bearer " + formsBearer } });
+        if (projection.status === 404) return send(response, 202, { accepted: true, eligible: false });
+        if (projection.status !== 200) throw new NewsletterError(503, "Forms projection is unavailable.");
+        const fields = projection.data;
+        if (fields?.id !== event.id || fields.form_key !== event.form_key || fields.revision !== event.revision ||
+            fields.created_at !== event.created_at || fields.consent !== true || fields.consent_version !== consentVersion ||
+            !segments.includes(fields.segment)) throw new NewsletterError(409, "Forms consent or segment configuration does not match.");
+        return send(response, 202, store.subscribeForm(event.id, { email: fields.email, consent: true,
+          consentVersion: fields.consent_version, segment: fields.segment }));
+      }
 
       const submit = pathname === "/subscribe" || pathname === "/confirm" || pathname === "/unsubscribe";
       if (submit && request.headers.origin && request.headers.origin !== publicSite) {
@@ -176,6 +213,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     adminBearer: process.env.NEWSLETTER_ADMIN_BEARER, linkSecret: process.env.NEWSLETTER_LINK_SECRET,
     consentVersion: process.env.NEWSLETTER_CONSENT_VERSION, segments: process.env.NEWSLETTER_SEGMENTS?.split(","),
     databasePath: process.env.NEWSLETTER_DATABASE_PATH, workerSeconds: Number(process.env.NEWSLETTER_WORK_SECONDS ?? 30), deliver,
+    formsOrigin: process.env.NEWSLETTER_FORMS_ORIGIN, formsBearer: process.env.NEWSLETTER_FORMS_BEARER,
+    formsNotificationKey: process.env.NEWSLETTER_FORMS_NOTIFICATION_KEY,
   });
   const host = process.env.NEWSLETTER_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.NEWSLETTER_PORT ?? 4325), host,

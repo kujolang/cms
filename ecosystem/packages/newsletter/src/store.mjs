@@ -47,6 +47,8 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       provider_id TEXT, failure TEXT, UNIQUE(campaign_id,subscriber_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
+    CREATE TABLE IF NOT EXISTS forms_signups (id TEXT PRIMARY KEY, accepted_at INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS forms_signups_age ON forms_signups(accepted_at);
   `);
   const byId = db.prepare("SELECT * FROM subscribers WHERE id=?");
   const byEmail = db.prepare("SELECT * FROM subscribers WHERE email=?");
@@ -125,25 +127,34 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
     }
   }
 
+  function requestConfirmation({ email, segment, consent, consentVersion }) {
+    const normalized = safeEmail(email);
+    check(enabledSegments.has(segment) && consent === true, 400, "Select a list and provide consent.");
+    const existing = byEmail.get(normalized);
+    const current = now();
+    if (existing?.state === "active" || (existing?.state === "pending" && current - existing.requested_at < cooldown)) {
+      return { pending: true };
+    }
+    check(existing || db.prepare("SELECT count(*) AS total FROM subscribers").get().total < 5000, 429, "The list has reached its capacity.");
+    const subscriberId = existing?.id ?? randomUUID();
+    const generation = randomUUID();
+    db.prepare(`INSERT INTO subscribers VALUES(?,?,?,'pending',?,?,?,NULL,NULL)
+      ON CONFLICT(id) DO UPDATE SET segment=excluded.segment,state='pending',generation=excluded.generation,
+      consent_version=excluded.consent_version,requested_at=excluded.requested_at,confirmed_at=NULL,unsubscribed_at=NULL`)
+      .run(subscriberId, normalized, segment, generation, consentVersion, current);
+    newJob.run(randomUUID(), "confirm", subscriberId, generation, null, current);
+    return { pending: true };
+  }
+
   return {
-    subscribe({ email, segment, consent, consentVersion }) {
-      const normalized = safeEmail(email);
-      check(enabledSegments.has(segment) && consent === true, 400, "Select a list and provide consent.");
+    subscribe(input) { return transaction(() => requestConfirmation(input)); },
+    subscribeForm(id, input) {
       return transaction(() => {
-        const existing = byEmail.get(normalized);
-        const current = now();
-        if (existing?.state === "active" || (existing?.state === "pending" && current - existing.requested_at < cooldown)) {
-          return { pending: true };
-        }
-        check(existing || db.prepare("SELECT count(*) AS total FROM subscribers").get().total < 5000, 429, "The list has reached its capacity.");
-        const subscriberId = existing?.id ?? randomUUID();
-        const generation = randomUUID();
-        db.prepare(`INSERT INTO subscribers VALUES(?,?,?,'pending',?,?,?,NULL,NULL)
-          ON CONFLICT(id) DO UPDATE SET segment=excluded.segment,state='pending',generation=excluded.generation,
-          consent_version=excluded.consent_version,requested_at=excluded.requested_at,confirmed_at=NULL,unsubscribed_at=NULL`)
-          .run(subscriberId, normalized, segment, generation, consentVersion, current);
-        newJob.run(randomUUID(), "confirm", subscriberId, generation, null, current);
-        return { pending: true };
+        db.prepare("DELETE FROM forms_signups WHERE accepted_at<?").run(now() - 7 * day);
+        const recorded = db.prepare("INSERT OR IGNORE INTO forms_signups VALUES(?,?)").run(id, now());
+        if (!recorded.changes) return { accepted: true, reused: true };
+        requestConfirmation(input);
+        return { accepted: true, reused: false };
       });
     },
     confirm(token) {

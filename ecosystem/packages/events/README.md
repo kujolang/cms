@@ -12,7 +12,7 @@ Set the installed plugin's `settings.service_url` to the connector origin and su
 
 Create the CMS content type `event` if the site does not already have it. Use [the event fixture](examples/event.json) with the regular CMS entry API. It begins as a draft. Edit and publish it using the CMS editorial workflow. The connector reads the CMS anonymously for event projections and exposes only whitelisted published metadata.
 
-Store schedule information in `meta.event`. Use start/end timestamps with a time zone, a venue name and address, a positive capacity up to 10,000, optional speakers with stable IDs, and optional agenda sessions within the event. Include an HTTPS `ticket_url` for an external provider. Browse the built-in public catalog at `/events` or the JSON data under `/v1/events`. The free registration API is unavailable for events configured with a ticket URL. The connector does not collect payments or assert that an external ticket purchase grants access.
+Store schedule information in `meta.event`. Use start/end timestamps with a time zone, a venue name and address, a positive capacity up to 10,000, optional speakers with stable IDs, and optional agenda sessions within the event. Include an HTTPS `ticket_url` for an external provider, or a `ticket_price` such as `{"amount_minor":2500,"currency":"USD"}` for first-party sandbox billing. Browse the public catalog at `/events` or the JSON data under `/v1/events`. Free registration is unavailable for either paid ticket mode.
 
 ## Registration and attendance
 
@@ -36,6 +36,23 @@ Set `EVENTS_URL` if hosting somewhere other than loopback port 4329. Registratio
 | GET `/v1/admin/events/:entry_id/registrations?offset=0` | Read the protected roster |
 | GET `/health`, GET `/v1/status` | Read service readiness or protected aggregate status |
 
-The schedule lists up to 50 matching events from a bounded CMS scan and marks truncated results. Deactivation or unpublishing stops new registration; existing sessions can still view and cancel their own records. Existing registrations survive CMS content edits and package updates. Back up the private SQLite database using SQLite's backup operation. Keep the previous package and data snapshot together for rollback. Issuing tickets, notifying attendees and a Studio events workspace are outside this release.
+The schedule lists up to 50 matching events from a bounded CMS scan and marks truncated results. Deactivation or unpublishing stops new registration. Existing sessions can still view their own reservations and cancel eligible free registrations. Existing registrations survive CMS content edits and package updates. Back up the private SQLite database using SQLite's backup operation. Keep the previous package and data snapshot together for rollback. Attendee notifications and a Studio events workspace remain separate.
+
+## First-party sandbox tickets
+
+Run a dedicated Payments instance with Events as `PAYMENTS_COMMERCE_ORIGIN`.
+Set `PAYMENTS_COMMERCE_BEARER` to match Events' `EVENTS_PAYMENTS_SETTLEMENT_BEARER`,
+and its checkout integration bearer to match `EVENTS_PAYMENTS_CHECKOUT_BEARER`.
+Set `EVENTS_PAYMENTS_ORIGIN` to that service. Keep settlement, checkout,
+status and Payments operator credentials distinct.
+
+The signed-in attendee submits a stable UUID as `request_id` to
+`POST /v1/events/:slug/checkout`. The gateway holds one place at the published
+price for up to 30 minutes and returns the authorized Stripe test URL.
+Retry the same UUID after a transport error. Only a Payments-verified receipt
+confirms the registration. The owner can read `GET /v1/me/tickets/:id`.
+A payment arriving after the hold expires is recorded for operator review
+without reserving a place. Use Payments' explicit operator refund action
+to cancel a paid ticket. A confirmed full refund releases the place.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS fixture.

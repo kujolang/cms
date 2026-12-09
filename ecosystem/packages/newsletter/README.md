@@ -39,6 +39,23 @@ Use `all` to select all configured segments. Scheduling is an explicit operator 
 
 Confirmation expires after 24 hours. Link signatures are derived from a stable operational key and the subscriber's current consent generation. Keep the same key through upgrades and backup recovery so previously issued unsubscribe links remain usable. Confirmation and unsubscribe URLs carry tokens. Disable query-string logging for those routes and keep backup files and sandbox mail private.
 
+## Forms Builder opt-in
+
+Point the approved Forms notification destination at
+`POST /v1/integrations/forms/submitted`. Configure `NEWSLETTER_FORMS_ORIGIN`,
+`NEWSLETTER_FORMS_BEARER` and `NEWSLETTER_FORMS_NOTIFICATION_KEY`. The bearer
+matches the Forms newsletter-only projection bearer. The signing key
+matches the Forms notification key. Keep both distinct from Newsletter
+operator and link secrets. Only submissions from mapped form revisions with
+explicit consent and the current configured wording version can queue a
+confirmation. Confirmation is required before campaign enrollment.
+
+The webhook carries only metadata. The integration checks the signed
+notification ID and exact Forms revision, then reads the eligible email
+and segment over the protected projection. Retries are accepted for 24 hours.
+An already accepted submission cannot resubscribe a reader after they
+unsubscribe. Use the sandbox delivery provider in a disposable fixture.
+
 Dispatch assigns each message a stable idempotency key. Ambiguous failures are retried for at most 20 hours and at most three attempts, inside Resend's 24-hour idempotency period. Keep the sender and origin stable while jobs remain queued. Reported `accepted` means the provider accepted submission. Inbox delivery, bounce and open rates are outside this release. [Resend send API](https://resend.com/docs/api-reference/emails/send-email), [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys).
 
 Use one connector process per database. Back up SQLite through its backup facility. Switching package versions preserves subscribers and campaigns. Deactivation stops new signups and queue processing while keeping already-issued confirmation and unsubscribe links available. Stop the connector separately if ending service. Store no subscriber email addresses in package files or CMS configuration. Direct operator commands and public forms are provided. A CMS Studio campaign workspace is outside this release.

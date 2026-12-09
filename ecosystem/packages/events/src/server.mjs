@@ -7,6 +7,8 @@ import { fetchJson, origin } from "./http.mjs";
 const digest = (value) => createHash("sha256").update(value).digest();
 const json = "application/json; charset=utf-8";
 const html = "text/html; charset=utf-8";
+const orderReference = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const privateBearer = /^[A-Za-z0-9._~-]{32,200}$/u;
 
 function send(response, status, data, type = json) {
   const body = type === json ? JSON.stringify(data) : data;
@@ -54,10 +56,18 @@ const escape = (value) => String(value).replace(/[&<>"']/gu, (part) => ({ "&": "
 
 export function createEventsServer({
   cmsOrigin, statusBearer, databasePath = ".data/events.sqlite", now = Date.now,
+  paymentsOrigin, paymentsCheckoutBearer, paymentsSettlementBearer,
 } = {}) {
   const base = origin(cmsOrigin);
   if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set EVENTS_STATUS_BEARER to at least 32 characters.");
   const aggregate = digest("Bearer " + statusBearer);
+  const payments = paymentsOrigin && origin(paymentsOrigin);
+  if ((payments || paymentsCheckoutBearer || paymentsSettlementBearer) && (!payments ||
+      ![paymentsCheckoutBearer, paymentsSettlementBearer].every(value => typeof value === "string" && privateBearer.test(value)) ||
+      new Set([paymentsCheckoutBearer, paymentsSettlementBearer, statusBearer]).size !== 3)) {
+    throw new Error("Configure a dedicated Events payment connector and distinct credentials.");
+  }
+  const settlement = payments ? digest("Bearer " + paymentsSettlementBearer) : null;
   const store = openEvents({ path: databasePath, now });
   let minute = -1;
   let requests = 0;
@@ -108,7 +118,7 @@ export function createEventsServer({
     const agenda = event.agenda.map((item) => "<li>" + escape(item.starts_at) + " · " + escape(item.title) + "</li>").join("");
     const speakers = event.speakers.map((speaker) => "<li><strong>" + escape(speaker.name) + "</strong> " + escape(speaker.bio) + "</li>").join("");
     const tickets = event.ticket_url ? '<p><a href="' + escape(event.ticket_url) + '">External tickets</a></p>' :
-      "<p>" + event.places_remaining + " spaces available for CMS account holders.</p>";
+      "<p>" + event.places_remaining + " " + (event.ticket_price ? "paid ticket spaces" : "spaces") + " available for CMS account holders.</p>";
     return htmlPage(escape(event.title), "<p>" + escape(event.description) + "</p><p>" + escape(event.starts_at) +
       " · " + escape(event.venue.name) + " · " + escape(event.venue.address) + "</p>" + tickets +
       (agenda ? "<h2>Agenda</h2><ul>" + agenda + "</ul>" : "") + (speakers ? "<h2>Speakers</h2><ul>" + speakers + "</ul>" : ""));
@@ -143,12 +153,49 @@ export function createEventsServer({
         if (!timingSafeEqual(digest(authorization), aggregate)) throw new EventsError(401, "A connector bearer is required.");
         return send(response, 200, store.stats());
       }
+      const integrationOrder = /^\/v1\/integrations\/orders\/([a-f0-9-]{36})$/u.exec(pathname);
+      const paymentRoute = pathname === "/v1/integrations/payments" || pathname === "/v1/integrations/refunds";
+      if (integrationOrder || paymentRoute) {
+        if (!settlement || !timingSafeEqual(digest(authorization), settlement)) throw new EventsError(401, "Trusted payment credentials are required.");
+        if (method === "GET" && integrationOrder && orderReference.test(integrationOrder[1])) {
+          const order = store.ticket(integrationOrder[1]);
+          return send(response, 200, { order_id: order.order_id, status: order.status, total_minor: order.total_minor, currency: order.currency });
+        }
+        if (method === "POST" && pathname === "/v1/integrations/payments") {
+          return send(response, 200, store.payment((await read(request, ["order_id", "event_id", "amount_minor", "currency", "status"])).data));
+        }
+        if (method === "POST" && pathname === "/v1/integrations/refunds") {
+          return send(response, 200, store.refund((await read(request, ["order_id", "refund_id", "provider_refund_id", "amount_minor", "currency", "status"])).data));
+        }
+        throw new EventsError(404, "Unknown verified payment operation.");
+      }
       const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(authorization)?.[1];
       if (!session) throw new EventsError(401, "A CMS user session is required.");
       const identity = await cms("/v1/auth/me", session);
       const actor = identity.user;
       if (!identity.authenticated || !Number.isSafeInteger(actor?.id) || actor.status !== "active") throw new EventsError(401, "The CMS identity is inactive.");
 
+      const checkout = /^\/v1\/events\/([a-z][a-z0-9_-]{0,63})\/checkout$/u.exec(pathname);
+      if (method === "POST" && checkout) {
+        if (!payments) throw new EventsError(503, "Paid checkout is not configured.");
+        const { data } = await read(request, ["request_id"]);
+        await active();
+        const order = store.reserve(actor, await visible(checkout[1]), data.request_id);
+        if (order.status !== "held") return send(response, 200, order);
+        const reply = await fetchJson(payments + "/v1/integrations/checkout", { method: "POST", maxBytes: 8192,
+          headers: { authorization: "Bearer " + paymentsCheckoutBearer, "content-type": json },
+          body: JSON.stringify({ order_id: order.order_id }), signal: AbortSignal.timeout(8000) });
+        if (reply.status !== 200 || reply.data?.order_id !== order.order_id) throw new EventsError(503, "Retry the same ticket checkout.");
+        if (!reply.data.checkout_url) return send(response, 200, store.ticket(order.order_id, actor));
+        const hosted = new URL(reply.data.checkout_url);
+        if (hosted.origin !== "https://checkout.stripe.com" || hosted.username || hosted.password ||
+            !/^\/c\/pay\/cs_test_[A-Za-z0-9_]{6,160}$/u.test(hosted.pathname) || hosted.href.length > 2400) {
+          throw new EventsError(503, "The hosted test checkout could not be verified.");
+        }
+        return send(response, 200, { ...order, checkout_url: hosted.href });
+      }
+      const myTicket = /^\/v1\/me\/tickets\/([a-f0-9-]{36})$/u.exec(pathname);
+      if (method === "GET" && myTicket && orderReference.test(myTicket[1])) return send(response, 200, store.ticket(myTicket[1], actor));
       const register = /^\/v1\/events\/([a-z][a-z0-9_-]{0,63})\/registrations$/u.exec(pathname);
       if (method === "POST" && register) {
         await active();
@@ -180,7 +227,9 @@ export function createEventsServer({
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const server = createEventsServer({ cmsOrigin: process.env.EVENTS_CMS_ORIGIN ?? "http://127.0.0.1:4200",
-    statusBearer: process.env.EVENTS_STATUS_BEARER, databasePath: process.env.EVENTS_DATABASE_PATH });
+    statusBearer: process.env.EVENTS_STATUS_BEARER, databasePath: process.env.EVENTS_DATABASE_PATH,
+    paymentsOrigin: process.env.EVENTS_PAYMENTS_ORIGIN, paymentsCheckoutBearer: process.env.EVENTS_PAYMENTS_CHECKOUT_BEARER,
+    paymentsSettlementBearer: process.env.EVENTS_PAYMENTS_SETTLEMENT_BEARER });
   const host = process.env.EVENTS_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.EVENTS_PORT ?? 4329), host, () => console.log("Events listening on " + host + ":" + server.address().port));
   for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());

@@ -71,6 +71,14 @@ or `delivered`. Retry the original authorized refund request or reconcile
 it again to deliver the same receipt after a receiver failure. Commerce
 applies the verified total before Digital Downloads removes access on a full
 refund. Older receivers without the refund endpoint leave delivery pending.
+
+For event tickets, use a separate Payments instance with the Events
+connector as its configured order receiver. The Events-held price is
+authoritative and a signed, verified settlement receipt is what grants a
+registration. Keep the event checkout, settlement and operator bearers
+separate. Events rejects late settlement for capacity purposes, and
+Payments records it for operator review. Event refunds use the same
+explicit operator workflow and durable receipt protocol.
 No tax, donation, affiliate, stock or shipping reversal is inferred.
 
 ## Adapter provenance and limits

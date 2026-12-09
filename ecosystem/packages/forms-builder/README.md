@@ -127,3 +127,21 @@ reviewed responses. It returns the minimum Lead Manager fields, never the
 rest of the submission. The bearer cannot access admin inbox or reports. Keep
 the credential and file on the integration server. Update the mapping when
 publishing a new form revision.
+
+### Newsletter consent projection
+
+Use a separate `FORMS_NEWSLETTER_BEARER` and a private JSON file selected by
+`FORMS_NEWSLETTER_PROJECTION_FILE`. Map exact form revisions with an email
+field, a dedicated unchecked newsletter consent checkbox, the consent
+wording version, and its configured list. For example:
+
+```json
+{"letter-signup":{"1":{"email":"email","consent":"newsletter_consent","consent_version":"updates_v1","segment":"updates"}}}
+```
+
+Set the approved Forms notification URL to the Newsletter signed intake
+endpoint for this flow. Notifications contain metadata only. Newsletter
+uses its separate bearer to read the consented email projection at
+`GET /v1/integrations/newsletter/:id`. Unmapped, declined, spam and archived
+submissions have no projection. If also forwarding notifications to Lead
+Manager, route the signed notification through your trusted dispatcher.

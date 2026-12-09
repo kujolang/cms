@@ -11,6 +11,11 @@ const key = /^[a-z][a-z0-9_-]{0,63}$/u;
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/u;
 const manager = (actor) => actor.permissions?.some((value) => ["*", "events.*", "events.manage"].includes(value));
 const id = (value) => Number.isSafeInteger(value) && value > 0;
+const orderId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
+const currencyCode = /^[A-Z]{3}$/u;
+const receiptId = /^[A-Za-z0-9_-]{6,160}$/u;
+const price = value => Number.isSafeInteger(value) && value > 0 && value <= 99_999_999;
+const holdMilliseconds = 30 * 60_000;
 export const validSlug = (value) => typeof value === "string" && key.test(value);
 const date = (value) => {
   check(typeof value === "string" && timestamp.test(value), 422, "Use an explicit ISO-8601 time zone.");
@@ -60,8 +65,15 @@ export function publicEvent(row) {
     check(link.protocol === "https:" && !link.username && !link.password, 422, "External ticket URLs require HTTPS without credentials.");
     ticket_url = link.href;
   }
+  let ticket_price = null;
+  if (meta.ticket_price !== undefined) {
+    const offer = meta.ticket_price;
+    check(!ticket_url && offer && Object.keys(offer).length === 2 && price(offer.amount_minor) &&
+      typeof offer.currency === "string" && currencyCode.test(offer.currency), 422, "Invalid native ticket price.");
+    ticket_price = { amount_minor: offer.amount_minor, currency: offer.currency };
+  }
   return { id: row.id, slug: row.slug, title: text(row.title, 220), description: text(row.excerpt ?? "", 500, true),
-    starts_at, ends_at, venue, speakers, agenda, capacity: meta.capacity, ticket_url };
+    starts_at, ends_at, venue, speakers, agenda, capacity: meta.capacity, ticket_url, ...(ticket_price && { ticket_price }) };
 }
 
 export function openEvents({ path, now = Date.now }) {
@@ -74,10 +86,25 @@ export function openEvents({ path, now = Date.now }) {
       attendance_by INTEGER, UNIQUE(event_id,user_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS active_registrations ON registrations(event_id,state);
+    CREATE TABLE IF NOT EXISTS ticket_orders (
+      id TEXT PRIMARY KEY, event_id INTEGER NOT NULL, event_slug TEXT NOT NULL, user_id INTEGER NOT NULL,
+      amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, state TEXT NOT NULL, expires_at INTEGER NOT NULL,
+      registration_id TEXT
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS ticket_holds ON ticket_orders(event_id,state,expires_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS ticket_payments_registration ON ticket_orders(registration_id) WHERE state='paid';
+    CREATE TABLE IF NOT EXISTS ticket_payments (receipt TEXT PRIMARY KEY, ticket_id TEXT NOT NULL UNIQUE) STRICT;
+    CREATE TABLE IF NOT EXISTS ticket_refunds (
+      id TEXT PRIMARY KEY, provider_id TEXT NOT NULL UNIQUE, ticket_id TEXT NOT NULL, amount_minor INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS ticket_refund_order ON ticket_refunds(ticket_id);
   `);
   const get = db.prepare("SELECT * FROM registrations WHERE id=?");
   const find = db.prepare("SELECT * FROM registrations WHERE event_id=? AND user_id=?");
   const count = db.prepare("SELECT count(*) AS n FROM registrations WHERE event_id=? AND state='registered'");
+  const holds = db.prepare("SELECT count(*) AS n FROM ticket_orders WHERE event_id=? AND state='held' AND expires_at>?");
+  const ticket = db.prepare("SELECT * FROM ticket_orders WHERE id=?");
+  const refunds = db.prepare("SELECT COALESCE(SUM(amount_minor),0) AS total FROM ticket_refunds WHERE ticket_id=?");
   const stamp = () => new Date(now()).toISOString();
   function tx(operation) {
     db.exec("BEGIN IMMEDIATE");
@@ -88,21 +115,102 @@ export function openEvents({ path, now = Date.now }) {
     const { user_id, attendance_by, ...data } = row;
     return data;
   }
+  function available(event) { return Math.max(0, event.capacity - count.get(event.id).n - holds.get(event.id, now()).n); }
+  function ticketView(row) {
+    return { order_id: row.id, status: row.state === "held" && row.expires_at <= now() ? "expired" : row.state,
+      total_minor: row.amount_minor, currency: row.currency, event_slug: row.event_slug,
+      registration_id: row.registration_id, refunded_minor: refunds.get(row.id).total };
+  }
+  function registerFor(eventId, slug, user, prior) {
+    return db.prepare(`INSERT INTO registrations VALUES(?,?,?,?,'registered',?,NULL,NULL,NULL)
+      ON CONFLICT(event_id,user_id) DO UPDATE SET event_slug=excluded.event_slug,state='registered',
+      registered_at=excluded.registered_at,cancelled_at=NULL,attended_at=NULL,attendance_by=NULL RETURNING *`)
+      .get(prior?.id ?? randomUUID(), eventId, slug, user, stamp());
+  }
   return {
-    places(event) { return Math.max(0, event.capacity - count.get(event.id).n); },
+    places: available,
     register(actor, event) {
       check(id(actor.id), 403, "A CMS user must register.");
       return tx(() => {
         const prior = find.get(event.id, actor.id);
         if (prior?.state === "registered") return { ...view(prior), reused: true };
         check(!event.ticket_url, 409, "This event uses external ticket registration.");
+        check(!event.ticket_price, 409, "This event requires verified checkout.");
         check(Date.parse(event.starts_at) > now(), 409, "Registration is closed.");
-        check(count.get(event.id).n < event.capacity, 409, "The event is at capacity.");
-        const row = db.prepare(`INSERT INTO registrations VALUES(?,?,?,?,'registered',?,NULL,NULL,NULL)
-          ON CONFLICT(event_id,user_id) DO UPDATE SET event_slug=excluded.event_slug,state='registered',
-          registered_at=excluded.registered_at,cancelled_at=NULL,attended_at=NULL,attendance_by=NULL RETURNING *`)
-          .get(prior?.id ?? randomUUID(), event.id, event.slug, actor.id, stamp());
+        check(available(event) > 0, 409, "The event is at capacity.");
+        const row = registerFor(event.id, event.slug, actor.id, prior);
         return { ...view(row), reused: false };
+      });
+    },
+    reserve(actor, event, requestId) {
+      check(id(actor.id) && typeof requestId === "string" && orderId.test(requestId), 400, "Use a valid ticket request ID.");
+      return tx(() => {
+        const previous = ticket.get(requestId);
+        if (previous) {
+          check(previous.event_id === event.id && previous.user_id === actor.id, 404, "Ticket order was not found.");
+          return ticketView(previous);
+        }
+        check(event.ticket_price && !event.ticket_url && Date.parse(event.starts_at) > now(), 409, "Paid tickets are unavailable.");
+        check(find.get(event.id, actor.id)?.state !== "registered", 409, "You are already registered.");
+        check(!db.prepare("SELECT 1 FROM ticket_orders WHERE event_id=? AND user_id=? AND state='held' AND expires_at>?")
+          .get(event.id, actor.id, now()), 409, "Retry your existing ticket checkout.");
+        check(available(event) > 0, 409, "The event is at capacity.");
+        const { amount_minor, currency } = event.ticket_price;
+        const expires = Math.min(Date.parse(event.starts_at), now() + holdMilliseconds);
+        return ticketView(db.prepare("INSERT INTO ticket_orders VALUES(?,?,?,?,?,?,'held',?,NULL) RETURNING *")
+          .get(requestId, event.id, event.slug, actor.id, amount_minor, currency, expires));
+      });
+    },
+    ticket(order, actor) {
+      const found = ticket.get(order);
+      check(found && (!actor || found.user_id === actor.id), 404, "Ticket order was not found.");
+      return ticketView(found);
+    },
+    payment(input) {
+      check(typeof input.order_id === "string" && orderId.test(input.order_id) && typeof input.event_id === "string" &&
+        receiptId.test(input.event_id) && input.status === "paid" && price(input.amount_minor) && currencyCode.test(input.currency ?? ""),
+      400, "Invalid verified payment receipt.");
+      return tx(() => {
+        const row = ticket.get(input.order_id);
+        check(row, 404, "Ticket order was not found.");
+        check(row.amount_minor === input.amount_minor && row.currency === input.currency, 409, "Ticket amount or currency mismatch.");
+        const earlier = db.prepare("SELECT * FROM ticket_payments WHERE receipt=? OR ticket_id=?").get(input.event_id, row.id);
+        if (earlier) {
+          check(earlier.ticket_id === row.id && earlier.receipt === input.event_id, 409, "Conflicting ticket payment receipt.");
+          return { order_id: row.id, status: row.registration_id ? "paid" : "payment_review" };
+        }
+        const prior = find.get(row.event_id, row.user_id);
+        const register = row.state === "held" && row.expires_at > now() && prior?.state !== "registered";
+        const registration = register ? registerFor(row.event_id, row.event_slug, row.user_id, prior) : null;
+        const status = registration ? "paid" : "payment_review";
+        db.prepare("UPDATE ticket_orders SET state=?,registration_id=? WHERE id=?").run(status, registration?.id ?? null, row.id);
+        db.prepare("INSERT INTO ticket_payments VALUES(?,?)").run(input.event_id, row.id);
+        return { order_id: row.id, status };
+      });
+    },
+    refund(input) {
+      check(typeof input.order_id === "string" && orderId.test(input.order_id) && typeof input.refund_id === "string" &&
+        orderId.test(input.refund_id) && typeof input.provider_refund_id === "string" && /^re_[A-Za-z0-9_]{6,160}$/u.test(input.provider_refund_id) &&
+        input.status === "succeeded" && price(input.amount_minor) && currencyCode.test(input.currency ?? ""), 400, "Invalid verified refund receipt.");
+      return tx(() => {
+        const row = ticket.get(input.order_id);
+        check(row, 404, "Ticket order was not found.");
+        check(row.currency === input.currency && ["paid", "payment_review", "refunded"].includes(row.state), 409, "Ticket refund cannot be applied.");
+        const existing = db.prepare("SELECT * FROM ticket_refunds WHERE id=? OR provider_id=?").get(input.refund_id, input.provider_refund_id);
+        if (existing) check(existing.id === input.refund_id && existing.provider_id === input.provider_refund_id &&
+          existing.ticket_id === row.id && existing.amount_minor === input.amount_minor, 409, "Conflicting ticket refund receipt.");
+        else {
+          const total = refunds.get(row.id).total + input.amount_minor;
+          check(total <= row.amount_minor, 409, "Ticket refunds exceed the settled amount.");
+          db.prepare("INSERT INTO ticket_refunds VALUES(?,?,?,?)").run(input.refund_id, input.provider_refund_id, row.id, input.amount_minor);
+          if (total === row.amount_minor) {
+            db.prepare("UPDATE ticket_orders SET state='refunded' WHERE id=?").run(row.id);
+            if (row.registration_id) db.prepare("UPDATE registrations SET state='cancelled',cancelled_at=? WHERE id=?")
+              .run(stamp(), row.registration_id);
+          }
+        }
+        return { order_id: row.id, refund_id: input.refund_id, currency: row.currency,
+          total_minor: row.amount_minor, refunded_minor: refunds.get(row.id).total };
       });
     },
     mine(actor) {
@@ -113,6 +221,8 @@ export function openEvents({ path, now = Date.now }) {
         const prior = get.get(reservationId);
         check(prior && (prior.user_id === actor.id || manager(actor)), 404, "Registration was not found.");
         if (prior.state === "cancelled") return view(prior);
+        check(!db.prepare("SELECT 1 FROM ticket_orders WHERE registration_id=? AND state='paid'").get(reservationId),
+          409, "Paid tickets require an authorized refund to cancel.");
         check(!prior.attended_at, 409, "An attended registration cannot be cancelled.");
         db.prepare("UPDATE registrations SET state='cancelled',cancelled_at=? WHERE id=?").run(stamp(), reservationId);
         return view(get.get(reservationId));

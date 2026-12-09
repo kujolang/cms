@@ -37,6 +37,24 @@ function leadProjection(mapping) {
   return result;
 }
 
+function newsletterProjection(mapping) {
+  const result = new Map();
+  if (!mapping || typeof mapping !== "object" || Array.isArray(mapping) || Object.keys(mapping).length > 50) throw new Error("Invalid newsletter projection");
+  for (const [form, revisions] of Object.entries(mapping)) {
+    if (!keyPattern.test(form) || !revisions || typeof revisions !== "object" || Array.isArray(revisions) || Object.keys(revisions).length > 20) {
+      throw new Error("Invalid newsletter projection form");
+    }
+    for (const [revision, fields] of Object.entries(revisions)) {
+      if (!/^[1-9][0-9]{0,7}$/.test(revision)) throw new Error("Invalid newsletter projection revision");
+      assertShape(fields, ["email", "consent", "consent_version", "segment"]);
+      if (![fields.email, fields.consent, fields.consent_version, fields.segment].every(value => typeof value === "string" && keyPattern.test(value)) ||
+          fields.email === fields.consent) throw new Error("Invalid newsletter projection fields");
+      result.set(form + "@" + revision, fields);
+    }
+  }
+  return result;
+}
+
 function send(response, status, data, { type = "application/json; charset=utf-8", ...headers } = {}) {
   const bytes = Buffer.isBuffer(data) ? data : Buffer.from(JSON.stringify(data));
   response.writeHead(status, {
@@ -100,7 +118,7 @@ function validOrigin(value) {
 
 export function createFormsServer({
   origin, adminBearer, databasePath, notificationUrl, notificationKey, retentionDays = 90, fetchImpl = fetch, now = () => Date.now(),
-  integrationBearer, integrationProjection = {},
+  integrationBearer, integrationProjection = {}, newsletterBearer, newsletterMapping = {},
 }) {
   const allowedOrigin = validOrigin(origin);
   if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) throw new Error("Retention must be 1–365 days.");
@@ -119,6 +137,10 @@ export function createFormsServer({
     throw new Error("Configure a dedicated lead projection bearer");
   }
   const leadDigest = projection.size ? hash("Bearer " + integrationBearer) : null;
+  const newsletter = newsletterProjection(newsletterMapping);
+  if (newsletter.size && (!/^[A-Za-z0-9._~-]{32,200}$/.test(newsletterBearer ?? "") ||
+      [adminBearer, notificationKey, integrationBearer].includes(newsletterBearer))) throw new Error("Configure a dedicated newsletter projection bearer");
+  const newsletterDigest = newsletter.size ? hash("Bearer " + newsletterBearer) : null;
   const database = openStore(resolve(databasePath));
   const sql = Object.fromEntries(Object.entries({
     form: "SELECT revision, definition FROM forms WHERE key = ?",
@@ -130,7 +152,7 @@ export function createFormsServer({
     inbox: "SELECT * FROM submissions WHERE (?='' OR key=?) AND (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
     moderate: "UPDATE submissions SET status=? WHERE id=?",
     notification: "SELECT id,key,revision,notification,created_at FROM submissions WHERE id=?",
-    project: "SELECT key,revision,status,values_json FROM submissions WHERE id=?",
+    project: "SELECT key,revision,status,values_json,created_at FROM submissions WHERE id=?",
     delivery: "UPDATE submissions SET notification=? WHERE id=?",
     expiring: "SELECT COUNT(*) AS count FROM submissions WHERE status IN ('spam', 'archived') AND created_at < ?",
     expire: "DELETE FROM submissions WHERE status IN ('spam', 'archived') AND created_at < ?",
@@ -250,6 +272,22 @@ export function createFormsServer({
         consent: true, consent_version: fields.consent_version, source: row.key,
       });
     }
+    const newsletterRequest = method === "GET" && /^\/v1\/integrations\/newsletter\/([a-f0-9-]{36})$/.exec(pathname);
+    if (newsletterRequest) {
+      if (!newsletterDigest || request.headers.origin || !timingSafeEqual(hash(request.headers.authorization ?? ""), newsletterDigest)) {
+        return send(response, 401, { error: "Newsletter projection credentials required." });
+      }
+      const id = newsletterRequest[1];
+      const row = uuid.test(id) && sql.project.get(id);
+      const fields = row && newsletter.get(row.key + "@" + row.revision);
+      if (!fields || !["new", "reviewed"].includes(row.status)) throw new FormError("Submission was not found.", 404);
+      const values = JSON.parse(row.values_json);
+      if (values[fields.consent] !== true || typeof values[fields.email] !== "string" || !values[fields.email].trim()) {
+        throw new FormError("Submission was not found.", 404);
+      }
+      return send(response, 200, { id, form_key: row.key, revision: row.revision, created_at: row.created_at,
+        email: values[fields.email], consent: true, consent_version: fields.consent_version, segment: fields.segment });
+    }
     if (!pathname.startsWith("/v1/admin/")) throw new FormError("Route not found.", 404);
     if (!timingSafeEqual(hash(request.headers.authorization ?? ""), tokenDigest)) {
       return send(response, 401, { error: "Administration credentials required." }, { "www-authenticate": "Bearer" });
@@ -354,6 +392,9 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     integrationBearer: process.env.FORMS_INTEGRATION_BEARER,
     integrationProjection: process.env.FORMS_LEAD_PROJECTION_FILE
       ? JSON.parse(readFileSync(process.env.FORMS_LEAD_PROJECTION_FILE, "utf8")) : {},
+    newsletterBearer: process.env.FORMS_NEWSLETTER_BEARER,
+    newsletterMapping: process.env.FORMS_NEWSLETTER_PROJECTION_FILE
+      ? JSON.parse(readFileSync(process.env.FORMS_NEWSLETTER_PROJECTION_FILE, "utf8")) : {},
     retentionDays: Number(process.env.FORMS_RETENTION_DAYS ?? 90),
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void app.close());
