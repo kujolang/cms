@@ -1,0 +1,11 @@
+{
+  "port": 4385,
+  "siteOrigin": "http://127.0.0.1:4385",
+  "theme": "http://127.0.0.1:4317",
+  "donations": "http://127.0.0.1:4338",
+  "events": "http://127.0.0.1:4329",
+  "newsletter": "http://127.0.0.1:4325",
+  "privacy": "http://127.0.0.1:4330",
+  "campaigns": ["community-garden"],
+  "eventSlugs": ["community-garden-day"]
+}

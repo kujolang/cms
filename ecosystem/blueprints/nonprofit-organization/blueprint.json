@@ -8,7 +8,7 @@
     "version": "1.0.0",
     "settings": {
       "site_title": "Fresh Route Cooperative",
-      "donation_url": "https://donations.fresh-route.example/campaigns/community-garden"
+      "donation_url": "/campaigns/community-garden"
     }
   },
   "plugins": [
@@ -102,6 +102,18 @@
         {
           "label": "About",
           "url": "/page/nonprofit-organization-about"
+        },
+        {
+          "label": "Volunteer events",
+          "url": "/events"
+        },
+        {
+          "label": "Newsletter",
+          "url": "/newsletter/subscribe"
+        },
+        {
+          "label": "Privacy policy",
+          "url": "/privacy"
         }
       ]
     }
@@ -210,10 +222,11 @@
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
-    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Run the bundled site adapter with the Cause theme and Donations, Events, Newsletter and Privacy Manager origins."
   ],
   "validation": [
-    "Open program and volunteer pages, submit a sandbox donation, review consent settings and check simulated receipts."
+    "Follow the donate link, confirm a one-time sandbox contribution and open the owner-only acknowledgement. Check public progress, volunteer events, newsletter consent and the published privacy policy."
   ],
   "recovery": [
     "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",

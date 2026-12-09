@@ -1,50 +1,106 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { createDonationsServer } from "../packages/donations/src/server.mjs";
 import { createEventsServer } from "../packages/events/src/server.mjs";
 import { createNewsletterServer } from "../packages/newsletter/src/server.mjs";
+import { createPaymentsServer } from "../packages/payments/src/server.mjs";
 import { createPrivacyServer } from "../packages/privacy-manager/src/server.mjs";
 import { kit } from "../packages/cause-theme/kit.mjs";
 import { theme } from "../packages/cause-theme/app/theme.mjs";
 import campaigns from "../packages/donations/fixtures/campaigns.json" with { type: "json" };
+import policy from "../packages/privacy-manager/examples/policy.json" with { type: "json" };
 
-const siteOrigin = "https://fresh-route.example";
-const donationsSite = "https://donations.fresh-route.example";
-const secret = name => "isolated-nonprofit-fixture-" + name;
+const secret = () => randomBytes(32).toString("hex");
 
-test("B09 renders a nonprofit with its separately hosted sandbox donation campaign", { timeout: 60000 }, async t => {
-  const { base, request, env, scratch } = await fixtureCms(t, { CMS_SITE_URL: siteOrigin });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/nonprofit-organization/blueprint.json"));
+async function reservePort() {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+test("B09 routes its nonprofit, consent and verified private donation through one site", { timeout: 60_000 }, async t => {
+  const [port, paymentPort] = await Promise.all([reservePort(), reservePort()]);
+  const site = "http://127.0.0.1:" + port;
+  const paymentOrigin = "http://127.0.0.1:" + paymentPort;
+  const { base, request, env, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
+  const archive = process.env.B09_BLUEPRINT_ARCHIVE_DIR;
+  const { createNonprofitSite } = archive
+    ? await import(pathToFileURL(join(archive, "runtime/nonprofit-site.mjs")).href) : await import("../blueprints/nonprofit-site.mjs");
+  const input = await loadBlueprint(archive ? join(archive, "blueprint.json") :
+    join(repository, "ecosystem/blueprints/nonprofit-organization/blueprint.json"));
   const themeRelease = await install(env, "cause", "cause-theme", "theme");
   await patch(base, env, "/v1/themes/" + themeRelease.extension.id, {
     status: "active", config: { package_manifest: themeRelease.manifest, package: themeRelease.package, storage: themeRelease.storage,
-      settings: { ...themeRelease.manifest.defaults, ...input.value.theme.settings },
-    },
+      settings: { ...themeRelease.manifest.defaults, ...input.value.theme.settings } },
   });
+  const checkoutBearer = secret();
+  const settlementBearer = secret();
+  const newsletterBearer = secret();
+  const webhookSecret = "whsec_b09_nonprofit_fixture";
+  const mail = [];
   const donations = createDonationsServer({
-    siteUrl: donationsSite, campaignSource: campaigns, databasePath: join(scratch, "donations.sqlite"),
-    paymentsOrigin: "http://127.0.0.1:9", checkoutBearer: secret("checkout"), settlementBearer: secret("settlement"), adminBearer: secret("admin"),
+    siteUrl: site, campaignSource: campaigns, databasePath: join(scratch, "donations.sqlite"),
+    paymentsOrigin: paymentOrigin, checkoutBearer, settlementBearer, adminBearer: secret(),
   });
   const services = {
     donations: await listen(t, donations.server),
     events: await listen(t, createEventsServer({
-      cmsOrigin: base, statusBearer: secret("events"), databasePath: join(scratch, "events.sqlite"),
+      cmsOrigin: base, statusBearer: secret(), databasePath: join(scratch, "events.sqlite"),
     })),
     newsletter: await listen(t, createNewsletterServer({
-      cmsOrigin: base, publicOrigin: siteOrigin, adminBearer: secret("newsletter"), linkSecret: secret("news-links"),
-      databasePath: ":memory:", workerSeconds: 0, deliver: async () => ({ id: "nonprofit-mail-fixture" }),
+      cmsOrigin: base, publicOrigin: site, adminBearer: newsletterBearer, linkSecret: secret(),
+      databasePath: ":memory:", workerSeconds: 0, deliver: async message => {
+        mail.push(message);
+        return "nonprofit-mail-fixture-" + mail.length;
+      },
     })),
     privacy_manager: await listen(t, createPrivacyServer({
-      cmsOrigin: base, statusBearer: secret("privacy"), retentionSecret: secret("privacy-retention"), databasePath: join(scratch, "privacy.sqlite"),
+      cmsOrigin: base, statusBearer: secret(), retentionSecret: secret(), databasePath: join(scratch, "privacy.sqlite"),
     })),
+    payments: paymentOrigin,
   };
   t.after(() => donations.close());
+  const amount = 1234;
+  let providerSession;
+  let opened = 0;
+  const payments = createPaymentsServer({
+    siteUrl: site, databasePath: join(scratch, "payments.sqlite"), stripeKey: "sk_test_nonprofit_fixture", webhookSecret,
+    commerceOrigin: services.donations, commerceBearer: settlementBearer, integrationBearer: checkoutBearer, adminBearer: secret(),
+    stripeFetch: async (address, options) => {
+      const target = new URL(address);
+      assert.equal(target.origin, "https://api.stripe.com");
+      if (target.pathname === "/v1/checkout/sessions" && options.method === "POST") {
+        assert.equal(options.body.get("success_url"), site + "/checkout/return");
+        assert.equal(options.body.get("cancel_url"), site + "/checkout/return");
+        assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), String(amount));
+        assert.ok(!options.body.toString().includes("Private"));
+        opened += 1;
+        const id = "cs_test_nonprofit_checkout";
+        const attempt = options.body.get("client_reference_id");
+        providerSession = { object: "checkout.session", livemode: false, id, mode: "payment", status: "open", payment_status: "unpaid",
+          payment_intent: null, amount_total: amount, currency: "usd", client_reference_id: attempt,
+          url: "https://checkout.stripe.com/c/pay/" + id, metadata: { checkout_attempt: attempt, order_id: options.body.get("metadata[order_id]") },
+        };
+        return Response.json(providerSession);
+      }
+      if (options.method === "GET" && target.pathname === "/v1/checkout/sessions/" + providerSession?.id) return Response.json(providerSession);
+      throw new Error("Only the local Stripe protocol fixture is used");
+    },
+  });
+  payments.server.listen(paymentPort, "127.0.0.1");
+  await once(payments.server, "listening");
+  t.after(() => payments.close());
+
   const plugins = input.value.plugins.filter(item => item.required);
   await Promise.all(plugins.map(item => install(env, item.key, item.key.replaceAll("_", "-"), "plugin")));
   const records = (await request("/v1/plugins")).items;
@@ -59,23 +115,85 @@ test("B09 renders a nonprofit with its separately hosted sandbox donation campai
   assert.equal(first.blocked, false, JSON.stringify(first));
   assert.deepEqual((await applyBlueprint(input, request, env)).applied, []);
   const frontend = await listen(t, kit.createThemeServer({
-    root: new URL("../packages/cause-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin,
+    root: new URL("../packages/cause-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
   }));
-  const landing = await fetch(frontend).then(response => response.text());
+  const gateway = createNonprofitSite({ siteOrigin: site, theme: frontend, donations: services.donations, events: services.events,
+    newsletter: services.newsletter, privacy: services.privacy_manager, campaigns: ["community-garden"], eventSlugs: ["community-garden-day"],
+  });
+  gateway.listen(port, "127.0.0.1");
+  await once(gateway, "listening");
+  t.after(() => new Promise(resolve => gateway.close(resolve)));
+
+  async function browse(path, { host = site, token, body, headers = {}, expected = 200 } = {}) {
+    const response = await fetch(host + path, { redirect: "manual", method: body ? "POST" : "GET",
+      headers: { ...(body && { "content-type": "application/json" }), ...(token && { authorization: "Bearer " + token }), ...headers },
+      ...(body && { body: typeof body === "string" ? body : JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    assert.equal(response.status, expected, text);
+    return { value: response.headers.get("content-type")?.includes("application/json") ? JSON.parse(text) : text, headers: response.headers };
+  }
+  const manager = await request("/v1/users", { payload: { username: "privacy-operator", role_key: "super_admin",
+    email: "privacy-operator@example.test", display_name: "Fixture Policy Operator", status: "active", password_hash: secret(), password_salt: secret(),
+  } });
+  const token = (await request("/v1/auth/sessions", { payload: { user_id: manager.id } })).session.token;
+  await browse("/v1/policy", { host: services.privacy_manager, token, body: policy, expected: 201 });
+
+  const landing = (await browse("/")).value;
   assert.match(landing, /Fresh Route Cooperative/u);
   const donate = /href="([^"]+)">Donate<\/a>/u.exec(landing)?.[1];
-  assert.equal(donate, donationsSite + "/campaigns/community-garden");
-  const campaign = await fetch(services.donations + new URL(donate).pathname);
-  assert.equal(campaign.status, 200);
-  assert.match(await campaign.text(), /Community garden supplies/u);
-  const program = await fetch(frontend + "/program/bike-pantry");
-  assert.equal(program.status, 200);
-  assert.match(await program.text(), /Bike pantry delivery/u);
-  const event = await fetch(services.events + "/v1/events/community-garden-day");
-  assert.equal(event.status, 200);
-  assert.equal((await event.json()).capacity, 30);
-  const evidence = await promisify(execFile)(process.execPath, ["ecosystem/packages/donations/scripts/verify-payments.mjs"], {
-    cwd: repository, env: { ...process.env, PAYMENTS_SOURCE: join(repository, "ecosystem/packages/payments/src/server.mjs") },
+  assert.equal(donate, "/campaigns/community-garden");
+  assert.match((await browse(donate)).value, /Community garden supplies/u);
+  assert.match((await browse("/program/bike-pantry")).value, /Bike pantry delivery/u);
+  assert.match((await browse("/events/community-garden-day")).value, /Community garden workday/u);
+  assert.match((await browse("/privacy")).value, /Usage metrics/u);
+  assert.equal((await browse("/v1/policy")).value.version, 1);
+
+  assert.match((await browse("/newsletter/subscribe")).value, /Send confirmation/u);
+  await browse("/newsletter/subscribe", { headers: { Origin: site }, body: {
+    email: "neighborhood-reader@example.test", segment: "general", consent: true,
+  }, expected: 202 });
+  await browse("/v1/work", { host: services.newsletter, token: newsletterBearer, body: {} });
+  assert.equal(mail.length, 1);
+  const link = new URL(/https?:\/\/[^\s]+\/confirm\?token=[^\s]+/u.exec(mail[0].text)[0]);
+  assert.equal(link.origin, site);
+  assert.match((await browse(link.pathname + link.search)).value, /Confirm your subscription/u);
+  await browse(link.pathname, { headers: { Origin: site }, body: { token: link.searchParams.get("token") } });
+  assert.equal((await browse("/v1/subscribers", { host: services.newsletter, token: newsletterBearer })).value.subscribers[0].state, "active");
+
+  const details = "/v1" + donate;
+  const contribution = { request_id: randomUUID(), receipt_secret: secret(), amount_minor: amount, donor_name: "Private Fixture", website: "" };
+  await browse(details + "/contribute", { headers: { Origin: "https://untrusted.example.test" }, body: contribution, expected: 403 });
+  const held = (await browse(details + "/contribute", { headers: { Origin: site }, body: contribution })).value;
+  assert.equal(held.status, "held");
+  assert.equal(held.checkout_url, providerSession.url);
+  assert.equal((await browse(details + "/contribute", { headers: { Origin: site }, body: contribution })).value.checkout_url, held.checkout_url);
+  assert.equal(opened, 1);
+  const receipt = "/v1/contributions/" + held.contribution_id;
+  assert.match((await browse("/checkout/return?paid=1")).value, /Private contribution receipt/u);
+  assert.equal((await browse(receipt, { token: contribution.receipt_secret })).value.status, "held");
+  await browse(receipt, { expected: 404 });
+  await browse(receipt, { token: secret(), expected: 404 });
+  await browse(receipt, { token: contribution.receipt_secret, headers: { Origin: "https://untrusted.example.test" }, expected: 404 });
+  await browse(receipt + "?token=" + contribution.receipt_secret, { expected: 404 });
+  assert.equal((await browse(details)).value.confirmed_minor, 0);
+
+  Object.assign(providerSession, { status: "complete", payment_status: "paid", payment_intent: "pi_nonprofit_fixture", url: null });
+  const raw = JSON.stringify({ livemode: false, id: "evt_nonprofit_site_fixture", type: "checkout.session.completed",
+    data: { object: { ...providerSession } },
   });
-  assert.match(evidence.stdout, /signed settlement, private receipt, replay and late-payment review/u);
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", webhookSecret).update(timestamp + "." + raw).digest("hex");
+  await browse("/webhooks/stripe", { host: paymentOrigin, body: raw, expected: 401 });
+  const webhook = { host: paymentOrigin, body: raw, headers: { "stripe-signature": "t=" + timestamp + ",v1=" + signature } };
+  await browse("/webhooks/stripe", webhook);
+  assert.equal((await browse("/webhooks/stripe", webhook)).value.replay, true);
+  const settled = await browse(receipt, { token: contribution.receipt_secret });
+  assert.equal(settled.value.status, "paid");
+  assert.equal(settled.value.donor_name, "Private Fixture");
+  assert.equal(settled.headers.get("cache-control"), "private, no-store");
+  const progress = (await browse(details)).value;
+  assert.equal(progress.confirmed_minor, amount);
+  assert.ok(!JSON.stringify(progress).includes("Private Fixture"));
+  assert.match((await browse(donate)).value, /USD\s*12\.34 in confirmed test contributions/u);
 });
