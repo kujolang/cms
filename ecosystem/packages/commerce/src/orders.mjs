@@ -36,6 +36,10 @@ export function ordersStore(path, now = Date.now) {
     CREATE TABLE IF NOT EXISTS priced_checkouts (
       order_id TEXT PRIMARY KEY REFERENCES orders(id), plan TEXT NOT NULL, receipt TEXT
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS order_shipping_evidence (
+      order_id TEXT PRIMARY KEY REFERENCES orders(id),
+      has_physical_items INTEGER NOT NULL CHECK(has_physical_items IN (0,1))
+    ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS payment_receipts (event_id TEXT PRIMARY KEY, order_id TEXT REFERENCES orders(id), event_hash TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS refund_receipts (
       refund_id TEXT PRIMARY KEY, provider_id TEXT NOT NULL UNIQUE, order_id TEXT NOT NULL REFERENCES orders(id),
@@ -61,6 +65,8 @@ export function ordersStore(path, now = Date.now) {
     change: "UPDATE orders SET state=? WHERE id=?",
     pricing: "SELECT plan,receipt FROM priced_checkouts WHERE order_id=?",
     addPricing: "INSERT INTO priced_checkouts VALUES(?,?,NULL)",
+    shippingEvidence: "SELECT has_physical_items FROM order_shipping_evidence WHERE order_id=?",
+    addShippingEvidence: "INSERT INTO order_shipping_evidence VALUES(?,?)",
     finishPricing: "UPDATE priced_checkouts SET receipt=? WHERE order_id=? AND receipt IS NULL",
     getPayment: "SELECT event_hash,order_id FROM payment_receipts WHERE event_id=?",
     addPayment: "INSERT INTO payment_receipts VALUES(?,?,?)",
@@ -134,6 +140,7 @@ export function ordersStore(path, now = Date.now) {
         }
         sql.addOrder.run(cart.request_id, user, cartHash(cart), currency, total, placed, placed + 1_800_000);
         for (const item of selections) sql.addLine.run(cart.request_id, item.sku, item.product, item.label, item.price_minor, item.quantity);
+        sql.addShippingEvidence.run(cart.request_id, selections.some(item => item.kind === "physical") ? 1 : 0);
         if (pricing) sql.addPricing.run(cart.request_id, JSON.stringify(pricing));
         return { reused: false, ...summary(sql.order.get(cart.request_id)) };
       });
@@ -162,6 +169,20 @@ export function ordersStore(path, now = Date.now) {
       const record = sql.order.get(id);
       if (!record || (user !== undefined && record.owner !== user)) throw new CheckoutError(404, "Order not found");
       return transaction(() => summary(expireOrder(sql.order.get(record.id))));
+    },
+    fulfillment(id) {
+      return transaction(() => {
+        const row = expireOrder(sql.order.get(id));
+        if (!row) throw new CheckoutError(404, "Order not found");
+        const priced = sql.pricing.get(id);
+        const confirmed = priced?.receipt ? JSON.parse(priced.plan) : null;
+        const method = confirmed?.shipment?.method ?? null;
+        const evidence = sql.shippingEvidence.get(id);
+        // Older confirmed checkouts only stored a shipment when physical lines were present.
+        const physical = evidence ? evidence.has_physical_items === 1 : confirmed ? method !== null : null;
+        return { order_id: id, status: row.state, has_physical_items: physical, shipping_method: method,
+          fully_refunded: sql.refundTotal.get(id).amount >= row.total_minor };
+      });
     },
     cancel(id, user) {
       return transaction(() => {

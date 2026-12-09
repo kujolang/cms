@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createCommerceServer } from "../src/server.mjs";
+import { ordersStore } from "../src/orders.mjs";
 
 const bearer = "separate-local-payments-fixture-bearer";
 const admin = "cms_session_" + "a".repeat(64);
@@ -96,4 +101,30 @@ test("expired reservations release stock and settled funds still reach review af
   deactivate();
   await call("/v1/orders", buyer, cart("moss-m"), 404);
   assert.equal((await call("/v1/integrations/payments", bearer, receipt(order.id))).status, "payment_review");
+});
+
+test("legacy shipping evidence comes from confirmed checkout records", t => {
+  const root = mkdtempSync(join(tmpdir(), "commerce-shipping-history-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "commerce.sqlite");
+  ordersStore(path).close();
+  const db = new DatabaseSync(path);
+  db.exec("DROP TABLE order_shipping_evidence");
+  const insert = db.prepare("INSERT INTO orders VALUES(?,1,'original','paid','USD',1000,0,0)");
+  const rates = db.prepare("INSERT INTO priced_checkouts VALUES(?,?,?)");
+  const [plain, confirmed, pending] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const id of [plain, confirmed, pending]) insert.run(id);
+  const plan = JSON.stringify({ shipment: { method: "ground" } });
+  rates.run(confirmed, plan, "{}");
+  rates.run(pending, plan, null);
+  db.close();
+
+  const upgraded = ordersStore(path);
+  t.after(upgraded.close);
+  for (const id of [plain, pending]) assert.deepEqual(upgraded.fulfillment(id), {
+    order_id: id, status: "paid", has_physical_items: null, shipping_method: null, fully_refunded: false,
+  });
+  assert.deepEqual(upgraded.fulfillment(confirmed), {
+    order_id: confirmed, status: "paid", has_physical_items: true, shipping_method: "ground", fully_refunded: false,
+  });
 });

@@ -144,8 +144,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         if (!shippingCredential || !timingSafeEqual(digest(credential), shippingCredential)) {
           throw new CheckoutError(401, "A shipping lookup bearer is required");
         }
-        const order = store.order(fulfillment);
-        return reply(response, 200, { order_id: order.id, status: order.state });
+        return reply(response, 200, store.fulfillment(fulfillment));
       }
       const affiliate = pathname.match(/^\/v1\/integrations\/affiliates\/([^/]+)$/u)?.[1];
       if (method === "GET" && affiliate && uuid.test(affiliate)) {

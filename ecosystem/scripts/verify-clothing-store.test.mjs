@@ -55,6 +55,9 @@ test("B02 uses a confirmed quote and one verified sandbox payment for the Thread
     },
   }));
   services.commerce = shop;
+  const fulfillment = await listen(t, createShippingServer({ cmsOrigin: base, rates: shippingRates,
+    commerceOrigin: shop, lookupBearer: secret("shipping-private"), databasePath: join(scratch, "fulfillment.sqlite"),
+  }));
   const paymentFixtures = new Map();
   const payments = createPaymentsServer({ siteUrl: site, stripeKey, webhookSecret, commerceOrigin: shop,
     commerceBearer: secret("commerce-private"), integrationBearer: secret("checkout-private"),
@@ -164,6 +167,25 @@ test("B02 uses a confirmed quote and one verified sandbox payment for the Thread
     await call(services.payments, "/webhooks/stripe", { body: hook, headers: { "stripe-signature": "t=" + timestamp + ",v1=" + signature } });
   }
   assert.equal((await call(shop, "/v1/orders/" + cart.request_id, { bearer: customer })).state, "paid");
+  const shipment = "/v1/shipments/" + cart.request_id;
+  const shippingBearer = secret("shipping-private");
+  const lookup = await call(shop, "/v1/integrations/fulfillment/" + cart.request_id, { bearer: shippingBearer });
+  assert.deepEqual(lookup, { order_id: cart.request_id, status: "paid", has_physical_items: true,
+    shipping_method: "ground", fully_refunded: false });
+  await call(fulfillment, shipment, { body: { method: "priority" }, bearer: operator, expected: 409 });
+  await call(fulfillment, shipment, { body: { method: "ground" }, bearer: customer, expected: 403 });
+  const admitted = await call(fulfillment, shipment, { body: { method: "ground" }, bearer: operator });
+  assert.equal(admitted.state, "pending");
+  assert.deepEqual(await call(fulfillment, shipment, { body: { method: "ground" }, bearer: operator }), admitted);
+  assert.equal((await call(fulfillment, shipment, { body: { state: "packed", version: 1 }, bearer: operator })).state, "packed");
+  assert.equal((await call(fulfillment, shipment, { body: { state: "shipped", version: 2, tracking: "TEST 0001" },
+    bearer: operator })).state, "shipped");
+  await call(shop, "/v1/integrations/refunds", { bearer: secret("commerce-private"), body: {
+    refund_id: randomUUID(), provider_refund_id: "re_p27_fixture", order_id: cart.request_id,
+    amount_minor: grossMinor, currency: "USD", status: "succeeded",
+  } });
+  await call(fulfillment, shipment, { body: { state: "delivered", version: 3 }, bearer: operator, expected: 409 });
+  assert.equal((await call(fulfillment, shipment, { bearer: operator })).state, "shipped");
   const evidence = await call(services.taxes, "/v1/records/" + cart.request_id, { bearer: secret("tax-private") });
   assert.equal(evidence.calculation.tax_minor, 469);
 });

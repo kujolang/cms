@@ -50,3 +50,11 @@ This connector applies coupons when all cart lines are eligible. Configure a
 tax code for the shipping amount. The store does not collect a shipping address
 or furnish postage. Keep any customer address in an authorized fulfillment
 workflow.
+
+Shipping uses the dedicated `COMMERCE_SHIPPING_BEARER` with
+`GET /v1/integrations/fulfillment/ORDER_UUID`. The lookup returns order
+state, whether archived evidence confirms physical items, the shipping
+method stored in a confirmed quote and whether the order was fully
+refunded. A checkout without a confirmed method cannot authorize an
+automatic shipment. A legacy order with no physical-item evidence
+returns an unknown value rather than consulting a mutable catalog.

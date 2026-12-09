@@ -33,7 +33,6 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
   const commerce = origin(commerceOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(lookupBearer ?? "")) throw new Error("Configure a separate order lookup bearer");
   const quote = compileRates(rates);
-  const available = new Set(rates.zones.flatMap(zone => zone.methods.map(item => item.key)));
   const shipments = openFulfillment(databasePath);
   async function active() {
     const reply = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 2 * 1024 * 1024 });
@@ -50,11 +49,15 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
       throw new ShippingError(403, "Shipping management permission is required");
     }
   }
-  async function paid(id) {
+  async function eligible(id, method) {
     const order = await fetchJson(commerce + "/v1/integrations/fulfillment/" + id, { headers: { Authorization: "Bearer " + lookupBearer } });
     if (order.status >= 500) throw new ShippingError(503, "Commerce order lookup is unavailable");
-    if (order.status !== 200 || order.data?.order_id !== id || order.data.status !== "paid") {
-      throw new ShippingError(409, "A verified paid order is required for fulfillment");
+    if (order.status !== 200 || order.data?.order_id !== id || order.data.status !== "paid" ||
+        order.data.fully_refunded !== false) {
+      throw new ShippingError(409, "A verified paid order with a remaining balance is required for fulfillment");
+    }
+    if (order.data.has_physical_items !== true || order.data.shipping_method !== method) {
+      throw new ShippingError(409, "Fulfillment requires physical items and the shipping method recorded at checkout");
     }
   }
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
@@ -69,14 +72,15 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
         if (method === "GET") return send(response, 200, shipments.get(id));
         if (method === "POST") {
           const data = await read(request, ["method", "state", "version", "tracking"]);
-          if (typeof data.method === "string" && Object.keys(data).length === 1 && available.has(data.method)) {
-            await paid(id);
+          if (typeof data.method === "string" && /^[a-z][a-z0-9_-]{1,33}$/u.test(data.method) &&
+              Object.keys(data).length === 1) {
+            await eligible(id, data.method);
             return send(response, 200, shipments.create(id, data.method));
           }
           if (data.method === undefined && ["packed", "shipped", "delivered"].includes(data.state) &&
               Number.isSafeInteger(data.version) && data.version > 0 &&
               (data.tracking === undefined || (typeof data.tracking === "string" && /^[A-Za-z0-9 -]{4,80}$/u.test(data.tracking)))) {
-            await paid(id);
+            await eligible(id, shipments.get(id).method);
             return send(response, 200, shipments.transition(id, data.state, data.version, data.tracking));
           }
           throw new ShippingError(400, "Invalid shipment operation");

@@ -106,9 +106,28 @@ test("P21 uses pinned CMS activation, published prices and real isolated user se
     event_id: "verified_fixture_event", order_id: order.id, amount_minor: 9200, currency: "USD", status: "paid",
   });
   assert.equal(settlement.status, "paid");
-  assert.equal((await shipment(shipmentPath, manager, { method: "ground" })).state, "pending");
-  assert.equal((await shipment(shipmentPath, manager, { state: "packed", version: 1 })).state, "packed");
-  assert.equal((await shipment(shipmentPath, manager, { state: "shipped", version: 2, tracking: "TEST 0000" })).state, "shipped");
+  assert.deepEqual(await call("/v1/integrations/fulfillment/" + order.id, shippingBearer), {
+    order_id: order.id, status: "paid", has_physical_items: true, shipping_method: null, fully_refunded: false,
+  });
+  await shipment(shipmentPath, manager, { method: "ground" }, 409);
+  await shipment(shipmentPath, manager, undefined, 404);
+
+  await request("/v1/entries", { payload: {
+    content_type_key: "product", slug: "digital-sample", title: "Digital Sample", status: "published", body: "Local fixture",
+    meta: { commerce: { ...commerce, kind: "digital",
+      variants: [{ sku: "digital-fixture", label: "Download", price_minor: 100 }] } },
+  } });
+  await call("/v1/admin/stock", manager, { sku: "digital-fixture", available: 1, version: 0 });
+  const digital = await call("/v1/orders", buyer, { request_id: randomUUID(),
+    items: [{ product: "digital-sample", sku: "digital-fixture", quantity: 1 }],
+  }, 201);
+  await call("/v1/integrations/payments", paymentsBearer, {
+    event_id: "digital_fixture_event", order_id: digital.id, amount_minor: 100, currency: "USD", status: "paid",
+  });
+  assert.deepEqual(await call("/v1/integrations/fulfillment/" + digital.id, shippingBearer), {
+    order_id: digital.id, status: "paid", has_physical_items: false, shipping_method: null, fully_refunded: false,
+  });
+  await shipment("/v1/shipments/" + digital.id, manager, { method: "ground" }, 409);
   assert.equal((await call("/v1/orders/" + order.id, buyer)).state, "paid");
   const denied = await download(stranger);
   assert.equal(denied.status, 404);
