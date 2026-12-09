@@ -2,7 +2,7 @@
 
 Donations is an independently installable Kujo CMS connector for sandbox fundraising. Configure campaigns with a purpose, target, currency, suggested amounts and exact minimum/maximum amounts. A donor can select or enter an amount and open a hosted Stripe test checkout through the separate Payments 1.0.0 plugin. Confirmed sandbox payments update public progress. A donor can view and print a private test acknowledgement in the same browser tab. The tab retains up to 20 private contribution references until it closes.
 
-The campaign amounts and progress are test figures. Keep real donor information and payment credentials out of test environments. This release supports one-time contributions. Recurring contributions require a verified subscription and recurring-settlement contract. Refunds and manual late-payment review use the isolated Payments operator workflow. Campaign progress reports gross verified contributions. Payments does not send refund adjustments to Donations. A late payment remains out of public campaign progress and cannot issue a confirmed acknowledgement. The acknowledgement carries no tax or charity status.
+The campaign amounts and progress are test figures. Keep real donor information and payment credentials out of test environments. Campaign progress reports gross verified contributions. Refunds and manual late one-time payment review use the isolated Payments operator workflow. Payments does not send refund adjustments to Donations. A late one-time payment remains out of public campaign progress and cannot issue a confirmed acknowledgement. The acknowledgement carries no tax or charity status.
 
 ## Run the connector
 
@@ -21,6 +21,10 @@ Run a dedicated Payments 1.0.0 instance for Donations with its own SQLite state,
 | `DONATIONS_SETTLEMENT_BEARER` | `PAYMENTS_COMMERCE_BEARER` | A different shared secret for trusted payment settlement |
 
 Keep Donations `/v1/integrations/*` and `/v1/admin/*` private at ingress. Payments receives only the opaque contribution reference and trusted amount. Its signed webhook verification and authoritative Checkout Session lookup determine payment state. The hosted return page merely reads current status. Donor names are optional, retained in private SQLite and present only in a valid donor receipt or authorized operator response.
+
+Set an optional fixed `monthly_minor` within a campaign's existing minimum and maximum to offer monthly test donations. Enable `PAYMENTS_RECURRING_DONATIONS=true` on the dedicated Payments instance and add `invoice.paid` to its Stripe test-mode endpoint. A recurring contribution sends `interval: "month"` with the configured amount. Checkout remains in Stripe test mode. A recurring agreement itself adds nothing to campaign progress.
+
+Each verified, full invoice adds one contribution to gross progress. The private acknowledgement shows up to 24 recent invoices. The durable ledger retains their identities beyond that display limit. Out-of-order invoices preserve their original billing periods. Use the Stripe test dashboard to cancel a schedule and stop future billing. Closing a campaign stops new agreements. Existing agreements continue according to the provider schedule. Preserve both private SQLite databases when moving or upgrading these services. This Donations version adds invoice tables to the existing database and sets its schema version to 2. Take a consistent backup before upgrading. Older runtimes reject that schema version.
 
 ## Install and operate
 

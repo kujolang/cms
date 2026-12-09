@@ -5,6 +5,7 @@ import { PaymentError, secret, shape } from "./contracts.mjs";
 import { commerceBridge, paymentService } from "./service.mjs";
 import { openPayments } from "./store.mjs";
 import { stripeTestProvider } from "./stripe.mjs";
+import { recurringDonations } from "./recurring.mjs";
 
 const hash = (value) => createHash("sha256").update(value).digest();
 const returnPage = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content=\"width=device-width, initial-scale=1\"><title>Checkout status</title><main><h1>Checkout closed</h1><p>Your order updates when Stripe confirms its payment status.</p></main></html>";
@@ -47,7 +48,7 @@ async function json(request, fields) {
 
 export function createPaymentsServer({
   siteUrl, stripeKey, webhookSecret, commerceOrigin, commerceBearer, integrationBearer, adminBearer,
-  databasePath, stripeFetch = fetch, commerceFetch = fetch, now = Date.now,
+  databasePath, stripeFetch = fetch, commerceFetch = fetch, now = Date.now, acceptRecurringDonations = false,
 }) {
   const credentials = [commerceBearer, integrationBearer, adminBearer];
   if (credentials.some((credential) => typeof credential !== "string" || !secret.test(credential)) ||
@@ -56,8 +57,9 @@ export function createPaymentsServer({
   }
   const stripe = stripeTestProvider({ key: stripeKey, webhookSecret, siteUrl, fetchImpl: stripeFetch });
   const commerce = commerceBridge({ baseUrl: commerceOrigin, bearer: commerceBearer, fetchImpl: commerceFetch });
-  const store = openPayments(databasePath);
+  const store = openPayments(databasePath, acceptRecurringDonations);
   const service = paymentService(store, stripe, commerce, now);
+  const recurring = store.recurring && recurringDonations(store.recurring, stripe, commerce, now);
   const management = hash("Bearer " + adminBearer);
   const integration = hash("Bearer " + integrationBearer);
 
@@ -74,7 +76,7 @@ export function createPaymentsServer({
     }
     if (method === "GET" && pathname === "/checkout/return") return reply(response, 200, returnPage, true);
     if (method === "POST" && pathname === "/webhooks/stripe") {
-      return reply(response, 200, await service.webhook(await body(request, 128 * 1024), request.headers["stripe-signature"]));
+      return reply(response, 200, await service.webhook(await body(request, 128 * 1024), request.headers["stripe-signature"], recurring));
     }
     const isAdmin = pathname.startsWith("/v1/admin/");
     if (!isAdmin && !pathname.startsWith("/v1/integrations/")) throw new PaymentError("Route not found.", 404);
@@ -86,6 +88,12 @@ export function createPaymentsServer({
     if (method === "GET" && status) return reply(response, 200, service.status(status[1]));
     if (method === "POST" && pathname === "/v1/integrations/checkout") {
       return reply(response, 200, await service.checkout((await json(request, ["order_id"])).order_id));
+    }
+    if (recurring && method === "POST" && pathname === "/v1/integrations/donation-checkout") {
+      return reply(response, 200, await recurring.checkout((await json(request, ["order_id"])).order_id));
+    }
+    if (recurring && method === "POST" && pathname === "/v1/admin/reconcile-donation-invoice") {
+      return reply(response, 200, await recurring.reconcile((await json(request, ["invoice_id"])).invoice_id));
     }
     if (method === "POST" && pathname === "/v1/admin/reconcile") {
       return reply(response, 200, await service.reconcile((await json(request, ["order_id"])).order_id));
@@ -120,6 +128,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     commerceOrigin: process.env.PAYMENTS_COMMERCE_ORIGIN, commerceBearer: process.env.PAYMENTS_COMMERCE_BEARER,
     integrationBearer: process.env.PAYMENTS_INTEGRATION_BEARER, adminBearer: process.env.PAYMENTS_ADMIN_BEARER,
     databasePath: process.env.PAYMENTS_DB_PATH ?? ".data/payments.sqlite",
+    acceptRecurringDonations: process.env.PAYMENTS_RECURRING_DONATIONS === "true",
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void app.close());
   app.server.listen(Number(process.env.PAYMENTS_PORT ?? 4336), process.env.PAYMENTS_HOST ?? "127.0.0.1", () => {

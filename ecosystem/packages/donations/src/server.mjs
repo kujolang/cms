@@ -65,8 +65,9 @@ function checkoutClient(base, bearer, fetchImpl) {
     if (ready?.ready !== true || ready.mode !== "test" || ready.provider !== "stripe") {
       throw new DonationError("The Payments connector must be in Stripe test mode.", 503);
     }
-    const result = await call("/v1/integrations/checkout", { order_id: order.id });
-    if (result?.order_id !== order.id || result.amount_minor !== order.amount_minor || result.currency !== order.currency) {
+    const result = await call(order.monthly ? "/v1/integrations/donation-checkout" : "/v1/integrations/checkout", { order_id: order.id });
+    if (result?.order_id !== order.id || result.amount_minor !== order.amount_minor || result.currency !== order.currency ||
+        order.monthly && result.interval !== "month") {
       throw new DonationError("The sandbox checkout total did not match the contribution.", 503);
     }
     if (!result.checkout_url) return null;
@@ -112,14 +113,18 @@ export function createDonationsServer({
     return { ...plan, confirmed_minor: progress.total_minor, confirmed_count: progress.count, mode: "test" };
   }
   function privateContribution(row) {
+    const monthly = store.monthly(row.id);
+    const invoices = monthly ? store.invoices(row.id) : [];
     return {
-      contribution_id: row.id, status: store.status(row), campaign: row.campaign, purpose: row.purpose,
+      contribution_id: row.id, status: invoices.length ? "paid" : store.status(row), campaign: row.campaign, purpose: row.purpose,
       amount_minor: row.amount_minor, currency: row.currency, donor_name: row.donor_name, confirmed_at: row.paid_at,
+      ...(monthly && { interval: "month", invoices }),
       mode: "test",
     };
   }
   function order(row) {
-    return { order_id: row.id, status: store.status(row), total_minor: row.amount_minor, currency: row.currency };
+    return { order_id: row.id, status: store.status(row), total_minor: row.amount_minor, currency: row.currency,
+      ...(store.monthly(row.id) && { interval: "month" }) };
   }
 
   async function handle(req, res) {
@@ -148,10 +153,12 @@ export function createDonationsServer({
       if (method === "POST" && route[1] && route[3]) {
         if (req.headers.origin && req.headers.origin !== allowedOrigin) throw new DonationError("Origin is not allowed.", 403);
         if (limited(req.socket.remoteAddress ?? "unknown")) return reply(res, 429, { error: "Please wait before trying again." }, undefined, { "retry-after": "60" });
-        const data = await input(req, ["request_id", "receipt_secret", "amount_minor", "donor_name", "website"]);
+        const data = await input(req, ["request_id", "receipt_secret", "amount_minor", "donor_name", "website", "interval"]);
+        const monthly = data.interval === "month";
         if (typeof data.request_id !== "string" || !uuid.test(data.request_id) ||
             typeof data.receipt_secret !== "string" || !donorSecret.test(data.receipt_secret) ||
             !Number.isSafeInteger(data.amount_minor) || data.amount_minor < plan.minimum_minor || data.amount_minor > plan.maximum_minor ||
+            data.interval !== undefined && (!monthly || data.amount_minor !== plan.monthly_minor) ||
             typeof data.donor_name !== "string" || data.donor_name.length > 80 || data.donor_name.includes("\0") ||
             typeof data.website !== "string" || data.website.length > 180) {
           throw new DonationError("Enter a valid contribution amount and privacy details.");
@@ -160,9 +167,10 @@ export function createDonationsServer({
         if (!plan.accepting && !store.get(data.request_id)) throw new DonationError("This campaign is closed.", 409);
         const contribution = store.hold({
           id: data.request_id, campaign: plan.key, purpose: plan.purpose, donor_name: data.donor_name.trim(),
-          amount_minor: data.amount_minor, currency: plan.currency, secret_hash: digest(data.receipt_secret).toString("hex"),
+          amount_minor: data.amount_minor, currency: plan.currency, secret_hash: digest(data.receipt_secret).toString("hex"), monthly,
         });
-        const url = store.status(contribution) === "held" ? await checkout(contribution) : null;
+        const url = store.status(contribution) === "held" && (!monthly || !store.invoices(contribution.id).length) ?
+          await checkout({ ...contribution, monthly }) : null;
         return reply(res, 200, { ...privateContribution(store.get(contribution.id)), ...(url && { checkout_url: url }) });
       }
     }
@@ -199,6 +207,17 @@ export function createDonationsServer({
           typeof event.event_id !== "string" || !uuid.test(event.event_id) ||
           !Number.isSafeInteger(event.amount_minor) || event.amount_minor < 1) throw new DonationError("Invalid settlement receipt.");
       return reply(res, 200, order(store.settle(event)));
+    }
+    if (method === "POST" && pathname === "/v1/integrations/donation-invoices") {
+      const event = await input(req, ["order_id", "invoice_id", "payment_intent", "period_start", "period_end", "paid_at",
+        "amount_minor", "currency", "interval"]);
+      if (!uuid.test(event.order_id ?? "") || !/^in_[A-Za-z0-9_]{5,160}$/.test(event.invoice_id ?? "") ||
+          !/^pi_[A-Za-z0-9_]{6,160}$/.test(event.payment_intent ?? "") || event.interval !== "month" ||
+          ![event.period_start, event.period_end, event.paid_at, event.amount_minor].every(Number.isSafeInteger) ||
+          event.period_start < 0 || event.period_end - event.period_start < 28 * 86400 ||
+          event.period_end - event.period_start > 31 * 86400 || event.paid_at < event.period_start ||
+          event.paid_at > 10_000_000_000 || event.amount_minor < 1) throw new DonationError("Invalid confirmed billing invoice.");
+      return reply(res, 200, store.settleInvoice(event));
     }
     throw new DonationError("Route not found.", 404);
   }

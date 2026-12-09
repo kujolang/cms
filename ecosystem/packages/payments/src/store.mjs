@@ -3,10 +3,11 @@ import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { PaymentError } from "./contracts.mjs";
+import { openRecurring } from "./recurring.mjs";
 
 const terminalRefund = new Set(["succeeded", "failed", "canceled"]);
 
-export function openPayments(path) {
+export function openPayments(path, recurring = false) {
   const filename = resolve(path);
   mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
   try { closeSync(openSync(filename, "ax", 0o600)); }
@@ -16,7 +17,8 @@ export function openPayments(path) {
     throw new Error("Use a private SQLite file owned by the payment service.");
   }
   const database = new DatabaseSync(filename);
-  if (database.prepare("PRAGMA user_version").get().user_version > 1) {
+  const version = database.prepare("PRAGMA user_version").get().user_version;
+  if (version > 2) {
     database.close();
     throw new Error("This payments database requires a newer runtime.");
   }
@@ -45,7 +47,6 @@ export function openPayments(path) {
     );
     INSERT OR IGNORE INTO refund_outbox (request_id)
       SELECT request_id FROM refunds WHERE status='succeeded' AND provider_id IS NOT NULL;
-    PRAGMA user_version = 1;
   `);
 
   const queries = Object.fromEntries(Object.entries({
@@ -86,7 +87,15 @@ export function openPayments(path) {
     }
   }
 
+  const monthly = transaction(() => {
+    const activeVersion = database.prepare("PRAGMA user_version").get().user_version;
+    if (activeVersion > 2) throw new Error("This payments database requires a newer runtime.");
+    const ledger = recurring ? openRecurring(database, transaction) : undefined;
+    database.exec("PRAGMA user_version = " + Math.max(activeVersion, recurring ? 2 : 1));
+    return ledger;
+  });
   return {
+    ...(monthly && { recurring: monthly }),
     order: (id) => queries.order.get(id),
     bySession: (id) => queries.session.get(id),
     byCheckout: (id) => queries.checkout.get(id),

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -8,14 +9,11 @@ import { pathToFileURL } from "node:url";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createDonationsServer } from "../packages/donations/src/server.mjs";
 import { createEventsServer } from "../packages/events/src/server.mjs";
 import { createNewsletterServer } from "../packages/newsletter/src/server.mjs";
-import { createPaymentsServer } from "../packages/payments/src/server.mjs";
 import { createPrivacyServer } from "../packages/privacy-manager/src/server.mjs";
 import { kit } from "../packages/cause-theme/kit.mjs";
 import { theme } from "../packages/cause-theme/app/theme.mjs";
-import campaigns from "../packages/donations/fixtures/campaigns.json" with { type: "json" };
 import policy from "../packages/privacy-manager/examples/policy.json" with { type: "json" };
 
 const secret = () => randomBytes(32).toString("hex");
@@ -36,8 +34,16 @@ test("B09 routes its nonprofit, consent and verified private donation through on
   const archive = process.env.B09_BLUEPRINT_ARCHIVE_DIR;
   const { createNonprofitSite } = archive
     ? await import(pathToFileURL(join(archive, "runtime/nonprofit-site.mjs")).href) : await import("../blueprints/nonprofit-site.mjs");
+  const [{ createDonationsServer }, { createPaymentsServer }] = await Promise.all([
+    process.env.B09_DONATIONS_ARCHIVE_DIR ? import(pathToFileURL(join(process.env.B09_DONATIONS_ARCHIVE_DIR, "src/server.mjs")).href) :
+      import("../packages/donations/src/server.mjs"),
+    process.env.B09_PAYMENTS_ARCHIVE_DIR ? import(pathToFileURL(join(process.env.B09_PAYMENTS_ARCHIVE_DIR, "src/server.mjs")).href) :
+      import("../packages/payments/src/server.mjs"),
+  ]);
   const input = await loadBlueprint(archive ? join(archive, "blueprint.json") :
     join(repository, "ecosystem/blueprints/nonprofit-organization/blueprint.json"));
+  const campaigns = JSON.parse(await readFile(join(archive ?? join(repository, "ecosystem/blueprints/nonprofit-organization"),
+    "donations-campaigns.example.json"), "utf8"));
   const themeRelease = await install(env, "cause", "cause-theme", "theme");
   await patch(base, env, "/v1/themes/" + themeRelease.extension.id, {
     status: "active", config: { package_manifest: themeRelease.manifest, package: themeRelease.package, storage: themeRelease.storage,
@@ -71,19 +77,37 @@ test("B09 routes its nonprofit, consent and verified private donation through on
   };
   t.after(() => donations.close());
   const amount = 1234;
+  const monthly = campaigns[0].monthly_minor;
   let providerSession;
+  let monthlySession;
+  const monthlyId = "sub_nonprofit_monthly";
+  const itemId = "si_nonprofit_monthly";
+  const priceId = "price_nonprofit_monthly";
+  const invoiceId = "in_nonprofit_month1";
+  const periodStart = Math.floor(Date.now() / 1000) - 5;
   let opened = 0;
   const payments = createPaymentsServer({
     siteUrl: site, databasePath: join(scratch, "payments.sqlite"), stripeKey: "sk_test_nonprofit_fixture", webhookSecret,
     commerceOrigin: services.donations, commerceBearer: settlementBearer, integrationBearer: checkoutBearer, adminBearer: secret(),
+    acceptRecurringDonations: true,
     stripeFetch: async (address, options) => {
       const target = new URL(address);
       assert.equal(target.origin, "https://api.stripe.com");
       if (target.pathname === "/v1/checkout/sessions" && options.method === "POST") {
         assert.equal(options.body.get("success_url"), site + "/checkout/return");
         assert.equal(options.body.get("cancel_url"), site + "/checkout/return");
-        assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), String(amount));
         assert.ok(!options.body.toString().includes("Private"));
+        if (options.body.get("mode") === "subscription") {
+          assert.equal(options.body.get("line_items[0][price_data][recurring][interval]"), "month");
+          assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), String(monthly));
+          const id = "cs_test_nonprofit_monthly";
+          const attempt = options.body.get("client_reference_id");
+          monthlySession = { object: "checkout.session", livemode: false, id, mode: "subscription", status: "open",
+            amount_total: monthly, currency: "usd", client_reference_id: attempt, metadata: { donation_attempt: attempt },
+            url: "https://checkout.stripe.com/c/pay/" + id };
+          return Response.json(monthlySession);
+        }
+        assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), String(amount));
         opened += 1;
         const id = "cs_test_nonprofit_checkout";
         const attempt = options.body.get("client_reference_id");
@@ -94,6 +118,23 @@ test("B09 routes its nonprofit, consent and verified private donation through on
         return Response.json(providerSession);
       }
       if (options.method === "GET" && target.pathname === "/v1/checkout/sessions/" + providerSession?.id) return Response.json(providerSession);
+      if (options.method === "GET" && target.pathname === "/v1/checkout/sessions/" + monthlySession?.id) return Response.json(monthlySession);
+      if (options.method === "GET" && target.pathname === "/v1/subscriptions/" + monthlyId) {
+        return Response.json({ id: monthlyId, object: "subscription", livemode: false, collection_method: "charge_automatically",
+          metadata: { donation_attempt: monthlySession.client_reference_id }, items: { has_more: false, data: [{ id: itemId, quantity: 1,
+            price: { id: priceId, livemode: false, unit_amount: monthly, currency: "usd", billing_scheme: "per_unit",
+              recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } } }] } });
+      }
+      if (options.method === "GET" && target.pathname === "/v1/invoices/" + invoiceId) {
+        return Response.json({ id: invoiceId, object: "invoice", livemode: false, status: "paid", currency: "usd",
+          parent: { subscription_details: { subscription: monthlyId } }, collection_method: "charge_automatically",
+          billing_reason: "subscription_create", amount_paid: monthly, amount_remaining: 0, status_transitions: { paid_at: periodStart + 1 },
+          lines: { has_more: false, data: [{ amount: monthly, currency: "usd", quantity: 1,
+            period: { start: periodStart, end: periodStart + 30 * 86400 }, pricing: { price_details: { price: priceId } },
+            parent: { subscription_item_details: { subscription_item: itemId, proration: false } } }] },
+          payments: { has_more: false, data: [{ object: "invoice_payment", livemode: false, invoice: invoiceId,
+            status: "paid", amount_paid: monthly, currency: "usd", payment: { type: "payment_intent", payment_intent: "pi_nonprofit_month1" } }] } });
+      }
       throw new Error("Only the local Stripe protocol fixture is used");
     },
   });
@@ -196,4 +237,24 @@ test("B09 routes its nonprofit, consent and verified private donation through on
   assert.equal(progress.confirmed_minor, amount);
   assert.ok(!JSON.stringify(progress).includes("Private Fixture"));
   assert.match((await browse(donate)).value, /USD\s*12\.34 in confirmed test contributions/u);
+
+  assert.match((await browse(donate)).value, /Monthly.*15\.00/u);
+  const agreement = { ...contribution, request_id: randomUUID(), receipt_secret: secret(), interval: "month", amount_minor: monthly };
+  const monthlyHeld = (await browse(details + "/contribute", { headers: { Origin: site }, body: agreement })).value;
+  assert.equal(monthlyHeld.interval, "month");
+  assert.equal(monthlyHeld.checkout_url, monthlySession.url);
+  const monthlyReceipt = "/v1/contributions/" + monthlyHeld.contribution_id;
+  await browse(monthlyReceipt, { token: contribution.receipt_secret, expected: 404 });
+  assert.equal((await browse(details)).value.confirmed_minor, amount);
+  Object.assign(monthlySession, { status: "complete", subscription: monthlyId, url: null });
+  const invoiceRaw = JSON.stringify({ id: "evt_nonprofit_month1", type: "invoice.paid", livemode: false,
+    data: { object: { id: invoiceId, object: "invoice" } } });
+  const invoiceSignature = createHmac("sha256", webhookSecret).update(timestamp + "." + invoiceRaw).digest("hex");
+  await browse("/webhooks/stripe", { host: paymentOrigin, body: invoiceRaw,
+    headers: { "stripe-signature": "t=" + timestamp + ",v1=" + invoiceSignature } });
+  const monthlyPaid = (await browse(monthlyReceipt, { token: agreement.receipt_secret })).value;
+  assert.equal(monthlyPaid.status, "paid");
+  assert.deepEqual(monthlyPaid.invoices.map(invoice => invoice.invoice_id), [invoiceId]);
+  assert.equal((await browse(details)).value.confirmed_minor, amount + monthly);
+  assert.match((await browse(donate)).value, /USD\s*27\.34 in confirmed test contributions/u);
 });

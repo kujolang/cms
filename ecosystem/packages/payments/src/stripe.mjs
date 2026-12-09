@@ -4,6 +4,8 @@ import { origin, PaymentError, readJson } from "./contracts.mjs";
 export const sessions = /^cs_test_[A-Za-z0-9_]{6,160}$/;
 export const intents = /^pi_[A-Za-z0-9_]{6,160}$/;
 export const refunds = /^re_[A-Za-z0-9_]{6,160}$/;
+export const invoices = /^in_[A-Za-z0-9_]{5,160}$/;
+const subscriptions = /^sub_[A-Za-z0-9_]{5,160}$/;
 export const relevantEvents = new Set([
   "checkout.session.completed", "checkout.session.async_payment_succeeded",
   "checkout.session.async_payment_failed", "checkout.session.expired",
@@ -65,6 +67,32 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
   }
 
   return {
+    async createDonationAgreement(order) {
+      return call("/v1/checkout/sessions", {
+        method: "POST", idempotency: "kujo-donation-" + order.checkout_id,
+        parameters: {
+          mode: "subscription", success_url: site + "/checkout/return", cancel_url: site + "/checkout/return",
+          client_reference_id: order.checkout_id, "metadata[donation_attempt]": order.checkout_id,
+          "subscription_data[metadata][donation_attempt]": order.checkout_id,
+          "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": order.currency.toLowerCase(),
+          "line_items[0][price_data][unit_amount]": String(order.amount_minor),
+          "line_items[0][price_data][recurring][interval]": "month",
+          "line_items[0][price_data][product_data][name]": "Kujo CMS monthly test donation",
+        },
+      });
+    },
+    donationCheckout(id) {
+      if (!sessions.test(id)) throw new PaymentError("Invalid Stripe test Checkout reference.");
+      return call("/v1/checkout/sessions/" + id);
+    },
+    donationSubscription(id) {
+      if (!subscriptions.test(id)) throw new PaymentError("Invalid Stripe test subscription reference.");
+      return call("/v1/subscriptions/" + id);
+    },
+    donationInvoice(id) {
+      if (!invoices.test(id)) throw new PaymentError("Invalid Stripe test invoice reference.");
+      return call("/v1/invoices/" + id + "?expand%5B%5D=payments");
+    },
     async createCheckout(order) {
       const data = await call("/v1/checkout/sessions", {
         method: "POST", idempotency: "kujo-" + order.checkout_id,
@@ -97,7 +125,7 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
       if (!refunds.test(id)) throw new PaymentError("Invalid Stripe refund reference.");
       return refund(await call("/v1/refunds/" + id), payment, operation);
     },
-    async verifyEvent(raw, signature) {
+    async verifyEvent(raw, signature, recurring = false) {
       const timestamp = /^t=([1-9][0-9]{8,11}),/.exec(signature ?? "")?.[1];
       if (!timestamp || signature.length > 1000 || signature.split(",").filter((part) => part.startsWith("t=")).length !== 1) {
         throw new PaymentError("Invalid Stripe webhook signature.", 401);
@@ -112,8 +140,12 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
       if (event?.livemode !== false || !/^evt_[A-Za-z0-9_]{4,160}$/.test(event.id ?? "")) {
         throw new PaymentError("Only Stripe test-mode events are accepted.", 422);
       }
-      if (!relevantEvents.has(event.type)) return null;
       const object = event.data?.object;
+      if (recurring && event.type === "invoice.paid") {
+        if (object?.object !== "invoice" || !invoices.test(object.id ?? "")) throw new PaymentError("Invalid signed invoice reference.");
+        return { invoice_id: object.id };
+      }
+      if (!relevantEvents.has(event.type) || object?.mode === "subscription") return null;
       if (object?.object !== "checkout.session" || !sessions.test(object.id ?? "")) {
         throw new PaymentError("Invalid signed Checkout reference.");
       }

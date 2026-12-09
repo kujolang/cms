@@ -226,7 +226,7 @@
     "Run the bundled site adapter with the Cause theme and Donations, Events, Newsletter and Privacy Manager origins."
   ],
   "validation": [
-    "Follow the donate link, confirm a one-time sandbox contribution and open the owner-only acknowledgement. Check public progress, volunteer events, newsletter consent and the published privacy policy."
+    "Follow the donate link, verify one-time and monthly sandbox payments, and open the owner-only acknowledgement. Check public progress, volunteer events, newsletter consent and the published privacy policy."
   ],
   "recovery": [
     "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",

@@ -15,7 +15,7 @@ export function openDonations(path, now) {
     throw new Error("Use a private donation SQLite file owned by the service user.");
   }
   const database = new DatabaseSync(filename);
-  if (database.prepare("PRAGMA user_version").get().user_version > 1) {
+  if (database.prepare("PRAGMA user_version").get().user_version > 2) {
     database.close();
     throw new Error("This donation database requires a newer runtime.");
   }
@@ -23,15 +23,23 @@ export function openDonations(path, now) {
     PRAGMA journal_mode=WAL;
     PRAGMA foreign_keys=ON;
     PRAGMA busy_timeout=2500;
+    BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS contributions (
       id TEXT PRIMARY KEY, campaign TEXT NOT NULL, purpose TEXT NOT NULL, donor_name TEXT NOT NULL,
       secret_hash TEXT NOT NULL, amount_minor INTEGER NOT NULL, currency TEXT NOT NULL,
       state TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, paid_at INTEGER
     );
     CREATE TABLE IF NOT EXISTS receipts (event_id TEXT PRIMARY KEY, contribution_id TEXT NOT NULL REFERENCES contributions(id));
+    CREATE TABLE IF NOT EXISTS monthly_agreements (contribution_id TEXT PRIMARY KEY REFERENCES contributions(id));
+    CREATE TABLE IF NOT EXISTS monthly_invoices (
+      invoice_id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES monthly_agreements(contribution_id),
+      payment_intent TEXT NOT NULL UNIQUE, period_start INTEGER NOT NULL, period_end INTEGER NOT NULL,
+      paid_at INTEGER NOT NULL, UNIQUE(order_id,period_start)
+    );
     CREATE INDEX IF NOT EXISTS contribution_campaign ON contributions(campaign,currency,state);
     CREATE INDEX IF NOT EXISTS contribution_history ON contributions(created_at DESC,id DESC);
-    PRAGMA user_version=1;
+    PRAGMA user_version=2;
+    COMMIT;
   `);
   const sql = Object.fromEntries(Object.entries({
     get: "SELECT * FROM contributions WHERE id=?",
@@ -39,9 +47,16 @@ export function openDonations(path, now) {
     receipt: "SELECT contribution_id FROM receipts WHERE event_id=?",
     note: "INSERT INTO receipts VALUES (?,?)",
     confirm: "UPDATE contributions SET state=?,paid_at=? WHERE id=?",
+    agreement: "SELECT contribution_id FROM monthly_agreements WHERE contribution_id=?",
+    createAgreement: "INSERT INTO monthly_agreements VALUES(?)",
+    invoice: "SELECT * FROM monthly_invoices WHERE invoice_id=?",
+    invoiceHistory: "SELECT invoice_id,period_start,period_end,paid_at FROM monthly_invoices WHERE order_id=? ORDER BY period_start DESC LIMIT 24",
+    invoiceRecord: "INSERT OR IGNORE INTO monthly_invoices VALUES (?,?,?,?,?,?)",
+    invoiceOverlap: "SELECT invoice_id FROM monthly_invoices WHERE order_id=? AND period_start<? AND period_end>?",
+    monthlyProgress: "SELECT COALESCE(SUM(c.amount_minor),0) AS total_minor,COUNT(*) AS count FROM monthly_invoices i JOIN contributions c ON c.id=i.order_id WHERE c.campaign=? AND c.currency=?",
     progress: "SELECT COALESCE(SUM(amount_minor),0) AS total_minor,COUNT(*) AS count FROM contributions WHERE campaign=? AND currency=? AND state='paid'",
     history: "SELECT * FROM contributions ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
-    summary: "SELECT (SELECT COUNT(*) FROM contributions WHERE state='paid') AS confirmed,(SELECT COUNT(*) FROM contributions WHERE state='payment_review') AS needs_review",
+    summary: "SELECT ((SELECT COUNT(*) FROM contributions WHERE state='paid') + (SELECT COUNT(*) FROM monthly_invoices)) AS confirmed,(SELECT COUNT(*) FROM contributions WHERE state='payment_review') AS needs_review",
   }).map(([name, statement]) => [name, database.prepare(statement)]));
   function transaction(work) {
     database.exec("BEGIN IMMEDIATE");
@@ -60,7 +75,13 @@ export function openDonations(path, now) {
   return {
     status,
     get: (id) => sql.get.get(id),
-    totals: (id, currency) => sql.progress.get(id, currency),
+    totals(id, currency) {
+      const one = sql.progress.get(id, currency);
+      const recurring = sql.monthlyProgress.get(id, currency);
+      return { total_minor: one.total_minor + recurring.total_minor, count: one.count + recurring.count };
+    },
+    monthly: (id) => Boolean(sql.agreement.get(id)),
+    invoices: (id) => sql.invoiceHistory.all(id),
     history: (offset) => sql.history.all(offset),
     summary: () => sql.summary.get(),
     close: () => database.close(),
@@ -69,7 +90,8 @@ export function openDonations(path, now) {
         const prior = sql.get.get(input.id);
         if (prior) {
           if (prior.secret_hash !== input.secret_hash || prior.amount_minor !== input.amount_minor ||
-              prior.currency !== input.currency || prior.campaign !== input.campaign || prior.donor_name !== input.donor_name) {
+              prior.currency !== input.currency || prior.campaign !== input.campaign || prior.donor_name !== input.donor_name ||
+              Boolean(sql.agreement.get(input.id)) !== Boolean(input.monthly)) {
             throw new DonationError("The contribution request has already been used.", 409);
           }
           return prior;
@@ -77,6 +99,7 @@ export function openDonations(path, now) {
         const created = now();
         sql.hold.run(input.id, input.campaign, input.purpose, input.donor_name, input.secret_hash,
           input.amount_minor, input.currency, created, created + holdTime);
+        if (input.monthly) sql.createAgreement.run(input.id);
         return sql.get.get(input.id);
       });
     },
@@ -84,7 +107,8 @@ export function openDonations(path, now) {
       return transaction(() => {
         const current = sql.get.get(event.order_id);
         if (!current) throw new DonationError("Contribution not found.", 404);
-        if (current.amount_minor !== event.amount_minor || current.currency !== event.currency || event.status !== "paid") {
+        if (current.amount_minor !== event.amount_minor || current.currency !== event.currency || event.status !== "paid" ||
+            sql.agreement.get(current.id)) {
           throw new DonationError("The verified payment does not match this contribution.", 409);
         }
         const prior = sql.receipt.get(event.event_id);
@@ -95,6 +119,22 @@ export function openDonations(path, now) {
         if (current.state === "held") sql.confirm.run(status(current) === "held" ? "paid" : "payment_review", now(), current.id);
         sql.note.run(event.event_id, current.id);
         return sql.get.get(current.id);
+      });
+    },
+    settleInvoice(event) {
+      return transaction(() => {
+        const matching = { invoice_id: event.invoice_id, order_id: event.order_id, payment_intent: event.payment_intent,
+          period_start: event.period_start, period_end: event.period_end, paid_at: event.paid_at };
+        const current = sql.get.get(event.order_id);
+        const prior = sql.invoice.get(event.invoice_id);
+        if (!current || !sql.agreement.get(current.id) || current.amount_minor !== event.amount_minor || current.currency !== event.currency ||
+            prior && Object.keys(matching).some(key => matching[key] !== prior[key])) {
+          throw new DonationError("The verified invoice does not match this agreement.", 409);
+        }
+        if (!prior && (sql.invoiceOverlap.get(event.order_id, event.period_end, event.period_start) ||
+            !sql.invoiceRecord.run(event.invoice_id, event.order_id, event.payment_intent, event.period_start,
+              event.period_end, event.paid_at).changes)) throw new DonationError("That billing period or payment is already recorded.", 409);
+        return { order_id: current.id, invoice_id: event.invoice_id, status: "paid" };
       });
     },
   };

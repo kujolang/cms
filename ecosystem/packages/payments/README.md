@@ -90,10 +90,26 @@ inline Checkout Session request for a trusted computed order total so it can
 retain the session ID and payment intent. It preserves the pinned seller
 adapter's Stripe API version.
 
-This release supports one-time Stripe test-mode Checkout. Subscription
-billing, Connect accounts, payouts, disputes, automatic tax, and production
-Stripe certification require separate workflows. Finalize the sandbox
-order total before invoking Payments.
+This release supports one-time Stripe test-mode Checkout and fixed monthly
+Donations through a dedicated instance. For monthly giving, configure the
+Donations connector as the order receiver, set
+`PAYMENTS_RECURRING_DONATIONS=true`, and register `invoice.paid` on that
+instance's signed webhook. The protected
+`POST /v1/integrations/donation-checkout` route receives an `order_id` and
+retrieves the approved terms before starting a subscription Checkout.
+
+The webhook triggers retrieval of the exact provider invoice, associated
+subscription and bound Checkout Session. An automatically collected
+test invoice must match the monthly terms, non-overlapping billing period,
+currency and full amount. The invoice-keyed outbox can deliver older invoices
+after newer invoices and retries the exact same receipt. An operator can
+retry a delivery or recover a missed event with
+`POST /v1/admin/reconcile-donation-invoice` and `{invoice_id}`.
+Keep the durable ledger when restarting or backing up the service. Enabling
+monthly Donations adds invoice tables and sets the SQLite schema version to
+2. Older runtimes reject that schema version.
+Recurring refund adjustments, account management, Connect accounts, payouts,
+disputes, automatic tax and production certification require separate workflows.
 
 ## Verification and recovery
 

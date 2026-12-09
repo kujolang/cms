@@ -47,6 +47,7 @@ for manifest_path in packages:
     if manifest["id"] == "B09":
         files["runtime/nonprofit-site.mjs"] = root / "nonprofit-site.mjs"
         files["nonprofit-site.example.json"] = folder / "nonprofit-site.example.json"
+        files["donations-campaigns.example.json"] = folder / "donations-campaigns.example.json"
     release_version = manifest["version"]
     filename = f"{folder.name}-{release_version}.zip"
     with TemporaryDirectory(dir=dist) as scratch:

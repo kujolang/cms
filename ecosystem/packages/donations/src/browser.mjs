@@ -27,10 +27,17 @@ async function json(response) {
 if (form) {
   const status = form.querySelector("[role=status]");
   const submit = form.querySelector("button[type=submit]");
+  const frequency = form.elements.interval;
   let attempt;
   for (const button of form.querySelectorAll("[data-amount]")) {
-    button.addEventListener("click", () => { form.elements.amount.value = button.dataset.amount; });
+    button.addEventListener("click", () => {
+      if (!frequency?.value) form.elements.amount.value = button.dataset.amount;
+    });
   }
+  frequency?.addEventListener("change", () => {
+    form.elements.amount.readOnly = Boolean(frequency.value);
+    if (frequency.value) form.elements.amount.value = (Number(frequency.dataset.monthly) / 100).toFixed(2);
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     submit.disabled = true;
@@ -39,15 +46,16 @@ if (form) {
       const campaign = form.dataset.campaign;
       const amount = toMinorUnits(form.elements.amount.value);
       const name = form.elements.donor_name.value.trim();
-      if (!attempt || attempt.entry.amount !== amount || attempt.name !== name) {
-        attempt = { entry: privateRequest(campaign, amount), name };
+      const interval = frequency?.value ?? "";
+      if (!attempt || attempt.entry.amount !== amount || attempt.name !== name || attempt.interval !== interval) {
+        attempt = { entry: privateRequest(campaign, amount), name, interval };
       }
       const { entry } = attempt;
       const body = await json(await fetch("/v1/campaigns/" + campaign + "/contribute", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
           request_id: entry.id, receipt_secret: entry.token, amount_minor: amount, donor_name: name,
-          website: form.elements.website.value,
+          website: form.elements.website.value, ...(interval && { interval }),
         }),
       }));
       location.assign(body.checkout_url || "/receipt");
@@ -90,6 +98,12 @@ if (receipt) {
       status.textContent = messages[body.status] || "Contribution status is unavailable.";
       const money = new Intl.NumberFormat("en-US", { style: "currency", currency: body.currency, currencyDisplay: "code" }).format(body.amount_minor / 100);
       const fields = [["Reference", body.contribution_id], ["Purpose", body.purpose], ["Amount", money]];
+      if (body.interval === "month") {
+        fields.push(["Billing terms", money + " monthly in test mode"]);
+        for (const invoice of body.invoices) {
+          fields.push(["Verified contribution", new Date(invoice.paid_at * 1000).toLocaleDateString() + " · " + invoice.invoice_id]);
+        }
+      }
       if (body.donor_name) fields.push(["Name", body.donor_name]);
       if (body.confirmed_at) fields.push(["Verified payment received", new Date(body.confirmed_at).toLocaleString()]);
       for (const [label, value] of fields) {

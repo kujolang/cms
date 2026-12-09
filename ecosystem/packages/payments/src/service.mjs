@@ -23,10 +23,18 @@ export function commerceBridge({ baseUrl, bearer, fetchImpl = fetch }) {
     return result?.data ?? result;
   }
   return {
-    async heldOrder(orderId) {
+    async heldOrder(orderId, interval = undefined) {
       const order = await call("/v1/integrations/orders/" + encodeURIComponent(orderId));
-      if (order?.order_id !== orderId || order.status !== "held") throw new PaymentError("The Commerce order has no payable hold.", 409);
+      if (order?.order_id !== orderId || order.status !== "held" || order.interval !== interval) {
+        throw new PaymentError("The Commerce order has no matching payable hold.", 409);
+      }
       return money(order.total_minor, order.currency);
+    },
+    async recurringPaid(receipt) {
+      const result = await call("/v1/integrations/donation-invoices", receipt);
+      if (result?.invoice_id !== receipt.invoice_id || result?.order_id !== receipt.order_id || result?.status !== "paid") {
+        throw new PaymentError("Donations returned an invalid invoice receipt.", 502);
+      }
     },
     async paid(event) {
       const order = await call("/v1/integrations/payments", event);
@@ -142,9 +150,10 @@ export function paymentService(store, provider, commerce, now = Date.now) {
       return observe(order, await provider.createCheckout(order));
     },
     reconcile: (id) => reconcile(get(id)),
-    async webhook(raw, signature) {
-      const event = await provider.verifyEvent(raw, signature);
+    async webhook(raw, signature, recurring) {
+      const event = await provider.verifyEvent(raw, signature, Boolean(recurring));
       if (!event) return { accepted: true };
+      if (event.invoice_id) return recurring.reconcile(event.invoice_id);
       const receipt = store.event(event.id);
       if (receipt && receipt.session_id !== event.session_id) throw new PaymentError("Conflicting signed Stripe event reference.", 409);
       const known = store.bySession(event.session_id);

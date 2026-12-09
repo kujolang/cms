@@ -14,7 +14,7 @@ const archive = join(dist, filename);
 const files = [
   ".env.example", "CHANGELOG.md", "LICENSE", "README.md", "kujo-plugin.json", "package.json", "package-lock.json",
   "scripts/package.mjs", "scripts/verify-cms.mjs", "scripts/verify-commerce.mjs",
-  "src/contracts.mjs", "src/server.mjs", "src/service.mjs", "src/store.mjs", "src/stripe.mjs", "test/payments.test.mjs",
+  "src/contracts.mjs", "src/recurring.mjs", "src/server.mjs", "src/service.mjs", "src/store.mjs", "src/stripe.mjs", "test/payments.test.mjs",
 ];
 const staging = await mkdtemp(join(tmpdir(), "kujo-payments-package-"));
 try {
