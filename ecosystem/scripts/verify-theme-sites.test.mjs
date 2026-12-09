@@ -6,11 +6,11 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
-import { fixtureCms, listen, repository } from "../blueprints/fixture.mjs";
+import { fixtureCms, listen, patch, repository } from "../blueprints/fixture.mjs";
 
 const exec = promisify(execFile);
 
-async function startPublishedTheme(t, key) {
+async function startPublishedTheme(t, key, settings) {
   const { base, env, request } = await fixtureCms(t);
   const folder = key + "-theme";
   const release = JSON.parse(await readFile(join(repository, "ecosystem/evidence", folder + ".json")));
@@ -30,6 +30,12 @@ async function startPublishedTheme(t, key) {
   const directory = installed.storage.install_root;
   await exec(process.execPath, ["seed.mjs", "--apply"], { cwd: directory, env: { ...process.env, ...env } });
   await request("/v1/themes/" + installed.extension.id + "/activate", { payload: {} });
+  if (settings) {
+    await patch(base, env, "/v1/themes/" + installed.extension.id, { config: {
+      package_manifest: installed.manifest, storage: installed.storage, package: installed.package,
+      settings: { ...installed.manifest.defaults, ...settings },
+    } });
+  }
   const root = pathToFileURL(directory + "/");
   const [{ createThemeServer }, { theme }] = await Promise.all([
     import(new URL("_theme-kit/server.mjs", root)), import(new URL("app/theme.mjs", root)),
@@ -91,6 +97,45 @@ test("Studio exposes project narrative, gallery, experience, services, testimoni
 });
 
 const directories = [
+  ["byline", [
+    ["/", /href="\/newsletter\/subscribe">Newsletter/],
+    ["/books", /A Map of Low Water/],
+    ["/book/a-map-of-low-water", /Excerpt[\s\S]*?Reviews[\s\S]*?Willow Book Review/],
+    ["/page/biography", /About Iris Naylor/],
+    ["/speaking", /A reading at the library/],
+  ], { newsletter_url: "/newsletter/subscribe" }],
+  ["signal", [
+    ["/", /Going the long way/],
+    ["/issues", /Where we keep the lists/],
+    ["/issue/going-the-long-way", /I crossed the bridge before the wind came up/],
+    ["/issue/the-subscriber-notes", /noindex,follow[\s\S]*?Continue in the subscriber edition[\s\S]*?href="\/member-account"/],
+  ], { newsletter_url: "/newsletter/subscribe", member_url: "/member-account" }],
+  ["frequency", [
+    ["/shows", /The Low Room/],
+    ["/show/the-low-room", /Room tone/],
+    ["/episode/room-tone", /<audio controls[\s\S]*?\/audio\/room-tone\.mp3[\s\S]*?Transcript/],
+    ["/hosts", /Mina Fox/],
+  ]],
+  ["foundation", [
+    ["/services", /Chair and table repair/],
+    ["/team", /Celia Ellis/],
+    ["/locations", /Northbank workshop/],
+    ["/faq", /Can you collect larger furniture/],
+    ["/page/foundation-contact", /Contact Ashline Works/],
+  ]],
+  ["practice", [
+    ["/providers", /Ren Liu/],
+    ["/services", /Office visits/],
+    ["/locations", /Alder Grove office/],
+    ["/patient-resources", /Arriving for a visit/],
+    ["/page/practice-appointments", /Appointments/],
+  ]],
+  ["market", [
+    ["/vendors", /Juniper Orchard/],
+    ["/vendor/juniper-orchard", /Orchard apple box/],
+    ["/listings?q=orchard", /Orchard apple box/],
+    ["/product_listing/orchard-apple-box", /Ask about this listing/],
+  ]],
   ["editorial", [
     ["/", /The Hours We Give Away/],
     ["/issues", /The Public Life/],
@@ -151,9 +196,9 @@ const directories = [
   ]],
 ];
 
-for (const [theme, publishedRoutes] of directories) {
+for (const [theme, publishedRoutes, settings] of directories) {
   test(theme + " renders its complete industry navigation against native CMS", { timeout: 30_000 }, async t => {
-    const { page } = await startPublishedTheme(t, theme);
+    const { page } = await startPublishedTheme(t, theme, settings);
     for (const [path, content] of publishedRoutes) assert.match(await page(path), content, path);
   });
 }
