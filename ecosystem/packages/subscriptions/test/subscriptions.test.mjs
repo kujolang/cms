@@ -6,7 +6,45 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createSubscriptionsServer } from "../src/server.mjs";
+import { subscriptionStore } from "../src/store.mjs";
 import { stripeFixture, stripeKey, webhookSecret, plans } from "../fixtures/stripe.mjs";
+
+test("enrollment generations preserve legacy references and wait for durable revocation", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "kujo-subscription-enrollment-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, "billing.sqlite");
+  const anchor = randomUUID();
+  const plan = plans[0];
+  const now = Date.now();
+  let store = subscriptionStore(file);
+  try {
+    store.attempt({ request_id: anchor, subject: 52, plan: plan.key }, now);
+    assert.equal(store.enrollment(anchor).generation, 1);
+    const value = { id: "sub_fixture_generation1", state: "active", canceling: false, plan, end: Math.floor(now / 1000) + 100 };
+    store.observe(anchor, value, true);
+    const ended = store.observe(anchor, { ...value, state: "canceled" }, false);
+    const request = { subject: 52, plan: plan.key, generation: 2 };
+    assert.throws(() => store.attemptEnrollment(anchor, request, now), { status: 409 });
+    store.delivered(anchor, ended.revision);
+    const renewed = store.attemptEnrollment(anchor, request, now);
+    assert.equal(renewed.generation, 2);
+    assert.notEqual(renewed.id, anchor);
+    assert.equal(store.attemptEnrollment(anchor, request, now).id, renewed.id);
+    assert.throws(() => store.attemptEnrollment(anchor, { ...request, subject: 53 }, now), { status: 409 });
+    assert.throws(() => store.attemptEnrollment(anchor, { ...request, generation: 1 }, now), { status: 409 });
+    assert.throws(() => store.attemptEnrollment(renewed.id, { ...request, generation: 1 }, now), { status: 409 });
+    const expired = randomUUID();
+    store.attempt({ request_id: expired, subject: 54, plan: plan.key }, now);
+    store.saveCheckout(expired, { id: "cs_test_fixture_expired", status: "expired", url: null });
+    store.saveCheckout(expired, { id: "cs_test_fixture_expired", status: "complete", url: null });
+    assert.equal(store.observe(expired, value, true).provider_state, "checkout_expired");
+    store.close();
+    store = subscriptionStore(file);
+    assert.equal(store.enrollment(anchor).id, renewed.id);
+    assert.equal(store.observe(anchor, value, true).provider_state, "canceled");
+    assert.equal(store.get(anchor).active_until, null);
+  } finally { store.close(); }
+});
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "kujo-subscription-tests-"));

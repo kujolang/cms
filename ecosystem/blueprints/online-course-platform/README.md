@@ -32,6 +32,9 @@ test settlement grants the tier. At `/learn`, enroll, complete the
 listening lesson, pass the quiz, and open the private completion
 certificate. Course access and progress stay behind current membership.
 An issued certificate remains available to its owner when the plan ends.
+The same learner can start a new checkout after the previous subscription
+ends and its revocation is recorded. Use the matching Subscriptions package
+with this archive.
 
 Store complete lessons and quiz answers in Learning Management. The
 public CMS entries contain course outlines and safe lesson previews. The

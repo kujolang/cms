@@ -10,7 +10,6 @@ import { fixtureCms, install, listen, patch, repository } from "../blueprints/fi
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { createLearningServer } from "../packages/learning-management/src/server.mjs";
 import { createMembershipServer } from "../packages/memberships/src/server.mjs";
-import { createSubscriptionsServer } from "../packages/subscriptions/src/server.mjs";
 import { stripeFixture, stripeKey, webhookSecret, plans } from "../packages/subscriptions/fixtures/stripe.mjs";
 import { theme } from "../packages/academy-theme/app/theme.mjs";
 import { kit } from "../packages/academy-theme/kit.mjs";
@@ -24,6 +23,9 @@ const secret = () => randomBytes(32).toString("hex");
 test("B04 takes a learner through sandbox acquisition, enrollment, private quiz, progress and certification", { timeout: 60_000 }, async t => {
   const { base, env, request, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
   const archive = process.env.B04_BLUEPRINT_ARCHIVE_DIR;
+  const packageArchive = process.env.B03_SUBSCRIPTIONS_ARCHIVE_DIR;
+  const { createSubscriptionsServer } = packageArchive
+    ? await import(pathToFileURL(join(packageArchive, "src/server.mjs")).href) : await import("../packages/subscriptions/src/server.mjs");
   const { createCourseSite } = archive
     ? await import(pathToFileURL(join(archive, "runtime/course-site.mjs")).href) : await import("../blueprints/course-site.mjs");
   const { billingReference } = archive
@@ -165,7 +167,7 @@ test("B04 takes a learner through sandbox acquisition, enrollment, private quiz,
   await browser(lessonPath, { cookie: studentCookie, expected: 403 });
   await browser("/member/start", { cookie: visitorCookie, form: { subject: student.id, plan: plan.key }, expected: 400 });
   assert.equal(stripe.requests.length, 0);
-  const checkout = await browser("/member/start", { cookie: studentCookie, form: {}, expected: 303 });
+  const checkout = await browser("/member/start", { cookie: studentCookie, form: { generation: "1" }, expected: 303 });
   assert.equal(checkout.headers.get("location"), stripe.checkout.url);
   assert.match((await browser("/checkout/return")).body, /href="\/member\/account"/u);
   const billing = await native("subscriptions", "/v1/admin/subscriptions/" + reference, { token: operator });

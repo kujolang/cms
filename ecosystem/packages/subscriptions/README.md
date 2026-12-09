@@ -21,12 +21,16 @@ Use `Authorization: Bearer $SUBSCRIPTIONS_ADMIN_BEARER` and `Content-Type: appli
 | Request | Body |
 | --- | --- |
 | `POST /v1/admin/checkout` | `{"subject":22,"plan":"silver-monthly","request_id":"<UUID>"}` |
+| `GET /v1/admin/enrollments/<UUID>` | Read the current generation at the stable account and plan reference |
+| `POST /v1/admin/enrollments/<UUID>/checkout` | `{"subject":22,"plan":"silver-monthly","generation":1}` |
 | `GET /v1/admin/subscriptions/<UUID>` | The Checkout request UUID identifies the local subscription |
 | `POST /v1/admin/subscriptions/<UUID>/reconcile` | `{}` |
 | `POST /v1/admin/subscriptions/<UUID>/change-plan` | `{"plan":"gold-monthly","request_id":"<new UUID>"}` |
 | `POST /v1/admin/subscriptions/<UUID>/cancel` | `{"request_id":"<new UUID>"}` |
 
-Retry a failed operation with its original request ID. If a provider operation remains unknown past the local 23-hour resend window, review its test record in Stripe before intervening. This package uses an operator and integration API for changes. Member self-service billing and live-provider requirements remain outside this release.
+Retry a failed operation with its original request ID or enrollment generation. The enrollment route preserves an existing first checkout at the stable reference. It reserves the next generation only after the prior subscription reaches a terminal state and any entitlement revocation is delivered. Revocation failure requires webhook retry or operator reconciliation of that subscription. Each generation has its own provider checkout identity and Memberships source. A terminal source cannot regain access from late events.
+
+If a provider operation remains unknown past the local 23-hour resend window, review its test record in Stripe before intervening. The member site adapters use the protected enrollment API for checkout and cancellation. Other deployments need a trusted caller. Backup and upgrade the billing database and adapter together. The SQLite migration preserves prior subscriptions and adds a generation ledger at schema version 2. Older runtimes reject this version.
 
 ## Install and verify
 

@@ -6,9 +6,9 @@ export const stripeKey = "sk_test_fixture_only";
 export const webhookSecret = "whsec_test_fixture_only";
 export const plans = JSON.parse(await readFile(new URL("./plans.json", import.meta.url), "utf8"));
 
-export function stripeFixture(reference, timestamp = Math.floor(Date.now() / 1000)) {
+export function stripeFixture(reference, timestamp = Math.floor(Date.now() / 1000), suffix = "") {
   const origin = "https://subscriptions.example.test";
-  const ids = { checkout: "cs_test_fixturesubscription", subscription: "sub_fixturesubscription", item: "si_fixtureitem" };
+  const ids = { checkout: "cs_test_fixturesubscription" + suffix, subscription: "sub_fixturesubscription" + suffix, item: "si_fixtureitem" + suffix };
   const prices = new Map(plans.map((plan) => [plan.stripe_price, {
     object: "price", id: plan.stripe_price, livemode: false, active: true, type: "recurring", billing_scheme: "per_unit",
     currency: plan.currency.toLowerCase(), unit_amount: plan.amount_minor,
@@ -36,7 +36,7 @@ export function stripeFixture(reference, timestamp = Math.floor(Date.now() / 100
       item.current_period_start = item.current_period_end;
       item.current_period_end += 30 * 86400;
     }
-    const invoiceId = "in_fixturesubscript" + invoices.size;
+    const invoiceId = "in_fixturesubscript" + suffix + invoices.size;
     subscription.latest_invoice = invoiceId;
     const value = {
       id: invoiceId, object: "invoice", livemode: false, status: paid ? "paid" : "open",
@@ -67,7 +67,7 @@ export function stripeFixture(reference, timestamp = Math.floor(Date.now() / 100
     };
   }
   let count = 0;
-  const operation = () => "evt_fixture_sub_" + count++;
+  const operation = () => "evt_fixture_sub_" + suffix + count++;
   async function fetchImpl(url, options) {
     const target = new URL(url);
     assert.equal(target.origin, "https://api.stripe.com");

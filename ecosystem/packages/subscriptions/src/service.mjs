@@ -1,7 +1,7 @@
 import { localId, origin, parse, readBytes, SubscriptionError } from "./contracts.mjs";
+import { terminal } from "./store.mjs";
 
 const retryWindow = 23 * 60 * 60 * 1000;
-const terminal = new Set(["canceled", "incomplete_expired", "checkout_expired"]);
 
 export function membershipsBridge({ site, key, fetchImpl = fetch }) {
   const base = origin(site);
@@ -59,6 +59,7 @@ export function billingService({ book, store, provider, membership, now }) {
     return store.get(row.id);
   }
   async function snapshot(row, value, eventId) {
+    if (terminal.has(row.provider_state)) return deliver(row);
     if (value.reference !== row.id || row.provider_id && value.id !== row.provider_id ||
         !row.provider_id && value.plan.key !== row.initial_plan) {
       throw new SubscriptionError("The provider subscription does not match the authorized checkout.", 409);
@@ -68,6 +69,7 @@ export function billingService({ book, store, provider, membership, now }) {
   }
   async function checkoutStatus(row, session, eventId) {
     row = store.saveCheckout(row.id, session);
+    if (terminal.has(row.provider_state)) return deliver(row);
     if (session.status === "complete") return snapshot(row, await provider.getSubscription(session.provider_id), eventId);
     return row;
   }
@@ -78,20 +80,38 @@ export function billingService({ book, store, provider, membership, now }) {
     }
     return deliver(row);
   }
+  async function startRow(row) {
+    row = existing(row.id);
+    if (row.session_id || terminal.has(row.provider_state)) return details(await reconcileRow(row));
+    if (now() - row.created_at >= retryWindow) throw new SubscriptionError("Review the unconfirmed Checkout in Stripe before creating another.", 409);
+    return details(await checkoutStatus(row, await provider.start(row.id, book.plans.get(row.initial_plan))));
+  }
+  function detailsForEnrollment(anchor, row, record = details(row)) {
+    return { ...record, enrollment_id: anchor, generation: row.generation };
+  }
 
   return {
     read: (id) => details(existing(id)),
+    enrollment(anchor) {
+      const row = store.enrollment(anchor);
+      if (!row) throw new SubscriptionError("Enrollment not found.", 404);
+      return detailsForEnrollment(anchor, row);
+    },
+    async enroll(anchor, data) {
+      if (!localId.test(anchor) || !Number.isSafeInteger(data.subject) || data.subject < 1 ||
+          !book.plans.has(data.plan) || !Number.isSafeInteger(data.generation) || data.generation < 1) {
+        throw new SubscriptionError("Use a valid member, plan and enrollment generation.");
+      }
+      const row = store.attemptEnrollment(anchor, data, now());
+      const record = await serialized(row.id, () => startRow(row));
+      return detailsForEnrollment(anchor, row, record);
+    },
     async start(data) {
       if (typeof data.request_id !== "string" || !localId.test(data.request_id) ||
           !Number.isSafeInteger(data.subject) || data.subject < 1 || !book.plans.has(data.plan)) {
         throw new SubscriptionError("Use a request UUID, valid member ID and configured plan.");
       }
-      return serialized(data.request_id, async () => {
-        const row = store.attempt(data, now());
-        if (row.session_id || terminal.has(row.provider_state)) return details(await reconcileRow(row));
-        if (now() - row.created_at >= retryWindow) throw new SubscriptionError("Review the unconfirmed Checkout in Stripe before creating another.", 409);
-        return details(await checkoutStatus(row, await provider.start(row.id, book.plans.get(row.initial_plan))));
-      });
+      return serialized(data.request_id, () => startRow(store.attempt(data, now())));
     },
     async reconcile(id) {
       existing(id);
@@ -111,6 +131,10 @@ export function billingService({ book, store, provider, membership, now }) {
           await deliver(row);
           return { accepted: true, replay: true };
         }
+        if (terminal.has(row.provider_state)) {
+          await deliver(row);
+          return { accepted: true, replay: true };
+        }
         if (event.session_id) {
           if (row.session_id && row.session_id !== event.session_id) throw new SubscriptionError("Signed Checkout reference conflicts.", 409);
           await checkoutStatus(row, await provider.checkout(event.session_id, row.id), event.id);
@@ -127,6 +151,10 @@ export function billingService({ book, store, provider, membership, now }) {
       if (operation === "change" && !desired) throw new SubscriptionError("Unknown target plan.");
       return serialized(id, async () => {
         const row = existing(id);
+        if (terminal.has(row.provider_state)) {
+          if (operation === "cancel") return details(await deliver(row));
+          throw new SubscriptionError("A terminal subscription cannot change plans.", 409);
+        }
         if (!row.provider_id) throw new SubscriptionError("The subscription checkout is not complete.", 409);
         const value = await provider.getSubscription(row.provider_id);
         if (value.reference !== row.id) throw new SubscriptionError("Provider subscription ownership changed.", 409);

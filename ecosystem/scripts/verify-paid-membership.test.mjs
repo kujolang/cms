@@ -10,7 +10,6 @@ import { fixtureCms, install, listen, patch, repository } from "../blueprints/fi
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { createCommunityServer } from "../packages/community/src/server.mjs";
 import { createMembershipServer } from "../packages/memberships/src/server.mjs";
-import { createSubscriptionsServer } from "../packages/subscriptions/src/server.mjs";
 import { stripeFixture, stripeKey, webhookSecret, plans } from "../packages/subscriptions/fixtures/stripe.mjs";
 import { theme } from "../packages/collective-theme/app/theme.mjs";
 import { kit } from "../packages/collective-theme/kit.mjs";
@@ -24,6 +23,9 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   const archive = process.env.B03_BLUEPRINT_ARCHIVE_DIR;
   const { billingReference, createMemberSite } = archive
     ? await import(pathToFileURL(join(archive, "runtime/member-site.mjs")).href) : await import("../blueprints/member-site.mjs");
+  const packageArchive = process.env.B03_SUBSCRIPTIONS_ARCHIVE_DIR;
+  const { createSubscriptionsServer } = packageArchive
+    ? await import(pathToFileURL(join(packageArchive, "src/server.mjs")).href) : await import("../packages/subscriptions/src/server.mjs");
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
   const port = probe.address().port;
@@ -54,6 +56,7 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   const reference = billingReference(referenceSecret, member.id, plan.key);
   const stripe = stripeFixture(reference);
   let clock = Date.now();
+  let renewedStripe;
   const services = {};
   services.memberships = await listen(t, createMembershipServer({
     cmsOrigin: base, statusBearer: secret(), subscriptionsBearer: bridge, subscriptionTiers: [plan.tier],
@@ -67,13 +70,19 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
     siteUrl: publicSite, plans, stripeKey, webhookSecret, adminBearer: operator,
     membershipsOrigin: services.memberships, membershipsBearer: bridge, databasePath: join(scratch, "billing.sqlite"),
     stripeFetch: (url, options) => {
-      if (options.method !== "POST" || new URL(url).pathname !== "/v1/checkout/sessions") return stripe.fetchImpl(url, options);
+      const path = new URL(url).pathname;
+      if (options.method !== "POST" || path !== "/v1/checkout/sessions") {
+        return (path.includes("_renewed") ? renewedStripe : stripe).fetchImpl(url, options);
+      }
       const body = new URLSearchParams(options.body);
       for (const name of ["success_url", "cancel_url"]) {
         assert.equal(body.get(name), publicSite + "/checkout/return");
         body.set(name, stripe.origin + "/checkout/return");
       }
-      return stripe.fetchImpl(url, { ...options, body });
+      const requested = body.get("client_reference_id");
+      if (requested === reference) return stripe.fetchImpl(url, { ...options, body });
+      renewedStripe ??= stripeFixture(requested, Math.floor(clock / 1000), "_renewed");
+      return renewedStripe.fetchImpl(url, { ...options, body });
     },
     now: () => clock,
   });
@@ -130,9 +139,9 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
     assert.equal(response.status, expected, JSON.stringify(data));
     return data;
   }
-  async function webhook(type, object) {
-    const event = stripe.signed(type, object);
-    await call("subscriptions", "/webhooks/stripe", { headers: event.headers, body: event.raw });
+  async function webhook(type, object, fixture = stripe) {
+    const event = fixture.signed(type, object);
+    return call("subscriptions", "/webhooks/stripe", { headers: event.headers, body: event.raw });
   }
 
   assert.match((await browser("/membership")).body, /href="\/member\/join"[^>]*>Join Workshop member/u);
@@ -158,9 +167,10 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   await browser("/member/start", { form: {}, expected: 401 });
   await browser("/member/start", { cookie: outsiderCookie, form: { subject: String(member.id), plan: plan.key }, expected: 400 });
   assert.equal(stripe.requests.length, 0);
-  const checkout = await browser("/member/start", { cookie: memberCookie, form: {}, expected: 303 });
+  assert.match((await browser("/member/join", { cookie: memberCookie })).body, /name="generation" value="1"/u);
+  const checkout = await browser("/member/start", { cookie: memberCookie, form: { generation: "1" }, expected: 303 });
   assert.equal(checkout.headers.get("location"), stripe.checkout.url);
-  const retried = await browser("/member/start", { cookie: memberCookie, form: {}, expected: 303 });
+  const retried = await browser("/member/start", { cookie: memberCookie, form: { generation: "1" }, expected: 303 });
   assert.equal(retried.headers.get("location"), stripe.checkout.url);
   assert.equal(stripe.requests.filter(([method, path]) => method === "POST" && path === "/v1/checkout/sessions").length, 1);
   const billing = await call("subscriptions", "/v1/admin/subscriptions/" + reference, { bearer: operator });
@@ -182,7 +192,7 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   assert.ok(!(await browser(threadPath, { expected: 401 })).body.includes(privateBody));
   assert.ok(!(await browser(threadPath, { cookie: outsiderCookie, expected: 403 })).body.includes(privateBody));
   await browser("/member/cancel", { cookie: outsiderCookie, form: {}, expected: 404 });
-  const cancellation = await browser("/member/cancel", { cookie: memberCookie, form: {}, expected: 303 });
+  const cancellation = await browser("/member/cancel", { cookie: memberCookie, form: { generation: "1" }, expected: 303 });
   assert.equal(cancellation.headers.get("location"), "/member/account");
   assert.match((await browser("/member/account", { cookie: memberCookie })).body, /Cancellation is scheduled/u);
   assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
@@ -193,9 +203,39 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   await call("community", discussions, { bearer: member.session, expected: 403 });
   const canceledAccount = await browser("/member/account", { cookie: memberCookie });
   assert.match(canceledAccount.body, /No active membership access/u);
-  assert.match(canceledAccount.body, /Contact the workshop to start a new membership/u);
-  await browser("/member/start", { cookie: memberCookie, form: {}, expected: 409 });
+  assert.match(canceledAccount.body, /Start a new membership/u);
   await browser(threadPath, { cookie: memberCookie, expected: 403 });
+  await browser("/member/start", { cookie: memberCookie, form: { generation: "1" }, expected: 409 });
+  assert.match((await browser("/member/join", { cookie: memberCookie })).body, /name="generation" value="2"/u);
+  const restarted = await browser("/member/start", { cookie: memberCookie, form: { generation: "2" }, expected: 303 });
+  assert.equal(restarted.headers.get("location"), renewedStripe.checkout.url);
+  assert.notEqual(restarted.headers.get("location"), checkout.headers.get("location"));
+  const retriedRenewal = await browser("/member/start", { cookie: memberCookie, form: { generation: "2" }, expected: 303 });
+  assert.equal(retriedRenewal.headers.get("location"), renewedStripe.checkout.url);
+  assert.equal(renewedStripe.requests.filter(([method, path]) => method === "POST" && path === "/v1/checkout/sessions").length, 1);
+  const nextEnrollment = await call("subscriptions", "/v1/admin/enrollments/" + reference, { bearer: operator });
+  assert.equal(nextEnrollment.generation, 2);
+  assert.notEqual(nextEnrollment.subscription_id, reference);
+  assert.equal(nextEnrollment.subject, member.id);
+  await browser("/member/cancel", { cookie: memberCookie, form: { generation: "1" }, expected: 409 });
+  await browser("/member/cancel", { cookie: outsiderCookie, form: { generation: "2" }, expected: 404 });
+  stripe.subscription.status = "active";
+  stripe.invoice({ paid: true, advance: true });
+  assert.equal((await webhook("customer.subscription.updated", stripe.subscription)).replay, true);
+  assert.equal((await webhook("checkout.session.completed", stripe.checkout)).replay, true);
+  const historical = await call("subscriptions", "/v1/admin/subscriptions/" + reference, { bearer: operator });
+  assert.equal(historical.state, "canceled");
+  assert.equal(historical.entitled, false);
+  await browser(threadPath, { cookie: memberCookie, expected: 403 });
+  renewedStripe.complete();
+  renewedStripe.invoice({ paid: true, first: true });
+  await webhook("checkout.session.completed", renewedStripe.checkout, renewedStripe);
+  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+  await browser(threadPath, { cookie: outsiderCookie, expected: 403 });
+  await webhook("customer.subscription.deleted", stripe.subscription);
+  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+  await browser("/member/cancel", { cookie: memberCookie, form: { generation: "2" }, expected: 303 });
+  assert.equal(renewedStripe.subscription.cancel_at_period_end, true);
   await browser("/member/sign-out", { cookie: memberCookie, form: {}, expected: 303 });
   await browser("/member/account", { cookie: memberCookie, expected: 401 });
   const revoke = await fetch(base + "/v1/auth/session", { method: "DELETE", headers: { "X-CMS-Session": outsider.session } });

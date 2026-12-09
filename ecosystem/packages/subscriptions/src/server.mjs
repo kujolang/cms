@@ -71,6 +71,13 @@ export function createSubscriptionsServer({
     if (method === "POST" && pathname === "/v1/admin/checkout") {
       return send(response, 200, await billing.start(await json(request, ["subject", "plan", "request_id"])));
     }
+    const enrollment = /^\/v1\/admin\/enrollments\/([0-9a-f-]{36})(\/checkout)?$/u.exec(pathname);
+    if (enrollment && method === "GET" && !enrollment[2]) {
+      return send(response, 200, billing.enrollment(enrollment[1]));
+    }
+    if (enrollment && method === "POST" && enrollment[2]) {
+      return send(response, 200, await billing.enroll(enrollment[1], await json(request, ["subject", "plan", "generation"])));
+    }
     const route = /^\/v1\/admin\/subscriptions\/([0-9a-f-]{36})(?:\/(cancel|change-plan|reconcile))?$/.exec(pathname);
     if (route) {
       const [, id, action] = route;

@@ -34,8 +34,11 @@ of the site's identity service. Use HTTPS for a deployed member site.
 `/member/account` shows membership access and supports cancellation at
 period end. `/member/discussion` and its thread pages use Community's
 live Memberships authorization. Keep private thread bodies in Community.
-This assembly uses one stable enrollment reference per user and plan.
-Starting a new enrollment after a terminal subscription requires an
-operator-managed flow. Local site sessions expire after 30 minutes and
+This assembly uses a stable enrollment reference per user and plan.
+After a terminal subscription and recorded entitlement revocation,
+the same member can start a new Checkout from the account page. Late
+events for an older checkout cannot restore its access or change the
+current enrollment. Use the matching Subscriptions package with this
+archive. Local site sessions expire after 30 minutes and
 are cleared on adapter restart. The acceptance fixture never sends a
 request to Stripe.

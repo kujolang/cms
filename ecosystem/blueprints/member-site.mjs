@@ -29,8 +29,8 @@ export function origin(value) {
   return url.origin;
 }
 
-// Billing requires a stable version-four-shaped UUID so one subject and plan share
-// a single checkout across sessions and server restarts.
+// This reference preserves the original Checkout UUID and anchors all later
+// generations for the site's verified CMS subject and fixed plan.
 export function billingReference(referenceSecret, subject, plan, operation = "join") {
   const bytes = createHmac("sha256", referenceSecret).update(JSON.stringify([operation, subject, plan])).digest().subarray(0, 16);
   bytes[6] = (bytes[6] & 15) | 64;
@@ -52,8 +52,9 @@ export function send(response, status, body = "", headers = {}) {
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", ...(status === 413 && { Connection: "close" }), ...headers }).end(body);
 }
 
-function button(path, text) {
-  return '<form action="' + path + '" method="post"><button>' + text + "</button></form>";
+function button(path, text, generation) {
+  const field = generation === undefined ? "" : '<input type="hidden" name="generation" value="' + generation + '">';
+  return '<form action="' + path + '" method="post">' + field + '<button>' + text + "</button></form>";
 }
 
 function signIn(name) {
@@ -168,13 +169,20 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
     if (!Array.isArray(value.tiers)) throw new SiteError(503, "Membership status is unavailable.");
     return value;
   }
-  async function billingRecord(user) {
-    const id = billingReference(referenceSecret, user.id, plan);
-    const record = await upstream(billing, "/v1/admin/subscriptions/" + id, { credential: subscriptionBearer, missing: true });
-    if (record && (record.subject !== user.id || record.plan !== plan || record.subscription_id !== id)) {
+  function checkedBilling(user, anchor, record) {
+    if (record && (record.subject !== user.id || record.plan !== plan || record.enrollment_id !== anchor ||
+        !uuid.test(record.subscription_id ?? "") || !Number.isSafeInteger(record.generation) || record.generation < 1)) {
       throw new SiteError(503, "Membership billing details could not be verified.");
     }
     return record;
+  }
+  async function billingRecord(user) {
+    const anchor = billingReference(referenceSecret, user.id, plan);
+    return checkedBilling(user, anchor, await upstream(billing, "/v1/admin/enrollments/" + anchor,
+      { credential: subscriptionBearer, missing: true }));
+  }
+  function checkoutGeneration(record) {
+    return record ? record.generation + Number(closed.has(record.state)) : 1;
   }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
@@ -219,9 +227,12 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       }
       if (method === "GET" && path === "/member/join") {
         const session = sessions.get(currentKey(request));
-        const action = session?.expires > Date.now()
-          ? button("/member/start", "Continue to test checkout")
-          : '<p><a href="/member/sign-in">Continue with your CMS session</a> to start test checkout.</p>';
+        let action = '<p><a href="/member/sign-in">Continue with your CMS session</a> to start test checkout.</p>';
+        if (session?.expires > Date.now()) {
+          const { user } = await signedIn(request);
+          const record = await billingRecord(user);
+          action = button("/member/start", "Continue to test checkout", checkoutGeneration(record));
+        }
         return send(response, 200, render("Join " + name, "<p>" + escape(planLabel) + "</p>" + action));
       }
       const checkout = method === "POST" && path === "/member/start";
@@ -230,25 +241,32 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       if (!checkout && !cancel && !view) throw new SiteError(405, "Unknown member site action.");
       const { token, user } = await signedIn(request);
       if (checkout || cancel) {
-        if ((await form(request)).size) throw new SiteError(400, "The join plan and member are selected by the site.");
+        const fields = await form(request);
+        if (fields.size && (fields.size !== 1 || !fields.has("generation"))) {
+          throw new SiteError(400, "The join plan and member are selected by the site.");
+        }
         await activeBilling();
-        const id = billingReference(referenceSecret, user.id, plan);
+        const anchor = billingReference(referenceSecret, user.id, plan);
+        const record = await billingRecord(user);
         if (checkout) {
           if ((await account(token)).tiers.some(item => item.key === tier)) return send(response, 303, "", { Location: "/member/account" });
-          const result = await upstream(billing, "/v1/admin/checkout", {
-            credential: subscriptionBearer, body: { subject: user.id, plan, request_id: id },
-          });
-          if (result.subject !== user.id || result.plan !== plan || result.subscription_id !== id) {
+          const generation = checkoutGeneration(record);
+          if (fields.get("generation") !== String(generation)) {
+            throw new SiteError(409, "Open the current join page before starting checkout.");
+          }
+          const result = checkedBilling(user, anchor, await upstream(billing, "/v1/admin/enrollments/" + anchor + "/checkout", {
+            credential: subscriptionBearer, body: { subject: user.id, plan, generation },
+          }));
+          if (!result || result.generation !== generation) {
             throw new SiteError(503, "Membership checkout details could not be verified.");
           }
-          if (closed.has(result.state)) throw new SiteError(409, "Contact " + (learning ? "the school" : "the workshop") + " to start a new membership.");
           if (result.checkout_url) return send(response, 303, "", { Location: hostedCheckout(result.checkout_url) });
           return send(response, 303, "", { Location: "/member/account" });
         }
-        const record = await billingRecord(user);
         if (!record) throw new SiteError(404, "A site subscription was not found.");
-        await upstream(billing, "/v1/admin/subscriptions/" + id + "/cancel", {
-          credential: subscriptionBearer, body: { request_id: billingReference(referenceSecret, user.id, plan, "cancel") },
+        if (fields.get("generation") !== String(record.generation)) throw new SiteError(409, "Open the current member account before requesting cancellation.");
+        await upstream(billing, "/v1/admin/subscriptions/" + record.subscription_id + "/cancel", {
+          credential: subscriptionBearer, body: { request_id: billingReference(referenceSecret, user.id, plan, "cancel:" + record.subscription_id) },
         });
         return send(response, 303, "", { Location: "/member/account" });
       }
@@ -256,15 +274,14 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
         const state = await account(token);
         const record = await billingRecord(user);
         const access = state.tiers.some(item => item.key === tier);
-        const start = closed.has(record?.state) ? "<p>Contact " + (learning ? "the school" : "the workshop") + " to start a new membership.</p>" :
-          '<p><a href="/member/join">Join ' + name + '</a></p>';
+        const start = '<p><a href="/member/join">' + (closed.has(record?.state) ? "Start a new membership" : "Join " + name) + '</a></p>';
         const privateLink = learning ? '<a href="/learn">Open learning workspace</a>' :
           '<a href="/member/discussion">Open the private discussion</a>';
         const current = access ? "<p>Membership access is active.</p><p>" + privateLink + "</p>" :
           "<p>No active membership access.</p>" + start;
         const billingState = record ? "<p>Subscription: " + escape(record.state) + ".</p>" +
-          (record.cancel_at_period_end ? "<p>Cancellation is scheduled at the end of the paid period.</p>" :
-            record.state === "active" ? button("/member/cancel", "Cancel at the end of the paid period") : "") : "";
+          (closed.has(record.state) ? "" : record.cancel_at_period_end ? "<p>Cancellation is scheduled at the end of the paid period.</p>" :
+            record.state === "active" ? button("/member/cancel", "Cancel at the end of the paid period", record.generation) : "") : "";
         return send(response, 200, render("Member account", "<p>Signed in as " + escape(user.display_name || user.username) + ".</p>" +
           current + billingState + button("/member/sign-out", "Sign out")));
       }
