@@ -149,7 +149,9 @@
     "Preview the import, then publish the fictional fixture entries when the preview is clear."
   ],
   "validation": [
-    "Stage an outline, request review, approve a fictional draft, inspect the workflow receipt and confirm public metadata."
+    "Preview and stage a verified local Factory package as a private draft. Request review as the writer and approve it as the assigned reviewer.",
+    "Schedule the approved draft, check the protected revision and assignment calendar, and confirm that Dispatch keeps the queued article private.",
+    "Run the native CMS scheduler when due, sync the workflow as the reviewer, and confirm public Dispatch delivery."
   ],
   "recovery": [
     "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",

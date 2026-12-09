@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { applyBlueprint } from "../blueprints/installer.mjs";
@@ -22,7 +23,7 @@ const sha256 = "c5859546f37719a02ac2c90d131fa3eaeabc465223d190f8523303a94c394250
 const site = "https://yard-signal.example";
 const secret = () => randomBytes(32).toString("hex");
 
-test("B10 stages a verified Factory draft, checks evidence and requires separate human approval before publishing", {
+test("B10 hands verified Factory evidence to a separate reviewer and publishes through the native CMS scheduler", {
   timeout: 90000, skip: !factoryRoot && "Set CMS_PUBLISHING_FACTORY_FIXTURE to the approved checkout with the retained public demo run",
 }, async t => {
   const automationBearer = secret();
@@ -77,6 +78,7 @@ test("B10 stages a verified Factory draft, checks evidence and requires separate
   const manager = await person("publisher-manager", "super_admin");
   const author = await person("publisher-writer", "editor");
   const editor = await person("publisher-reviewer", "editor");
+  const reader = await person("publisher-reader", "viewer");
   async function call(service, path, token, expected = 200, body) {
     const response = await fetch(services[service] + path, { method: body ? "POST" : "GET", body: JSON.stringify(body),
       headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: "Bearer " + token }) },
@@ -113,24 +115,92 @@ test("B10 stages a verified Factory draft, checks evidence and requires separate
   assert.ok(JSON.stringify(assignments).includes("editorial-review"));
   const automationResult = await call("agent_control_center", "/v1/admin/assignments/editorial-review/automation", manager.token);
   assert.ok(JSON.stringify(automationResult).includes("receipt"));
-  const assignment = await call("editorial_workflow", "/v1/workflows", manager.token, 201, {
-    entry_id: draft.id, assignee_id: author.id, reviewer_id: editor.id,
-  });
-  const action = "/v1/workflows/" + draft.id + "/actions";
-  const review = await call("editorial_workflow", action, author.token, 200, {
-    action: "request_review", expected_version: assignment.version,
-  });
+  async function requestReview(id) {
+    const assignment = await call("editorial_workflow", "/v1/workflows", manager.token, 201, {
+      entry_id: id, assignee_id: author.id, reviewer_id: editor.id,
+    });
+    return call("editorial_workflow", "/v1/workflows/" + id + "/actions", author.token, 200, {
+      action: "request_review", expected_version: assignment.version,
+    });
+  }
+  const workflowPath = "/v1/workflows/" + draft.id;
+  const action = workflowPath + "/actions";
+  const review = await requestReview(draft.id);
   await call("editorial_workflow", action, author.token, 403, { action: "approve", expected_version: review.version });
+  await call("editorial_workflow", workflowPath, reader.token, 404);
+  const privateNote = "Fixture reviewer assessment stays in the editorial inbox.";
   const approved = await call("editorial_workflow", action, editor.token, 200, {
-    action: "approve", expected_version: review.version,
+    action: "approve", expected_version: review.version, note: privateNote,
   });
-  const published = await call("editorial_workflow", action, editor.token, 200, {
-    action: "publish", expected_version: approved.version,
+  const instant = (Math.ceil(Date.now() / 1000) + 6) * 1000;
+  const scheduledAt = new Date(instant).toISOString();
+  const schedule = { action: "schedule", expected_version: approved.version, at: scheduledAt };
+  await call("editorial_workflow", action, reader.token, 404, schedule);
+  await call("editorial_workflow", action, author.token, 403, schedule);
+  const queued = await call("editorial_workflow", action, editor.token, 200, schedule);
+  assert.equal(queued.stage, "queued");
+  assert.equal(queued.run_at, scheduledAt);
+  const entryPath = "/v1/entries/" + draft.id;
+  const scheduled = await request(entryPath);
+  assert.equal(scheduled.status, "scheduled");
+  assert.equal(scheduled.published_at, scheduledAt);
+  const pendingPage = await fetch(front + lookup);
+  assert.equal(pendingPage.status, 404);
+  await pendingPage.body.cancel();
+
+  const calendar = "/v1/calendar?" + new URLSearchParams({
+    from: new Date(instant - 86_400_000).toISOString(), until: new Date(instant + 86_400_000).toISOString(),
   });
-  assert.equal(published.stage, "published");
+  const authorCalendar = await call("editorial_workflow", calendar, author.token);
+  assert.deepEqual(authorCalendar.assignments.map(item => [item.entry_id, item.stage, item.run_at]), [[draft.id, "queued", scheduledAt]]);
+  assert.deepEqual((await call("editorial_workflow", calendar, reader.token)).assignments, []);
+  const revisionsPath = entryPath + "/revisions";
+  const privateRevisions = await fetch(base + revisionsPath, { headers: { "x-cms-session": reader.token } });
+  assert.equal(privateRevisions.status, 403);
+  await privateRevisions.body.cancel();
+  const revisions = await fetch(base + revisionsPath, { headers: { "x-cms-session": editor.token } });
+  assert.equal(revisions.status, 200);
+  const { data: { items } } = await revisions.json();
+  const reviewed = items.find(item => item.revision_note.startsWith("editorial-workflow:"));
+  assert.equal(reviewed?.entry_id, draft.id);
+  assert.equal(reviewed.status, "draft");
+  assert.deepEqual(JSON.parse(reviewed.meta_json).publishing_house, candidate.provenance);
+  assert.equal(createHash("sha256").update(reviewed.body).digest("hex"), candidate.provenance.article_sha256);
+
+  const scheduler = "/v1/entries/scheduler/run";
+  const readerAttempt = await fetch(base + scheduler, { method: "POST", headers: { "x-cms-session": reader.token } });
+  assert.equal(readerAttempt.status, 403);
+  await readerAttempt.body.cancel();
+  await delay(Math.max(0, instant - Date.now()) + 200);
+  const processed = await fetch(base + scheduler, { method: "POST", headers: { "x-cms-session": editor.token } });
+  assert.equal(processed.status, 200);
+  assert.ok((await processed.json()).data.published_ids.includes(draft.id));
+  const synced = await call("editorial_workflow", action, editor.token, 200, {
+    action: "sync", expected_version: queued.version,
+  });
+  assert.equal(synced.stage, "published");
   const publicPage = await fetch(front + lookup);
   assert.equal(publicPage.status, 200);
-  assert.match(await publicPage.text(), /VideoOps/u);
-  const final = await request("/v1/entries/" + draft.id);
-  assert.equal(JSON.parse(final.meta_json).publishing_house.package_sha256, sha256);
+  const html = await publicPage.text();
+  assert.match(html, /VideoOps/u);
+  assert.ok(!html.includes(privateNote) && !html.includes(reviewed.revision_note));
+  const final = await request(entryPath);
+  assert.deepEqual(JSON.parse(final.meta_json).publishing_house, candidate.provenance);
+
+  const bulletin = await request("/v1/entries", { payload: {
+    title: "Depot repairs update", slug: "depot-repairs-update", body: "The fictional depot reopened after repairs.",
+    content_type_key: "article", status: "draft",
+  } });
+  const bulletinPath = "/v1/workflows/" + bulletin.id + "/actions";
+  const bulletinReview = await requestReview(bulletin.id);
+  const bulletinApproved = await call("editorial_workflow", bulletinPath, editor.token, 200, {
+    action: "approve", expected_version: bulletinReview.version,
+  });
+  const bulletinPublished = await call("editorial_workflow", bulletinPath, editor.token, 200, {
+    action: "publish", expected_version: bulletinApproved.version,
+  });
+  assert.equal(bulletinPublished.stage, "published");
+  const publicBulletin = await fetch(front + "/article/depot-repairs-update");
+  assert.equal(publicBulletin.status, 200);
+  assert.match(await publicBulletin.text(), /fictional depot reopened/u);
 });
