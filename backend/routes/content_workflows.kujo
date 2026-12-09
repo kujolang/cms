@@ -15,6 +15,19 @@ export parse_positive_unique_ids := func(raw_ids, max_count) {
 	return {"ok": true, "ids": ids}
 }
 
+func entry_compose_hash(entry, term_rows) {
+	field_digests := []
+	for field in ["id", "content_type_key", "slug", "title", "excerpt", "body", "status", "meta_json", "author_id", "published_at", "unpublish_at"] {
+		field_value := dict_get_or(entry, field, null)
+		field_text := "n"
+		if type(field_value) != "null" { field_text = "v" + to_string(field_value) }
+		field_digests = push(field_digests, sha256(field_text))
+	}
+	term_ids := []
+	for term_row in term_rows { term_ids = push(term_ids, to_string(term_row["term_id"])) }
+	return sha256(join(field_digests, "") + ":" + join(term_ids, ","))
+}
+
 export register_content_workflow_routes := func(server, ctx) {
 	server = server.route("PATCH", "/v1/entries/:id/compose", func(req) {
 		guard := guard_request(req, ctx, true); if guard["ok"] == false { return guard["response"] }
@@ -31,6 +44,11 @@ export register_content_workflow_routes := func(server, ctx) {
 		existing_entry := existing_rows[0]
 		expected_updated_at := trim(to_string(dict_get_or(workflow_body, "expected_updated_at", "")))
 		if expected_updated_at != "" && expected_updated_at != trim(to_string(dict_get_or(existing_entry, "updated_at", ""))) { return fail(ctx["cfg"], 409, "entry_changed", "Entry changed after the supplied version", {"current_updated_at": dict_get_or(existing_entry, "updated_at", null)}) }
+		check_entry_hash := has_key(workflow_body, "expected_entry_sha256") == 1
+		expected_entry_hash := dict_get_or(workflow_body, "expected_entry_sha256", "")
+		if check_entry_hash && (type(expected_entry_hash) != "string" || len(expected_entry_hash) != 64 || regex_replace(expected_entry_hash, "[a-f0-9]", "") != "") {
+			return fail(ctx["cfg"], 400, "invalid_entry_hash", "expected_entry_sha256 must be a lowercase SHA-256 digest", {})
+		}
 		lock_rows := []; try { lock_rows = db_query(ctx["db"], "SELECT entry_id FROM entry_locks WHERE entry_id = ? AND CASE WHEN instr(CAST(expires_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', expires_at) AS INTEGER) * 1000 ELSE CAST(expires_at AS INTEGER) END > ? LIMIT 1", [entry_id_value, current_timestamp()]) } except e { return fail(ctx["cfg"], 500, "db_query_failed", "Failed to resolve entry lock state", {}) }
 		if len(lock_rows) > 0 { return fail(ctx["cfg"], 409, "entry_locked", "Entry is currently locked", {}) }
 
@@ -75,6 +93,13 @@ export register_content_workflow_routes := func(server, ctx) {
 			if len(fresh_rows) == 0 || to_json(fresh_rows[0]) != to_json(existing_entry) {
 				db_execute(ctx["db"], "ROLLBACK", [])
 				return fail(ctx["cfg"], 409, "entry_changed", "Entry changed during composition", {})
+			}
+			if check_entry_hash {
+				guarded_terms := db_query(ctx["db"], "SELECT term_id FROM entry_terms WHERE entry_id = ? ORDER BY term_id ASC", [entry_id_value])
+				if entry_compose_hash(fresh_rows[0], guarded_terms) != expected_entry_hash {
+					db_execute(ctx["db"], "ROLLBACK", [])
+					return fail(ctx["cfg"], 409, "entry_changed", "Entry content or terms changed after the supplied digest", {})
+				}
 			}
 			fresh_locks := db_query(ctx["db"], "SELECT entry_id FROM entry_locks WHERE entry_id = ? AND CASE WHEN instr(CAST(expires_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', expires_at) AS INTEGER) * 1000 ELSE CAST(expires_at AS INTEGER) END > ? LIMIT 1", [entry_id_value, current_timestamp()])
 			if len(fresh_locks) > 0 {

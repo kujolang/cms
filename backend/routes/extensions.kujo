@@ -418,7 +418,11 @@ export register_extension_routes := func(server, ctx) {
 	server = server.route("GET", "/v1/extensions/settings/:kind/:id", func(req) { return extension_settings(req, ctx, false) })
 	server = server.route("PATCH", "/v1/extensions/settings/:kind/:id", func(req) { return extension_settings(req, ctx, true) })
 	server = server.route("GET", "/v1/extensions/contracts", func(req) { guard := guard_request(req, ctx, false); if guard["ok"] == false { return guard["response"] }
-		req = guard["request"]; return ok(ctx["cfg"], extension_contracts()) })
+		req = guard["request"]
+		contracts := extension_contracts()
+		contracts["content_workflow"] := {"compose_entry_guard": "sha256/v1"}
+		return ok(ctx["cfg"], contracts)
+	})
 	server = server.route("GET", "/v1/extensions/navigation", func(req) { guard := guard_request(req, ctx, "cms.read"); if guard["ok"] == false { return guard["response"] }
 		req = guard["request"]; items := extension_navigation(ctx["db"]); return ok(ctx["cfg"], {"items": items, "count": len(items)}) })
 	server = server.route("GET", "/v1/extensions/ai", func(req) { guard := guard_request(req, ctx, "cms.read"); if guard["ok"] == false { return guard["response"] }

@@ -22,6 +22,17 @@ Build navigation from local presentation items plus `GET /v1/extensions/navigati
 
 Use the atomic content workflows for editors. `POST /v1/entries` accepts `term_ids` so a new entry and its taxonomy assignments commit together. One `PATCH /v1/entries/:id/compose` request can check `expected_updated_at`, save a revision, update content and SEO-bearing metadata, and replace term assignments. This prevents half-saved content when a browser, agent, or server action fails between requests. Every composition, including taxonomy-only changes, advances `updated_at`; preserve its exact returned value, including fractional seconds, as the next `expected_updated_at`. Compose changes also produce the standard `entry.updated` webhook event.
 
+For exact approved-content writes, check that `GET /v1/extensions/contracts`
+advertises `content_workflow.compose_entry_guard: "sha256/v1"` and send
+`expected_entry_sha256`. Compose compares the digest inside the transaction
+before any write. Hash each field's UTF-8 input in the order `id`,
+`content_type_key`, `slug`, `title`, `excerpt`, `body`, `status`,
+`meta_json`, `author_id`, `published_at`, `unpublish_at`. Use `n` for
+null values and `v` followed by the text for every other value. Keep the
+`meta_json` string as returned. Append
+`:` and the numerically sorted term IDs separated by commas to the
+concatenated lowercase digests, then SHA-256 the result.
+
 ZIP and media uploads can use base64 API upload endpoints for bounded administration forms. A filesystem media adapter can read a verified object with `mediaFile` and stream the decoded bytes from its own public route; the example does this at `/media/:key`. For larger or distributed deployments, use a two-step trusted adapter:
 
 - accept multipart bytes under the adapter's normal ingress limits;
