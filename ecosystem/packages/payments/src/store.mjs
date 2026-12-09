@@ -40,6 +40,11 @@ export function openPayments(path) {
       status TEXT NOT NULL, created_at INTEGER NOT NULL, provider_id TEXT UNIQUE
     );
     CREATE INDEX IF NOT EXISTS refunds_order ON refunds(order_id);
+    CREATE TABLE IF NOT EXISTS refund_outbox(
+      request_id TEXT PRIMARY KEY REFERENCES refunds(request_id), delivery TEXT NOT NULL DEFAULT 'pending'
+    );
+    INSERT OR IGNORE INTO refund_outbox (request_id)
+      SELECT request_id FROM refunds WHERE status='succeeded' AND provider_id IS NOT NULL;
     PRAGMA user_version = 1;
   `);
 
@@ -58,11 +63,15 @@ export function openPayments(path) {
     reservedRefund: "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM refunds WHERE order_id=? AND status NOT IN ('failed','canceled')",
     insertRefund: "INSERT INTO refunds (request_id,order_id,amount_minor,status,created_at) VALUES (?,?,?,'creating',?)",
     putRefund: "UPDATE refunds SET provider_id=?,status=? WHERE request_id=?",
+    queueRefund: "INSERT OR IGNORE INTO refund_outbox (request_id) VALUES (?)",
+    refundDelivery: "SELECT delivery FROM refund_outbox WHERE request_id=?",
+    refundDelivered: "UPDATE refund_outbox SET delivery='delivered' WHERE request_id=? AND delivery='pending'",
     scope: `SELECT
       (SELECT COUNT(*) FROM payments WHERE status NOT IN ('paid','expired')) AS incomplete,
       (SELECT COUNT(*) FROM payments WHERE status='paid') AS paid,
       (SELECT COUNT(*) FROM paid_outbox WHERE delivery='pending') AS undelivered,
-      (SELECT COUNT(*) FROM refunds WHERE status IN ('creating','pending','requires_action')) AS pending_refunds`,
+      ((SELECT COUNT(*) FROM refunds WHERE status IN ('creating','pending','requires_action')) +
+        (SELECT COUNT(*) FROM refund_outbox WHERE delivery='pending')) AS pending_refunds`,
   }).map(([name, sql]) => [name, database.prepare(sql)]));
 
   function transaction(work) {
@@ -86,6 +95,8 @@ export function openPayments(path) {
     delivered: (id, state) => queries.delivered.run(state, id),
     summary: () => queries.scope.get(),
     refund: (id) => queries.refund.get(id),
+    refundDelivery: (id) => queries.refundDelivery.get(id)?.delivery,
+    refundDelivered: (id) => queries.refundDelivered.run(id),
     close: () => database.close(),
 
     reserveOrder(orderId, amount, currency, time) {
@@ -158,6 +169,7 @@ export function openPayments(path) {
           return row;
         }
         queries.putRefund.run(response.id, response.status, requestId);
+        if (response.status === "succeeded") queries.queueRefund.run(requestId);
         return queries.refund.get(requestId);
       });
     },

@@ -47,11 +47,24 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
   }));
   const paymentIntegration = randomBytes(32).toString("hex");
   const stripeSigning = "whsec_music_fixture_only";
+  const paymentAdmin = randomBytes(32).toString("hex");
+  const refunds = new Map();
+  let loseRefundAcknowledgement = false;
   let paymentSession;
   const payments = createPaymentsServer({
     siteUrl: site, stripeKey: "sk_test_fixture_only", webhookSecret: stripeSigning,
     commerceOrigin: services.commerce, commerceBearer: paymentsBearer, integrationBearer: paymentIntegration,
-    adminBearer: randomBytes(32).toString("hex"), databasePath: join(scratch, "payments.sqlite"),
+    adminBearer: paymentAdmin, databasePath: join(scratch, "payments.sqlite"),
+    commerceFetch: async (url, options) => {
+      const response = await fetch(url, options);
+      if (loseRefundAcknowledgement && new URL(url).pathname === "/v1/integrations/refunds") {
+        assert.equal(response.status, 200);
+        await response.body.cancel();
+        loseRefundAcknowledgement = false;
+        return new Response(null, { status: 503 });
+      }
+      return response;
+    },
     stripeFetch: async (url, options) => {
       const path = new URL(url);
       assert.equal(path.origin, "https://api.stripe.com");
@@ -66,6 +79,19 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
           },
         };
         return Response.json(paymentSession);
+      }
+      if (path.pathname === "/v1/refunds" && options.method === "POST") {
+        const requestId = options.body.get("metadata[payment_refund]");
+        const id = "re_booklet_fixture_" + requestId.replaceAll("-", "");
+        assert.equal(options.headers["idempotency-key"], "kujo-refund-" + requestId);
+        assert.equal(options.body.get("payment_intent"), paymentSession.payment_intent);
+        const record = { object: "refund", id, status: "pending", amount: Number(options.body.get("amount")),
+          currency: "usd", payment_intent: paymentSession.payment_intent, metadata: { payment_refund: requestId } };
+        refunds.set(id, record);
+        return Response.json(record);
+      }
+      if (path.pathname.startsWith("/v1/refunds/") && options.method === "GET") {
+        return Response.json(refunds.get(path.pathname.split("/").at(-1)));
       }
       if (options.method === "GET" && path.pathname.endsWith("/" + paymentSession?.id)) return Response.json(paymentSession);
       throw new Error("Stripe is a local protocol fixture");
@@ -172,4 +198,41 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
   assert.equal(allowed.status, 200);
   assert.equal(allowed.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(Buffer.from(await allowed.arrayBuffer()), bookletBytes);
+  async function refund(path, payload) {
+    const response = await fetch(services.payments + "/v1/admin/" + path, {
+      method: "POST", headers: { Authorization: "Bearer " + paymentAdmin, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const value = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(value));
+    return value;
+  }
+  const partial = { order_id: cart.request_id, request_id: randomUUID(), amount_minor: 300 };
+  const remainder = { order_id: cart.request_id, request_id: randomUUID(), amount_minor: 900 };
+  const firstRefund = await refund("refunds", partial);
+  const secondRefund = await refund("refunds", remainder);
+  assert.equal(firstRefund.status, "pending");
+  assert.equal(secondRefund.status, "pending");
+  refunds.get(secondRefund.provider_refund_id).status = "succeeded";
+  loseRefundAcknowledgement = true;
+  const early = await refund("reconcile-refund", { request_id: remainder.request_id });
+  assert.equal(early.commerce_delivery, "pending");
+  assert.equal((await refund("refunds", remainder)).commerce_delivery, "delivered");
+  const eligibleAfterPartial = await download(buyerCookie);
+  assert.equal(eligibleAfterPartial.status, 200);
+  assert.deepEqual(Buffer.from(await eligibleAfterPartial.arrayBuffer()), bookletBytes);
+  refunds.get(firstRefund.provider_refund_id).status = "succeeded";
+  assert.equal((await refund("reconcile-refund", { request_id: partial.request_id })).commerce_delivery, "delivered");
+  const order = await fetch(services.commerce + "/v1/orders/" + cart.request_id, { headers: { Authorization: "Bearer " + buyer } });
+  assert.equal((await order.json()).refunded_minor, 1200);
+  const revoked = await download(buyerCookie);
+  assert.equal(revoked.status, 404);
+  assert.equal(revoked.headers.get("content-disposition"), null);
+  await revoked.body.cancel();
+  const inventory = await fetch(services.commerce + "/v1/orders", { method: "POST",
+    headers: { Authorization: "Bearer " + buyer, "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: randomUUID(), items: [{ ...cart.items[0], quantity: 2 }] }),
+  });
+  assert.equal(inventory.status, 409);
+  await inventory.body.cancel();
 });

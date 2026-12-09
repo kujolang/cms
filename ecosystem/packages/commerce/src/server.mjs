@@ -161,6 +161,20 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         if (!timingSafeEqual(digest(credential), paymentCredential)) throw new CheckoutError(401, "A payments bearer is required");
         const id = pathname.match(/^\/v1\/integrations\/orders\/([^/]+)$/u)?.[1];
         if (method === "GET" && id && uuid.test(id)) return reply(response, 200, orderResult(store.order(id)));
+        if (method === "POST" && pathname === "/v1/integrations/refunds") {
+          const receipt = await readJson(request, 8192);
+          fields(receipt, ["refund_id", "provider_refund_id", "order_id", "amount_minor", "currency", "status"]);
+          if (typeof receipt.refund_id !== "string" || !uuid.test(receipt.refund_id) ||
+              typeof receipt.order_id !== "string" || !uuid.test(receipt.order_id) ||
+              typeof receipt.provider_refund_id !== "string" || !/^re_[A-Za-z0-9_]{6,160}$/u.test(receipt.provider_refund_id) ||
+              !Number.isSafeInteger(receipt.amount_minor) || receipt.amount_minor < 1 ||
+              typeof receipt.currency !== "string" || !/^[A-Z]{3}$/u.test(receipt.currency) || receipt.status !== "succeeded") {
+            throw new CheckoutError(400, "Invalid verified refund receipt");
+          }
+          const order = store.recordRefund(receipt);
+          return reply(response, 200, { order_id: order.id, refund_id: receipt.refund_id, currency: order.currency,
+            refunded_minor: order.refunded_minor, total_minor: order.total_minor });
+        }
         if (method === "POST" && pathname === "/v1/integrations/payments") {
           const value = await readJson(request, 8192);
           fields(value, ["event_id", "order_id", "amount_minor", "currency", "status"]);

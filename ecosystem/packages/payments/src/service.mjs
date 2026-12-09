@@ -36,6 +36,14 @@ export function commerceBridge({ baseUrl, bearer, fetchImpl = fetch }) {
       }
       return order.status;
     },
+    async refunded(receipt, total) {
+      const order = await call("/v1/integrations/refunds", receipt);
+      if (order?.order_id !== receipt.order_id || order.refund_id !== receipt.refund_id ||
+          order.currency !== receipt.currency || order.total_minor !== total || !Number.isSafeInteger(order.refunded_minor) ||
+          order.refunded_minor < receipt.amount_minor || order.refunded_minor > total) {
+        throw new PaymentError("Commerce returned an invalid refund receipt.", 502);
+      }
+    },
   };
 }
 
@@ -93,10 +101,31 @@ export function paymentService(store, provider, commerce, now = Date.now) {
     return observe(order, await provider.retrieveCheckout(sessionId, order), event);
   }
 
-  function refundState(result) {
+  async function refundState(payment, result) {
+    if (result.status === "succeeded") {
+      const key = "refund:" + result.request_id;
+      let delivery = pendingDelivery.get(key);
+      if (!delivery && store.refundDelivery(result.request_id) === "pending") {
+        delivery = (async () => {
+          try {
+            await settle(payment);
+            await commerce.refunded({
+              order_id: result.order_id, refund_id: result.request_id, provider_refund_id: result.provider_id,
+              amount_minor: result.amount_minor, currency: payment.currency, status: "succeeded",
+            }, payment.amount_minor);
+            store.refundDelivered(result.request_id);
+          } catch {
+            // Repeat the refund request or reconciliation to deliver the same receipt.
+          }
+        })().finally(() => pendingDelivery.delete(key));
+        pendingDelivery.set(key, delivery);
+      }
+      await delivery;
+    }
     return {
       request_id: result.request_id, order_id: result.order_id, amount_minor: result.amount_minor,
       status: result.status, ...(result.provider_id && { provider_refund_id: result.provider_id }),
+      ...(result.status === "succeeded" && { commerce_delivery: store.refundDelivery(result.request_id) ?? "pending" }),
     };
   }
 
@@ -136,15 +165,17 @@ export function paymentService(store, provider, commerce, now = Date.now) {
       }
       money(amount_minor, payment.currency);
       const operation = store.reserveRefund(payment.order_id, request_id, amount_minor, now());
-      if (operation.provider_id) return refundState(operation);
+      if (operation.provider_id) return refundState(payment, operation);
       if (now() - operation.created_at >= resendWindow) throw new PaymentError("Refund recovery requires operator review after the resend window.", 409);
-      return refundState(store.observeRefund(request_id, await provider.createRefund(payment, operation)));
+      return refundState(payment, store.observeRefund(request_id, await provider.createRefund(payment, operation)));
     },
     async reconcileRefund(requestId) {
       const operation = typeof requestId === "string" && localId.test(requestId) ? store.refund(requestId) : null;
       if (!operation) throw new PaymentError("Refund operation not found.", 404);
       if (!operation.provider_id) throw new PaymentError("Retry the existing refund request to recover its Stripe reference.", 409);
-      return refundState(store.observeRefund(requestId, await provider.retrieveRefund(operation.provider_id, get(operation.order_id), operation)));
+      const payment = get(operation.order_id);
+      const verified = store.observeRefund(requestId, await provider.retrieveRefund(operation.provider_id, payment, operation));
+      return refundState(payment, verified);
     },
   };
 }

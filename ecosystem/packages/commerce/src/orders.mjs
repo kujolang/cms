@@ -37,6 +37,11 @@ export function ordersStore(path, now = Date.now) {
       order_id TEXT PRIMARY KEY REFERENCES orders(id), plan TEXT NOT NULL, receipt TEXT
     ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS payment_receipts (event_id TEXT PRIMARY KEY, order_id TEXT REFERENCES orders(id), event_hash TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS refund_receipts (
+      refund_id TEXT PRIMARY KEY, provider_id TEXT NOT NULL UNIQUE, order_id TEXT NOT NULL REFERENCES orders(id),
+      amount_minor INTEGER NOT NULL CHECK(amount_minor>0), receipt_hash TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS order_refunds ON refund_receipts(order_id);
   `);
   const sql = Object.fromEntries(Object.entries({
     stock: "SELECT sku,available,version FROM stock WHERE sku=?",
@@ -59,6 +64,9 @@ export function ordersStore(path, now = Date.now) {
     finishPricing: "UPDATE priced_checkouts SET receipt=? WHERE order_id=? AND receipt IS NULL",
     getPayment: "SELECT event_hash,order_id FROM payment_receipts WHERE event_id=?",
     addPayment: "INSERT INTO payment_receipts VALUES(?,?,?)",
+    getRefund: "SELECT order_id,receipt_hash FROM refund_receipts WHERE refund_id=? OR provider_id=?",
+    addRefund: "INSERT INTO refund_receipts VALUES(?,?,?,?,?)",
+    refundTotal: "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM refund_receipts WHERE order_id=?",
   }).map(([name, query]) => [name, db.prepare(query)]));
   function transaction(apply) {
     db.exec("BEGIN IMMEDIATE");
@@ -68,11 +76,12 @@ export function ordersStore(path, now = Date.now) {
   function summary(row) {
     const { id, state, currency, total_minor, placed, expires } = row;
     const priced = sql.pricing.get(id);
-    if (!priced) return { id, state, currency, total_minor, placed, expires, lines: sql.lines.all(id) };
+    const refunded_minor = sql.refundTotal.get(id).amount;
+    if (!priced) return { id, state, currency, total_minor, refunded_minor, placed, expires, lines: sql.lines.all(id) };
     const plan = JSON.parse(priced.plan);
     return {
       id, state: state === "held" && !priced.receipt ? "pricing_pending" : state,
-      currency, total_minor, placed, expires, lines: sql.lines.all(id),
+      currency, total_minor, refunded_minor, placed, expires, lines: sql.lines.all(id),
       pricing: { subtotal_minor: plan.subtotal_minor, discount_minor: plan.discount_minor,
         shipping_minor: plan.shipment?.amount_minor ?? 0, shipment_method: plan.shipment?.method ?? null,
         tax_minor: plan.tax_minor },
@@ -163,6 +172,23 @@ export function ordersStore(path, now = Date.now) {
         if (row.state === "held") cancel(row);
         else if (row.state !== "cancelled") throw new CheckoutError(409, "Only unpaid reservations can be cancelled");
         return summary(sql.order.get(id));
+      });
+    },
+    recordRefund(receipt) {
+      return transaction(() => {
+        const { refund_id, provider_refund_id, order_id, amount_minor, currency, status } = receipt;
+        const signature = fingerprint([refund_id, provider_refund_id, order_id, amount_minor, currency, status]);
+        const known = sql.getRefund.get(refund_id, provider_refund_id);
+        if (known?.receipt_hash === signature) return summary(sql.order.get(known.order_id));
+        if (known) throw new CheckoutError(409, "Refund receipt differs from its original evidence");
+        const order = sql.order.get(order_id);
+        if (!order) throw new CheckoutError(404, "Order not found");
+        if (!["paid", "payment_review"].includes(order.state) || order.currency !== currency ||
+            sql.refundTotal.get(order.id).amount + amount_minor > order.total_minor) {
+          throw new CheckoutError(409, "Verified refund does not match an available paid balance");
+        }
+        sql.addRefund.run(refund_id, provider_refund_id, order.id, amount_minor, signature);
+        return summary(order);
       });
     },
     settle(event) {

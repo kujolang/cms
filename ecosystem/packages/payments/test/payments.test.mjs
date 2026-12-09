@@ -28,6 +28,7 @@ async function fixture(t) {
   });
   const calls = [];
   const actions = [];
+  const refundActions = [];
   let session;
   let orderStatus = "held";
   let disposition = "paid";
@@ -91,6 +92,13 @@ async function fixture(t) {
       if (disposition === "paid") orderStatus = "paid";
       return Response.json({ order_id: orderId, status: disposition });
     }
+    if (address === commerce + "/v1/integrations/refunds") {
+      const receipt = JSON.parse(options.body);
+      refundActions.push(receipt);
+      if (callbackFails) return new Response(null, { status: 503 });
+      return Response.json({ order_id: receipt.order_id, refund_id: receipt.refund_id, currency: receipt.currency,
+        refunded_minor: receipt.amount_minor, total_minor: 1000 });
+    }
     throw new Error("Unexpected Commerce fixture call.");
   };
 
@@ -116,7 +124,7 @@ async function fixture(t) {
     };
   }
   return {
-    initial: await start(), start, calls, actions, knownCreations,
+    initial: await start(), start, calls, actions, refundActions, knownCreations,
     paid() { Object.assign(session, { status: "complete", payment_status: "paid", payment_intent: intentId, url: null }); },
     awaiting() { Object.assign(session, { status: "complete", payment_status: "unpaid", payment_intent: intentId, url: null }); },
     delayedOpen() { Object.assign(session, { status: "open", payment_status: "unpaid", payment_intent: null, url: page }); },
@@ -230,10 +238,21 @@ test("test-mode refunds reserve available funds and reuse persisted provider ide
   assert.deepEqual(await (await operator("refunds", fields)).json(), original);
   assert.equal(f.calls.filter((call) => call.path === "/v1/refunds" && call.method === "POST").length, 1);
   f.completeRefund(original.provider_refund_id);
-  const reconciled = await (await operator("reconcile-refund", { request_id: fields.request_id })).json();
-  assert.equal(reconciled.status, "succeeded");
-  assert.equal((await (await integration("orders/" + orderId)).json()).status, "paid");
-  assert.equal((await (await operator("summary")).json()).pending_refunds, 0);
+  f.failCallback();
+  const unreturned = await (await operator("reconcile-refund", { request_id: fields.request_id })).json();
+  assert.equal(unreturned.status, "succeeded");
+  assert.equal(unreturned.commerce_delivery, "pending");
+  await f.initial.application.close();
+  f.restoreCallback();
+  const restarted = await f.start();
+  const reconciled = await (await restarted.operator("reconcile-refund", { request_id: fields.request_id })).json();
+  assert.equal(reconciled.commerce_delivery, "delivered");
+  assert.deepEqual(f.refundActions, Array(2).fill({ order_id: orderId, refund_id: fields.request_id,
+    provider_refund_id: original.provider_refund_id, amount_minor: 700, currency: "USD", status: "succeeded" }));
+  assert.equal((await (await restarted.integration("orders/" + orderId)).json()).status, "paid");
+  assert.equal((await (await restarted.operator("summary")).json()).pending_refunds, 0);
+  assert.equal((await (await restarted.operator("refunds", fields)).json()).commerce_delivery, "delivered");
+  assert.equal(f.refundActions.length, 2);
 });
 
 test("startup rejects live credentials before starting any payment operation", () => {

@@ -99,7 +99,9 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files }
       }
       const order = await upstream(commerce, "/v1/orders/" + match[1], credential);
       const file = entries.get(match[2]);
-      if (order?.id !== match[1] || order.state !== "paid" || !order.lines?.some(item => item.sku === file.sku && item.product === file.product && item.quantity > 0)) {
+      if (order?.id !== match[1] || order.state !== "paid" || !Number.isSafeInteger(order.total_minor) ||
+          !Number.isSafeInteger(order.refunded_minor) || order.refunded_minor < 0 || order.refunded_minor >= order.total_minor ||
+          !order.lines?.some(item => item.sku === file.sku && item.product === file.product && item.quantity > 0)) {
         return deny(response, 404, "Download unavailable");
       }
       const bytes = await verifiedFile(root, file);

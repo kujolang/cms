@@ -19,6 +19,15 @@ Payments reads `GET /v1/integrations/orders/{id}`, binds the exact integer total
 
 Run `npm test` and `npm run package` under a supported Node version.
 
+
+Payments sends verified successful refunds to `POST /v1/integrations/refunds`
+using the same scoped service bearer. Commerce records each refund UUID and
+provider refund reference once, validates its exact minor-unit amount and
+currency against the paid balance, and projects cumulative `refunded_minor`
+on the authenticated buyer's order. This does not restock items or change
+shipping state. Digital Downloads uses that projection to deny a fully
+refunded order while continuing to honor a partially refunded order.
+
 ### Quote with shipping, tax and a coupon
 
 Enable `COMMERCE_ADVANCED_PRICING=true` and configure `SHIPPING_ORIGIN`,

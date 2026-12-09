@@ -3,8 +3,10 @@
 Serve a private file to the authenticated buyer of its SKU. Digital Downloads
 checks the live CMS activation state and asks Commerce for the signed-in user's
 order over a trusted server-to-server connection. Only a paid order with the
-configured product and SKU authorizes the file. Held, cancelled and review orders are
-ineligible.
+configured product and SKU authorizes the file. The trusted Commerce order
+must include exact `total_minor` and `refunded_minor` fields. A partial refund
+preserves eligibility. A verified full refund, held, cancelled or review
+order, or missing refund evidence makes the file unavailable.
 
 Register the digest-pinned ZIP, configure its service URL and activate it in
 CMS. Place the files outside public directories in an operator-owned directory

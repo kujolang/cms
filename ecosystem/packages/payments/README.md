@@ -64,7 +64,14 @@ entitlement writes.
 A test refund reserves exact minor units while awaiting Stripe. Use a unique
 UUID for each authorized refund. Repeating the ID and inputs recovers the
 original operation. A different order or amount conflicts. Reconciliation
-updates the refund's independent provider state.
+updates the refund's provider state. A verified successful refund also
+queues a durable Commerce receipt under the original refund UUID and Stripe
+refund reference. The response reports `commerce_delivery` as `pending`
+or `delivered`. Retry the original authorized refund request or reconcile
+it again to deliver the same receipt after a receiver failure. Commerce
+applies the verified total before Digital Downloads removes access on a full
+refund. Older receivers without the refund endpoint leave delivery pending.
+No tax, donation, affiliate, stock or shipping reversal is inferred.
 
 ## Adapter provenance and limits
 
