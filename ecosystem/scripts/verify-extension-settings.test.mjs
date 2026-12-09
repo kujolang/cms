@@ -50,4 +50,9 @@ test("extension settings project only supported scalars and merge with an exact 
   assert.deepEqual(current.settings.nested, config.settings.nested);
   assert.equal(current.settings.admin_token, config.settings.admin_token);
   assert.equal(current.settings.site_title, accepted.data.values.site_title);
+  current.settings.padding = "a".repeat(65520 - JSON.stringify(current.settings).length);
+  await patch(base, env, "/v1/themes/" + id, { config: current });
+  const padded = await request(path);
+  assert.equal((await update({ site_title: "x".repeat(120) }, padded.revision)).status, 400);
+  assert.equal((await request(path)).revision, padded.revision);
 });
