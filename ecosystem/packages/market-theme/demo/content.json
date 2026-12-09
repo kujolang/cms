@@ -1,0 +1,85 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "vendor",
+      "label": "Vendors",
+      "singular_label": "Vendor"
+    },
+    {
+      "type_key": "product_listing",
+      "label": "Product listings",
+      "singular_label": "Product listing"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "market-home",
+      "title": "Meet the people behind the stall.",
+      "excerpt": "Discover local makers, see what they bring to market and ask them directly.",
+      "body": "Acre & Aisle is a fictional demonstration for the Market theme.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "vendor",
+      "slug": "juniper-orchard",
+      "title": "Juniper Orchard",
+      "excerpt": "A fictional orchard with heritage apples and pressed juice.",
+      "body": "The stand rotates varieties as each row ripens.",
+      "meta": {
+        "category": "produce",
+        "category_label": "Produce",
+        "location": "North hall, bay 4",
+        "hours": "Saturday, 9 a.m.–2 p.m.",
+        "inquiry_url": "/page/market-inquiries"
+      }
+    },
+    {
+      "content_type_key": "vendor",
+      "slug": "brickhouse-studio",
+      "title": "Brickhouse Studio",
+      "excerpt": "A ceramics stand with small runs of useful forms.",
+      "body": "The studio blends its clays before throwing and firing.",
+      "meta": {
+        "category": "homewares",
+        "category_label": "Homewares",
+        "location": "South courtyard, bay 2"
+      }
+    },
+    {
+      "content_type_key": "product_listing",
+      "slug": "orchard-apple-box",
+      "title": "Orchard apple box",
+      "excerpt": "A mixed box of seasonal eating apples.",
+      "body": "Check the vendor’s current selection before making the trip.",
+      "meta": {
+        "category": "produce",
+        "category_label": "Produce",
+        "vendor_slug": "juniper-orchard"
+      }
+    },
+    {
+      "content_type_key": "product_listing",
+      "slug": "brickhouse-ceramic-cup",
+      "title": "Brickhouse ceramic cup",
+      "excerpt": "A small stoneware cup with a rounded lip.",
+      "body": "Colors and quantities vary from firing to firing.",
+      "meta": {
+        "category": "homewares",
+        "category_label": "Homewares",
+        "vendor_slug": "brickhouse-studio"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "market-inquiries",
+      "title": "Market inquiries",
+      "excerpt": "Ask a participating vendor about its products or opening hours.",
+      "body": "The demonstration does not collect inquiry messages. Set a public, operator-approved destination for live inquiries.",
+      "meta": {}
+    }
+  ]
+}

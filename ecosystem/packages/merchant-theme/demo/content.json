@@ -1,0 +1,108 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "product",
+      "label": "Products",
+      "singular_label": "Product"
+    },
+    {
+      "type_key": "collection",
+      "label": "Collections",
+      "singular_label": "Collection"
+    },
+    {
+      "type_key": "artisan",
+      "label": "Artisans",
+      "singular_label": "Artisan"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "merchant-home",
+      "title": "Objects that carry a story.",
+      "excerpt": "Small-batch pieces from the makers who shape, fire and finish them.",
+      "body": "Calder & Kiln is a fictional demonstration for the Merchant theme.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "collection",
+      "slug": "morning-table",
+      "title": "The morning table",
+      "excerpt": "Useful objects for an unhurried breakfast.",
+      "body": "The selection brings together low vessels and pale fabrics.",
+      "meta": {
+        "featured": true
+      }
+    },
+    {
+      "content_type_key": "artisan",
+      "slug": "nia-calder",
+      "title": "Nia Calder",
+      "excerpt": "A fictional potter working with grogged clay.",
+      "body": "Nia tests the same vessel in several clay bodies before making a run.",
+      "meta": {
+        "studio": "Calder Kiln Studio",
+        "region": "The fictional Fir Valley"
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "ash-breakfast-bowl",
+      "title": "Ash breakfast bowl",
+      "excerpt": "A hand-thrown stoneware bowl with a pale ash glaze.",
+      "body": "Thrown in small batches, the bowls have a continuous curve from foot to lip.",
+      "meta": {
+        "artisan_slug": "nia-calder",
+        "collection_slug": "morning-table",
+        "materials": "Stoneware and ash glaze",
+        "method": "Wheel-thrown, then fired in small batches.",
+        "care": "Wash gently and let the foot air-dry.",
+        "category": "ceramics",
+        "category_label": "Ceramics",
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "kind": "physical",
+          "currency": "USD",
+          "variants": [
+            {
+              "sku": "ash-breakfast-bowl-natural",
+              "label": "Natural ash",
+              "price_minor": 3800
+            }
+          ]
+        }
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "salt-jar",
+      "title": "Salt jar",
+      "excerpt": "A small round jar with a fitted lid.",
+      "body": "Each lid is trimmed by hand to match its vessel.",
+      "meta": {
+        "artisan_slug": "nia-calder",
+        "collection_slug": "morning-table",
+        "materials": "Stoneware",
+        "method": "Hand-trimmed lid",
+        "category": "ceramics",
+        "category_label": "Ceramics",
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "kind": "physical",
+          "currency": "USD",
+          "variants": [
+            {
+              "sku": "salt-jar-chalk",
+              "label": "Chalk",
+              "price_minor": 2900
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "product",
+      "label": "Products",
+      "singular_label": "Product"
+    },
+    {
+      "type_key": "product_category",
+      "label": "Categories",
+      "singular_label": "Category"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "supply-home",
+      "title": "Tools that earn their place.",
+      "excerpt": "Everyday gear for the bench, the trail and the work between.",
+      "body": "Fieldline Supply is a fictional demonstration for the Supply theme.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "product_category",
+      "slug": "workshop",
+      "title": "Workshop",
+      "excerpt": "Hand tools and useful organizers.",
+      "body": "This catalog groups published goods for everyday bench work.",
+      "meta": {
+        "category": "workshop"
+      }
+    },
+    {
+      "content_type_key": "product_category",
+      "slug": "field",
+      "title": "Field",
+      "excerpt": "Carry essentials for time outdoors.",
+      "body": "Field cases, organizers and spares live in this category.",
+      "meta": {
+        "category": "field"
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "bench-tool-roll",
+      "title": "Bench tool roll",
+      "excerpt": "Six pockets and a reinforced strap for hand tools.",
+      "body": "The heavy canvas folds flat. A replaceable tie closes the roll.",
+      "meta": {
+        "category": "workshop",
+        "category_label": "Workshop",
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "kind": "physical",
+          "currency": "USD",
+          "variants": [
+            {
+              "sku": "bench-tool-roll-sand",
+              "label": "Sand",
+              "price_minor": 4200
+            },
+            {
+              "sku": "bench-tool-roll-ink",
+              "label": "Ink",
+              "price_minor": 4400
+            }
+          ]
+        }
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "field-repair-case",
+      "title": "Field repair case",
+      "excerpt": "An organizer for repair supplies.",
+      "body": "The removable dividers let you sort small parts and separate sharp pieces.",
+      "meta": {
+        "category": "field",
+        "category_label": "Field",
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "kind": "physical",
+          "currency": "USD",
+          "variants": [
+            {
+              "sku": "field-repair-case-standard",
+              "label": "Standard",
+              "price_minor": 5600
+            }
+          ]
+        }
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "supply-delivery",
+      "title": "Delivery and returns",
+      "excerpt": "Where to find shipping and returns information.",
+      "body": "The demonstration does not take orders. A live shop publishes its current delivery policies here.",
+      "meta": {}
+    }
+  ]
+}
