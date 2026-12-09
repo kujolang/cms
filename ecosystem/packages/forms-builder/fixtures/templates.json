@@ -1,0 +1,30 @@
+[
+  {
+    "key": "contact",
+    "label": "Contact us",
+    "fields": [
+      {"key":"name","label":"Name","type":"text","required":true},
+      {"key":"email","label":"Email","type":"email","required":true},
+      {"key":"message","label":"Message","type":"textarea","required":true}
+    ]
+  },
+  {
+    "key": "service-inquiry",
+    "label": "Request a service",
+    "fields": [
+      {"key":"email","label":"Email","type":"email","required":true},
+      {"key":"topic","label":"I am interested in","type":"select","required":true,"options":["Quote","General question"]},
+      {"key":"postcode","label":"Postal code","type":"text","required":true,"when":{"field":"topic","equals":"Quote"}},
+      {"key":"message","label":"How can we help?","type":"textarea","required":true}
+    ]
+  },
+  {
+    "key": "demo-request",
+    "label": "Request a demo",
+    "fields": [
+      {"key":"email","label":"Work email","type":"email","required":true},
+      {"key":"organization","label":"Organization","type":"text","required":true},
+      {"key":"followup","label":"You may contact me about this request","type":"checkbox","required":true}
+    ]
+  }
+]

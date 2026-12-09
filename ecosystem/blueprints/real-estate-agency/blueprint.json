@@ -61,7 +61,8 @@
       "singular_label": "Property",
       "description": "Properties for Juniper Street Realty.",
       "fields": {
-        "bedrooms": "integer"
+        "bedrooms": "integer",
+        "location": "string"
       }
     }
   ],

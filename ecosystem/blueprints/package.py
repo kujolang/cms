@@ -28,6 +28,10 @@ for manifest_path in packages:
         **{f"media/{item['file']}": folder / "media" / item["file"] for item in manifest["media"]},
         **{f"runtime/{name}": root / name for name in ["cli.mjs", "manifest.mjs", "installer.mjs"]},
     }
+    if manifest["id"] in {"B06", "B08"}:
+        files["runtime/forms-lead-bridge.mjs"] = root / "forms-lead-bridge.mjs"
+    if manifest["id"] in {"B01", "B06", "B07", "B08"}:
+        files["runtime/site-gateway.mjs"] = root / "site-gateway.mjs"
     release_version = manifest["version"]
     filename = f"{folder.name}-{release_version}.zip"
     with TemporaryDirectory(dir=dist) as scratch:

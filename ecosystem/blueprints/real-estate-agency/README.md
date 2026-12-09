@@ -11,3 +11,17 @@ node runtime/cli.mjs apply blueprint.json --publish-demo
 ```
 
 Filter fictional listings by typed fields, send a demo inquiry and find the corresponding lead and CRM activity.
+
+## Route consented inquiries to CRM
+
+Configure Forms Builder's revision-specific lead projection and Lead Manager's
+trusted Forms intake bearer. Start `runtime/forms-lead-bridge.mjs` with
+`BRIDGE_FORMS_ORIGIN`, `BRIDGE_LEAD_ORIGIN`, `BRIDGE_FORM_KEYS`,
+`BRIDGE_SIGNATURE_KEY`, `BRIDGE_FORMS_BEARER` and `BRIDGE_LEAD_BEARER`.
+Configure the Forms Builder signed notification URL to the bridge's
+`/forms/submitted` path through trusted HTTPS ingress.
+
+The bridge uses the metadata-only notification to request one eligible
+consented submission. It sends only the mapped lead fields to Lead Manager.
+The Forms submission UUID stays stable across retries. Refresh expired
+credentials and retry failed notifications using the Forms operator inbox.

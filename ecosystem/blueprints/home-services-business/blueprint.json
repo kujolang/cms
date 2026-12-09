@@ -7,7 +7,9 @@
     "key": "tradesman",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Northline Weatherproofing"
+      "site_title": "Northline Weatherproofing",
+      "quote_url": "/forms/service-inquiry",
+      "booking_url": "/book"
     }
   },
   "plugins": [
@@ -88,6 +90,10 @@
         {
           "label": "About",
           "url": "/page/home-services-business-about"
+        },
+        {
+          "label": "Testimonials",
+          "url": "/testimonials/service-reviews"
         }
       ]
     }
@@ -161,7 +167,8 @@
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
-    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Route the public booking page, inquiry form and testimonial collection through the site ingress."
   ],
   "validation": [
     "Submit a fictional quote inquiry, find it in the CRM, schedule a demo visit and review service-area navigation."

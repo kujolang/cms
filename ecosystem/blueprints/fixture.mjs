@@ -1,8 +1,10 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { execFile as launch, spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { cmsClient } from "./installer.mjs";
@@ -43,9 +45,42 @@ export async function fixtureCms(t, overrides = {}) {
     const response = await fetch(base + "/health", { signal: AbortSignal.timeout(500) }).catch(() => null);
     if (response?.ok) {
       await response.body.cancel();
-      return { base, request: cmsClient(base, token), env: { CMS_BASE_URL: base, CMS_API_TOKEN: token } };
+      return { base, scratch, request: cmsClient(base, token), env: { CMS_BASE_URL: base, CMS_API_TOKEN: token } };
     }
     await delay(150);
   }
   throw new Error("CMS did not become healthy");
+}
+
+const exec = promisify(launch);
+
+export async function listen(t, server) {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+export async function install(env, key, folder, kind) {
+  const dist = join(repository, "ecosystem", "packages", folder, "dist");
+  const record = JSON.parse(await readFile(join(dist, "release.json"), "utf8"));
+  assert.equal(record.key, key);
+  const output = await exec("bash", ["scripts/cms-extensions.sh", kind + ":install-zip", join(dist, record.artifact)], {
+    cwd: repository, env: { ...process.env, ...env, CMS_EXTENSION_EXPECTED_SHA256: record.sha256 },
+  });
+  const result = JSON.parse(output.stdout).data;
+  assert.equal(result.extension.status, "inactive");
+  assert.equal(result.manifest.key, key);
+  assert.equal(result.package.sha256, record.sha256);
+  return result;
+}
+
+export async function patch(base, env, path, payload) {
+  const response = await fetch(base + path, {
+    method: "PATCH", headers: { Authorization: `Bearer ${env.CMS_API_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  assert.equal(response.status, 200, await response.text());
 }

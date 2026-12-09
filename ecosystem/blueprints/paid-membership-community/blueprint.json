@@ -108,8 +108,8 @@
       "type": "discussion",
       "slug": "open-bench",
       "title": "The open bench on Thursdays",
-      "excerpt": "Members share equipment and compare repair notes.",
-      "body": "The open bench meets every Thursday at six. Bring one repair, a photo of the damaged part, and questions for the room. Workshop hosts can help identify fasteners and suggest tools, then log the repair as a community reference.",
+      "excerpt": "A public introduction to the members-only repair group.",
+      "body": "Commons Workshop members meet on Thursdays for guided repair practice. This public teaser explains the format and meeting cadence. The member discussion and private repair notes live behind the account portal.",
       "author": "avery-ramos",
       "terms": [
         "category/workshop-notes"
@@ -161,7 +161,8 @@
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
-    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Only import a public teaser for a member discussion. Store protected discussion in the authorized community runtime."
   ],
   "validation": [
     "Use sandbox billing to join and cancel a fixture member. Check public orientation, gated discussion and privacy access."

@@ -143,6 +143,7 @@ export async function planBlueprint(input, request, env = process.env) {
         type: descriptors[type],
         required: true,
         ...(name === "bedrooms" && type === "integer" ? { min: 0, max: 30, label: "Bedrooms" } : {}),
+        ...(name === "location" && type === "string" ? { min: 1, max: 200, label: "Location" } : {}),
       },
     ]));
     const supports = Object.keys(compiled).length ? {

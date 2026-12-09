@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { test } from "node:test";
+import { createFormsServer } from "../src/server.mjs";
+
+const origin = "https://forms.example.test";
+const adminBearer = "test-forms-operator-token-0123456789";
+const key = "test-quote";
+const definition = {
+  label: "Request a quote", published: true,
+  fields: [
+    { key: "email", label: "Email", type: "email", required: true },
+    { key: "topic", label: "Topic", type: "select", options: ["Quote", "General"], required: true },
+    { key: "postal", label: "Postal code", type: "text", required: true, when: { field: "topic", equals: "Quote" } },
+  ],
+};
+
+async function fixture(t, options = {}) {
+  const directory = await mkdtemp(join(tmpdir(), "forms-builder-"));
+  const databasePath = join(directory, "forms.sqlite");
+  const instances = [];
+  t.after(async () => {
+    await Promise.all(instances.map((app) => app.close()));
+    await rm(directory, { recursive: true, force: true });
+  });
+  async function boot() {
+    const app = createFormsServer({ origin, adminBearer, databasePath, ...options });
+    instances.push(app);
+    await new Promise((done) => app.server.listen(0, "127.0.0.1", done));
+    const base = "http://127.0.0.1:" + app.server.address().port;
+    function request(path, body, { admin = false, requestOrigin = origin } = {}) {
+      const headers = { origin: requestOrigin };
+      if (body) headers["content-type"] = "application/json";
+      if (admin) headers.authorization = "Bearer " + adminBearer;
+      return fetch(base + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
+    }
+    const operator = (path, body) => request("/v1/admin/" + path, body, { admin: true });
+    const save = (revision, form = definition) => operator("forms", { key, revision, definition: form });
+    const submit = (values, revision = 1, website = "") =>
+      request(`/v1/forms/${key}/submissions`, { revision, values, website });
+    return { app, base, request, operator, save, submit };
+  }
+  return { boot, databasePath };
+}
+
+test("published forms enforce typed and conditional fields on the server", async (t) => {
+  const { boot } = await fixture(t);
+  const { request, operator, save, submit } = await boot();
+  assert.equal((await request("/v1/admin/inbox")).status, 401);
+  assert.equal((await request("/admin")).status, 200);
+  assert.deepEqual((await (await operator("templates")).json()).items.map((item) => item.key), ["contact", "service-inquiry", "demo-request"]);
+  assert.equal((await save(0, { ...definition, published: false })).status, 200);
+  assert.equal((await request(`/forms/${key}`)).status, 404);
+  assert.equal((await save(0)).status, 409);
+  assert.equal((await save(1)).status, 200);
+  const page = await request(`/forms/${key}`);
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-security-policy"), /script-src 'self'/);
+  assert.equal((await submit({ email: "reader@example.test", topic: "Quote" }, 1)).status, 409);
+  const missing = await submit({ email: "reader@example.test", topic: "Quote" }, 2);
+  assert.equal(missing.status, 422);
+  assert.equal((await missing.json()).field, "postal");
+  assert.equal((await submit({ email: "reader@example.test", topic: "General", postal: "12345" }, 2)).status, 422);
+  assert.equal((await submit({ email: "bad-address", topic: "General" }, 2)).status, 422);
+  assert.equal((await submit({ email: "reader@example.test", topic: "Quote", postal: "12345" }, 2)).status, 202);
+  assert.equal((await submit({ email: "reader@example.test", topic: "General" }, 2)).status, 202);
+  const summary = await operator("summary");
+  assert.deepEqual(await summary.json(), { forms: 1, pending: 2 });
+});
+
+test("honeypot, same-origin restriction, moderation and restart preservation", async (t) => {
+  const { boot, databasePath } = await fixture(t);
+  const first = await boot();
+  assert.equal((await first.save(0)).status, 200);
+  assert.equal((await first.request(`/v1/forms/${key}/submissions`, {
+    revision: 1, values: {}, website: "",
+  }, { requestOrigin: "https://foreign.example.test" })).status, 403);
+  assert.equal((await first.submit({}, 1, "spam bot")).status, 202);
+  assert.equal((await first.submit({ email: "a@example.test", topic: "General" })).status, 202);
+  const { items } = await (await first.operator("inbox")).json();
+  assert.equal(items.length, 1);
+  assert.equal((await first.operator("inbox/" + items[0].id, { status: "reviewed" })).status, 200);
+  await first.app.close();
+  const resumed = await boot();
+  assert.equal((await stat(databasePath)).mode & 0o077, 0);
+  assert.equal((await resumed.request(`/v1/forms/${key}`)).status, 200);
+  const kept = (await (await resumed.operator("inbox?status=reviewed")).json()).items[0];
+  assert.equal(kept.values.email, "a@example.test");
+  assert.equal(kept.revision, 1);
+});
+
+test("notifications are signed, exclude submitted data, and expose retry status", async (t) => {
+  const notificationKey = "fixture-notification-key-0123456789";
+  const recorded = [];
+  const { boot } = await fixture(t, {
+    notificationUrl: "https://operator.example.test/notifications", notificationKey,
+    fetchImpl: async (url, options) => {
+      recorded.push({ url, options });
+      return new Response(null, { status: recorded.length === 1 ? 503 : 204 });
+    },
+  });
+  const { operator, save, submit } = await boot();
+  await save(0);
+  assert.equal((await submit({ email: "private@example.test", topic: "General" })).status, 202);
+  const deliveryStatus = async () => (await (await operator("inbox")).json()).items[0];
+  let item;
+  for (let count = 0; count < 20; count += 1) {
+    item = await deliveryStatus();
+    if (item.notification === "failed") break;
+    await sleep(20);
+  }
+  assert.equal(item.notification, "failed");
+  assert.equal((await operator(`inbox/${item.id}/notify`, {})).status, 202);
+  for (let count = 0; count < 20 && item.notification !== "sent"; count += 1) {
+    await sleep(20);
+    item = await deliveryStatus();
+  }
+  assert.equal(item.notification, "sent");
+  assert.equal(recorded.length, 2);
+  for (const { url, options } of recorded) {
+    assert.equal(url, "https://operator.example.test/notifications");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers["idempotency-key"], item.id);
+    assert.equal(options.headers["x-kujo-signature"], "sha256=" + createHmac("sha256", notificationKey).update(options.body).digest("hex"));
+    assert.ok(!options.body.includes("private@example.test"));
+  }
+});
+
+test("rate admission is bounded and retention can be previewed before deleting", async (t) => {
+  let instant = Date.parse("2026-10-01T00:00:00Z");
+  const { boot } = await fixture(t, { retentionDays: 7, now: () => instant });
+  const { operator, save, submit } = await boot();
+  await save(0);
+  const values = { email: "private@example.test", topic: "General" };
+  assert.equal((await submit(values)).status, 202);
+  for (let count = 0; count < 19; count += 1) assert.equal((await submit({}, 1, "spam")).status, 202);
+  assert.equal((await submit(values)).status, 429);
+  const { items } = await (await operator("inbox")).json();
+  assert.equal(items.length, 1);
+  await operator("inbox/" + items[0].id, { status: "archived" });
+  instant += 8 * 86_400_000;
+  assert.equal((await (await operator("prune", { apply: false })).json()).count, 1);
+  assert.equal((await (await operator("inbox")).json()).items.length, 1);
+  assert.equal((await (await operator("prune", { apply: true })).json()).count, 1);
+  assert.equal((await (await operator("inbox")).json()).items.length, 0);
+  assert.equal((await submit(values)).status, 202);
+});

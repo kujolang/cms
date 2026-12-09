@@ -8,8 +8,8 @@
     "version": "1.0.0",
     "settings": {
       "site_title": "Switchyard Metrics",
-      "cta_label": "See product guides",
-      "cta_url": "/archive"
+      "cta_label": "Request a demo",
+      "cta_url": "/forms/software-demo"
     }
   },
   "plugins": [
@@ -165,7 +165,8 @@
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
-    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Publish the software-demo form and route its public form page and submission endpoint through the site ingress."
   ],
   "validation": [
     "Validate the demo inquiry form, campaign attribution, preview metadata and template-based release note creation."
