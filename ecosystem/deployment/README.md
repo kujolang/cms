@@ -8,12 +8,12 @@ separate state. Only a local operator with access to the private deployment
 directory and Docker daemon can promote or roll back a frontend.
 
 The Journal profile uses its committed zero-dependency npm lockfile and
-`JOURNAL_HOST`, `JOURNAL_PORT` and `JOURNAL_SITE_URL`. The theme-kit profile
-covers Academy, Backstage, Cause, Collective, Dispatch, Editorial, Estate,
-Launchpad, Thread and Tradesman. It verifies the bundled kit, uses the
-dependency-free source build and sets `THEME_HOST`, `THEME_PORT` and
-`THEME_SITE_URL`. Both profiles require the reviewed `server.mjs` entrypoint,
-an operator-approved release digest and the correct package identity.
+`JOURNAL_HOST`, `JOURNAL_PORT` and `JOURNAL_SITE_URL`. The other reviewed
+profiles verify the bundled theme kit, use dependency-free source builds and
+set `THEME_HOST`, `THEME_PORT` and `THEME_SITE_URL`. The storefront and
+market profiles also check their dedicated storefront modules.
+All profiles require the reviewed `server.mjs` entrypoint, an approved
+release digest and the corresponding package identity.
 
 ## Configure a local site
 

@@ -2,9 +2,13 @@ import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 const kitKeys = new Set([
-  "academy", "backstage", "cause", "collective", "dispatch", "editorial", "estate",
-  "launchpad", "thread", "tradesman",
+  "academy", "agency", "archive", "athletic", "backstage", "blueprint", "byline", "cause",
+  "collective", "counsel", "dispatch", "editorial", "estate", "foundation", "frequency",
+  "index", "launchpad", "ledger", "practice", "signal", "studio", "table", "thread",
+  "tradesman", "venue",
 ]);
+const storefronts = new Set(["digital-goods", "merchant", "supply"]);
+const kitBuild = "node --check server.mjs && node --check app/theme.mjs";
 const relationshipFields = [
   "dependencies", "devDependencies", "optionalDependencies", "peerDependencies",
   "bundleDependencies", "bundledDependencies", "workspaces", "overrides",
@@ -18,12 +22,24 @@ const profiles = new Map([
   ["theme-kit", {
     runtimePrefix: "THEME",
     install: null,
-    build: "node --check server.mjs && node --check app/theme.mjs",
+    build: kitBuild,
+  }],
+  ["theme-market", {
+    runtimePrefix: "THEME",
+    install: null,
+    build: kitBuild + " && node --check app/store.mjs",
+  }],
+  ["theme-storefront", {
+    runtimePrefix: "THEME",
+    install: null,
+    build: kitBuild + " && node --check app/store.mjs && node --check public/cart.js",
   }],
 ]);
 
 export function profileForTheme(key) {
   if (key === "journal") return "journal";
+  if (storefronts.has(key)) return "theme-storefront";
+  if (key === "market") return "theme-market";
   return kitKeys.has(key) ? "theme-kit" : null;
 }
 
@@ -90,6 +106,8 @@ export async function verifyThemeProfile(root, release) {
       file(root, "kit.mjs", 16 * 1024),
       file(root, "_theme-kit/index.mjs", 256 * 1024),
       file(root, "_theme-kit/server.mjs", 256 * 1024),
+      ...(name !== "theme-kit" ? [file(root, "app/store.mjs", 256 * 1024)] : []),
+      ...(name === "theme-storefront" ? [file(root, "public/cart.js", 256 * 1024)] : []),
     ]);
   }
   return name;
