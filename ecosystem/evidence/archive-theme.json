@@ -4,8 +4,8 @@
   "key": "archive",
   "version": "1.0.0",
   "artifact": "cms-archive-theme-1.0.0.zip",
-  "sha256": "05202872ddeb43359636db3f8d2086a783df7dcf5a40a64e8dc553df48b2a8bb",
-  "size_bytes": 308932,
+  "sha256": "f5913d5a08929ce60da53f08893f1e0543f4aa6409f92c08d0cecd3a413ff8d3",
+  "size_bytes": 309845,
   "file_count": 26,
-  "expanded_bytes": 337118
+  "expanded_bytes": 339781
 }

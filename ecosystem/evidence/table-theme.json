@@ -4,8 +4,8 @@
   "key": "table",
   "version": "1.0.0",
   "artifact": "cms-table-theme-1.0.0.zip",
-  "sha256": "687b93059040c6526feaff1611c145b56c9dbd96fca616b337f3784bb0b3cd67",
-  "size_bytes": 101806,
+  "sha256": "e1daaccf03d357cd6b3ae01bed95e800947d11213ec48a313959bee4be23c88b",
+  "size_bytes": 102719,
   "file_count": 25,
-  "expanded_bytes": 134202
+  "expanded_bytes": 136865
 }

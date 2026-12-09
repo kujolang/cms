@@ -4,8 +4,8 @@
   "key": "market",
   "version": "1.0.0",
   "artifact": "cms-market-theme-1.0.0.zip",
-  "sha256": "0e53ebcf939cf7a995266b27fb4df0c404093b657a65ce5889a6412db41b5597",
-  "size_bytes": 97696,
+  "sha256": "ae7ab20dab4ff46cc348bfb58ff7898cbbbcd4c4456f917b64bf0d0c2011911f",
+  "size_bytes": 98609,
   "file_count": 25,
-  "expanded_bytes": 130665
+  "expanded_bytes": 133328
 }

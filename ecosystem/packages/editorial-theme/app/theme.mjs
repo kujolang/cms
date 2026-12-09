@@ -90,7 +90,7 @@ async function archive(context, { category, author, issue } = {}) {
   const slice = paginate(result, searchParams.get("page"), settings.page_size);
   const title = issue?.title || profile?.title || matchingCategory?.name || author || "Story archive";
   return {
-    ...(issue ? seo(issue, "") : {}), title, robots: query ? "noindex,follow" : "",
+    ...(issue ? seo(issue, "") : {}), title, ...(query && { robots: "noindex,follow" }),
     body: `<header class="interior-head"><h1>${h(title)}</h1>
     ${profile ? paragraphs(profile.body) : issue ? `<p>${h(issue.excerpt)}</p>` : ""}
     ${pathname === "/archive" ? searchForm(query) + categoryLinks(categories) : ""}</header>

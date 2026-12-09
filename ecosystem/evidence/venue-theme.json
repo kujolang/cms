@@ -4,8 +4,8 @@
   "key": "venue",
   "version": "1.0.0",
   "artifact": "cms-venue-theme-1.0.0.zip",
-  "sha256": "f27d07004c371b9e889640ef1806d8016bba3b428abf5554afaef810bcf20343",
-  "size_bytes": 107646,
+  "sha256": "b7b83ef02b13a912e96d0fefc32d8f22bcf565e57e6b95e362cf09b87658046c",
+  "size_bytes": 108559,
   "file_count": 25,
-  "expanded_bytes": 140180
+  "expanded_bytes": 142843
 }

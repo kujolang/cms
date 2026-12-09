@@ -89,7 +89,7 @@ function layout(context, body, { title, description, canonical, image, structure
   <link rel="stylesheet" href="/assets/journal.css">
   ${webmcp ? `<link rel="alternate" type="application/json" title="WebMCP discovery" href="/.well-known/kujo-webmcp.json">
   <script src="/assets/js/kujo-webmcp.js" data-kujo-webmcp data-kujo-webmcp-api="/v1/webmcp/" defer></script>` : ""}
-  ${structured ? `<script type="application/ld+json">${safeJson({ ...structured, url: canonicalUrl })}</script>` : ""}
+  ${structured ? `<script type="application/ld+json">${safeJson({ ...structured, url: canonicalUrl, mainEntityOfPage: canonicalUrl })}</script>` : ""}
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -200,8 +200,9 @@ export function detail(context, entry, groups) {
   const { authorKey, authorName, meta, seo, photo } = entryInformation(entry);
   const isArticle = entry.content_type_key === "article";
   const published = dateFrom(entry.published_at);
-  const structured = isArticle ? {
+  const structured = isArticle && seo.noindex !== true ? {
     "@context": "https://schema.org", "@type": "BlogPosting", headline: entry.title,
+    ...(entry.excerpt && { description: entry.excerpt }),
     ...(published && { datePublished: published.toISOString() }),
     ...(authorName && { author: { "@type": "Person", name: authorName } }),
     ...(photo && { image: new URL(photo, context.siteOrigin).href }),

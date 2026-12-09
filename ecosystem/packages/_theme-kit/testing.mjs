@@ -15,7 +15,7 @@ export const unsafeKey = "00000000000000000000000000000001.png";
 export const oversizedKey = "00000000000000000000000000000002.png";
 export const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAgUBAwmy0n8AAAAASUVORK5CYII=", "base64");
 
-export async function themeFixture(t, { theme, root, settings = {}, failed = false }) {
+export async function themeFixture(t, { theme, root, settings = {}, failed = false, extraEntries = [] }) {
   const fixture = JSON.parse(await readFile(new URL("demo/content.json", root), "utf8"));
   const terms = (fixture.terms.category || []).map((row, index) => ({ ...row, id: index + 1 }));
   const rows = fixture.entries.map(({ meta, terms: tags = [], ...entry }, index) => ({
@@ -23,7 +23,7 @@ export async function themeFixture(t, { theme, root, settings = {}, failed = fal
     meta_json: JSON.stringify(meta || {}), terms: terms.filter((term) => tags.includes(`category:${term.slug}`)),
   })).reverse();
   const draft = { id: 1000, status: "draft", slug: "secret", title: "Unpublished fixture", meta_json: "{}", content_type_key: "article" };
-  rows.push(draft);
+  rows.push(draft, ...extraEntries);
   let credentials = false;
   let mediaRequests = 0;
   const upstream = createServer((request, response) => {

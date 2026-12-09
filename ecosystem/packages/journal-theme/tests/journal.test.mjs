@@ -26,7 +26,7 @@ async function listen(server, t) {
 
 const pageList = (items) => ({ items, total: items.length });
 
-async function fixture(t, { broken = false, activeKey = "journal", items = [publication] } = {}) {
+async function fixture(t, { broken = false, activeKey = "journal", items = [publication], detail = publication } = {}) {
   const requests = [];
   let leakedCredentials = false;
   const upstream = createServer((req, res) => {
@@ -41,10 +41,10 @@ async function fixture(t, { broken = false, activeKey = "journal", items = [publ
         { id: 2, label: "Bad link", url: "javascript:alert(1)" },
       ]),
       "/v1/entries": pageList(items),
-      "/v1/entries/by-slug/article/tide": publication,
+      "/v1/entries/by-slug/article/tide": detail,
       "/v1/entries/by-slug/article/private": privateEntry,
       "/v1/entries/by-slug/page/author-mara": { status: "published", title: "Mara Ellison", body: "A walking writer." },
-      "/v1/entries/3": publication,
+      "/v1/entries/3": detail,
       "/v1/taxonomies": pageList([{ id: 2, taxonomy_key: "tag" }]),
       "/v1/taxonomies/2/terms": pageList([{ id: 15, name: "Walking", slug: "walking" }]),
       "/v1/webmcp/search": pageList([]),
@@ -83,8 +83,13 @@ test("detail uses safe public metadata, text rendering, structured data and taxo
   assert.match(response.headers.get("content-security-policy"), /script-src 'self'/);
   assert.match(body, /Reading the shore/);
   assert.match(body, /2026-12-09T14:31:53.360Z/);
-  assert.match(body, /application\/ld\+json/);
-  assert.match(body, /https:\/\/journal.example\/article\/tide/);
+  const [, encoded] = body.match(/<script type="application\/ld\+json">(.+?)<\/script>/u);
+  assert.deepEqual(JSON.parse(encoded), {
+    "@context": "https://schema.org", "@type": "BlogPosting", headline: publication.title,
+    description: publication.excerpt, datePublished: "2026-12-09T14:31:53.360Z",
+    author: { "@type": "Person", name: "Mara" }, image: "https://journal.example/assets/low-tide.webp",
+    url: "https://journal.example/article/tide", mainEntityOfPage: "https://journal.example/article/tide",
+  });
   assert.match(body, /&lt;script&gt;alert/);
   assert.match(body, /href="\/tag\/walking"/);
   assert.doesNotMatch(body, /<script>alert|javascript:alert|evil.example/);
@@ -95,9 +100,21 @@ test("private, missing, and unsupported routes have a public recovery page", asy
   for (const path of ["/article/private", "/article/nope", "/v1/users", "/article/tide/extra"]) {
     const response = await fetch(url + path);
     assert.equal(response.status, 404);
-    assert.match(await response.text(), /Return home/);
+    const body = await response.text();
+    assert.match(body, /Return home/);
+    assert.doesNotMatch(body, /application\/ld\+json/);
   }
   assert(!requests.some(({ pathname }) => pathname === "/v1/users" || pathname === "/v1/entries/5"));
+});
+
+test("an explicitly noindex article has no structured data", async (t) => {
+  const detail = { ...publication, meta_json: '{"seo":{"noindex":true}}' };
+  const { url } = await fixture(t, { detail });
+  const response = await fetch(`${url}/article/tide`);
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /content="noindex,follow"/);
+  assert.doesNotMatch(body, /application\/ld\+json/);
 });
 
 test("multiword search, author profiles, tags, empty states and package assets", async (t) => {

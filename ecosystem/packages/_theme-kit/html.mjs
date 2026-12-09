@@ -54,23 +54,80 @@ export function menu(items, fallback, pathname) {
   return `<ul>${branch(0, 0)}</ul>`;
 }
 
+const domainTypes = new Map(Object.entries({
+  album: "MusicAlbum",
+  article: "Article",
+  book: "Book",
+  case_study: "CreativeWork",
+  class_session: "Event",
+  community_event: "Event",
+  course: "Course",
+  discussion: "DiscussionForumPosting",
+  document: "TechArticle",
+  episode: "PodcastEpisode",
+  event: "Event",
+  impact_report: "Report",
+  issue: "PublicationIssue",
+  lesson: "LearningResource",
+  menu_item: "MenuItem",
+  patient_resource: "CreativeWork",
+  practice_area: "Service",
+  product: "Product",
+  product_listing: "Product",
+  project: "CreativeWork",
+  property: "RealEstateListing",
+  release_note: "TechArticle",
+  resource: "CreativeWork",
+  service: "Service",
+  show: "PodcastSeries",
+  track: "MusicRecording",
+}));
+const articleTypes = new Set(["Article", "NewsArticle", "TechArticle", "DiscussionForumPosting"]);
+const restrictedFields = ["members_only", "requires_membership", "member_thread", "requires_enrollment"];
+const plain = (value) => typeof value === "string" ? value.trim() : "";
+
+function structuredEntry(entry, meta, type) {
+  const title = plain(entry.title);
+  if (!type || !title || entry.status !== "published" || restrictedFields.some((key) => meta[key] === true)) return;
+  const description = plain(entry.excerpt);
+  const record = { "@context": "https://schema.org", "@type": type, name: title, ...(description && { description }) };
+
+  if (type === "Event") {
+    const session = entry.content_type_key === "class_session";
+    const value = session ? meta.session_start : meta.event_start;
+    const start = (typeof value === "string" || typeof value === "number") && date(value);
+    if (!start) return;
+    const place = plain(session ? meta.studio : meta.venue) || (!session && plain(meta.room));
+    return { ...record, startDate: start.toISOString(), ...(place && { location: { "@type": "Place", name: place } }) };
+  }
+
+  if (articleTypes.has(type)) {
+    const publishedAt = date(entry.published_at);
+    const updatedAt = date(entry.updated_at);
+    const authorName = plain(meta.author_name);
+    return {
+      ...record, headline: title,
+      ...(publishedAt && { datePublished: publishedAt.toISOString() }),
+      ...(updatedAt && { dateModified: updatedAt.toISOString() }),
+      ...(authorName && { author: { "@type": "Person", name: authorName } }),
+    };
+  }
+
+  return record;
+}
+
 export function seo(entry, type) {
   const meta = metadata(entry.meta_json);
   const supplied = meta.seo || {};
-  const publishedAt = date(entry.published_at);
-  const updatedAt = date(entry.updated_at);
   const image = publicLink(supplied.og_image_url) || publicLink(meta.cover_image);
+  const structured = supplied.noindex === true ? undefined : structuredEntry(entry, meta, type || domainTypes.get(entry.content_type_key));
+  const audio = structured && ["PodcastEpisode", "MusicRecording"].includes(structured["@type"]) && publicLink(meta.audio_url);
   return {
     title: typeof supplied.title === "string" ? supplied.title : entry.title,
     description: typeof supplied.description === "string" ? supplied.description : entry.excerpt,
     canonical: publicLink(supplied.canonical_url)?.startsWith("https://") ? supplied.canonical_url : undefined,
     image, robots: supplied.noindex === true ? "noindex,follow" : "",
-    structured: type ? {
-      "@context": "https://schema.org", "@type": type, headline: entry.title,
-      ...(publishedAt && { datePublished: publishedAt.toISOString() }),
-      ...(updatedAt && { dateModified: updatedAt.toISOString() }),
-      ...(meta.author_name && { author: { "@type": "Person", name: meta.author_name } }),
-    } : undefined,
+    structured, audio,
   };
 }
 
@@ -81,12 +138,18 @@ export function head(context, page) {
   const canonical = page.canonical || new URL(pathname, siteOrigin).href;
   const description = page.description || settings.site_description;
   const image = page.image && new URL(page.image, siteOrigin).href;
-  const data = page.structured && JSON.stringify({ ...page.structured, url: canonical, ...(image && { image }) }).replaceAll("<", "\\u003c");
+  const structured = !page.robots?.split(/[\s,]+/u).includes("noindex") && page.structured;
+  const article = structured && articleTypes.has(structured["@type"]);
+  const audio = page.audio && { "@type": "AudioObject", contentUrl: new URL(page.audio, siteOrigin).href };
+  const data = structured && JSON.stringify({
+    ...structured, url: canonical, ...(article && { mainEntityOfPage: canonical }), ...(image && { image }),
+    ...(audio && (structured["@type"] === "MusicRecording" ? { audio } : { associatedMedia: audio })),
+  }).replaceAll("<", "\\u003c");
   return `<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${h(title)}</title><meta name="description" content="${h(description)}"><link rel="canonical" href="${h(canonical)}">
   ${page.robots ? `<meta name="robots" content="${h(page.robots)}">` : ""}
   <meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(description)}">
-  <meta property="og:url" content="${h(canonical)}"><meta property="og:type" content="${data ? "article" : "website"}">
+  <meta property="og:url" content="${h(canonical)}"><meta property="og:type" content="${article ? "article" : "website"}">
   ${image ? `<meta property="og:image" content="${h(image)}">` : ""}
   ${data ? `<script type="application/ld+json">${data}</script>` : ""}
   <link rel="stylesheet" href="/assets/theme.css"><link rel="alternate" type="application/rss+xml" href="/rss.xml">
