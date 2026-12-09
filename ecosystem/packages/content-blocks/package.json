@@ -7,6 +7,7 @@
   "exports": "./src/blocks.mjs",
   "scripts": {
     "test": "node --test",
+    "test:cms": "node scripts/verify-cms.mjs",
     "validate": "node src/cli.mjs validate",
     "render": "node src/cli.mjs render",
     "package": "python3 scripts/package.py"

@@ -14,7 +14,7 @@ if package["version"] != manifest["version"]:
 files = [
     "CHANGELOG.md", "LICENSE", "README.md", "examples/field-guide.json",
     "kujo-plugin.json", "package.json", "scripts/package.py", "src/blocks.css",
-    "src/blocks.mjs", "src/cli.mjs", "test/blocks.test.mjs",
+    "scripts/verify-cms.mjs", "src/blocks.mjs", "src/cli.mjs", "test/blocks.test.mjs",
 ]
 dist = root / "dist"
 dist.mkdir(exist_ok=True)

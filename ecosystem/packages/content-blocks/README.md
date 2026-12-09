@@ -30,7 +30,8 @@ the existing prose representation so other themes can still render the entry.
 
 ```js
 import { renderDocument } from "./src/blocks.mjs";
-const html = renderDocument(publishedEntry.meta.blocks);
+const { blocks } = JSON.parse(publishedEntry.meta_json);
+const html = renderDocument(blocks);
 ```
 
 An invalid block document throws a `TypeError` with a field path. Handle it
@@ -49,3 +50,7 @@ and recover block edits. No separate database migration is required.
 Keep at least one adapter verified when upgrading. Disable rendering by
 removing the adapter or checking the installed plugin activation before
 loading optional blocks. The underlying entry metadata survives deactivation.
+
+To verify CMS storage and the publication boundary, run `npm run test:cms`
+with `CMS_BASE_URL` and `CMS_API_TOKEN` for a disposable CMS. The check writes
+a draft and a published fixture and renders the public result.
