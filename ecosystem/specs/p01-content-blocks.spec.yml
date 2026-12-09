@@ -1,0 +1,10 @@
+name: Content Blocks plugin
+goal: Validate and render reusable semantic content blocks stored with portable CMS entries.
+status: review
+priority: high
+acceptance_criteria:
+  - An independent package validates and installs inactive in CMS.
+  - Themes can render blocks from published entry metadata with optional presentation styles.
+  - The schema bounds content and validates nested sections, tables and asset links.
+  - Every text and attribute value is escaped and no arbitrary HTML or script runs.
+  - A documented terminal validator, preview renderer and reusable pattern travel with the package.

@@ -60,3 +60,62 @@ The inventory lists implementation, verification and review separately.
 Only a completed end-to-end acceptance record qualifies a package as release
 ready. Artifact publication, repository creation, deployment and merges require
 separate authorization.
+
+## Try the expansion packages together
+
+Start a disposable CMS with a fresh SQLite database and private extension inbox
+and store. Use the [local CMS startup guide](../README.md) and set
+`CMS_SITE_URL` to Journal's public origin, `http://127.0.0.1:4310`, before boot
+if you want to preview its feeds and sitemap. Keep the CMS admin token in your
+shell and Studio server configuration.
+
+Build the versioned local ZIPs and create the private catalog:
+
+```sh
+for package in journal-theme redirect-manager content-blocks search; do
+  npm --prefix "ecosystem/packages/$package" run package || exit
+done
+node ecosystem/scripts/prepare-local-catalog.mjs \
+  ecosystem/packages/journal-theme/catalog-entry.json \
+  ecosystem/packages/redirect-manager/catalog-entry.json \
+  ecosystem/packages/content-blocks/catalog-entry.json \
+  ecosystem/packages/search/catalog-entry.json
+python3 -m http.server --bind 127.0.0.1 --directory ecosystem/dist/catalog 4376
+```
+
+Start Studio from the CMS Example `codex/cms-expansion-studio` review branch
+with `CMS_EXTENSION_CATALOG_URL=http://127.0.0.1:4376/catalog.json`. Use the
+[Studio startup and sign-in instructions](https://github.com/kujolang/cms-example/tree/codex/cms-expansion-studio#run-it)
+for the same CMS. Browse **Themes** and **Plugins**. Select a catalog version,
+download its ZIP and upload the file for that release. The adapter checks
+the package identity and digest and passes both pins to CMS. A verified
+catalog entry means its archive and local installation were checked. See the
+mission ledger for runtime, compatibility and review coverage.
+
+Follow [Journal's package guide](packages/journal-theme/README.md) to seed demo
+content, preview it and activate the theme configuration. Edit a demo article
+in Studio and refresh Journal. The live Journal check covers switching
+registered themes while retaining content. For public serving, configure a
+separate frontend listener or reverse proxy to point the public hostname at
+the tested Journal instance.
+
+Follow [Redirect Manager's guide](packages/redirect-manager/README.md) to run its
+connector, configure the service URL and bearer, activate the plugin, import
+fixture redirect rules and call the frontend fallback. Its `test:cms` script
+checks these operations, connector health, discovery, request-bound approval,
+a mutation receipt, deactivation and preserved rules. [Search](packages/search/README.md)
+has a similar live connector check. [Content Blocks](packages/content-blocks/README.md)
+renders the portable document in an explicitly integrated adapter.
+
+To repeat catalog intake verification, place the ZIPs to verify in a single
+directory and use a fresh local CMS:
+
+```sh
+node ecosystem/scripts/check-live-catalog.mjs \
+  ecosystem/dist/catalog/catalog.json /path/to/local/zips \
+  journal redirect_manager content_blocks search
+```
+
+The [checkpoint](evidence/baseline.md) links packages, compatibility evidence
+and known limits. Consult it before attempting a rollout or a package
+replacement.

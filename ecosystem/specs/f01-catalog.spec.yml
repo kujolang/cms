@@ -1,0 +1,11 @@
+name: First-party catalog and digest-pinned package intake
+goal: Browse immutable CMS package releases and install matching archive bytes through the existing CMS routes.
+status: review
+priority: high
+acceptance_criteria:
+  - Public users can filter versioned package records by keyword, kind and category.
+  - Authenticated Studio users can browse the same catalog without exposing CMS credentials.
+  - CMS checks a detached SHA-256 pin before extracting an archive.
+  - An explicit kind mismatch fails before registration.
+  - ZIP replacement preserves settings and activation.
+  - Field Notes and Contact Form release archives install on an isolated CMS.

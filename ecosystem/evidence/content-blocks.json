@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "content_blocks",
+  "version": "1.0.0",
+  "artifact": "content-blocks-1.0.0.zip",
+  "sha256": "3d72c24d8915f8edf823f1967aedb48af90a99a83138b40305f451e351bf310d",
+  "size_bytes": 10407,
+  "file_count": 12,
+  "expanded_bytes": 21143
+}

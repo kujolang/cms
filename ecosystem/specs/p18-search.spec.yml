@@ -1,0 +1,10 @@
+name: Search plugin
+goal: Rank and filter public CMS records through a separately deployable Search connector.
+status: review
+priority: high
+acceptance_criteria:
+  - The connector builds a bounded weighted index using anonymous CMS projections.
+  - Draft, excluded, changed, and unpublished records are omitted from current results.
+  - Queries support ranking and documented filters with bounded inputs and outputs.
+  - Operators can inspect aggregate metrics and request approved index refresh through CMS.
+  - The verified package installs inactive and deactivation preserves runtime data.

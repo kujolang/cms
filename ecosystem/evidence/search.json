@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "search",
+  "version": "1.0.0",
+  "artifact": "search-1.0.0.zip",
+  "sha256": "f5bb0563eeee7422a3a5fbe5c3856f15fdf28a4d4ba1b3cfdceaaa297005cad6",
+  "size_bytes": 20833,
+  "file_count": 14,
+  "expanded_bytes": 50507
+}

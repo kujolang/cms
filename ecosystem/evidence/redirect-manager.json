@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "redirect_manager",
+  "version": "1.0.0",
+  "artifact": "redirect-manager-1.0.0.zip",
+  "sha256": "5fcbe9304730bb20a510a5f140d06bf2a061f95abe73b4235b6318246125dea4",
+  "size_bytes": 23317,
+  "file_count": 15,
+  "expanded_bytes": 60281
+}

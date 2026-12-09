@@ -6,35 +6,55 @@
       "name": "Baseline and contracts",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "planned",
+      "status": "partial",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Record the local and released baselines, executable package contracts and mission dependencies.",
       "requires": [],
-      "artifacts": [],
-      "checks": [],
+      "artifacts": [
+        "evidence/baseline.md"
+      ],
+      "checks": [
+        "CMS upstream baseline release gate passed",
+        "Contract and local discovery checks passed"
+      ],
       "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Field Notes released frontend and full Studio build remain unverified due to ENOSPC.",
+        "Software Factory verification hit ENOSPC and a rootless Docker engine was unavailable."
+      ]
     },
     {
       "id": "F01",
       "name": "Catalog and pinned package intake",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "planned",
+      "status": "integration_verified",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Share a versioned searchable catalog and bind installations to trusted detached SHA-256 digests.",
       "requires": [
         "F00"
       ],
-      "artifacts": [],
-      "checks": [],
-      "independent_review": null,
-      "receipts": [],
+      "artifacts": [
+        "catalog/catalog.json",
+        "specs/f01-catalog.spec.yml",
+        "scripts/check-live-catalog.mjs"
+      ],
+      "checks": [
+        "Catalog tests 4/4",
+        "Browser search and isolated Studio catalog ZIP intake passed",
+        "Digest pin and kind binding passed for upload and ingestion"
+      ],
+      "independent_review": "Separate Studio reviewer verified archive verification before mutation and exercised live CMS integration.",
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
       "blockers": []
     },
     {
@@ -42,40 +62,58 @@
       "name": "Runtime readiness and recovery",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "planned",
+      "status": "partial",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Observe runtime readiness separately from activation and support recoverable upgrades.",
       "requires": [
         "F00",
         "F01"
       ],
-      "artifacts": [],
-      "checks": [],
+      "artifacts": [
+        "../docs/extensions.md",
+        "../backend/routes/extension_packages.kujo"
+      ],
+      "checks": [
+        "ZIP replacement keeps extension ID, settings and activation"
+      ],
       "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Unified runtime lifecycle, preflight and rollback remain open."
+      ]
     },
     {
       "id": "F03",
       "name": "Studio configuration and workspaces",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "planned",
+      "status": "partial",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Expose configuration, health and capability-scoped extension operations in Studio.",
       "requires": [
         "F01",
         "F02"
       ],
-      "artifacts": [],
-      "checks": [],
+      "artifacts": [
+        "https://github.com/kujolang/cms-example/tree/codex/cms-expansion-studio"
+      ],
+      "checks": [
+        "Studio targeted TypeScript and 15 auth/route tests passed",
+        "Live CMS session and Redirect Manager archive intake passed"
+      ],
       "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Workspace configuration controls, runtime health and browser-build verification remain open."
+      ]
     },
     {
       "id": "F04",
@@ -140,19 +178,28 @@
       "name": "Developer tooling",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "planned",
+      "status": "partial",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Support authoring, validation, packaging, integrity, local installation and release metadata.",
       "requires": [
         "F01"
       ],
-      "artifacts": [],
-      "checks": [],
+      "artifacts": [
+        "scripts/package-release.mjs",
+        "scripts/prepare-local-catalog.mjs"
+      ],
+      "checks": [
+        "Detached metadata and independent ZIPs verified"
+      ],
       "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Full scaffolding, environment management and release tooling remain open."
+      ]
     },
     {
       "id": "F08",
@@ -312,19 +359,32 @@
       "name": "Journal",
       "kind": "theme",
       "phase": 1,
-      "status": "planned",
+      "status": "integration_verified",
       "workstream": "Theme development",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Minimal personal blog with typography-focused reading, chronological archives, categories, tags and author information.",
       "requires": [
         "F00"
       ],
-      "artifacts": [],
-      "checks": [],
-      "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "artifacts": [
+        "packages/journal-theme",
+        "specs/t03-journal.spec.yml",
+        "evidence/journal-theme.json"
+      ],
+      "checks": [
+        "Five package tests, build and deterministic ZIP passed",
+        "Live CMS test passed",
+        "Three viewport screenshots inspected",
+        "Draft and content preservation verified"
+      ],
+      "independent_review": "Separate plugin implementer reviewed sources and reran the package suite.",
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Isolated deployment promotion, rollback, compatibility breadth and a full accessibility review remain open."
+      ]
     },
     {
       "id": "T04",
@@ -844,19 +904,31 @@
       "name": "Content Blocks",
       "kind": "plugin",
       "phase": 1,
-      "status": "planned",
+      "status": "integration_verified",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Build a structured content block system with text, headings, images, galleries, video embeds, buttons, columns, quotations, tables, accordions, feature sections and other reusable content primitives.\n\nProvide validation, rendering contracts, reusable patterns and safe output handling.",
       "requires": [
         "F00"
       ],
-      "artifacts": [],
-      "checks": [],
-      "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "artifacts": [
+        "packages/content-blocks",
+        "specs/p01-content-blocks.spec.yml",
+        "evidence/content-blocks.json"
+      ],
+      "checks": [
+        "Three package tests passed",
+        "Archive installed inactive with matching digest",
+        "Live CMS published metadata rendered and anonymous draft access denied"
+      ],
+      "independent_review": "Separate theme implementer reviewed package and safe renderer. Anonymous cross-origin caption mode added with regression coverage.",
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Studio editing integration and Page Builder interoperability remain open."
+      ]
     },
     {
       "id": "P02",
@@ -977,19 +1049,31 @@
       "name": "Redirect Manager",
       "kind": "plugin",
       "phase": 1,
-      "status": "planned",
+      "status": "integration_verified",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Support permanent and temporary redirects, CSV import/export, redirect validation, loop detection, conflict detection and privacy-conscious 404 monitoring.",
       "requires": [
         "F00"
       ],
-      "artifacts": [],
-      "checks": [],
-      "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "artifacts": [
+        "packages/redirect-manager",
+        "specs/p08-redirect-manager.spec.yml",
+        "evidence/redirect-manager.json"
+      ],
+      "checks": [
+        "Five package tests passed",
+        "Live health, four Abilities, approval receipt, fallback and retained rules verified",
+        "Byte-identical rebuild"
+      ],
+      "independent_review": "Separate Studio implementer independently reran the unit and CMS suites.",
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Dedicated Studio workspace and setup on additional frontends remain open."
+      ]
     },
     {
       "id": "P09",
@@ -1167,19 +1251,31 @@
       "name": "Search",
       "kind": "plugin",
       "phase": 1,
-      "status": "planned",
+      "status": "integration_verified",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
-      "branch": null,
+      "branch": "codex/cms-extension-ecosystem",
       "acceptance": "Provide enhanced content indexing, full-text search, filtering, relevance configuration and search analytics. Never index restricted content into anonymous search results.",
       "requires": [
         "F00"
       ],
-      "artifacts": [],
-      "checks": [],
-      "independent_review": null,
-      "receipts": [],
-      "blockers": []
+      "artifacts": [
+        "packages/search",
+        "specs/p18-search.spec.yml",
+        "evidence/search.json"
+      ],
+      "checks": [
+        "Five package tests passed",
+        "Live CMS approval and draft/exclusion/unpublish cases verified",
+        "Byte-identical rebuild"
+      ],
+      "independent_review": "Integration reviewer inspected query, index authorization and current eligibility checks and reran the unit and CMS suites.",
+      "receipts": [
+        "2026-12-09-codex-cms-expansion-release-checkpoint-001"
+      ],
+      "blockers": [
+        "Dedicated Studio workspace, deployment interoperability and larger-scale performance certification remain open."
+      ]
     },
     {
       "id": "P19",
@@ -2061,5 +2157,28 @@
       "receipts": [],
       "blockers": []
     }
-  ]
+  ],
+  "checkpoint": {
+    "date": "2026-12-09",
+    "report": "evidence/baseline.md",
+    "completion_gate": "release_ready",
+    "factory_receipts": [],
+    "counts": {
+      "theme": {
+        "target": 30,
+        "integration_verified": 1,
+        "release_ready": 0
+      },
+      "plugin": {
+        "target": 50,
+        "integration_verified": 3,
+        "release_ready": 0
+      },
+      "blueprint": {
+        "target": 10,
+        "integration_verified": 0,
+        "release_ready": 0
+      }
+    }
+  }
 }

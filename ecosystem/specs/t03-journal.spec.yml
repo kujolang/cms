@@ -1,0 +1,10 @@
+name: Journal theme
+goal: Present a distinct personal publication using portable published CMS content.
+status: review
+priority: high
+acceptance_criteria:
+  - The home page and chronological archive render real public articles, with category, tag and author browsing.
+  - Readable detail views handle unavailable, missing and private records correctly.
+  - Menus, settings, metadata, canonical URLs, RSS and sitemap work against the delivery API.
+  - The package ships seed instructions, local preview, a deterministic ZIP and detached integrity evidence.
+  - Verify responsive and accessible rendering, theme switching and existing content preservation.

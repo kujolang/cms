@@ -1,0 +1,11 @@
+name: Redirect Manager plugin
+goal: Manage same-site permanent and temporary redirects and monitor bounded 404 counts.
+status: review
+priority: high
+acceptance_criteria:
+  - Operators can review, import, export and remove redirect rules.
+  - Rules retain precedence safely and reject loops and unsupported targets.
+  - CMS installation is inactive by default and connector health is independently observable.
+  - Protected CLI and CMS ability paths exercise equivalent operations with appropriate authorization.
+  - Deactivation stops integration and preserves persisted rules.
+  - Verify clean installation, upgrade and runtime integration in supported frontends before release certification.
