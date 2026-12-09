@@ -1,0 +1,52 @@
+# Privacy Manager
+
+Publish optional consent purposes, accept export and deletion requests from CMS account holders, and review those requests with separate operator permissions. A dedicated SQLite database keeps consent, request and audit records private.
+
+## Install and configure
+
+Run `npm test` and `npm run package`. Verify the versioned ZIP and detached digest with the CMS repository's `node ecosystem/scripts/package-release.mjs verify <archive> <release.json>`. Upload it in Studio or use `bash scripts/cms-extensions.sh plugin:install-zip <archive>`.
+
+Set `PRIVACY_CMS_ORIGIN` and two distinct secrets of at least 32 characters. `PRIVACY_STATUS_BEARER` grants aggregate status only. `PRIVACY_RETENTION_SECRET` signs the exact retention candidate set. Run `npm start`. The default connector origin is loopback port 4330. Use TLS and restricted ingress in production and keep a private database per site.
+
+Configure the plugin's `settings.service_url` with the connector origin and supply the matching status credential in CMS as `CMS_PLUGIN_PRIVACY_MANAGER_BEARER`. Activate the plugin and check connector readiness. The CMS Ability `plugin-privacy_manager/privacy-status` requires `admin.settings` and returns aggregate pending and approved counts.
+
+## Consent
+
+An operator with `privacy.manage` publishes a policy revision with optional purposes and retention limits. Start with [the sample policy](examples/policy.json). Submit the previous policy version or `0` initially. Users submit the current version, their previous consent revision, and an explicit list of chosen purposes. An empty list withdraws all optional consent. A new policy version requires affirmative consent again. After the configured retention period, the old consent also ceases to authorize optional behavior.
+
+```sh
+npm run --silent cli -- POST /v1/policy examples/policy.json
+npm run --silent cli -- GET /v1/policy
+npm run --silent cli -- GET /v1/consent
+```
+
+Use the subject's own authenticated CMS server session when checking `effective` grants in your integration. An unset, expired, stale or withdrawn preference confers no grants. This release records authenticated CMS account choices. Anonymous browser consent and enforcement in other CMS plugins require separate adapters.
+
+## Requests and scope
+
+Set `CMS_SESSION_TOKEN` and optionally `PRIVACY_URL` for CLI use. A user opens an `export` or `deletion` request with `POST /v1/requests`. A different user with `privacy.manage` approves or denies it. Decisions take `expected_version`, `decision` and, for denial, a purpose-limited reason code such as `outside_scope` or `duplicate`.
+
+For an approved export, the subject submits `POST /v1/requests/:id/export` and receives a JSON attachment. It contains allowlisted profile fields from their current CMS identity plus this connector's retained consent and request history. Large histories are marked truncated. The connector does not collect data from other plugins or grant operators access to subject downloads.
+
+For approved deletion, an operator explicitly submits `{"expected_version":2,"apply":true}` to `POST /v1/requests/:id/erase`. The connector removes stored consent history for the subject and returns the exact local scope and record count. Completion means this local action ran. CMS identity, plugin data, backups, and external systems require separately verified procedures. Retained request and audit records are visible only to authorized parties and governed by the published retention policy.
+
+## Protected operation
+
+| Method and path | Purpose |
+| --- | --- |
+| GET or POST `/v1/policy` | Read current policy or publish a new revision as a manager |
+| GET or POST `/v1/consent` | Read or record the authenticated subject's preference |
+| GET or POST `/v1/requests` | Read own requests or open a request |
+| GET `/v1/requests?all=true` | Read the operator review queue |
+| POST `/v1/requests/:id/decision` | Approve or deny as a different manager |
+| POST `/v1/requests/:id/export` | Generate the subject's approved JSON export |
+| POST `/v1/requests/:id/erase` | Execute a confirmed scoped local deletion |
+| GET `/v1/admin/audit` | Read protected operational audit with `privacy.read` or `privacy.manage` |
+| POST `/v1/admin/retention` | Preview or execute signed retention with `privacy.manage` |
+| GET `/health`, GET `/v1/status` | Public readiness and protected aggregate status |
+
+Retention preview takes `{"expected_policy":1}`. Review its counts and pass the returned `signature` together with `"apply":true` to execute that exact batch. A changed policy or candidate set requires a fresh preview. Open requests are preserved. Retention acts on the plugin's own rows in bounded batches. Database backups have their own retention and must be handled by the operator.
+
+Deactivation blocks new policies, consent grants and requests. Existing subjects can withdraw consent and access already-open requests, and existing operators can review or resolve them. Protect access to the connector after deactivation and use consistent SQLite backups during upgrades.
+
+After building the archive, run `CMS_REPO=/path/to/cms npm run test:cms` for an isolated CMS fixture using fictitious identities.

@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+import { openPrivacy } from "../src/privacy.mjs";
+
+const manager = { id: 1, permissions: ["privacy.manage"] };
+const auditor = { id: 2, permissions: ["privacy.read"] };
+const subject = { id: 3, email: "subject@example.test", username: "fictional", password_hash: "omitted", permissions: ["profile.read"] };
+const another = { id: 4, permissions: ["profile.read"] };
+const DAY = 86_400_000;
+const config = {
+  purposes: [{ key: "usage", label: "Usage", description: "Optional usage data." }],
+  retention: { consent_days: 30, requests_days: 30, audit_days: 30 },
+};
+
+function fixture(t) {
+  let time = Date.UTC(2026, 11, 9);
+  const store = openPrivacy({ path: ":memory:", retentionSecret: randomBytes(32).toString("hex"), now: () => time });
+  t.after(() => store.close());
+  return { store, advance: (days) => { time += days * DAY; } };
+}
+
+test("policy revisions and consent compare-and-set require renewed, separately recorded grants", (t) => {
+  const { store } = fixture(t);
+  assert.deepEqual(store.currentConsent(subject), { policy: 0, revision: 0, effective: [] });
+  assert.throws(() => store.updatePolicy(subject, { ...config, expected_version: 0 }), { status: 403 });
+  const first = store.updatePolicy(manager, { ...config, expected_version: 0 });
+  const grant = store.recordConsent(subject, { expected_policy: first.version, expected_revision: 0, grants: ["usage"] });
+  assert.deepEqual(store.currentConsent(subject).effective, ["usage"]);
+  assert.throws(() => store.recordConsent(subject, { expected_policy: 1, expected_revision: 0, grants: [] }), { status: 409 });
+  const second = store.updatePolicy(manager, { ...config, expected_version: first.version });
+  assert.deepEqual(store.currentConsent(subject).effective, []);
+  assert.throws(() => store.recordConsent(subject, { expected_policy: first.version, expected_revision: grant.revision, grants: [] }), { status: 409 });
+  assert.throws(() => store.recordConsent(subject, { expected_policy: second.version, expected_revision: grant.revision, grants: ["unknown"] }), { status: 400 });
+  store.recordConsent(subject, { expected_policy: second.version, expected_revision: grant.revision, grants: [] });
+  assert.equal(store.audit(auditor, 0).at(0).action, "consent.withdrawn");
+});
+
+test("request review and exports restrict subject data and omit credentials", (t) => {
+  const { store } = fixture(t);
+  const opened = store.request(subject, "export").request;
+  assert.equal(store.request(subject, "export").reused, true);
+  assert.throws(() => store.export(subject, opened.id), { status: 409 });
+  assert.throws(() => store.detail(another, opened.id), { status: 404 });
+  assert.throws(() => store.decide(auditor, opened.id, { expected_version: 1, decision: "approve" }), { status: 403 });
+  const ownReview = store.request(manager, "export").request;
+  assert.throws(() => store.decide(manager, ownReview.id, { expected_version: 1, decision: "approve" }), { status: 403 });
+  store.decide(manager, opened.id, { expected_version: 1, decision: "approve" });
+  assert.throws(() => store.export(manager, opened.id), { status: 404 });
+  const data = store.export(subject, opened.id);
+  assert.deepEqual(data.subject, { id: subject.id, username: subject.username, email: subject.email });
+  assert.equal(data.requests.find((row) => row.id === opened.id).state, "completed");
+  assert.equal(Object.hasOwn(data.subject, "password_hash"), false);
+});
+
+test("explicit approved deletion reports only verified consent erasure and can be retried", (t) => {
+  const { store } = fixture(t);
+  store.updatePolicy(manager, { ...config, expected_version: 0 });
+  store.recordConsent(subject, { expected_policy: 1, expected_revision: 0, grants: ["usage"] });
+  const open = store.request(subject, "deletion").request;
+  assert.throws(() => store.erase(manager, open.id, { expected_version: 1, apply: true }), { status: 409 });
+  store.decide(manager, open.id, { expected_version: open.version, decision: "approve" });
+  assert.throws(() => store.erase(manager, open.id, { expected_version: 2, apply: false }), { status: 400 });
+  const result = store.erase(manager, open.id, { expected_version: 2, apply: true });
+  assert.deepEqual(result, { request_id: open.id, scope: "privacy_manager.consent", external_state: "not_evaluated", erased: 1, reused: false });
+  assert.deepEqual(store.currentConsent(subject).effective, []);
+  assert.equal(store.erase(manager, open.id, { expected_version: 2, apply: true }).reused, true);
+});
+
+test("signed retention plans exclude open requests and reject stale candidate sets", (t) => {
+  const app = fixture(t);
+  const { store } = app;
+  store.updatePolicy(manager, { ...config, expected_version: 0 });
+  store.recordConsent(subject, { expected_policy: 1, expected_revision: 0, grants: ["usage"] });
+  const denied = store.request(subject, "export").request;
+  store.decide(manager, denied.id, { expected_version: 1, decision: "deny", reason: "outside_scope" });
+  const open = store.request(subject, "deletion").request;
+  app.advance(31);
+  assert.deepEqual(store.currentConsent(subject).effective, []);
+  const preview = store.retention(manager, { expected_policy: 1 });
+  assert.equal(preview.counts.consents, 1);
+  assert.equal(preview.counts.requests, 1);
+  assert.throws(() => store.retention(manager, { expected_policy: 1, apply: true, signature: "0".repeat(64) }), { status: 409 });
+  assert.equal(store.retention(manager, { expected_policy: 1, apply: true, signature: preview.signature }).applied, true);
+  assert.throws(() => store.retention(manager, { expected_policy: 1, apply: true, signature: preview.signature }), { status: 409 });
+  assert.equal(store.detail(subject, open.id).state, "requested");
+});

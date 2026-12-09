@@ -1,0 +1,149 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { openPrivacy, PrivacyError } from "./privacy.mjs";
+import { fetchJson, origin } from "./http.mjs";
+
+const digest = (value) => createHash("sha256").update(value).digest();
+const LIMIT = 16 * 1024;
+function send(response, status, data) {
+  const body = JSON.stringify(data);
+  response.writeHead(status, { "cache-control": "no-store", "content-type": "application/json; charset=utf-8",
+    "x-content-type-options": "nosniff", "content-length": Buffer.byteLength(body), ...(status === 413 ? { connection: "close" } : {}) });
+  response.end(body);
+}
+
+async function read(request, fields) {
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    throw new PrivacyError(415, "Expected application/json.");
+  }
+  if (Number(request.headers["content-length"]) > LIMIT) throw new PrivacyError(413, "Request exceeds 16 KiB.");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > LIMIT) throw new PrivacyError(413, "Request exceeds 16 KiB.");
+    chunks.push(chunk);
+  }
+  let data;
+  try { data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
+  catch { throw new PrivacyError(400, "Malformed JSON."); }
+  if (!data || typeof data !== "object" || Array.isArray(data) || Object.keys(data).some((key) => !fields.includes(key))) {
+    throw new PrivacyError(400, "Unsupported privacy request fields.");
+  }
+  return data;
+}
+
+export function createPrivacyServer({
+  cmsOrigin, statusBearer, retentionSecret, databasePath = ".data/privacy.sqlite", now,
+} = {}) {
+  const base = origin(cmsOrigin);
+  if (typeof statusBearer !== "string" || statusBearer.length < 32 || statusBearer === retentionSecret) {
+    throw new Error("Configure distinct status and retention secrets.");
+  }
+  const service = digest("Bearer " + statusBearer);
+  const store = openPrivacy({ path: databasePath, retentionSecret, now });
+
+  async function cms(path, session) {
+    const reply = await fetchJson(base + path, { maxBytes: 2 * 1024 * 1024,
+      headers: session ? { "x-cms-session": session } : undefined });
+    if (reply.status !== 200 || reply.data?.ok !== true) {
+      throw new PrivacyError(reply.status === 200 ? 503 : reply.status, "CMS access failed.");
+    }
+    return reply.data.data;
+  }
+  async function active() {
+    const registry = await cms("/v1/extensions/catalog");
+    if (!registry.plugins?.some((item) => item.status === "active" && item.manifest?.key === "privacy_manager")) {
+      throw new PrivacyError(404, "Privacy Manager is inactive.");
+    }
+  }
+
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1200) {
+        throw new PrivacyError(400, "Invalid request URL.");
+      }
+      const { pathname, searchParams } = new URL(request.url, "http://127.0.0.1");
+      const method = request.method;
+      if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+      if (method === "GET" && pathname === "/v1/policy") {
+        await active();
+        return send(response, 200, store.policy());
+      }
+
+      const bearer = request.headers.authorization ?? "";
+      if (request.headers.origin) throw new PrivacyError(401, "Use a trusted server or CLI.");
+      if (method === "GET" && pathname === "/v1/status") {
+        if (!timingSafeEqual(digest(bearer), service)) throw new PrivacyError(401, "The status bearer is required.");
+        return send(response, 200, store.stats());
+      }
+      const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(bearer)?.[1];
+      if (!token) throw new PrivacyError(401, "A CMS user session is required.");
+      const identity = await cms("/v1/auth/me", token);
+      const actor = identity.user;
+      if (!identity.authenticated || !Number.isSafeInteger(actor?.id) || actor.id <= 0 || actor.status !== "active") {
+        throw new PrivacyError(401, "The CMS session is inactive.");
+      }
+      if (method === "POST" && pathname === "/v1/policy") {
+        await active();
+        return send(response, 201, store.updatePolicy(actor, await read(request, ["expected_version", "purposes", "retention"])));
+      }
+      if (method === "GET" && pathname === "/v1/consent") {
+        await active();
+        return send(response, 200, store.currentConsent(actor));
+      }
+      if (method === "POST" && pathname === "/v1/consent") {
+        const input = await read(request, ["expected_policy", "expected_revision", "grants"]);
+        if (!Array.isArray(input.grants) || input.grants.length) await active();
+        return send(response, 200, store.recordConsent(actor, input));
+      }
+      if (method === "GET" && pathname === "/v1/requests") {
+        return send(response, 200, { requests: store.list(actor, Number(searchParams.get("offset") ?? 0), searchParams.get("all") === "true") });
+      }
+      if (method === "POST" && pathname === "/v1/requests") {
+        await active();
+        const input = await read(request, ["kind"]);
+        const result = store.request(actor, input.kind);
+        return send(response, result.reused ? 200 : 201, result);
+      }
+      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase))?$/u.exec(pathname);
+      if (method === "GET" && detail && !detail[2]) return send(response, 200, store.detail(actor, detail[1]));
+      if (method === "POST" && detail?.[2] === "decision") return send(response, 200,
+        store.decide(actor, detail[1], await read(request, ["expected_version", "decision", "reason"])));
+      if (method === "POST" && detail?.[2] === "erase") return send(response, 200,
+        store.erase(actor, detail[1], await read(request, ["expected_version", "apply"])));
+      if (method === "POST" && detail?.[2] === "export") {
+        const data = store.export(actor, detail[1]);
+        response.setHeader("content-disposition", 'attachment; filename="privacy-export-' + detail[1] + '.json"');
+        return send(response, 200, data);
+      }
+      if (method === "GET" && pathname === "/v1/admin/audit") {
+        return send(response, 200, { events: store.audit(actor, Number(searchParams.get("offset") ?? 0)) });
+      }
+      if (method === "POST" && pathname === "/v1/admin/retention") {
+        return send(response, 200, store.retention(actor, await read(request, ["expected_policy", "apply", "signature"])));
+      }
+      return send(response, 404, { error: "Unknown privacy operation." });
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof PrivacyError) return send(response, error.status, { error: error.message });
+      return send(response, 503, { error: "Privacy Manager could not complete the request." });
+    }
+  });
+  server.maxConnections = 64;
+  server.once("close", () => store.close());
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const server = createPrivacyServer({
+    cmsOrigin: process.env.PRIVACY_CMS_ORIGIN ?? "http://127.0.0.1:4200",
+    statusBearer: process.env.PRIVACY_STATUS_BEARER, retentionSecret: process.env.PRIVACY_RETENTION_SECRET,
+    databasePath: process.env.PRIVACY_DATABASE_PATH,
+  });
+  const host = process.env.PRIVACY_HOST ?? "127.0.0.1";
+  server.listen(Number(process.env.PRIVACY_PORT ?? 4330), host, () => console.log("Privacy Manager listening on " + host + ":" + server.address().port));
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());
+}

@@ -1,0 +1,8 @@
+{
+  "expected_version":0,
+  "purposes":[
+    {"key":"usage_metrics","label":"Usage metrics","description":"Allow the site to record aggregate usage metrics."},
+    {"key":"news_updates","label":"News updates","description":"Allow the site to offer optional news updates."}
+  ],
+  "retention":{"consent_days":365,"requests_days":365,"audit_days":365}
+}

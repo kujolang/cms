@@ -1,0 +1,82 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "privacy_manager",
+  "name": "Privacy Manager",
+  "version": "1.0.0",
+  "description": "Record explicit consent, review data rights requests and apply scoped privacy retention through CMS user permissions.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "privacy.consent",
+    "privacy.requests",
+    "privacy.export",
+    "privacy.retention",
+    "privacy.audit"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "privacy-manager",
+      "label": "Privacy Manager",
+      "purpose": "Track consent and approved data actions with protected audit evidence.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "privacy.status",
+      "description": "Read aggregate pending and approved privacy request counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "approved": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "pending",
+          "approved"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

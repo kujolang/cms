@@ -7,7 +7,8 @@
     "key": "estate",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Juniper Street Realty"
+      "site_title": "Juniper Street Realty",
+      "inquiry_url": "/forms/property-inquiry"
     }
   },
   "plugins": [

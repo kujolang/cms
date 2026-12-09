@@ -69,6 +69,9 @@ test("B06 publishes the Tradesman site with routed quote forms, bookings and mod
   }));
   const routes = [
     ["/forms/service-inquiry", "forms_builder", "GET"],
+    ["/v1/forms/service-inquiry", "forms_builder", "GET"],
+    ["/v1/forms/service-inquiry/submissions", "forms_builder", "POST"],
+    ...["forms.css","forms.mjs","form.mjs"].map(asset => ["/assets/" + asset, "forms_builder", "GET"]),
     ["/book", "bookings", "GET"], ["/v1/availability", "bookings", "GET"],
     ["/v1/bookings", "bookings", "POST"], ["/testimonials/service-reviews", "reviews_testimonials", "GET"],
     ["/v1/reviews/service-reviews", "reviews_testimonials", "POST"],
@@ -98,6 +101,9 @@ test("B06 publishes the Tradesman site with routed quote forms, bookings and mod
   const quote = await fetch(gateway + "/forms/service-inquiry");
   assert.equal(quote.status, 200);
   await quote.body?.cancel();
+  const inquiry = await send(gateway, "/v1/forms/service-inquiry/submissions",
+    { revision: 1, website: "", values: { email: "fixture@example.test" } });
+  assert.equal(inquiry.status, 202, await inquiry.text());
 
   const booking = await fetch(gateway + "/book");
   assert.equal(booking.status, 200);

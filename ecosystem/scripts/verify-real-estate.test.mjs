@@ -6,6 +6,7 @@ import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { createFormsLeadBridge } from "../blueprints/forms-lead-bridge.mjs";
+import { createSiteGateway } from "../blueprints/site-gateway.mjs";
 import { createCrmServer } from "../packages/crm/src/server.mjs";
 import { createFormsServer } from "../packages/forms-builder/src/server.mjs";
 import { createLeadServer } from "../packages/lead-manager/src/server.mjs";
@@ -15,7 +16,7 @@ import { theme } from "../packages/estate-theme/app/theme.mjs";
 import { kit } from "../packages/estate-theme/kit.mjs";
 
 const site = "https://real-estate.example";
-const formsOrigin = "https://forms.real-estate.example";
+const formsOrigin = site;
 const webhook = "https://bridge.real-estate.example/forms/submitted";
 const secret = name => "isolated-real-estate-fixture-" + name;
 const credentials = {
@@ -103,9 +104,19 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
   const frontend = await listen(t, kit.createThemeServer({
     root: new URL("../packages/estate-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
   }));
-  const homepage = await fetch(frontend);
+  const paths = [
+    ["/forms/property-inquiry", "GET"], ["/v1/forms/property-inquiry", "GET"],
+    ["/v1/forms/property-inquiry/submissions", "POST"],
+    ...["forms.css","forms.mjs","form.mjs"].map(asset => ["/assets/" + asset, "GET"]),
+  ];
+  const gateway = await listen(t, createSiteGateway({ siteOrigin: site, theme: frontend,
+    routes: paths.map(([path, method]) => ({ path, targetPath: path, service: services.forms_builder, methods: [method] })),
+  }));
+  const homepage = await fetch(gateway);
   assert.equal(homepage.status, 200);
-  assert.match(await homepage.text(), /Juniper Street Realty/u);
+  const rendered = await homepage.text();
+  assert.match(rendered, /Juniper Street Realty/u);
+  assert.match(rendered, /href="\/forms\/property-inquiry"/u);
   const listing = await fetch(frontend + "/property/ashwood-court");
   assert.equal(listing.status, 200);
   assert.match(await listing.text(), /21 Ashwood Court/u);
@@ -114,7 +125,7 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
   assert.deepEqual(twoBedrooms.items.map(row => row.slug), ["ashwood-court"]);
 
   async function forms(path, payload, operator = false) {
-    return fetch(services.forms_builder + path, {
+    return fetch((operator ? services.forms_builder : gateway) + path, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(operator ? { Authorization: `Bearer ${credentials.forms}` } : { Origin: formsOrigin }) },
       body: JSON.stringify(payload),
@@ -133,6 +144,9 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
   const payload = { revision: 1, website: "", values: {
     name: "Fixture Reader", email: "property-reader@example.test", message: "Please send a viewing time.", consent: true,
   } };
+  const inquiry = await fetch(gateway + "/forms/property-inquiry");
+  assert.equal(inquiry.status, 200);
+  await inquiry.body?.cancel();
   const submitted = await forms("/v1/forms/property-inquiry/submissions", payload);
   assert.equal(submitted.status, 202, await submitted.text());
   let pendingCount = 0;
