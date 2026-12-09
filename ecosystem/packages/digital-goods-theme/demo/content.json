@@ -1,0 +1,78 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "product",
+      "label": "Products",
+      "singular_label": "Product"
+    },
+    {
+      "type_key": "release_note",
+      "label": "Release notes",
+      "singular_label": "Release note"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "digital-goods-home",
+      "title": "Software for the work between.",
+      "excerpt": "Small, deliberate applications with clear licenses and readable documentation.",
+      "body": "Switchyard Software is a fictional demonstration for the Digital Goods theme.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "product",
+      "slug": "signal-desk",
+      "title": "Signal Desk",
+      "excerpt": "A fictional desktop utility for sorting incoming notes.",
+      "body": "Signal Desk keeps drafts on the device and exports plain text. It is a storefront example.",
+      "meta": {
+        "category": "desktop",
+        "category_label": "Desktop",
+        "version": "1.2.0",
+        "platforms": "macOS and Linux",
+        "license": "Single-user perpetual license",
+        "docs_url": "/page/signal-desk-guide",
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "kind": "digital",
+          "currency": "USD",
+          "variants": [
+            {
+              "sku": "signal-desk-personal",
+              "label": "Personal license",
+              "price_minor": 2400
+            },
+            {
+              "sku": "signal-desk-studio",
+              "label": "Studio license",
+              "price_minor": 6200
+            }
+          ]
+        }
+      }
+    },
+    {
+      "content_type_key": "release_note",
+      "slug": "signal-desk-1-2",
+      "title": "Signal Desk 1.2",
+      "excerpt": "Adds folder filters and a plain-text export.",
+      "body": "This fictional release illustrates how update documentation is presented.",
+      "meta": {
+        "product_slug": "signal-desk",
+        "version": "1.2.0"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "signal-desk-guide",
+      "title": "Signal Desk documentation",
+      "excerpt": "Learn the fictional app’s main workflow.",
+      "body": "Draft notes, apply folder filters and export plain text. Purchasers open their library to download authenticated files.",
+      "meta": {}
+    }
+  ]
+}
