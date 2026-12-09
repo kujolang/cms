@@ -1,0 +1,6 @@
+[
+  {"key":"bronze","name":"Bronze","description":"The entry membership tier.","rank":1,"active":true,"expected_version":0},
+  {"key":"silver","name":"Silver","description":"Access to Silver member resources.","rank":2,"active":true,"expected_version":0},
+  {"key":"gold","name":"Gold","description":"Access to Gold member resources.","rank":3,"active":true,"expected_version":0},
+  {"key":"platinum","name":"Platinum","description":"Access to Platinum member resources.","rank":4,"active":true,"expected_version":0}
+]
