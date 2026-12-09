@@ -72,3 +72,16 @@ test("cache invalidation forwards only budget paths and a dedicated adapter cred
   assert.deepEqual([...stored], ["/unrelated"]);
   assert.equal((await purge(manager)).status, 200);
 });
+
+test("a failed route preserves measurements for the other configured routes", async () => {
+  const profile = budgets(demo);
+  const [, unavailable] = profile.routes;
+  const report = await measure({ site: "https://site.example", profile, request: async url => {
+    if (new URL(url).pathname === unavailable.path) throw new Error("transport failed");
+    return new Response("small");
+  } });
+  assert.equal(report.passed, false);
+  assert.equal(report.routes[0].status, 200);
+  assert.deepEqual(report.routes[1].violations, ["transport_error"]);
+  assert.equal(report.routes[1].measured, null);
+});

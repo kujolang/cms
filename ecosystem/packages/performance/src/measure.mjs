@@ -72,7 +72,15 @@ export async function measure({ site, profile, request = fetch, clock = performa
   const results = [];
   for (const route of profile.routes) {
     const observations = [];
-    for (let index = 0; index < profile.samples; index++) observations.push(await sample(site, route.path, request, clock));
+    try {
+      for (let index = 0; index < profile.samples; index++) {
+        observations.push(await sample(site, route.path, request, clock));
+      }
+    } catch {
+      results.push({ path: route.path, budgets: route, measured: null, status: null,
+        cache: null, violations: ["transport_error"], recommendations: [] });
+      continue;
+    }
     results.push(issues(route, observations));
   }
   return { schema: "kujo.cms.performance-report/v1", sampled_at: new Date().toISOString(), samples: profile.samples,
