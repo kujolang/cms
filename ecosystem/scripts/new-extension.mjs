@@ -9,13 +9,15 @@ if (!["theme", "plugin"].includes(kind) || !/^[a-z][a-z0-9_]{1,47}$/u.test(key ?
 }
 
 const name = nameParts.join(" ") || key.replaceAll("_", " ");
-if (name.length > 80 || /[<>\x00-\x1f]/u.test(name)) throw new Error("Use a plain extension name of at most 80 characters.");
+if (name.trim().length < 2 || name.length > 80 || /[<>\x00-\x1f]/u.test(name)) {
+  throw new Error("Use a plain extension name of 2 to 80 characters.");
+}
 const directory = resolve(output);
 const staging = await mkdir(join(dirname(directory), "." + basename(directory) + "-" + crypto.randomUUID()), { recursive: true });
 const manifestName = "kujo-" + kind + ".json";
 const manifest = {
   schema: "kujo." + kind + "/v1",
-  key, name, version: "0.1.0", description: "Development starter for " + name + ".",
+  key, name, version: "0.1.0", license: "UNLICENSED", description: "Development starter for " + name + ".",
   author: { name: "Extension author" },
   compatibility: { cms: ">=1.2.1" },
   ...(kind === "theme" ? {
@@ -33,6 +35,8 @@ const manifest = {
 };
 const packageJson = {
   name: key.replaceAll("_", "-"), private: true, version: manifest.version, type: "module",
+  license: manifest.license,
+  files: [manifestName, "README.md", "package.json", "package.py", "server.mjs", "server.test.mjs"],
   engines: { node: ">=22" },
   scripts: { start: "node server.mjs", dev: "node --watch server.mjs", build: "node --check server.mjs",
     test: "node --test", package: "python3 package.py" },
@@ -75,8 +79,9 @@ const doc = `# ${name}
 
 Run \`npm run dev\` for loopback development, \`npm test\` for the smoke test and
 \`npm run package\` to produce a pinned distribution under \`dist/\`.
-Set \`EXTENSION_PORT\` to change the local port. Update the manifest with
-the extension's actual compatibility and capabilities before distributing it.
+Set \`EXTENSION_PORT\` to change the local port. List new source files and
+assets in the \`package.json\` files array. Set the appropriate license,
+compatibility and capabilities in the manifest before distributing it.
 `;
 
 try {
