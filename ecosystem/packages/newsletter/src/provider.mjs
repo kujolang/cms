@@ -1,5 +1,28 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+
+export function resendVerifier(secret, now = Date.now) {
+  const encoded = /^whsec_([A-Za-z0-9+/]{22,128}={0,2})$/u.exec(secret ?? "")?.[1];
+  const key = encoded ? Buffer.from(encoded, "base64") : Buffer.alloc(0);
+  if (key.length < 16 || key.toString("base64").replace(/=+$/u, "") !== encoded?.replace(/=+$/u, "")) {
+    throw new Error("Configure the dedicated Resend webhook signing secret.");
+  }
+  return (headers, raw) => {
+    const id = headers["svix-id"];
+    const signedAt = headers["svix-timestamp"];
+    const signatures = headers["svix-signature"];
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{8,160}$/u.test(id) ||
+        typeof signedAt !== "string" || !/^[1-9][0-9]{0,10}$/u.test(signedAt) ||
+        Math.abs(Math.floor(now() / 1000) - Number(signedAt)) > 300 ||
+        typeof signatures !== "string" || signatures.length > 1024) return false;
+    const expected = createHmac("sha256", key).update(id + "." + signedAt + ".").update(raw).digest();
+    return signatures.split(" ").some(signature => {
+      const value = /^v1,([A-Za-z0-9+/]{43}=)$/u.exec(signature)?.[1];
+      return value !== undefined && timingSafeEqual(expected, Buffer.from(value, "base64"));
+    });
+  };
+}
 
 export function resendSender({ apiKey, from, postalAddress, fetcher = fetch }) {
   if (typeof apiKey !== "string" || !apiKey || typeof from !== "string" || !from.includes("@") ||

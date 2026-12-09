@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { resendSender } from "../src/provider.mjs";
+import { resendSender, resendVerifier } from "../src/provider.mjs";
 import { createNewsletterStore } from "../src/store.mjs";
 
 const day = 86_400_000;
@@ -113,4 +116,42 @@ test("Resend adapter uses the fixed endpoint and stable idempotency key", async 
   });
   const id = await send({ id: "job-1", to: "reader@example.test", subject: "Fixture", text: "Test", unsubscribe: "https://newsletter.example/unsubscribe" });
   assert.equal(id, "receipt-1");
+});
+
+test("Resend signature verification matches Svix's reference vector", () => {
+  const stamp = "1731705121";
+  const verify = resendVerifier("whsec_plJ3nmyCDGBKInavdOK15jsl", () => Number(stamp) * 1000);
+  const headers = { "svix-timestamp": stamp, "svix-id": "msg_loFOjxBNrRLzqYUf",
+    "svix-signature": "v1,rAvfW3dJ/X/qxhsaXPOyyCGmRKsaKWcsNccKXlIktD0=" };
+  const raw = Buffer.from('{"event_type":"ping","data":{"success":true}}');
+  assert.equal(verify(headers, raw), true);
+  assert.equal(verify(headers, Buffer.concat([raw, Buffer.from("\n")])), false);
+});
+
+test("campaign outcomes survive restart and reject older and repeated observations", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "newsletter-outcomes-"));
+  t.after(() => rm(directory, { force: true, recursive: true }));
+  const now = Date.UTC(2026, 11, 9);
+  const recipient = "reader@example.test";
+  const sent = [];
+  const options = { databasePath: join(directory, "mail.sqlite"), secret: randomBytes(32).toString("hex"),
+    publicOrigin: "https://newsletter.example", segments: ["general"], now: () => now,
+    send: async (message) => { const id = randomUUID(); sent.push({ ...message, id }); return id; } };
+  let store = createNewsletterStore(options);
+  try {
+    store.subscribe({ email: recipient, segment: "general", consent: true, consentVersion: "test-v1" });
+    await store.work();
+    store.confirm(new URL(sent[0].text.match(/https:[^\s]+/u)[0]).searchParams.get("token"));
+    const campaign = store.create({ segment: "general", subject: "Fictional campaign", body: "A fixture issue." });
+    store.schedule(campaign.id, new Date(now).toISOString());
+    await store.work();
+    const report = { emailId: sent[1].id, recipient, status: "delivered", at: now };
+    store.recordOutcome(report);
+    store.recordOutcome({ ...report, status: "bounced" });
+    store.close();
+    store = createNewsletterStore(options);
+    store.recordOutcome(report);
+    store.recordOutcome({ ...report, at: now - 1 });
+    assert.deepEqual(store.report(campaign.id).provider_outcomes, { delivered: 0, bounced: 1 });
+  } finally { store.close(); }
 });

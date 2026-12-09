@@ -33,7 +33,8 @@ Use `all` to select all configured segments. Scheduling is an explicit operator 
 | GET `/v1/subscribers` | Operator | List subscribers with optional `segment` and `offset` |
 | POST `/v1/campaigns` | Operator | Create a campaign draft |
 | POST `/v1/campaigns/:id/schedule` | Operator | Schedule a draft using `{at}` |
-| GET `/v1/campaigns/:id` | Operator | Read job-state counts |
+| GET `/v1/campaigns/:id` | Operator | Read job-state and verified provider outcome counts |
+| POST `/v1/integrations/resend/webhook` | Resend signature | Receive `email.delivered` and `email.bounced` |
 | POST `/v1/work` | Operator | Process one bounded due batch |
 | GET `/health`, GET `/v1/status` | Public health, protected status | Read readiness or aggregate counts |
 
@@ -56,8 +57,29 @@ and segment over the protected projection. Retries are accepted for 24 hours.
 An already accepted submission cannot resubscribe a reader after they
 unsubscribe. Use the sandbox delivery provider in a disposable fixture.
 
-Dispatch assigns each message a stable idempotency key. Ambiguous failures are retried for at most 20 hours and at most three attempts, inside Resend's 24-hour idempotency period. Keep the sender and origin stable while jobs remain queued. Reported `accepted` means the provider accepted submission. Inbox delivery, bounce and open rates are outside this release. [Resend send API](https://resend.com/docs/api-reference/emails/send-email), [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys).
+## Resend delivery reporting
+
+Dispatch assigns each message a stable idempotency key. Ambiguous failures are retried for at most 20 hours and at most three attempts, inside Resend's 24-hour idempotency period. Keep the sender and origin stable while jobs remain queued. Reported `deliveries.accepted` means Resend accepted the API request. [Resend send API](https://resend.com/docs/api-reference/emails/send-email), [Resend idempotency documentation](https://resend.com/docs/dashboard/emails/idempotency-keys).
+
+To enable outcome reporting, register the dedicated webhook endpoint for
+`email.delivered` and `email.bounced`, and configure
+`NEWSLETTER_RESEND_WEBHOOK_SECRET` separately from the send API and other
+Newsletter secrets. Forward raw bodies and Svix headers unchanged. A
+verified delivery means the recipient's mail server accepted the message.
+A bounce is a provider-reported rejection. The connector verifies the exact
+body and request timestamp, then matches the provider's returned email ID
+and single recipient. If an outcome arrives before the send receipt is
+stored, Resend can retry the request. Previously accepted jobs can receive
+outcomes after CMS deactivation. [Resend webhook verification](https://resend.com/docs/webhooks/verify-webhooks-requests), [Resend retry behavior](https://resend.com/docs/webhooks/retries-and-replays), [Resend single-recipient events](https://resend.com/changelog/webhook-event-visibility).
+
+Operator reports expose aggregate `provider_outcomes.delivered` and
+`provider_outcomes.bounced`. A campaign job contributes to at most one
+count. The most recent verified provider outcome wins, with a bounce
+winning ties. The database keeps only the selected outcome and timestamp
+linked to the job. Raw webhook bodies and bounce diagnostics are discarded.
+Outcomes do not change consent, unsubscribe readers, or send retries.
+Open and click tracking is outside the connector's reporting contract.
 
 Use one connector process per database. Back up SQLite through its backup facility. Switching package versions preserves subscribers and campaigns. Deactivation stops new signups and queue processing while keeping already-issued confirmation and unsubscribe links available. Stop the connector separately if ending service. Store no subscriber email addresses in package files or CMS configuration. Direct operator commands and public forms are provided. A CMS Studio campaign workspace is outside this release.
 
-Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for disposable CMS verification with an in-memory sandbox adapter.
+Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for disposable CMS verification using a local Resend protocol fixture. It performs no external sends or account operations.

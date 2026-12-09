@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
-import { resendSender, sandboxSender } from "./provider.mjs";
+import { resendSender, resendVerifier, sandboxSender } from "./provider.mjs";
 import { createNewsletterStore, NewsletterError } from "./store.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
@@ -25,10 +25,11 @@ function page(title, content) {
     title + "</title></head><body><main><h1>" + title + "</h1>" + content + "</main></body></html>";
 }
 
-async function parse(request, keys, allowForm = false) {
-  const mime = request.headers["content-type"]?.split(";")[0].trim().toLowerCase();
-  const form = allowForm && mime === "application/x-www-form-urlencoded";
-  if (!form && mime !== "application/json") throw new NewsletterError(415, "Unsupported request content type.");
+function mediaType(request) {
+  return request.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+}
+
+async function readBody(request) {
   if (Number(request.headers["content-length"]) > 32_768) throw new NewsletterError(413, "Request exceeds 32 KiB.");
   let size = 0;
   const chunks = [];
@@ -37,10 +38,18 @@ async function parse(request, keys, allowForm = false) {
     if (size > 32_768) throw new NewsletterError(413, "Request exceeds 32 KiB.");
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function parse(request, keys, allowForm = false) {
+  const mime = mediaType(request);
+  const form = allowForm && mime === "application/x-www-form-urlencoded";
+  if (!form && mime !== "application/json") throw new NewsletterError(415, "Unsupported request content type.");
+  const raw = await readBody(request);
   let value;
   let text;
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+    text = new TextDecoder("utf-8", { fatal: true }).decode(raw);
     if (form) {
       const fields = new URLSearchParams(text);
       if (new Set(fields.keys()).size !== fields.size) throw new Error("duplicate");
@@ -54,10 +63,25 @@ async function parse(request, keys, allowForm = false) {
   return { value, form, text };
 }
 
+function resendOutcome(raw, now) {
+  let event;
+  try { event = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)); }
+  catch { throw new NewsletterError(400, "Malformed Resend webhook body."); }
+  const status = event?.type === "email.delivered" ? "delivered" : event?.type === "email.bounced" ? "bounced" : null;
+  if (!status) return null;
+  const data = event.data;
+  const at = typeof event.created_at === "string" ? Date.parse(event.created_at) : NaN;
+  if (!Number.isFinite(at) || at <= 0 || at > now + 300_000 || typeof data?.email_id !== "string" || !submissionId.test(data.email_id) ||
+      !Array.isArray(data.to) || data.to.length !== 1 || typeof data.to[0] !== "string" || data.to[0].length > 254) {
+    throw new NewsletterError(400, "Invalid Resend delivery outcome.");
+  }
+  return { emailId: data.email_id, recipient: data.to[0].toLowerCase(), status, at };
+}
+
 export function createNewsletterServer({
   cmsOrigin, publicOrigin, adminBearer, linkSecret, consentVersion = "v1", segments = ["general"],
   databasePath = ".data/newsletter.sqlite", deliver, workerSeconds = 30, now = Date.now,
-  formsOrigin, formsBearer, formsNotificationKey,
+  formsOrigin, formsBearer, formsNotificationKey, resendWebhookSecret,
 } = {}) {
   const cms = origin(cmsOrigin);
   const publicSite = origin(publicOrigin);
@@ -75,6 +99,10 @@ export function createNewsletterServer({
     throw new Error("Configure a Forms origin and distinct newsletter Forms credentials.");
   }
   const admin = digest("Bearer " + adminBearer);
+  if (resendWebhookSecret && [adminBearer, linkSecret, formsBearer, formsNotificationKey].includes(resendWebhookSecret)) {
+    throw new Error("Use a distinct Resend webhook signing secret.");
+  }
+  const verifyResend = resendWebhookSecret ? resendVerifier(resendWebhookSecret, now) : null;
   const store = createNewsletterStore({ databasePath, secret: linkSecret, segments, publicOrigin: publicSite, send: deliver, now });
   let signupMinute = -1;
   let signups = 0;
@@ -100,6 +128,17 @@ export function createNewsletterServer({
       const { pathname, searchParams } = new URL(request.url, publicSite);
       const method = request.method;
       if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+
+      if (method === "POST" && pathname === "/v1/integrations/resend/webhook") {
+        if (!verifyResend) throw new NewsletterError(404, "Unknown operation.");
+        if (request.headers.origin) throw new NewsletterError(401, "Signed Resend delivery is required.");
+        if (mediaType(request) !== "application/json") throw new NewsletterError(415, "Unsupported request content type.");
+        const raw = await readBody(request);
+        if (!verifyResend(request.headers, raw)) throw new NewsletterError(401, "Signed Resend delivery is required.");
+        const outcome = resendOutcome(raw, now());
+        if (outcome) store.recordOutcome(outcome);
+        return send(response, 200, { accepted: true });
+      }
 
       if (method === "POST" && pathname === "/v1/integrations/forms/submitted") {
         const signature = /^sha256=([a-f0-9]{64})$/u.exec(request.headers["x-kujo-signature"] ?? "")?.[1];
@@ -215,6 +254,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     databasePath: process.env.NEWSLETTER_DATABASE_PATH, workerSeconds: Number(process.env.NEWSLETTER_WORK_SECONDS ?? 30), deliver,
     formsOrigin: process.env.NEWSLETTER_FORMS_ORIGIN, formsBearer: process.env.NEWSLETTER_FORMS_BEARER,
     formsNotificationKey: process.env.NEWSLETTER_FORMS_NOTIFICATION_KEY,
+    resendWebhookSecret: mode === "resend" ? process.env.NEWSLETTER_RESEND_WEBHOOK_SECRET : undefined,
   });
   const host = process.env.NEWSLETTER_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.NEWSLETTER_PORT ?? 4325), host,

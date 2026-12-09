@@ -47,6 +47,11 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       provider_id TEXT, failure TEXT, UNIQUE(campaign_id,subscriber_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
+    CREATE INDEX IF NOT EXISTS outbox_provider ON outbox(provider_id) WHERE provider_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS resend_outcomes (
+      job_id TEXT PRIMARY KEY REFERENCES outbox(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('delivered','bounced')), occurred_at INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS forms_signups (id TEXT PRIMARY KEY, accepted_at INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS forms_signups_age ON forms_signups(accepted_at);
   `);
@@ -54,6 +59,17 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
   const byEmail = db.prepare("SELECT * FROM subscribers WHERE email=?");
   const campaign = db.prepare("SELECT * FROM campaigns WHERE id=?");
   const newJob = db.prepare("INSERT INTO outbox(id,kind,subscriber_id,generation,campaign_id,state,due) VALUES(?,?,?,?,?,'pending',?)");
+  const acceptedMail = db.prepare(`
+    SELECT o.id,o.first_attempt,s.email FROM outbox o JOIN subscribers s ON s.id=o.subscriber_id
+    WHERE o.provider_id=? AND o.state='accepted' AND o.kind='campaign' LIMIT 2`);
+  const uncommittedMail = db.prepare(`
+    SELECT 1 FROM outbox o JOIN subscribers s ON s.id=o.subscriber_id WHERE s.email=? AND o.kind='campaign'
+    AND o.state IN ('sending','pending') AND o.first_attempt>=? AND o.first_attempt<=? LIMIT 1`);
+  const recordResend = db.prepare(`
+    INSERT INTO resend_outcomes VALUES (?,?,?)
+    ON CONFLICT(job_id) DO UPDATE SET status=excluded.status,occurred_at=excluded.occurred_at
+    WHERE excluded.occurred_at > resend_outcomes.occurred_at OR
+      (excluded.occurred_at = resend_outcomes.occurred_at AND excluded.status='bounced' AND resend_outcomes.status='delivered')`);
   let busy = false;
 
   function transaction(operation) {
@@ -147,6 +163,21 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
   }
 
   return {
+    recordOutcome({ emailId, recipient, status, at }) {
+      return transaction(() => {
+        const normalized = safeEmail(recipient);
+        const matched = acceptedMail.all(emailId);
+        if (matched.length !== 1) {
+          if (matched.length === 0 && uncommittedMail.get(normalized, now() - 20 * 60 * 60_000, at + 300_000)) {
+            throw new NewsletterError(503, "Delivery receipt is not ready. Retry this webhook.");
+          }
+          return;
+        }
+        const job = matched[0];
+        if (job.email !== normalized || job.first_attempt === null || at < job.first_attempt - 300_000) return;
+        recordResend.run(job.id, status, at);
+      });
+    },
     subscribe(input) { return transaction(() => requestConfirmation(input)); },
     subscribeForm(id, input) {
       return transaction(() => {
@@ -199,7 +230,11 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       const item = campaign.get(id);
       check(item, 404, "Campaign was not found.");
       const counts = db.prepare("SELECT state,count(*) AS total FROM outbox WHERE campaign_id=? GROUP BY state").all(id);
-      return { id, segment: item.segment, state: item.state, run_at: item.run_at, deliveries: Object.fromEntries(counts.map((row) => [row.state, row.total])) };
+      const outcomes = db.prepare(`SELECT r.status,count(*) AS total FROM resend_outcomes r
+        JOIN outbox o ON o.id=r.job_id WHERE o.campaign_id=? GROUP BY r.status`).all(id);
+      return { id, segment: item.segment, state: item.state, run_at: item.run_at,
+        deliveries: Object.fromEntries(counts.map((row) => [row.state, row.total])),
+        provider_outcomes: { delivered: 0, bounced: 0, ...Object.fromEntries(outcomes.map(row => [row.status, row.total])) } };
     },
     subscribers(segment, offset = 0) {
       check(segment === "all" || enabledSegments.has(segment), 400, "Unknown segment.");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -11,6 +11,7 @@ import { setTimeout } from "node:timers/promises";
 const packageRoot = resolve(import.meta.dirname, "..");
 const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
 import { createNewsletterServer } from "../src/server.mjs";
+import { resendSender } from "../src/provider.mjs";
 const dir = await mkdtemp(join(tmpdir(), "kujo-p14-live-"));
 const secret = () => randomBytes(32).toString("hex");
 const bootstrapBearer = "Fixture_A1-" + secret();
@@ -21,9 +22,38 @@ const port = probe.address().port;
 await new Promise((done) => probe.close(done));
 const origin = "http://127.0.0.1:" + port;
 const sandbox = [];
+const signingKey = randomBytes(32);
+const webhookPath = "/v1/integrations/resend/webhook";
+async function webhook(event, { id = "msg_" + randomUUID(), offset = 0, corrupt = false, expected = 200 } = {}) {
+  const raw = JSON.stringify(event, null, 2);
+  const stamp = String(Math.floor(Date.now() / 1000) + offset);
+  const sign = (key) => "v1," + createHmac("sha256", key).update(id + "." + stamp + "." + raw).digest("base64");
+  const response = await fetch(connectorOrigin + webhookPath, {
+    method: "POST", headers: { "content-type": "application/json", "svix-id": id, "svix-timestamp": stamp,
+      "svix-signature": sign(randomBytes(32)) + " " + sign(signingKey) },
+    body: corrupt ? raw.replace("email.delivered", "email.bounced") : raw,
+  });
+  assert.equal(response.status, expected, await response.text());
+}
+function outcome(id, to, at, type = "email.delivered") {
+  return { type, created_at: new Date(at).toISOString(),
+    data: { email_id: id, to: [to], subject: "Private provider fixture", from: "news@example.test",
+      bounce: { message: "Private diagnostic data" } } };
+}
+const deliver = resendSender({ apiKey: "fixture", from: "news@example.test", postalAddress: "1 Fixture Road", fetcher: async (url, request) => {
+  assert.equal(url, "https://api.resend.com/emails");
+  assert.match(request.headers["idempotency-key"], /^kujo-newsletter\//u);
+  const message = JSON.parse(request.body);
+  const id = randomUUID();
+  sandbox.push({ ...message, id });
+  if (message.subject === "Fixture issue") {
+    await webhook(outcome(id, message.to[0], Date.now()), { expected: 503 });
+  }
+  return Response.json({ id });
+} });
 const connector = createNewsletterServer({ cmsOrigin: origin, publicOrigin: "https://newsletter.example.test", adminBearer,
   linkSecret: secret(), workerSeconds: 0, databasePath: join(dir, "newsletter.sqlite"),
-  deliver: async (message) => { sandbox.push(message); return "sandbox_" + message.id; } });
+  deliver, resendWebhookSecret: "whsec_" + signingKey.toString("base64") });
 connector.listen(0, "127.0.0.1");
 await once(connector, "listening");
 const connectorOrigin = "http://127.0.0.1:" + connector.address().port;
@@ -145,11 +175,34 @@ try {
   assert.match(sandbox[1].text, /A sandbox campaign/u);
   const report = await newsletter("/v1/campaigns/" + created.id, { token: adminBearer });
   assert.deepEqual(report.deliveries, { accepted: 1 });
+  assert.deepEqual(report.provider_outcomes, { delivered: 0, bounced: 0 });
+  const reportPath = "/v1/campaigns/" + created.id;
+  await newsletter(reportPath, { status: 401 });
+  const accepted = sandbox[1];
+  const at = Date.now();
+  const delivered = outcome(accepted.id, accepted.to[0], at);
+  const retryId = "msg_fixture_redelivery";
+  await webhook(delivered, { corrupt: true, expected: 401 });
+  await webhook(delivered, { offset: -310, expected: 401 });
+  await webhook(outcome(accepted.id, "unrelated@example.test", at));
+  await webhook(outcome(randomUUID(), accepted.to[0], at));
+  assert.deepEqual((await newsletter(reportPath, { token: adminBearer })).provider_outcomes, { delivered: 0, bounced: 0 });
+  await webhook(delivered, { id: retryId });
+  await webhook(delivered, { id: retryId });
+  await webhook(delivered);
+  assert.deepEqual((await newsletter(reportPath, { token: adminBearer })).provider_outcomes, { delivered: 1, bounced: 0 });
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
+  await webhook(outcome(accepted.id, accepted.to[0], at + 1, "email.bounced"));
+  await webhook(delivered, { id: retryId });
+  await webhook(outcome(accepted.id, accepted.to[0], at + 2, "email.opened"));
+  const bounced = await newsletter(reportPath, { token: adminBearer });
+  assert.deepEqual(bounced.provider_outcomes, { delivered: 0, bounced: 1 });
+  assert.deepEqual(bounced.deliveries, { accepted: 1 });
+  assert.doesNotMatch(JSON.stringify(bounced), /example\.test|Private|email_id/u);
   await newsletter("/subscribe", { body: sample, status: 404 });
   await newsletter("/v1/work", { body: {}, token: adminBearer, status: 409 });
   await newsletter("/unsubscribe", { body: { token: token(sandbox[1]) } });
-  console.log("CMS activation, protected status, real confirmation, scheduled sandbox dispatch, report, deactivation and unsubscribe verified");
+  console.log("CMS confirmation, scheduling, signed Resend outcomes, replay, reordered events, deactivation and unsubscribe verified with no external calls");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");
