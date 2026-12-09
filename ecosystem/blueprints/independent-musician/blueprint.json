@@ -7,7 +7,8 @@
     "key": "backstage",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Mothline Ensemble"
+      "site_title": "Mothline Ensemble",
+      "newsletter_url": "/newsletter/subscribe"
     }
   },
   "plugins": [
@@ -46,6 +47,12 @@
       "version": "1.0.0",
       "required": false,
       "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
     }
   ],
   "environment": [
@@ -61,6 +68,20 @@
       "fields": {
         "venue": "string"
       }
+    },
+    {
+      "key": "album",
+      "label": "Albums",
+      "singular_label": "Album",
+      "description": "Published discography.",
+      "fields": {}
+    },
+    {
+      "key": "product",
+      "label": "Products",
+      "singular_label": "Product",
+      "description": "Digital merchandise.",
+      "fields": {}
     }
   ],
   "taxonomies": [
@@ -115,12 +136,23 @@
         "category/live-sessions"
       ],
       "meta": {
-        "venue": "Signal House"
+        "venue": "Signal House",
+        "event_start": "2027-02-06T19:30:00Z",
+        "tickets_url": "/events/signal-house-session",
+        "event": {
+          "starts_at": "2027-02-06T19:30:00Z",
+          "ends_at": "2027-02-06T21:00:00Z",
+          "venue": {
+            "name": "Signal House",
+            "address": "101 Fixture Lane, Harbor Point"
+          },
+          "capacity": 60
+        }
       },
       "cover": "hero"
     },
     {
-      "type": "event",
+      "type": "album",
       "slug": "smokestack-ep",
       "title": "The Smokestack EP",
       "excerpt": "Three studio experiments from the winter residency.",
@@ -130,7 +162,7 @@
         "category/live-sessions"
       ],
       "meta": {
-        "venue": "Smokestack Studios"
+        "featured": true
       },
       "cover": "hero"
     },
@@ -146,6 +178,32 @@
       ],
       "meta": {
         "author_name": "Avery Ramos"
+      },
+      "cover": "hero"
+    },
+    {
+      "type": "product",
+      "slug": "smokestack-booklet",
+      "title": "Smokestack session booklet",
+      "excerpt": "A digital booklet of liner notes and recording locations.",
+      "body": "A fictional booklet accompanying the Smokestack EP.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/live-sessions"
+      ],
+      "meta": {
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "currency": "USD",
+          "kind": "digital",
+          "variants": [
+            {
+              "sku": "smokestack-booklet",
+              "label": "Digital booklet",
+              "price_minor": 1200
+            }
+          ]
+        }
       },
       "cover": "hero"
     }
