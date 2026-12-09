@@ -61,8 +61,8 @@ test("plugin replacement verifies a candidate before atomically migrating settin
   });
   const oldUrl = await listen(t, runtime(oldArchive));
   const newUrl = await listen(t, runtime(newArchive));
-  async function deploy(archive, expectedStatus, replacement) {
-    const payload = { expected_kind: "plugin", expected_sha256: archive.sha256, data_base64: archive.data_base64 };
+  async function deploy(archive, expectedStatus, replacement, installOnly = false) {
+    const payload = { install_only: installOnly, expected_kind: "plugin", expected_sha256: archive.sha256, data_base64: archive.data_base64 };
     if (replacement) payload.replacement = replacement;
     const response = await fetch(base + "/v1/extensions/packages/upload", {
       method: "POST", headers: { Authorization: "Bearer " + env.CMS_API_TOKEN, "Content-Type": "application/json" },
@@ -73,7 +73,8 @@ test("plugin replacement verifies a candidate before atomically migrating settin
     return data.data;
   }
 
-  const initial = await deploy(oldArchive, 200);
+  const initial = await deploy(oldArchive, 200, undefined, true);
+  await deploy(newArchive, 409, undefined, true);
   const id = initial.extension.id;
   const settingsRoute = "/v1/extensions/settings/plugin/" + id;
   const plugin = async () => (await request("/v1/plugins")).items.find(row => row.id === id);

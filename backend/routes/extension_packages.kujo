@@ -118,7 +118,7 @@ func replace_verified_plugin(ctx, candidate, archive_receipt, candidate_storage,
 	return {"ok": true, "kind": "plugin", "extension": replaced["rows"][0], "manifest": candidate, "package": archive_receipt, "storage": candidate_storage, "previous_sha256": previous_digest, "runtime_verified": verified_runtime}
 }
 
-func persist_ingested_extension(ctx, kind, manifest, receipt, install_root, activate, replacement) {
+func persist_ingested_extension(ctx, kind, manifest, receipt, install_root, activate, replacement, install_only) {
 	storage := {"adapter": "filesystem", "install_root": install_root, "verified_at": now(), "digest": receipt["sha256"]}
 	if type(replacement) == "dict" { return replace_verified_plugin(ctx, manifest, receipt, storage, replacement) }
 	config_json := to_json({"package_manifest": manifest, "settings": manifest["defaults"], "package": receipt, "storage": storage})
@@ -153,7 +153,16 @@ func persist_ingested_extension(ctx, kind, manifest, receipt, install_root, acti
 		return {"ok": true, "kind": kind, "extension": rows["rows"][0], "manifest": manifest, "package": receipt, "storage": storage}
 	}
 	plugin_sql := "INSERT INTO plugins (plugin_key, name, version, status, capabilities_json, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plugin_key) DO UPDATE SET capabilities_json = excluded.capabilities_json, " + update_sql
-	write_result := db_execute_safe(ctx["db"], plugin_sql, [manifest["key"], manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, stamp, stamp])
+	plugin_params := [manifest["key"], manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, stamp, stamp]
+	if install_only {
+		created_plugin := db_query_safe(ctx["db"], "INSERT INTO plugins (plugin_key, name, version, status, capabilities_json, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plugin_key) DO NOTHING RETURNING id, plugin_key, name, version, status, created_at, updated_at", plugin_params)
+		if created_plugin["ok"] == false { return {"ok": false, "code": "plugin_install_failed", "message": "Could not register the ingested plugin"} }
+		if len(created_plugin["rows"]) != 1 {
+			return {"ok": false, "status": 409, "code": "plugin_already_installed", "message": "This plugin is already installed. Use guarded replacement to change its archive."}
+		}
+		return {"ok": true, "kind": kind, "extension": created_plugin["rows"][0], "manifest": manifest, "package": receipt, "storage": storage}
+	}
+	write_result := db_execute_safe(ctx["db"], plugin_sql, plugin_params)
 	if write_result["ok"] == false { return {"ok": false, "code": "plugin_install_failed", "message": "Could not register the ingested plugin"} }
 	rows := db_query_safe(ctx["db"], "SELECT id, plugin_key, name, version, status, created_at, updated_at FROM plugins WHERE plugin_key = ? LIMIT 1", [manifest["key"]])
 	return {"ok": true, "kind": kind, "extension": rows["rows"][0], "manifest": manifest, "package": receipt, "storage": storage}
@@ -169,6 +178,10 @@ export ingest_extension_archive := func(ctx, filename_value, activate, allowed_k
 	expected_kind := dict_get_or(package_options, "expected_kind", "")
 	if expected_kind != "" && expected_kind != "theme" && expected_kind != "plugin" {
 		return {"ok": false, "status": 400, "code": "invalid_expected_package_kind", "message": "expected_kind must be theme or plugin"}
+	}
+	install_only := dict_get_or(package_options, "install_only", false)
+	if type(install_only) != "bool" || (install_only && (expected_kind != "plugin" || has_key(package_options, "replacement") == 1)) {
+		return {"ok": false, "status": 400, "code": "invalid_install_only", "message": "install_only is available for plugin ZIPs on a new key"}
 	}
 	replacement := dict_get_or(package_options, "replacement", null)
 	if has_key(package_options, "replacement") == 1 {
@@ -233,7 +246,7 @@ export ingest_extension_archive := func(ctx, filename_value, activate, allowed_k
 	owner_write := write_file(owner_path, to_json({"kind": manifest_result["kind"], "key": manifest_result["manifest"]["key"]}))
 	if type(owner_write) == "error" { _ = remove_managed_package_tree(store_root, install_root); return {"ok": false, "status": 500, "code": "package_ownership_failed", "message": "Could not record package ownership"} }
 	previous_root := prior_package_root(ctx, manifest_result["kind"], manifest_result["manifest"]["key"])
-	persisted := persist_ingested_extension(ctx, manifest_result["kind"], manifest_result["manifest"], receipt_result["value"], install_root, activate, replacement)
+	persisted := persist_ingested_extension(ctx, manifest_result["kind"], manifest_result["manifest"], receipt_result["value"], install_root, activate, replacement, install_only)
 	if persisted["ok"] == false { _ = remove_managed_package_tree(store_root, install_root); if has_key(persisted, "status") == 0 { persisted["status"] = 409 }; return persisted }
 	if previous_root != "" && previous_root != install_root { _ = remove_managed_package_tree(store_root, previous_root) }
 	return persisted
