@@ -3,6 +3,7 @@ import { fetchJson, origin } from "./http.mjs";
 
 const [method, path, file] = process.argv.slice(2);
 const help = "Usage: npm run --silent cli -- GET /v1/events | POST /v1/events/example/registrations | POST /v1/registrations/ID/attendance payload.json\n" +
+  "Paid tickets: POST /v1/events/example/checkout ticket.json | GET /v1/me/tickets/ORDER_ID\n" +
   "Environment: EVENTS_URL (default loopback port 4329), CMS_SESSION_TOKEN, or EVENTS_STATUS_BEARER for /v1/status.";
 async function bodyFrom(path) {
   const stream = await open(path);

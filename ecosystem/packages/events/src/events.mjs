@@ -127,6 +127,18 @@ export function openEvents({ path, now = Date.now }) {
       registered_at=excluded.registered_at,cancelled_at=NULL,attended_at=NULL,attendance_by=NULL RETURNING *`)
       .get(prior?.id ?? randomUUID(), eventId, slug, user, stamp());
   }
+  function settlement(input) {
+    check(typeof input.order_id === "string" && orderId.test(input.order_id) && typeof input.event_id === "string" &&
+      receiptId.test(input.event_id) && input.status === "paid" && price(input.amount_minor) &&
+      typeof input.currency === "string" && currencyCode.test(input.currency), 400, "Invalid verified payment receipt.");
+    const row = ticket.get(input.order_id);
+    check(row, 404, "Ticket order was not found.");
+    check(row.amount_minor === input.amount_minor && row.currency === input.currency, 409, "Ticket amount or currency mismatch.");
+    const earlier = db.prepare("SELECT * FROM ticket_payments WHERE receipt=? OR ticket_id=?").get(input.event_id, row.id);
+    if (earlier) check(earlier.ticket_id === row.id && earlier.receipt === input.event_id, 409, "Conflicting ticket payment receipt.");
+    return { row, earlier };
+  }
+  const unexpiredHold = row => row.state === "held" && row.expires_at > now();
   return {
     places: available,
     register(actor, event) {
@@ -166,22 +178,18 @@ export function openEvents({ path, now = Date.now }) {
       check(found && (!actor || found.user_id === actor.id), 404, "Ticket order was not found.");
       return ticketView(found);
     },
-    payment(input) {
-      check(typeof input.order_id === "string" && orderId.test(input.order_id) && typeof input.event_id === "string" &&
-        receiptId.test(input.event_id) && input.status === "paid" && price(input.amount_minor) && currencyCode.test(input.currency ?? ""),
-      400, "Invalid verified payment receipt.");
+    settlementEvent(input) {
+      const { row, earlier } = settlement(input);
+      return !earlier && unexpiredHold(row) ? row.event_id : null;
+    },
+    payment(input, event) {
       return tx(() => {
-        const row = ticket.get(input.order_id);
-        check(row, 404, "Ticket order was not found.");
-        check(row.amount_minor === input.amount_minor && row.currency === input.currency, 409, "Ticket amount or currency mismatch.");
-        const earlier = db.prepare("SELECT * FROM ticket_payments WHERE receipt=? OR ticket_id=?").get(input.event_id, row.id);
-        if (earlier) {
-          check(earlier.ticket_id === row.id && earlier.receipt === input.event_id, 409, "Conflicting ticket payment receipt.");
-          return { order_id: row.id, status: row.registration_id ? "paid" : "payment_review" };
-        }
+        const { row, earlier } = settlement(input);
+        if (earlier) return { order_id: row.id, status: row.registration_id ? "paid" : "payment_review" };
         const prior = find.get(row.event_id, row.user_id);
-        const register = row.state === "held" && row.expires_at > now() && prior?.state !== "registered";
-        const registration = register ? registerFor(row.event_id, row.event_slug, row.user_id, prior) : null;
+        const canHonor = unexpiredHold(row) && event?.id === row.event_id && event.ticket_price &&
+          Date.parse(event.starts_at) > now() && count.get(row.event_id).n < event.capacity && prior?.state !== "registered";
+        const registration = canHonor ? registerFor(row.event_id, event.slug, row.user_id, prior) : null;
         const status = registration ? "paid" : "payment_review";
         db.prepare("UPDATE ticket_orders SET state=?,registration_id=? WHERE id=?").run(status, registration?.id ?? null, row.id);
         db.prepare("INSERT INTO ticket_payments VALUES(?,?)").run(input.event_id, row.id);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -70,22 +71,30 @@ test("Events holds one space and registers only after Payments verifies sandbox 
   eventsServer.listen(port, "127.0.0.1");
   await once(eventsServer, "listening");
   t.after(() => new Promise(resolve => eventsServer.close(resolve)));
+  const evidence = JSON.parse(await readFile(new URL("../evidence/events.json", import.meta.url), "utf8"));
+  let eventsPlugin;
   for (const [key, service] of [["events", events], ["payments", payments]]) {
     const installed = await install(env, key, key, "plugin");
     const plugin = (await request("/v1/plugins")).items.find(item => item.plugin_key === key);
+    if (key === "events") {
+      assert.equal(installed.package.sha256, evidence.sha256);
+      eventsPlugin = installed.extension.id;
+    }
     await patch(base, env, "/v1/plugins/" + installed.extension.id, {
       status: "active", config: { ...JSON.parse(plugin.config_json), settings: { service_url: service } },
     });
   }
   await request("/v1/content-types", { payload: { type_key: "event", label: "Events", singular_label: "Event" } });
   const start = clock + 2 * 86_400_000;
-  const event = await request("/v1/entries", { payload: {
-    content_type_key: "event", slug: "ticket-workshop", title: "Fictitious ticket workshop", status: "published",
-    body: "An offline paid ticket fixture.", meta: { event: { starts_at: new Date(start).toISOString(),
-      ends_at: new Date(start + 3600_000).toISOString(), capacity: 1, venue: { name: "Fixture Hall" },
-      ticket_price: { amount_minor: amount, currency: "USD" },
-    } },
+  const eventMeta = capacity => ({ event: { starts_at: new Date(start).toISOString(),
+    ends_at: new Date(start + 3600_000).toISOString(), capacity, venue: { name: "Fixture Hall" },
+    ticket_price: { amount_minor: amount, currency: "USD" },
   } });
+  const createEvent = (slug, capacity = 1) => request("/v1/entries", { payload: {
+    content_type_key: "event", slug, title: "Fictitious ticket workshop", status: "published",
+    body: "An offline paid ticket fixture.", meta: eventMeta(capacity),
+  } });
+  const event = await createEvent("ticket-workshop");
   async function account(username, role_key) {
     const user = await request("/v1/users", { payload: { username, role_key, display_name: username, email: username + "@example.test",
       status: "active", password_hash: secret(), password_salt: secret(),
@@ -119,6 +128,9 @@ test("Events holds one space and registers only after Payments verifies sandbox 
   const receipt = (id, token) => call(events, "/v1/me/tickets/" + id, { token });
   const enrollments = token => call(events, "/v1/me/registrations", { token });
   assert.equal(await availability(), 1);
+  const publicEvent = await fetch(events + "/events/" + event.slug);
+  assert.equal(publicEvent.status, 200);
+  assert.match(await publicEvent.text(), /Ticket price \$25\.00/u);
   await call(events, listing + "/registrations", { body: {}, token: attendee, expected: 409 });
   await call(events, listing + "/checkout", { body: { request_id: first, amount_minor: 1 }, token: attendee, expected: 400 });
   const hold = await call(events, listing + "/checkout", { body: { request_id: first }, token: attendee });
@@ -164,4 +176,48 @@ test("Events holds one space and registers only after Payments verifies sandbox 
   assert.equal((await receipt(second, outsider)).status, "payment_review");
   assert.deepEqual(await enrollments(outsider), { registrations: [] });
   assert.equal(await availability(), 1);
+
+  async function holdTicket(entry, token) {
+    const id = randomUUID();
+    const opened = await call(events, "/v1/events/" + entry.slug + "/checkout", { body: { request_id: id }, token });
+    assert.equal(opened.status, "held");
+    return id;
+  }
+  async function assertReview(id, token) {
+    const result = await receipt(id, token);
+    assert.equal(result.status, "payment_review");
+    assert.equal(result.registration_id, null);
+  }
+  const withdrawn = await createEvent("withdrawn-ticket-event");
+  const withdrawnHold = await holdTicket(withdrawn, outsider);
+  await patch(base, env, "/v1/entries/" + withdrawn.id, { status: "draft" });
+  const withdrawal = paidEvent(withdrawnHold, "evt_event_fixture_withdrawn");
+  await call(payments, "/webhooks/stripe", withdrawal);
+  await assertReview(withdrawnHold, outsider);
+  assert.deepEqual(await enrollments(outsider), { registrations: [] });
+  await patch(base, env, "/v1/entries/" + withdrawn.id, { status: "published" });
+  assert.equal((await call(payments, "/webhooks/stripe", withdrawal)).replay, true);
+  await assertReview(withdrawnHold, outsider);
+
+  const deactivated = await createEvent("deactivated-ticket-event");
+  const inactiveHold = await holdTicket(deactivated, outsider);
+  await patch(base, env, "/v1/plugins/" + eventsPlugin, { status: "inactive" });
+  await call(payments, "/webhooks/stripe", paidEvent(inactiveHold, "evt_event_fixture_inactive"));
+  await assertReview(inactiveHold, outsider);
+  assert.deepEqual(await enrollments(outsider), { registrations: [] });
+  await patch(base, env, "/v1/plugins/" + eventsPlugin, { status: "active" });
+
+  const reduced = await createEvent("reduced-ticket-event", 2);
+  const reducedFirst = await holdTicket(reduced, attendee);
+  const reducedSecond = await holdTicket(reduced, outsider);
+  await patch(base, env, "/v1/entries/" + reduced.id, { meta: eventMeta(1) });
+  await Promise.all([
+    call(payments, "/webhooks/stripe", paidEvent(reducedFirst, "evt_event_fixture_capacity_first")),
+    call(payments, "/webhooks/stripe", paidEvent(reducedSecond, "evt_event_fixture_capacity_second")),
+  ]);
+  const reducedOrders = await Promise.all([receipt(reducedFirst, attendee), receipt(reducedSecond, outsider)]);
+  assert.deepEqual(reducedOrders.map(item => item.status).sort(), ["paid", "payment_review"]);
+  assert.equal(reducedOrders.find(item => item.status === "payment_review").registration_id, null);
+  const roster = await call(events, "/v1/admin/events/" + reduced.id + "/registrations", { token: manager });
+  assert.equal(roster.registrations.length, 1);
 });

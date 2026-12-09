@@ -51,8 +51,11 @@ The signed-in attendee submits a stable UUID as `request_id` to
 price for up to 30 minutes and returns the authorized Stripe test URL.
 Retry the same UUID after a transport error. Only a Payments-verified receipt
 confirms the registration. The owner can read `GET /v1/me/tickets/:id`.
-A payment arriving after the hold expires is recorded for operator review
-without reserving a place. Use Payments' explicit operator refund action
-to cancel a paid ticket. A confirmed full refund releases the place.
+Before confirming, Events checks that the event is still published,
+first-party ticketing remains configured, and capacity allows the reservation.
+A withdrawal, deactivation, capacity reduction, or expired hold that prevents
+confirmation leaves the paid ticket in `payment_review` without a registration.
+Use Payments' explicit operator refund action to cancel a paid ticket. A
+confirmed full refund releases the place.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS fixture.

@@ -93,6 +93,18 @@ export function createEventsServer({
     return { ...event, places_remaining: event.ticket_url ? null : store.places(event) };
   }
 
+  async function payableEvent(id) {
+    if (id === null) return null;
+    try {
+      const event = publicEvent(await cms("/v1/entries/" + id));
+      await active();
+      return event;
+    } catch (error) {
+      if (error instanceof EventsError && [404, 422].includes(error.status)) return null;
+      throw error;
+    }
+  }
+
   async function schedule(params) {
     const from = params.has("from") ? Date.parse(params.get("from")) : now();
     const until = params.has("until") ? Date.parse(params.get("until")) : from + 180 * 86_400_000;
@@ -117,8 +129,14 @@ export function createEventsServer({
   function renderEvent(event) {
     const agenda = event.agenda.map((item) => "<li>" + escape(item.starts_at) + " · " + escape(item.title) + "</li>").join("");
     const speakers = event.speakers.map((speaker) => "<li><strong>" + escape(speaker.name) + "</strong> " + escape(speaker.bio) + "</li>").join("");
+    let price = "";
+    if (event.ticket_price) {
+      const { currency, amount_minor } = event.ticket_price;
+      const format = new Intl.NumberFormat("en", { style: "currency", currency });
+      price = "<p>Ticket price " + escape(format.format(amount_minor / 10 ** format.resolvedOptions().maximumFractionDigits)) + "</p>";
+    }
     const tickets = event.ticket_url ? '<p><a href="' + escape(event.ticket_url) + '">External tickets</a></p>' :
-      "<p>" + event.places_remaining + " " + (event.ticket_price ? "paid ticket spaces" : "spaces") + " available for CMS account holders.</p>";
+      price + "<p>" + event.places_remaining + " " + (event.ticket_price ? "paid ticket spaces" : "spaces") + " available for CMS account holders.</p>";
     return htmlPage(escape(event.title), "<p>" + escape(event.description) + "</p><p>" + escape(event.starts_at) +
       " · " + escape(event.venue.name) + " · " + escape(event.venue.address) + "</p>" + tickets +
       (agenda ? "<h2>Agenda</h2><ul>" + agenda + "</ul>" : "") + (speakers ? "<h2>Speakers</h2><ul>" + speakers + "</ul>" : ""));
@@ -162,7 +180,9 @@ export function createEventsServer({
           return send(response, 200, { order_id: order.order_id, status: order.status, total_minor: order.total_minor, currency: order.currency });
         }
         if (method === "POST" && pathname === "/v1/integrations/payments") {
-          return send(response, 200, store.payment((await read(request, ["order_id", "event_id", "amount_minor", "currency", "status"])).data));
+          const { data } = await read(request, ["order_id", "event_id", "amount_minor", "currency", "status"]);
+          const event = await payableEvent(store.settlementEvent(data));
+          return send(response, 200, store.payment(data, event));
         }
         if (method === "POST" && pathname === "/v1/integrations/refunds") {
           return send(response, 200, store.refund((await read(request, ["order_id", "refund_id", "provider_refund_id", "amount_minor", "currency", "status"])).data));
