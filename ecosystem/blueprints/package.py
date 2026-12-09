@@ -47,6 +47,14 @@ for manifest_path in packages:
             files["runtime/" + runtime] = root / runtime
     if manifest["id"] == "B05":
         files["download-links.example.json"] = folder / "download-links.example.json"
+    if manifest["id"] == "B06":
+        files["runtime/home-services-site.mjs"] = root / "home-services-site.mjs"
+        for fixture in ("home-services-site.example.json", "quote-form.example.json", "quote-lead-projection.example.json"):
+            files[fixture] = folder / fixture
+    if manifest["id"] == "B07":
+        files["runtime/software-company-site.mjs"] = root / "software-company-site.mjs"
+        files["software-site.example.json"] = folder / "software-site.example.json"
+        files["demo-form.example.json"] = folder / "demo-form.example.json"
     if manifest["id"] == "B09":
         files["runtime/nonprofit-site.mjs"] = root / "nonprofit-site.mjs"
         files["nonprofit-site.example.json"] = folder / "nonprofit-site.example.json"

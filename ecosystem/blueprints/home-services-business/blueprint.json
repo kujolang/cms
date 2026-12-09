@@ -168,7 +168,7 @@
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
     "Preview the import, then publish the fictional fixture entries when the preview is clear.",
-    "Route the public booking page, inquiry form and testimonial collection through the site ingress."
+    "Start the packaged home services gateway for the quote form, booking and cancellation, and testimonials. Publish the example quote form and configure its revision-specific signed lead bridge."
   ],
   "validation": [
     "Submit a fictional quote inquiry, find it in the CRM, schedule a demo visit and review service-area navigation."

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { test } from "node:test";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createSiteGateway } from "../blueprints/site-gateway.mjs";
 import { analyticsServer } from "../packages/analytics/src/server.mjs";
 import { campaignLink, campaignReport } from "../packages/campaign-manager/src/index.mjs";
+import { createTemplateWorkflow } from "../packages/content-templates/src/cms.mjs";
 import { createTemplateServer } from "../packages/content-templates/src/server.mjs";
 import { createFormsServer } from "../packages/forms-builder/src/server.mjs";
 import { theme } from "../packages/launchpad-theme/app/theme.mjs";
@@ -30,7 +32,14 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
     CMS_PLUGIN_ANALYTICS_BEARER: analyticsBearer,
     CMS_PLUGIN_CONTENT_TEMPLATES_BEARER: templateBearer,
   });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/software-company/blueprint.json"));
+  const archive = process.env.B07_BLUEPRINT_ARCHIVE_DIR;
+  const source = archive ?? join(repository, "ecosystem/blueprints/software-company");
+  const runtime = archive ? pathToFileURL(join(archive, "runtime/software-company-site.mjs")).href :
+    new URL("../blueprints/software-company-site.mjs", import.meta.url).href;
+  const { createSoftwareCompanySite } = await import(runtime);
+  const input = await loadBlueprint(join(source, "blueprint.json"));
+  const json = async path => JSON.parse(await readFile(path, "utf8"));
+  const { campaign } = await json(join(source, "software-site.example.json"));
   const main = await install(env, "launchpad", "launchpad-theme", "theme");
   const { extension, ...config } = main;
   delete config.kind;
@@ -44,7 +53,7 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
     forms_builder: await listen(t, application.server),
     analytics: await listen(t, analyticsServer({
       siteOrigin: site, adminBearer: analyticsBearer, databasePath: ":memory:",
-      allowedPaths: ["/page/software-company-about"], allowedEvents: ["page_view", "demo_request"], allowedCampaigns: ["spring-launch"],
+      allowedPaths: [campaign.landing], allowedEvents: ["page_view", campaign.conversion_event], allowedCampaigns: [campaign.key],
     })),
     content_templates: await listen(t, createTemplateServer({ bearer: templateBearer })),
   };
@@ -66,15 +75,9 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
   const frontend = await listen(t, kit.createThemeServer({
     root: new URL("../packages/launchpad-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
   }));
-  const gateway = await listen(t, createSiteGateway({
-    siteOrigin: site, theme: frontend, routes: [
-      { path: "/forms/software-demo", targetPath: "/forms/software-demo", service: services.forms_builder, methods: ["GET","HEAD"] },
-      { path: "/v1/forms/software-demo", targetPath: "/v1/forms/software-demo", service: services.forms_builder, methods: ["GET"] },
-      { path: "/v1/forms/software-demo/submissions", targetPath: "/v1/forms/software-demo/submissions", service: services.forms_builder, methods: ["POST"] },
-      ...["forms.css","forms.mjs","form.mjs"].map(file => ({
-        path: "/assets/" + file, targetPath: "/assets/" + file, service: services.forms_builder, methods: ["GET","HEAD"],
-      })),
-    ],
+  const gateway = await listen(t, createSoftwareCompanySite({
+    siteOrigin: site, theme: frontend, forms: services.forms_builder, analytics: services.analytics,
+    campaign, attributionSecret: "local-fixture-campaign-signing-secret-only",
   }));
   const home = await fetch(gateway);
   assert.equal(home.status, 200);
@@ -86,15 +89,10 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
   assert.match(await page.text(), /About Switchyard Metrics/u);
   assert.ok((await auditSite({ cmsOrigin: base, siteOrigin: site })).pages.some(row => row.path === "/page/software-company-about"));
 
+  const demo = await json(join(source, "demo-form.example.json"));
   const form = await fetch(services.forms_builder + "/v1/admin/forms", {
     method: "POST", headers: { Authorization: `Bearer ${formsBearer}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ key: "software-demo", revision: 0, definition: {
-      label: "Request a demo", published: true, fields: [
-        { key: "email", type: "email", label: "Work email", required: true },
-        { key: "project_type", type: "select", label: "Project type", required: true, options: ["Team", "Individual"] },
-        { key: "company", type: "text", label: "Company", required: true, when: { field: "project_type", equals: "Team" } },
-      ],
-    } }),
+    body: JSON.stringify(demo),
   });
   assert.equal(form.status, 200);
   assert.equal((await form.json()).revision, 1);
@@ -104,37 +102,69 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
   await formPage.body.cancel();
   const opened = await fetch(gateway + "/v1/forms/software-demo");
   assert.equal((await opened.json()).key, "software-demo");
-  const submitted = await fetch(gateway + "/v1/forms/software-demo/submissions", {
-    method: "POST", headers: { Origin: formsOrigin, "Content-Type": "application/json" },
-    body: JSON.stringify({ revision: 1, website: "", values: { email: "fixture@example.test", project_type: "Team", company: "Demo Studio" } }),
+
+  const url = new URL(campaignLink(campaign, site));
+  assert.equal(url.searchParams.get("utm_campaign"), campaign.key);
+  const landing = gateway + url.pathname + url.search;
+  const anonymous = await fetch(landing, { headers: { "sec-gpc": "1" } });
+  assert.equal(anonymous.status, 200);
+  assert.equal(anonymous.headers.get("set-cookie"), null);
+  await anonymous.body.cancel();
+  const visited = await fetch(landing);
+  assert.equal(visited.status, 200);
+  const cookie = visited.headers.get("set-cookie");
+  assert.match(cookie, /Path=\/v1\/forms\/software-demo\/submissions; Max-Age=900; HttpOnly; SameSite=Lax; Secure/u);
+  assert.match(await visited.text(), /About Switchyard Metrics/u);
+  const attributed = cookie.split(";", 1)[0];
+  const submit = (website, tracking = {}) => fetch(gateway + "/v1/forms/software-demo/submissions", {
+    method: "POST", headers: { Origin: formsOrigin, "Content-Type": "application/json", Cookie: attributed, ...tracking },
+    body: JSON.stringify({ revision: 1, website, values: { email: "fixture@example.test", project_type: "Team", company: "Demo Studio" } }),
   });
-  await submitted.body.cancel();
-  assert.equal(submitted.status, 202);
+  const honeypot = await submit("https://bot.invalid");
+  assert.equal(honeypot.status, 202);
+  assert.equal(honeypot.headers.get("set-cookie"), null);
+  await honeypot.body.cancel();
+  const protectedSubmission = await submit("", { DNT: "1" });
+  assert.equal(protectedSubmission.status, 202);
+  assert.equal(protectedSubmission.headers.get("set-cookie"), null);
+  await protectedSubmission.body.cancel();
+  const tampered = await submit("", { Cookie: attributed.replace(/\.[a-f0-9]{64}$/u, "." + "0".repeat(64)) });
+  assert.equal(tampered.status, 202);
+  assert.equal(tampered.headers.get("set-cookie"), null);
+  await tampered.body.cancel();
+  const conversion = await submit("");
+  assert.equal(conversion.status, 202);
+  assert.match(conversion.headers.get("set-cookie"), /^kujo_campaign=; .*Max-Age=0/u);
+  await conversion.body.cancel();
   const inbox = await fetch(services.forms_builder + "/v1/admin/inbox?form=software-demo", {
     headers: { Authorization: `Bearer ${formsBearer}` },
   });
   assert.equal(inbox.status, 200);
   assert.match(await inbox.text(), /Demo Studio/u);
 
-  const campaign = {
-    key: "spring-launch", name: "Spring launch", landing: "/page/software-company-about",
-    source: "updates", medium: "email", conversion_event: "demo_request",
-  };
-  assert.match(campaignLink(campaign, site), /utm_campaign=spring-launch/u);
-  for (const event of ["page_view", campaign.conversion_event]) {
-    const tracked = await fetch(services.analytics + "/v1/events", {
-      method: "POST", headers: { Origin: site, "Content-Type": "application/json" },
-      body: JSON.stringify({ event, path: campaign.landing, campaign: campaign.key }),
-    });
-    await tracked.body?.cancel();
-    assert.equal(tracked.status, 204);
-  }
   const analytics = await request("/v1/abilities/plugin-analytics/analytics-report/run", { payload: { input: {} } });
-  assert.equal(campaignReport(campaign, analytics.result).conversions, 1);
+  const report = campaignReport(campaign, analytics.result);
+  assert.equal(report.landings, 1);
+  assert.equal(report.conversions, 1);
+  assert.doesNotMatch(JSON.stringify(analytics.result), /fixture@example|Demo Studio/u);
   const blocked = await fetch(gateway + "/v1/admin/inbox", { headers: { Authorization: `Bearer ${formsBearer}` } });
   assert.equal(blocked.status, 404);
   await blocked.body?.cancel();
   const templatesHealth = await fetch(services.content_templates + "/health");
   assert.equal(templatesHealth.status, 200);
   assert.deepEqual(await templatesHealth.json(), { ready: true });
+  const templates = join(repository, "ecosystem/packages/content-templates/examples");
+  const workflow = createTemplateWorkflow({ cmsOrigin: base, bearer: env.CMS_API_TOKEN });
+  const definition = await json(join(templates, "launch-page.template.json"));
+  const inputs = await json(join(templates, "launch-inputs.json"));
+  const release = { definition, inputs, slug: "switchyard-release-announcement" };
+  const preview = await workflow(release);
+  assert.equal(preview.applied, false);
+  const applied = await workflow({ ...release, apply: true, expectedSignature: preview.signature });
+  assert.equal(applied.applied, true);
+  const draft = await request("/v1/entries/by-slug/" + definition.content_type + "/" + release.slug);
+  assert.equal(draft.status, "draft");
+  const hidden = await fetch(base + "/v1/entries/by-slug/" + definition.content_type + "/" + release.slug);
+  assert.equal(hidden.status, 404);
+  await hidden.body?.cancel();
 });

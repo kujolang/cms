@@ -166,7 +166,7 @@
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
     "Preview the import, then publish the fictional fixture entries when the preview is clear.",
-    "Publish the software-demo form and route its public form page and submission endpoint through the site ingress."
+    "Publish the software-demo form and run the packaged software gateway with the configured Analytics allowlist."
   ],
   "validation": [
     "Validate the demo inquiry form, campaign attribution, preview metadata and template-based release note creation."

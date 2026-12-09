@@ -1,0 +1,15 @@
+{
+  "port": 4387,
+  "siteOrigin": "http://127.0.0.1:4387",
+  "theme": "http://127.0.0.1:4410",
+  "forms": "http://127.0.0.1:4332",
+  "analytics": "http://127.0.0.1:4326",
+  "campaign": {
+    "key": "spring-launch",
+    "name": "Spring launch",
+    "landing": "/page/software-company-about",
+    "source": "updates",
+    "medium": "email",
+    "conversion_event": "demo_request"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "key": "software-demo",
+  "revision": 0,
+  "definition": {
+    "label": "Request a demo",
+    "published": true,
+    "fields": [
+      { "key": "email", "type": "email", "label": "Work email", "required": true },
+      { "key": "project_type", "type": "select", "label": "Project type", "required": true, "options": ["Team", "Individual"] },
+      { "key": "company", "type": "text", "label": "Company", "required": true, "when": { "field": "project_type", "equals": "Team" } }
+    ]
+  }
+}

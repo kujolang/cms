@@ -1,0 +1,11 @@
+{
+  "service-inquiry": {
+    "1": {
+      "name": "name",
+      "email": "email",
+      "message": "message",
+      "consent": "consent",
+      "consent_version": "service_quote_v1"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "key": "service-inquiry",
+  "revision": 0,
+  "definition": {
+    "label": "Request a service quote",
+    "published": true,
+    "fields": [
+      { "key": "name", "label": "Name", "type": "text", "required": true },
+      { "key": "email", "label": "Email", "type": "email", "required": true },
+      { "key": "message", "label": "What service do you need?", "type": "textarea", "required": true },
+      { "key": "consent", "label": "I agree to be contacted about this quote.", "type": "checkbox", "required": false }
+    ]
+  }
+}
