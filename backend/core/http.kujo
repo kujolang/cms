@@ -294,6 +294,12 @@ func idempotency_supported_request(method, path) {
 	if method == "POST" && path == "/v1/taxonomies" {
 		return true
 	}
+	if method == "POST" && (path == "/v1/menus" || path == "/v1/media/upload") {
+		return true
+	}
+	if method == "POST" && (regex_replace(path, "^/v1/menus/[1-9][0-9]*/items$", "") == "" || regex_replace(path, "^/v1/taxonomies/[1-9][0-9]*/terms$", "") == "") {
+		return true
+	}
 	if method == "POST" && path == "/v1/plugins" {
 		return true
 	}

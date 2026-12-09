@@ -551,7 +551,9 @@ export register_taxonomy_routes := func(server, ctx) {
 			return fail(cfg, 500, "load_failed", "Created term but failed to load it", {})
 		}
 
-		return json_response(201, {"ok": true, "data": term_rows[0]})
+		response_payload := {"ok": true, "data": term_rows[0]}
+		_ = idempotency_complete(req, ctx, 201, response_payload)
+		return json_response(201, response_payload)
 	})
 
 	server = server.route("PATCH", "/v1/terms/:id", func(req) {

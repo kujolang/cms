@@ -1,4 +1,4 @@
-from backend.core.http import fail, guard_request, ok, parse_json_body, write_audit
+from backend.core.http import fail, guard_request, idempotency_complete, ok, parse_json_body, write_audit
 from backend.core.utils import dict_get_or
 
 func safe_media_filename(value) {
@@ -70,6 +70,7 @@ export register_media_storage_routes := func(server, ctx) {
 		result := ingest_media_path(ctx, staged_filename, alt_text_value); if file_exists(staged_path) { delete_file(staged_path) }
 		if result["ok"] == false { return fail(ctx["cfg"], result["status"], result["code"], result["message"], {}) }
 		_ = write_audit(ctx, req, "media.upload", 201, "media", result["media"]["id"], {"adapter": "filesystem", "sha256": result["sha256"], "size_bytes": result["size_bytes"]})
+		_ = idempotency_complete(req, ctx, 200, {"ok": true, "data": result["media"]})
 		return ok(ctx["cfg"], result["media"])
 	})
 	server = server.route("POST", "/v1/media/ingest", func(req) {
