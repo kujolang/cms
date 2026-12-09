@@ -7,7 +7,8 @@
     "key": "collective",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Commons Workshop"
+      "site_title": "Commons Workshop",
+      "join_url": "/membership"
     }
   },
   "plugins": [
@@ -46,6 +47,12 @@
       "version": "1.0.0",
       "required": false,
       "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
     }
   ],
   "environment": [
@@ -61,6 +68,13 @@
       "fields": {
         "member_thread": "boolean"
       }
+    },
+    {
+      "key": "membership_tier",
+      "label": "Membership tiers",
+      "singular_label": "Membership tier",
+      "description": "Public descriptions of available tiers.",
+      "fields": {}
     }
   ],
   "taxonomies": [
@@ -148,6 +162,25 @@
         "author_name": "Avery Ramos"
       },
       "cover": "hero"
+    },
+    {
+      "type": "membership_tier",
+      "slug": "workshop-member",
+      "title": "Workshop member",
+      "excerpt": "Membership includes the weekly bench and private discussion.",
+      "body": "Ask the host to arrange a sandbox monthly membership. Current members can join the private open-bench discussion through their site account.",
+      "author": "demo-editor",
+      "terms": [
+        "category/workshop-notes"
+      ],
+      "cover": "hero",
+      "meta": {
+        "price_label": "$10 monthly in the sandbox",
+        "benefits": [
+          "Weekly open bench",
+          "Private workshop discussion"
+        ]
+      }
     }
   ],
   "media": [
