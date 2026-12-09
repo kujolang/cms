@@ -27,11 +27,12 @@ test("P02 uses the real Content Blocks draft compose and revision route", { time
     password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
   } });
   const token = (await request("/v1/auth/sessions", { payload: { user_id: user.id } })).session.token;
+  const untouchedBody = "    Initial editorial code block.\n";
   const draft = await request("/v1/entries", { payload: { content_type_key: "page", slug: "fixture-canvas",
-    title: "Canvas fixture", status: "draft", body: "Initial editorial text.", meta: { retained: true },
+    title: "Canvas fixture", status: "draft", body: untouchedBody, meta: { retained: true },
   } });
-  async function call(body, expected = 200) {
-    const result = await fetch(editor + "/v1/drafts/" + draft.id, {
+  async function call(body, expected = 200, id = draft.id) {
+    const result = await fetch(editor + "/v1/drafts/" + id, {
       method: body ? "POST" : "GET", body: JSON.stringify(body),
       headers: { Authorization: "Bearer " + token, ...(body && { "Content-Type": "application/json", Origin: editor }) },
     });
@@ -47,6 +48,14 @@ test("P02 uses the real Content Blocks draft compose and revision route", { time
   await call(input, 409);
   const entry = await request("/v1/entries/" + draft.id);
   assert.equal(entry.status, "draft");
+  assert.equal(entry.body, untouchedBody);
   assert.equal(JSON.parse(entry.meta_json).retained, true);
   assert.deepEqual(JSON.parse(entry.meta_json).blocks, blocks);
+
+  const blocksOnly = await request("/v1/entries", { payload: { content_type_key: "page", slug: "blocks-only-canvas",
+    title: "Blocks-only canvas", status: "draft" } });
+  const empty = await call(undefined, 200, blocksOnly.id);
+  const composed = await call({ document: blocks, layout: "standard", revision: empty.revision }, 200, blocksOnly.id);
+  assert.ok(composed.revision_id);
+  assert.equal((await request("/v1/entries/" + blocksOnly.id)).body, "");
 });

@@ -36,12 +36,18 @@ export register_content_workflow_routes := func(server, ctx) {
 
 		allowed_fields := ["title", "body", "excerpt", "status", "slug", "meta", "published_at", "unpublish_at"]
 		for change_key in keys(entry_changes) { if contains(allowed_fields, to_string(change_key)) == false { return fail(ctx["cfg"], 400, "unknown_entry_field", "entry contains an unsupported field", {"field": to_string(change_key)}) } }
-		title_value := trim(to_string(dict_get_or(entry_changes, "title", dict_get_or(existing_entry, "title", ""))))
-		content_value := trim(to_string(dict_get_or(entry_changes, "body", dict_get_or(existing_entry, "body", ""))))
-		excerpt_value := trim(to_string(dict_get_or(entry_changes, "excerpt", dict_get_or(existing_entry, "excerpt", ""))))
+		title_value := to_string(dict_get_or(existing_entry, "title", ""))
+		content_value := to_string(dict_get_or(existing_entry, "body", ""))
+		excerpt_value := to_string(dict_get_or(existing_entry, "excerpt", ""))
+		if has_key(entry_changes, "title") == 1 { title_value = trim(to_string(entry_changes["title"])) }
+		if has_key(entry_changes, "body") == 1 { content_value = trim(to_string(entry_changes["body"])) }
+		if has_key(entry_changes, "excerpt") == 1 { excerpt_value = trim(to_string(entry_changes["excerpt"])) }
 		status_value := to_lower(trim(to_string(dict_get_or(entry_changes, "status", dict_get_or(existing_entry, "status", "draft")))))
-		if len(title_value) < 2 || len(content_value) < 1 { return fail(ctx["cfg"], 400, "invalid_entry", "title and body are required", {}) }
 		if status_value != "draft" && status_value != "published" && status_value != "scheduled" && status_value != "archived" { return fail(ctx["cfg"], 400, "invalid_status", "status must be draft, published, scheduled, or archived", {}) }
+		publication_requested := has_key(entry_changes, "status") == 1 && (status_value == "published" || status_value == "scheduled")
+		validate_title := has_key(entry_changes, "title") == 1 || publication_requested
+		validate_body := has_key(entry_changes, "body") == 1 || publication_requested
+		if (validate_title && len(title_value) < 2) || (validate_body && len(trim(content_value)) < 1) { return fail(ctx["cfg"], 400, "invalid_entry", "title and body are required", {}) }
 		slug_result := normalized_entry_slug(title_value, dict_get_or(entry_changes, "slug", dict_get_or(existing_entry, "slug", ""))); if slug_result["ok"] == false { return fail(ctx["cfg"], 400, "invalid_slug", "slug must be lowercase slug text", {}) }
 		slug_value := slug_result["value"]
 		duplicate_rows := []; try { duplicate_rows = db_query(ctx["db"], "SELECT id FROM entries WHERE content_type_key = ? AND slug = ? AND id != ? LIMIT 1", [existing_entry["content_type_key"], slug_value, entry_id_value]) } except e { return fail(ctx["cfg"], 500, "db_query_failed", "Failed to validate slug", {}) }

@@ -11,10 +11,13 @@ const files = new Map([
   ["/page-builder.css", ["page-builder.css", "text/css; charset=utf-8"]],
   ["/blocks.css", ["blocks.css", "text/css; charset=utf-8"]],
 ]);
+const imageTypes = new Map([["png", "image/png"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"], ["webp", "image/webp"]]);
+const maxPreviewImageBytes = 4 * 1024 * 1024;
 
 function send(response, status, value, mime = "application/json; charset=utf-8") {
   return response.writeHead(status, { "Content-Type": mime, "Cache-Control": "private, no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
   }).end(Buffer.isBuffer(value) ? value : JSON.stringify(value));
 }
@@ -32,6 +35,24 @@ async function read(request) {
   catch { throw new PageError(400, "Invalid draft composition JSON"); }
 }
 
+async function previewImage(cms, objectKey, extension) {
+  const mime = imageTypes.get(extension);
+  // Only the CMS filesystem file route supplies preview bytes. Draft URLs are never fetched.
+  const reply = await fetchJson(cms + "/v1/media/files/" + objectKey,
+    { maxBytes: Math.ceil(maxPreviewImageBytes / 3) * 4 + 2048 });
+  if (reply.status === 404) throw new PageError(404, "CMS image was not found");
+  const file = reply.data?.data;
+  const size = file?.size_bytes;
+  if (reply.status !== 200 || reply.data?.ok !== true || file?.object_key !== objectKey || file.mime_type !== mime ||
+      !Number.isSafeInteger(size) || size < 1 || size > maxPreviewImageBytes ||
+      typeof file.data_base64 !== "string" || file.data_base64.length !== Math.ceil(size / 3) * 4) {
+    throw new PageError(503, "CMS image is unavailable for preview");
+  }
+  const bytes = Buffer.from(file.data_base64, "base64");
+  if (bytes.length !== size || bytes.toString("base64") !== file.data_base64) throw new PageError(503, "CMS image bytes are invalid");
+  return { bytes, mime };
+}
+
 export function createPageBuilder({ cmsOrigin, editorOrigin }) {
   const cms = origin(cmsOrigin);
   const site = origin(editorOrigin);
@@ -47,6 +68,11 @@ export function createPageBuilder({ cmsOrigin, editorOrigin }) {
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
       if (method === "GET" && assets.has(url)) {
         const asset = assets.get(url);
+        return send(response, 200, asset.bytes, asset.mime);
+      }
+      const image = /^\/media\/([a-f0-9]{32}\.(png|jpe?g|gif|webp))$/u.exec(url ?? "");
+      if (method === "GET" && image) {
+        const asset = await previewImage(cms, image[1], image[2]);
         return send(response, 200, asset.bytes, asset.mime);
       }
       const id = /^\/v1\/drafts\/([1-9][0-9]{0,13})$/u.exec(url ?? "")?.[1];

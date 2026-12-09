@@ -18,7 +18,7 @@ async function api(id, value, session = activeSession) {
   const request = await fetch("/v1/drafts/" + id, {
     method: action, credentials: "omit", redirect: "error",
     headers: { Authorization: "Bearer " + session, ...(value && { "Content-Type": "application/json" }) },
-    body: JSON.stringify(value),
+    ...(value && { body: JSON.stringify(value) }),
   });
   const result = await request.json();
   if (!request.ok) throw new Error(result.error || "Page operation failed.");

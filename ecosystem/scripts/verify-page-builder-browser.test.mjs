@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { test } from "node:test";
+import { fixtureCms, install, patch } from "../blueprints/fixture.mjs";
+import { createPageBuilder } from "../packages/page-builder/src/server.mjs";
+
+const chromium = process.env.CMS_PAGE_BUILDER_CHROMIUM;
+const secret = () => randomBytes(32).toString("hex");
+
+async function connectBrowser(t, scratch) {
+  const profile = await mkdtemp(join(scratch, "chromium-"));
+  const chrome = spawn(chromium, [
+    "--headless", "--no-sandbox", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  t.after(async () => {
+    if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
+      const ended = once(chrome, "exit");
+      chrome.kill();
+      await ended;
+    }
+    await rm(profile, { recursive: true, force: true });
+  });
+  const debugging = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Browser startup timeout")), 8000);
+    chrome.stderr.on("data", data => {
+      const match = /DevTools listening on ws:\/\/([^/]+)/u.exec(String(data));
+      if (match) { clearTimeout(timer); resolve(match[1]); }
+    });
+    chrome.once("error", error => { clearTimeout(timer); reject(error); });
+  });
+  const response = await fetch("http://" + debugging + "/json/list", { signal: AbortSignal.timeout(5000) });
+  const tabs = await response.json();
+  const socket = new WebSocket(tabs[0].webSocketDebuggerUrl);
+  await once(socket, "open");
+  t.after(() => socket.close());
+
+  let nextId = 0;
+  const callbacks = new Map();
+  const logs = [];
+  const received = new Map();
+  socket.addEventListener("message", event => {
+    const message = JSON.parse(event.data);
+    if (message.id && callbacks.has(message.id)) {
+      const { resolve, reject } = callbacks.get(message.id);
+      callbacks.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    }
+    if (message.method === "Log.entryAdded") logs.push(message.params.entry.text);
+    if (message.method === "Network.responseReceived") {
+      const { url, status } = message.params.response;
+      received.set(url, status);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    callbacks.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async expression => {
+    const result = await send("Runtime.evaluate", { expression, returnByValue: true });
+    return result.result.value;
+  };
+  await send("Log.enable");
+  await send("Network.enable");
+  return { send, evaluate, logs, received };
+}
+
+async function waitFor(check, description) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const result = await check();
+    if (result) return result;
+    await delay(100);
+  }
+  assert.fail(description);
+}
+
+test("Chromium previews a real CMS blocks-only draft and saves a revision", {
+  timeout: 60_000, skip: !chromium,
+}, async t => {
+  const { base, env, request, scratch } = await fixtureCms(t, {
+    CMS_MEDIA_PUBLIC_BASE_URL: "/media", CMS_MEDIA_STORAGE_ADAPTER: "filesystem",
+  });
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+
+  const editorOrigin = "http://127.0.0.1:" + port;
+  const service = createPageBuilder({ cmsOrigin: base, editorOrigin });
+  service.listen(port, "127.0.0.1");
+  await once(service, "listening");
+  t.after(() => new Promise(resolve => {
+    service.closeAllConnections();
+    service.close(resolve);
+  }));
+  await install(env, "page_builder", "page-builder", "plugin");
+  const plugin = (await request("/v1/plugins")).items.find(row => row.plugin_key === "page_builder");
+  await patch(base, env, "/v1/plugins/" + plugin.id, {
+    status: "active",
+    config: { ...JSON.parse(plugin.config_json), settings: { service_url: editorOrigin } },
+  });
+  const user = await request("/v1/users", { payload: {
+    username: "review-browser-editor", email: "review-browser@example.test", display_name: "Fixture Editor",
+    role_key: "super_admin", status: "active", password_hash: secret(), password_salt: secret(),
+  } });
+  const token = (await request("/v1/auth/sessions", { payload: { user_id: user.id } })).session.token;
+  const imageBytes = await readFile(new URL("../blueprints/real-estate-agency/media/cover.webp", import.meta.url));
+  const media = await request("/v1/media/upload", { payload: {
+    filename: "fixture.webp", data_base64: imageBytes.toString("base64"),
+  } });
+  const managedImage = { type: "image", src: media.storage_path, alt: "CMS-managed fixture image" };
+  const externalImage = { type: "image", src: "https://127.0.0.1:1/fixture.png", alt: "External image fixture" };
+  const blocks = { schema: "kujo.cms.blocks/v1", blocks: [managedImage, externalImage] };
+  const draft = await request("/v1/entries", { payload: {
+    content_type_key: "page", slug: "browser-check", title: "Browser check", status: "draft",
+    meta: { fixture: true, blocks },
+  } });
+  assert.equal(draft.body, "");
+
+  const { send, evaluate, logs, received } = await connectBrowser(t, scratch);
+  await send("Page.navigate", { url: editorOrigin });
+  await waitFor(() => evaluate("document.readyState === 'complete' && !!document.getElementById('open')"),
+    "Page Builder editor did not load");
+  await evaluate(`
+    document.getElementById('session').value = ${JSON.stringify(token)};
+    document.getElementById('draft').value = ${draft.id};
+    document.getElementById('open').requestSubmit();
+  `);
+  await waitFor(() => evaluate("document.getElementById('status')?.textContent === 'Editing a private draft.'"),
+    "Opening a draft in Chromium did not succeed");
+  await waitFor(() => received.get(editorOrigin + media.storage_path) === 200,
+    "Chromium did not load the CMS-managed image from the editor origin");
+  await waitFor(() => logs.some(message => message.includes(externalImage.src) && message.includes("Content Security Policy")),
+    "Chromium did not block the external image");
+  await evaluate(`
+    document.getElementById('add').click();
+    document.getElementById('layout').value = 'narrow';
+    document.getElementById('layout').dispatchEvent(new Event('change'));
+  `);
+  assert.match(await evaluate("document.getElementById('preview').srcdoc"), /layout-narrow[\s\S]*New section/u);
+  await evaluate("document.getElementById('save').click()");
+  await waitFor(() => evaluate("document.getElementById('status')?.textContent.startsWith('Saved revision ')"),
+    "Saving a draft in Chromium did not create a revision");
+  const saved = await request("/v1/entries/" + draft.id);
+  assert.equal(saved.body, "");
+  assert.equal(saved.status, "draft");
+  assert.deepEqual(JSON.parse(saved.meta_json), {
+    fixture: true,
+    blocks: { ...blocks, blocks: [...blocks.blocks, { type: "heading", level: 2, text: "New section" }] },
+    page_builder: { layout: "narrow" },
+  });
+});

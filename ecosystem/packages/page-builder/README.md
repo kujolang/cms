@@ -16,6 +16,10 @@ editor session and draft entry ID. The editor holds the session in
 memory. The service validates the blocks and rejects records changed
 since the last known draft version.
 
+The editor previews CMS-managed filesystem image paths under `/media/`
+up to 4 MiB. External media and video files are blocked in the private
+preview. Published themes control their own media rendering.
+
 A renderer that already supports `meta.blocks` can render the same
 CMS document. Themes may apply `meta.page_builder.layout` as a presentation
 hint. Published entries need a CMS editorial draft before composition.
