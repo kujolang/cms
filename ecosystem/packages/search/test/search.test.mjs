@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { createSearchClient } from "../src/frontend.mjs";
 import { createSearchServer } from "../src/server.mjs";
 
@@ -33,7 +34,9 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   const published = new Map(index.map((record) => [record.id, record]));
   let active = true;
   let failure = "";
-  const cms = createServer((request, response) => {
+  let indexGate;
+  let indexReads = 0;
+  const cms = createServer(async (request, response) => {
     assert.equal(request.headers.authorization, undefined);
     const url = new URL(request.url, "http://cms");
     const payload = (status, body) => {
@@ -44,6 +47,8 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
       { status: "active", manifest: { key: "search", version: "1.0.0" } },
     ] : [] } });
     if (url.pathname === "/.well-known/kujo-site-index.json") {
+      indexReads += 1;
+      if (indexGate) await indexGate;
       if (failure === "index") return payload(500, { error: "Unavailable" });
       const offset = Number(url.searchParams.get("offset"));
       const finish = offset + Number(url.searchParams.get("limit"));
@@ -72,6 +77,12 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   return {
     origin: serviceOrigin, index, published, operate, query: createSearchClient(serviceOrigin),
     activate(on) { active = on; }, fail(operation) { failure = operation; },
+    indexReads: () => indexReads,
+    pauseIndex() {
+      let release;
+      indexGate = new Promise(resolve => { release = resolve; });
+      return () => { indexGate = undefined; release(); };
+    },
   };
 }
 
@@ -132,6 +143,47 @@ test("operator guard, degraded refresh, fail-closed source, activation, and aggr
   await assert.rejects(app.query("walking"), /503/u);
   app.activate(false);
   await assert.rejects(app.query("walking"), /404/u);
+});
+
+test("queued refresh acknowledges before source reads finish, coalesces and rechecks activation", async t => {
+  const app = await fixture(t);
+  const route = "/v1/index/refresh/queue";
+  const status = async () => (await app.operate("/v1/index")).json();
+  const settled = async () => {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const state = await status();
+      if (!state.refresh_pending) return state;
+      await setTimeout(10);
+    }
+    assert.fail("Queued refresh did not settle");
+  };
+  assert.equal((await fetch(app.origin + route, { method: "POST" })).status, 401);
+  assert.equal((await app.operate(route, "POST", { origin: publicOrigin })).status, 401);
+  const reads = app.indexReads();
+  app.index.push(row("queued", { title: "A queued result" }));
+  const release = app.pauseIndex();
+  try {
+    const accepted = await app.operate(route, "POST");
+    assert.equal(accepted.status, 202);
+    assert.deepEqual(await accepted.json(), { accepted: true, coalesced: false, status_path: "/v1/index" });
+    assert.equal((await status()).refresh_pending, true);
+    const duplicate = await app.operate(route, "POST");
+    assert.equal(duplicate.status, 202);
+    assert.equal((await duplicate.json()).coalesced, true);
+  } finally { release(); }
+  const refreshed = await settled();
+  assert.equal(refreshed.indexed, 3);
+  assert.equal(refreshed.degraded, false);
+  assert.equal(app.indexReads(), reads + 1);
+
+  app.activate(false);
+  const inactive = await app.operate(route, "POST");
+  assert.equal(inactive.status, 202);
+  assert.equal((await inactive.json()).accepted, true);
+  const skipped = await settled();
+  assert.equal(skipped.degraded, true);
+  assert.equal(skipped.last_refresh, refreshed.last_refresh);
+  assert.equal(app.indexReads(), reads + 1);
 });
 
 test("rejects excess search requests without recording additional query metrics", async (t) => {

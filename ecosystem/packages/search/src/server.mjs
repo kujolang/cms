@@ -65,6 +65,24 @@ export function createSearchServer({
   let minute = -1;
   let issued = 0;
   let pending = 0;
+  let refreshPending = false;
+  let refreshDispatch;
+  const closing = new AbortController();
+  const refresh = () => index.refresh().catch(() => {});
+  async function queuedRefresh() {
+    try {
+      const signal = AbortSignal.any([closing.signal, AbortSignal.timeout(4000)]);
+      if (!await index.active(signal)) {
+        index.degrade();
+        return;
+      }
+      if (!closing.signal.aborted) await index.refresh();
+    } catch {
+      if (!closing.signal.aborted) index.degrade();
+    } finally {
+      refreshPending = false;
+    }
+  }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
@@ -102,16 +120,30 @@ export function createSearchServer({
       }
       if (request.method === "GET" && url.pathname === "/v1/index") {
         const state = index.status();
-        return send(response, 200, { ...state, last_refresh: state.last_refresh ?? "" });
+        return send(response, 200, { ...state, last_refresh: state.last_refresh ?? "", refresh_pending: refreshPending });
       }
       if (request.method === "GET" && url.pathname === "/v1/metrics") {
         return send(response, 200, metrics.read());
       }
-      if (request.method === "POST" && url.pathname === "/v1/index/refresh") {
+      const queued = url.pathname === "/v1/index/refresh/queue";
+      if (request.method === "POST" && (queued || url.pathname === "/v1/index/refresh")) {
         let size = 0;
         for await (const chunk of request.iterator({ destroyOnReturn: false })) {
           size += chunk.length;
           if (size > 1024) return send(response, 413, { error: "Request body is too large." }, { connection: "close" });
+        }
+        if (queued) {
+          const coalesced = refreshPending;
+          if (!coalesced) {
+            // A CMS Ability waits for this reply. Start the source read after
+            // admission so it can reach CMS even on a single-worker runtime.
+            refreshPending = true;
+            refreshDispatch = setImmediate(() => {
+              refreshDispatch = undefined;
+              void queuedRefresh();
+            });
+          }
+          return send(response, 202, { accepted: true, coalesced, status_path: "/v1/index" });
         }
         return send(response, 200, await index.refresh());
       }
@@ -124,11 +156,12 @@ export function createSearchServer({
   });
   server.maxConnections = 64;
 
-  const refresh = () => index.refresh().catch(() => {});
   server.once("listening", refresh);
   const timer = setInterval(refresh, refreshSeconds * 1000).unref();
   server.once("close", () => {
     clearInterval(timer);
+    if (refreshDispatch) clearImmediate(refreshDispatch);
+    closing.abort();
     metrics.close();
     void index.close();
   });

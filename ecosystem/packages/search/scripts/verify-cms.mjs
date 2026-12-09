@@ -7,11 +7,14 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
 const packageRoot = resolve(import.meta.dirname, "..");
 const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
-import { createSearchServer } from "../src/server.mjs";
-import { createSearchClient } from "../src/frontend.mjs";
+const archivedModule = file => process.env.SEARCH_ARCHIVE_DIR
+  ? pathToFileURL(resolve(process.env.SEARCH_ARCHIVE_DIR, "src", file)).href : new URL("../src/" + file, import.meta.url).href;
+const { createSearchServer } = await import(archivedModule("server.mjs"));
+const { createSearchClient } = await import(archivedModule("frontend.mjs"));
 const dir = await mkdtemp(join(tmpdir(), "kujo-p18-live-"));
 const secret = () => randomBytes(32).toString("hex");
 const bootstrapBearer = "Fixture_A1-" + secret();
@@ -88,10 +91,18 @@ try {
   const zip = await readFile(join(packageRoot, "dist", release.artifact));
   assert.equal(createHash("sha256").update(zip).digest("hex"), release.sha256);
   assert.equal(zip.length, release.size_bytes);
-  const installed = check(await call("/v1/extensions/packages/upload", { method: "POST", body: { data_base64: zip.toString("base64") } }), 200);
+  const packageUpload = { data_base64: zip.toString("base64"), expected_kind: "plugin" };
+  const mismatched = await call("/v1/extensions/packages/upload", {
+    method: "POST", body: { ...packageUpload, expected_sha256: "0".repeat(64) },
+  });
+  check(mismatched, 422);
+  assert.equal(mismatched.body.error.code, "package_digest_mismatch");
+  const installed = check(await call("/v1/extensions/packages/upload", {
+    method: "POST", body: { ...packageUpload, expected_sha256: release.sha256 },
+  }), 200);
   assert.equal(installed.kind, "plugin");
   assert.equal(installed.package.sha256, release.sha256);
-  console.log("CMS uploaded ZIP and verified its detached SHA-256");
+  console.log("CMS rejected a mismatched digest and installed the SHA-256-pinned ZIP");
   const plugin = check(await call("/v1/plugins"), 200).items.find((item) => item.plugin_key === manifest.key);
   assert.equal(plugin.status, "inactive");
   let catalog = check(await call("/v1/extensions/catalog", { token: null }), 200);
@@ -133,9 +144,24 @@ try {
   assert.equal(preflight.body.error.code, "ability_approval_required");
   const { invocation_id } = preflight.body.error.details.receipt;
   const approval = check(await call(refreshPath + "/approvals", { method: "POST", body: { invocation_id } }), 201);
-  const refreshed = check(await call(refreshPath + "/run", { method: "POST", body: { input: {}, invocation_id, approval_id: approval.approval_id } }), 200);
-  assert.equal(refreshed.receipt.status, "succeeded");
-  assert.equal(refreshed.result.indexed, baseline.indexed + 1);
+  const admitted = check(await call(refreshPath + "/run", { method: "POST", body: { input: {}, invocation_id, approval_id: approval.approval_id } }), 200);
+  assert.equal(admitted.receipt.status, "succeeded");
+  assert.deepEqual(admitted.result, { accepted: true, coalesced: false, status_path: "/v1/index" });
+  let refreshed;
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    const status = await fetch(connectorOrigin + admitted.result.status_path, {
+      headers: { authorization: "Bearer " + adminBearer }, signal: AbortSignal.timeout(2000),
+    });
+    assert.equal(status.status, 200);
+    refreshed = await status.json();
+    if (!refreshed.refresh_pending) break;
+    await setTimeout(100);
+  }
+  assert.equal(refreshed.refresh_pending, false);
+  assert.equal(refreshed.degraded, false);
+  assert.equal(refreshed.indexed, baseline.indexed + 1);
+  const reported = check(await call("/v1/abilities/plugin-search/search-status/run", { method: "POST", body: { input: {} } }), 200);
+  assert.deepEqual(reported.result, refreshed);
   const search = createSearchClient(connectorOrigin);
   const query = await search(words);
   assert.deepEqual(query.results.map((record) => record.id), ["article:public-lighthouse"]);

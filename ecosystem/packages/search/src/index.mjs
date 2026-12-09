@@ -162,6 +162,7 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
       return inFlight;
     },
     status() { return { ...state }; },
+    degrade() { state = { ...state, degraded: true }; },
     async active(signal) {
       const { data } = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 4 * 1024 * 1024, signal });
       if (!Array.isArray(data?.data?.plugins)) throw new Error("CMS extension state is unavailable.");

@@ -56,5 +56,9 @@ jobs:
           set -euo pipefail
           export CMS_PAGE_BUILDER_CHROMIUM="$(command -v google-chrome)"
           node --test --test-concurrency=1 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
+          export CMS_REPO="$GITHUB_WORKSPACE"
+          for component in redirect-manager search social-publisher client-portal; do
+            npm --prefix "ecosystem/packages/$component" run test:cms
+          done
           node ecosystem/scripts/prepare-local-catalog.mjs ecosystem/packages/*/catalog-entry.json --blueprints
           node ecosystem/scripts/certify.mjs --artifact-check --summary

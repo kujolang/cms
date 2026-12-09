@@ -61,6 +61,9 @@
           },
           "degraded": {
             "type": "boolean"
+          },
+          "refresh_pending": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -68,7 +71,8 @@
           "indexed",
           "truncated",
           "last_refresh",
-          "degraded"
+          "degraded",
+          "refresh_pending"
         ]
       }
     },
@@ -122,9 +126,9 @@
     },
     {
       "name": "search.refresh",
-      "description": "Rebuild the index from the current anonymous CMS public projection.",
+      "description": "Queue an index refresh from the anonymous CMS public projection.",
       "method": "POST",
-      "path": "/v1/index/refresh",
+      "path": "/v1/index/refresh/queue",
       "permission": "admin.plugins",
       "input_schema": {
         "type": "object",
@@ -135,31 +139,21 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "ready": {
+          "accepted": {
             "type": "boolean"
           },
-          "indexed": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2000
-          },
-          "truncated": {
+          "coalesced": {
             "type": "boolean"
           },
-          "last_refresh": {
+          "status_path": {
             "type": "string",
             "maxLength": 32
-          },
-          "degraded": {
-            "type": "boolean"
           }
         },
         "required": [
-          "ready",
-          "indexed",
-          "truncated",
-          "last_refresh",
-          "degraded"
+          "accepted",
+          "coalesced",
+          "status_path"
         ]
       }
     }

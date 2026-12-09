@@ -53,8 +53,9 @@ Theme operators can also proxy the search route on their own origin. Apply publi
 | GET `/v1/index` | Operator | Inspect index readiness, size and freshness |
 | GET `/v1/metrics` | Operator | Read up to 30 UTC days of total and empty-result counts |
 | POST `/v1/index/refresh` | Operator | Atomically refresh the public index |
+| POST `/v1/index/refresh/queue` | Operator | Accept a queued refresh and return HTTP 202 |
 
-CMS exposes index status, metrics and refresh under the `plugin-search` Ability namespace. The standard CMS permission `admin.plugins` protects the three operations and refresh requires request-bound approval. Public text queries can use the public connector route without credentials. The connector's operator routes reject browser-origin requests.
+CMS exposes index status, metrics and queued refresh under the `plugin-search` Ability namespace. The standard CMS permission `admin.plugins` protects the three operations and refresh requires request-bound approval. The Ability confirms acceptance and coalesces repeated requests while a queued refresh is pending. The worker checks that Search is still active before fetching the index. Check `search.status` or `GET /v1/index` afterward for `refresh_pending`, `last_refresh` and `degraded`. Direct operator and CLI refresh commands wait for the rebuild to finish. Public text queries can use the public connector route without credentials. The connector's operator routes reject browser-origin requests.
 
 ## Settings and operations
 
