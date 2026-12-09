@@ -37,5 +37,16 @@
       "approval_required": false
     }
   ],
-  "distribution": {}
+  "distribution": {},
+  "admin": {
+    "navigation": [
+      {
+        "key": "activity_log",
+        "label": "Activity Log",
+        "href": "/cms/activity",
+        "order": 775,
+        "capability": "view_content"
+      }
+    ]
+  }
 }

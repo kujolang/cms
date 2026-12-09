@@ -10,9 +10,12 @@ private.
 
 Register the pinned package and activate it in CMS. Run `npm start` with
 `CMS_ORIGIN`, `CMS_DB_PATH` and optional `ACTIVITY_PORT` (4334 by default).
-Use the trusted Studio or site server to pass the current operator's CMS
-session in Authorization. Grant `activity.read` for listing and
-`activity.export` for downloads.
+In Studio, set `CMS_ACTIVITY_OPERATOR_URL` to this trusted service origin.
+The active manifest adds Activity Log to the sidebar. Studio renders the
+filtered rows at `/cms/activity` and passes the current operator's native CMS
+session server-side. Use `activity.read` for listing and `activity.export`
+for downloads. Host this service behind a private or operator-controlled
+TLS endpoint when Studio runs on a remote host.
 
 - `GET /activity` renders the review table and filter form.
 - `GET /v1/activity` returns the same projection as JSON.

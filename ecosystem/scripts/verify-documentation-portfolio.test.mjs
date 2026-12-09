@@ -14,9 +14,14 @@ async function startPublishedTheme(t, key) {
   const folder = key + "-theme";
   const release = JSON.parse(await readFile(join(repository, "ecosystem/evidence", folder + ".json")));
   const archive = await readFile(join(repository, "ecosystem/packages", folder, "dist", release.artifact));
-  const installed = await request("/v1/extensions/packages/upload", { payload: {
-    expected_sha256: release.sha256, expected_kind: "theme", data_base64: archive.toString("base64"),
-  } });
+  const upload = await fetch(base + "/v1/extensions/packages/upload", {
+    method: "POST", headers: { Authorization: "Bearer " + env.CMS_API_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_sha256: release.sha256, expected_kind: "theme", data_base64: archive.toString("base64") }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const result = await upload.json();
+  assert.equal(upload.status, 200, JSON.stringify(result.error));
+  const installed = result.data;
   assert.equal(installed.manifest.key, key);
   assert.equal(installed.extension.status, "inactive");
   assert.equal(installed.package.sha256, release.sha256);
