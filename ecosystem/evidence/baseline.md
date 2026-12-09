@@ -121,6 +121,10 @@ suite and the integrated gate through graceful restart. The host ran out of
 space during the operational load backup copy, and a later operational-load
 retry exited while starting the migration fixture. The later run's 30-sample p95
 was 0.076 s for health, 0.070 s for entries and 0.088 s for plugins.
+A three-sample operational-load rerun passed startup, migration, 200 health
+requests, backup and restore. A separate ten-sample post-change benchmark
+passed the configured performance budgets. The post-change verification
+completed across those runs.
 
 The released Contact Form v1.0.1 ZIP installed but its published test command
 failed on a missing script. Source commit `cf2b262` includes the verification
