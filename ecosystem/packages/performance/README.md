@@ -14,9 +14,18 @@ Use the example profile for approved public paths and thresholds.
 The trusted site server calls with a CMS operator session. Give it
 `performance.read` for `GET /v1/report` and `performance.manage`
 to start `POST /v1/probes` or clear the locally cached report via
-`POST /v1/report/invalidate`. Invalidation does not send a purge
-request to the frontend or CDN. Export reports before restarting
-the connector if durable performance evidence is needed.
+`POST /v1/report/invalidate`. Export reports before restarting the
+connector if durable performance evidence is needed.
 A probe never forwards CMS authentication headers to the measured site.
+
+With `PERFORMANCE_CACHE_ORIGIN` and a dedicated `PERFORMANCE_CACHE_TOKEN`,
+a trusted operator with `performance.manage` can call
+`POST /v1/cache/purge` with an empty body. The connector sends only the
+configured public paths as `{"paths":[...]}` to the configured adapter at
+its fixed `/v1/cache/purge` route. A site adapter must authenticate the
+dedicated bearer token, invalidate each path idempotently in the site's
+cache, and return HTTP 204 after completion. The connector clears its
+report after receiving that confirmation. Deployment owners supply the
+adapter for their cache or CDN.
 
 Run `npm test` and `npm run package` for the archive.

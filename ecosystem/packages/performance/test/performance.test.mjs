@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { budgets, measure } from "../src/measure.mjs";
+import { createPerformanceServer } from "../src/server.mjs";
 import demo from "../examples/budgets.json" with { type: "json" };
 
 test("only configured paths are measured, broken budgets yield local advisory evidence", async () => {
@@ -21,4 +24,51 @@ test("only configured paths are measured, broken budgets yield local advisory ev
   assert.equal(output.passed, false);
   assert.deepEqual(output.routes[0].violations, ["ttfb_ms", "body_ms", "decoded_bytes"]);
   assert.equal(output.routes[0].recommendations.length, 2);
+});
+
+test("cache invalidation forwards only budget paths and a dedicated adapter credential", async t => {
+  async function serve(server) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => server.close());
+    return "http://127.0.0.1:" + server.address().port;
+  }
+  const manager = "cms_session_" + "a".repeat(64);
+  const reader = "cms_session_" + "b".repeat(64);
+  const cacheToken = "c".repeat(32);
+  const cms = await serve(createServer((req, res) => {
+    const operation = req.url === "/v1/auth/me";
+    const data = operation ? { authenticated: true, user: { status: "active",
+      permissions: [req.headers["x-cms-session"] === manager ? "performance.manage" : "performance.read"] } } :
+      { plugins: [{ manifest: { key: "performance" }, status: "active" }] };
+    res.end(JSON.stringify({ ok: true, data }));
+  }));
+  const stored = new Set([...demo.routes.map(route => route.path), "/unrelated"]);
+  let attempts = 0;
+  const cache = await serve(createServer(async (req, res) => {
+    attempts++;
+    assert.equal(req.url, "/v1/cache/purge");
+    assert.equal(req.method, "POST");
+    assert.equal(req.headers.authorization, "Bearer " + cacheToken);
+    assert.equal(req.headers["x-cms-session"], undefined);
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const { paths } = JSON.parse(Buffer.concat(chunks));
+    assert.deepEqual(paths, demo.routes.map(route => route.path));
+    for (const path of paths) stored.delete(path);
+    res.writeHead(204).end();
+  }));
+  const perf = await serve(createPerformanceServer({ cmsOrigin: cms, publicOrigin: cache,
+    profile: demo, cacheOrigin: cache, cacheToken }));
+  const purge = (session, body) => fetch(perf + "/v1/cache/purge", {
+    method: "POST", headers: { authorization: "Bearer " + session }, body,
+  });
+  assert.equal((await purge(reader)).status, 403);
+  assert.equal((await purge(manager, "{}")).status, 400);
+  assert.equal(attempts, 0);
+  const response = await purge(manager);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).invalidated_paths, demo.routes.map(route => route.path));
+  assert.deepEqual([...stored], ["/unrelated"]);
+  assert.equal((await purge(manager)).status, 200);
 });

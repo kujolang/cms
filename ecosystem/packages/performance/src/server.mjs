@@ -7,17 +7,24 @@ import { budgets, measure } from "./measure.mjs";
 const send = (res, status, data) => res.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(data));
 
-export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, run = measure }) {
+export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cacheOrigin, cacheToken, run = measure }) {
   const cms = origin(cmsOrigin);
   const site = origin(publicOrigin);
   const approved = budgets(profile);
+  const cache = cacheOrigin ? origin(cacheOrigin) : null;
+  if (cache && !/^[A-Za-z0-9_-]{32,128}$/u.test(cacheToken ?? "")) {
+    throw new Error("A cache adapter requires a dedicated credential.");
+  }
   let snapshot;
   let checking = false;
+  let purging = false;
   return createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
       const { method, url, headers } = request;
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
-      if (!["/v1/report", "/v1/probes", "/v1/report/invalidate"].includes(url)) return send(response, 404, { error: "Unknown performance operation" });
+      if (!["/v1/report", "/v1/probes", "/v1/report/invalidate", "/v1/cache/purge"].includes(url)) {
+        return send(response, 404, { error: "Unknown performance operation" });
+      }
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
       if (headers.origin || !token) return send(response, 401, { error: "A trusted CMS session is required" });
       const profile = await fetchJson(cms + "/v1/auth/me", { headers: { "x-cms-session": token } });
@@ -33,9 +40,9 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, run 
       if (!catalog.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "performance")) {
         return send(response, 404, { error: "Performance is inactive" });
       }
-      if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, report: snapshot ?? null });
+      if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, purging, cache_configured: !!cache, report: snapshot ?? null });
       if (method === "POST" && url === "/v1/probes") {
-        if (checking) return send(response, 409, { error: "A measurement is already running" });
+        if (checking || purging) return send(response, 409, { error: "Wait for the current operation" });
         checking = true;
         setImmediate(async () => {
           try { snapshot = await run({ site, profile: approved }); }
@@ -50,6 +57,26 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, run 
         snapshot = undefined;
         return send(response, 200, { invalidated: dropped });
       }
+      if (method === "POST" && url === "/v1/cache/purge") {
+        if (!cache) return send(response, 409, { error: "No site cache adapter is configured" });
+        if (headers["transfer-encoding"] || (headers["content-length"] && headers["content-length"] !== "0")) {
+          return send(response, 400, { error: "The purge uses only the configured routes" });
+        }
+        if (checking || purging) return send(response, 409, { error: "Wait for the current operation" });
+        const paths = approved.routes.map(route => route.path);
+        purging = true;
+        try {
+          const result = await fetch(cache + "/v1/cache/purge", {
+            method: "POST", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(4000),
+            headers: { authorization: "Bearer " + cacheToken, "content-type": "application/json" },
+            body: JSON.stringify({ paths }),
+          });
+          await result.body?.cancel();
+          if (result.status !== 204) return send(response, 502, { error: "Cache adapter did not confirm invalidation" });
+          snapshot = undefined;
+          return send(response, 200, { invalidated_paths: paths });
+        } finally { purging = false; }
+      }
       return send(response, 404, { error: "Unknown performance operation" });
     } catch {
       if (!response.destroyed) return send(response, 503, { error: "Performance service is unavailable" });
@@ -63,5 +90,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   createPerformanceServer({
     cmsOrigin: process.env.CMS_ORIGIN, publicOrigin: process.env.PERFORMANCE_SITE_ORIGIN,
     profile: JSON.parse(await readFile(process.env.PERFORMANCE_BUDGETS, "utf8")),
+    cacheOrigin: process.env.PERFORMANCE_CACHE_ORIGIN, cacheToken: process.env.PERFORMANCE_CACHE_TOKEN,
   }).listen(port, "127.0.0.1");
 }
