@@ -1,0 +1,20 @@
+{
+  "code": "HARBOR15",
+  "mode": "percentage",
+  "basis_points": 1500,
+  "currencies": [
+    "USD"
+  ],
+  "eligible_skus": [
+    "harbor-shirt",
+    "harbor-hoodie"
+  ],
+  "minimum_by_currency": {
+    "USD": 3000
+  },
+  "starts_at": null,
+  "ends_at": null,
+  "usage_limit": 100,
+  "active": true,
+  "expected_version": 0
+}

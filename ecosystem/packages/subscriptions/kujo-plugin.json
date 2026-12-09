@@ -1,0 +1,82 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "subscriptions",
+  "name": "Subscriptions",
+  "version": "1.0.0",
+  "description": "Manage provider-backed sandbox subscriptions and synchronize verified paid periods to membership entitlements.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "subscriptions.checkout",
+    "subscriptions.reconcile",
+    "subscriptions.entitlements"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "subscriptions",
+      "label": "Subscriptions",
+      "purpose": "Sandbox subscription status and membership delivery.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "subscriptions.summary",
+      "description": "Read aggregate subscription and membership-delivery counts.",
+      "method": "GET",
+      "path": "/v1/admin/summary",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "subscriptions": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "integer"
+          },
+          "past_due": {
+            "type": "integer"
+          },
+          "pending_delivery": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "subscriptions",
+          "active",
+          "past_due",
+          "pending_delivery"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    }
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "order_id": "sample-order-01",
+  "code": "HARBOR15",
+  "currency": "USD",
+  "lines": [
+    {
+      "sku": "harbor-shirt",
+      "quantity": 1,
+      "unit_minor": 3500
+    },
+    {
+      "sku": "harbor-patch",
+      "quantity": 1,
+      "unit_minor": 300
+    }
+  ]
+}

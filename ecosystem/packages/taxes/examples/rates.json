@@ -1,0 +1,24 @@
+{
+  "schema": "kujo.cms.tax-rates/v1",
+  "revision": 1,
+  "jurisdictions": [
+    {
+      "country": "US",
+      "region": "MI",
+      "currency": "USD",
+      "rates_bp": {
+        "standard": 600,
+        "exempt": 0
+      }
+    },
+    {
+      "country": "US",
+      "region": null,
+      "currency": "USD",
+      "rates_bp": {
+        "standard": 300,
+        "exempt": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "key": "silver-monthly",
+    "tier": "silver",
+    "stripe_price": "price_silver_fixture",
+    "currency": "USD",
+    "amount_minor": 1000,
+    "interval": "month"
+  },
+  {
+    "key": "gold-monthly",
+    "tier": "gold",
+    "stripe_price": "price_gold_fixture",
+    "currency": "USD",
+    "amount_minor": 2500,
+    "interval": "month"
+  }
+]

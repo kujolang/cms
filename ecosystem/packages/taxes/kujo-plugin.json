@@ -1,0 +1,41 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "taxes",
+  "name": "Taxes",
+  "version": "1.0.0",
+  "description": "Versioned jurisdiction rates, deterministic tax breakdowns and private calculation receipts.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "taxes.calculate",
+    "taxes.receipts"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "taxes",
+      "label": "Taxes",
+      "purpose": "Check the tax calculation connector is ready.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

@@ -1,0 +1,80 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "discounts_coupons",
+  "name": "Discounts & Coupons",
+  "version": "1.0.0",
+  "description": "Calculate exact discounts and atomically redeem order coupons through trusted server operations.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "discounts.preview",
+    "discounts.redeem",
+    "discounts.manage"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "discounts-coupons",
+      "label": "Discounts & Coupons",
+      "purpose": "Preview and redeem exact discounts for trusted Commerce order snapshots.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "discounts.status",
+      "description": "Read aggregate coupon and redemption counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "coupons": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "redemptions": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "coupons",
+          "redemptions"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}
