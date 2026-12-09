@@ -1,0 +1,15 @@
+{
+  "name": "@kujolang/cms-client-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "package": "python3 scripts/package.py",
+    "test:cms": "node --test scripts/verify-cms.mjs"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "client-portal",
+  "name": "Client Portal",
+  "version": "1.0.0",
+  "description": "Private client projects, authorized files, project communications and staff updates with per-account isolation.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "portal.projects",
+    "portal.resources",
+    "portal.messages"
+  ],
+  "events": [],
+  "abilities": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

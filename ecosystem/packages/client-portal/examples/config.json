@@ -1,0 +1,31 @@
+{
+  "accounts": [
+    {
+      "id": "north-studio",
+      "name": "North Studio",
+      "members": [
+        12,
+        13
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "showroom-refresh",
+      "account": "north-studio",
+      "title": "Showroom refresh",
+      "description": "Fictional space planning and material review.",
+      "grants": [
+        {
+          "user_id": 12,
+          "role": "client"
+        },
+        {
+          "user_id": 13,
+          "role": "staff"
+        }
+      ],
+      "files": []
+    }
+  ]
+}
