@@ -1,0 +1,8 @@
+.kujo-block-columns, .kujo-block-gallery {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.kujo-block-table { overflow-x: auto; }
+.kujo-block-table th, .kujo-block-table td { padding: .5em; text-align: start; }
+.kujo-block-action { display: inline-block; padding: .5em .75em; border: 1px solid currentColor; }

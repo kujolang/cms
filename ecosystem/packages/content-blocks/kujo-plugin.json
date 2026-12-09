@@ -1,0 +1,16 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "content_blocks",
+  "name": "Content Blocks",
+  "version": "1.0.0",
+  "description": "Validated portable sections for CMS content, with semantic rendering and reusable patterns.",
+  "license": "MIT",
+  "author": {"name": "Kujo"},
+  "compatibility": {"cms": ">=1.2.1"},
+  "runtime": "browser",
+  "capabilities": ["blocks.validate", "blocks.render"],
+  "events": [],
+  "settings_schema": {"type": "object", "properties": {}, "additionalProperties": false},
+  "defaults": {},
+  "distribution": {}
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@kujolang/cms-content-blocks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.23.4"},
+  "exports": "./src/blocks.mjs",
+  "scripts": {
+    "test": "node --test",
+    "validate": "node src/cli.mjs validate",
+    "render": "node src/cli.mjs render",
+    "package": "python3 scripts/package.py"
+  }
+}
