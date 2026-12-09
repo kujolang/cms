@@ -1,0 +1,80 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "dispatch",
+  "name": "Dispatch",
+  "version": "1.0.0",
+  "description": "A news theme with a live front page, breaking stories, editorial sections, and searchable archives.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": [
+      "public/station.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "show_breaking": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Northbank Dispatch",
+    "site_description": "News from Northbank and the communities along its shore.",
+    "page_size": 12,
+    "show_breaking": true
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "article",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

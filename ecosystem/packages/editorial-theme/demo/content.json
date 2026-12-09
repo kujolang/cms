@@ -1,0 +1,50 @@
+{
+  "contentTypes": [
+    { "type_key": "issue", "label": "Issues", "singular_label": "Issue", "description": "Dated magazine issues with grouped feature articles" }
+  ],
+  "terms": { "category": [
+    { "name": "Architecture", "slug": "editorial-architecture" },
+    { "name": "City life", "slug": "editorial-city-life" }
+  ] },
+  "entries": [
+    {
+      "content_type_key": "issue", "slug": "the-public-life",
+      "title": "The Public Life", "excerpt": "Volume 01 on how common spaces shelter our private habits.",
+      "body": "This issue starts in the library and follows the city’s quieter institutions: the benches, evening buses, and open rehearsal rooms that give strangers somewhere to go.",
+      "meta": { "edition": "Volume 01", "cover_image": "/assets/library.webp", "cover_alt": "Sunlit terracotta and concrete walls outside a public library" }
+    },
+    {
+      "content_type_key": "page", "slug": "author-nia-rowan",
+      "title": "Nia Rowan", "excerpt": "Nia reports on architecture and public space.",
+      "body": "Nia Rowan is the fictional design editor of Type & Form. She covers the small ways that libraries, transit and design change a place.",
+      "meta": { "featured_author": true }
+    },
+    {
+      "content_type_key": "page", "slug": "author-amos-vale",
+      "title": "Amos Vale", "excerpt": "Amos writes about the everyday texture of cities.",
+      "body": "Amos Vale, a fictional contributing writer, is a lifelong evening walker and a collector of old city maps.",
+      "meta": { "featured_author": true }
+    },
+    {
+      "content_type_key": "article", "slug": "the-hours-we-give-away",
+      "title": "The Hours We Give Away", "excerpt": "At a free rehearsal room, a neighborhood learns what it takes to keep the lights on.",
+      "body": "On Tuesdays the downstairs room at the recreation center is open to anyone with a score or a half-finished tune. The last person out turns the chairs toward the wall.\n\nThe sign-up sheet is smudged where visitors pencil in the first hour of their week. The keeper of the keys, who is also the woman in charge of the vacuum, says this is her favorite part of the job.",
+      "author_id": "amos-vale", "daysAgo": 10, "terms": ["category:editorial-city-life"],
+      "meta": { "editorial_issue": "the-public-life", "author_name": "Amos Vale" }
+    },
+    {
+      "content_type_key": "article", "slug": "the-third-place-after-dark",
+      "title": "The Third Place After Dark", "excerpt": "Evening bus routes and the people who stay just a little longer.",
+      "body": "When the library closes, its reading lamps go dark from the far end first. Across the street, a pair of illuminated bus shelters hold the same readers for another fifteen minutes.\n\nA city’s shared evening is a collaboration between many small institutions. The last bus, the borrowed umbrella, and the window open late all give someone a little more room.",
+      "author_id": "amos-vale", "daysAgo": 5, "terms": ["category:editorial-city-life"],
+      "meta": { "editorial_issue": "the-public-life", "author_name": "Amos Vale" }
+    },
+    {
+      "content_type_key": "article", "slug": "a-building-for-everyone",
+      "title": "A Building for Everyone", "excerpt": "In a library made of clay and light, the most radical design decision was to keep the doors open.",
+      "body": "At half past four, children cross the hall with their backpacks held in front of them. The circle of light above the entry reaches the lower terrace. A person unfamiliar with the building could find the way from here without a sign.\n\nThe library was built on the back of a civic disagreement about whether rooms should be designed around particular uses. Its architects answered with a large, plain stair and a hundred places to stop. The building changes character every time someone does.",
+      "author_id": "nia-rowan", "terms": ["category:editorial-architecture"],
+      "meta": { "featured": true, "editorial_issue": "the-public-life", "author_name": "Nia Rowan", "cover_image": "/assets/library.webp", "cover_alt": "A geometric public library made from concrete and terracotta in late sun", "cover_credit": "Original illustrative scene" }
+    }
+  ]
+}

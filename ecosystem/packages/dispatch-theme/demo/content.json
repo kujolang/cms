@@ -1,0 +1,46 @@
+{
+  "terms": { "category": [
+    { "name": "City Hall", "slug": "dispatch-city-hall", "description": "Local government, budgets and public meetings." },
+    { "name": "Transit", "slug": "dispatch-transit", "description": "Rail, bus and street reporting across Northbank." },
+    { "name": "Neighbourhoods", "slug": "dispatch-neighbourhoods", "description": "Reporting from the shoreline communities." }
+  ] },
+  "entries": [
+    {
+      "content_type_key": "page", "title": "Eva Calder", "slug": "author-eva-calder",
+      "excerpt": "Transit and local government reporter.",
+      "body": "Eva Calder is a fictional local reporter covering public meetings, infrastructure and the transit riders who depend on them."
+    },
+    {
+      "content_type_key": "page", "title": "About the Dispatch", "slug": "dispatch-about",
+      "body": "Northbank Dispatch is a fictional newspaper created to demonstrate the Dispatch theme. Its sample stories are illustrative and do not describe real events."
+    },
+    {
+      "content_type_key": "article", "title": "Riverside market will stay open through winter", "slug": "dispatch-market-winter",
+      "excerpt": "An indoor rotation gives vendors a place to set up during the coldest weeks.",
+      "body": "Market organizers have reached an agreement to rent two rooms in the Riverside community center on Saturday mornings. Sixteen traders intend to join the indoor season.\n\nThe winter schedule begins next month. Organizers are asking customers to leave the loading lane clear for deliveries.",
+      "author_id": "eva-calder", "meta": { "author_name": "Eva Calder" }, "daysAgo": 12,
+      "terms": ["category:dispatch-neighbourhoods"]
+    },
+    {
+      "content_type_key": "article", "title": "Council sets public hearing on harbor repairs", "slug": "dispatch-harbor-hearing",
+      "excerpt": "Residents will be able to comment on repair funding and proposed closures next Thursday.",
+      "body": "The city's maintenance team will bring three repair options to the harbor committee. One would keep the eastern footpath open as contractors replace the damaged piles.\n\nWritten comments will be included in the record. The committee is expected to recommend an option later this month.",
+      "author_id": "eva-calder", "meta": { "author_name": "Eva Calder" }, "daysAgo": 5,
+      "terms": ["category:dispatch-city-hall"]
+    },
+    {
+      "content_type_key": "article", "title": "Weekend buses will turn at Birch Street", "slug": "dispatch-birch-street",
+      "excerpt": "The detour covers a short section of the waterfront while street crews replace signs.",
+      "body": "Buses on the shoreline route will turn at Birch Street between 7 a.m. and 5 p.m. Saturday. The sidewalks near the old terminal should remain open throughout the work.",
+      "author_id": "eva-calder", "meta": { "author_name": "Eva Calder" }, "daysAgo": 2,
+      "terms": ["category:dispatch-transit"]
+    },
+    {
+      "content_type_key": "article", "title": "First commuter trains leave Northbank Central", "slug": "dispatch-northbank-rail",
+      "excerpt": "The new Shore Line opened this morning after a year of station and track upgrades.",
+      "body": "The first Shore Line train left Northbank Central at 6:15 a.m. with a small crowd on the platform. The new service stops at Dock Lane, River Gate and the old ferry terminal on the north side.\n\nOperators expect to adjust the first week’s timetable based on passenger volumes. Most commuters will need to change platforms for the inland service. Station staff have placed temporary maps near both street entrances.",
+      "author_id": "eva-calder", "meta": { "author_name": "Eva Calder", "featured": true, "breaking": true, "cover_image": "/assets/station.webp", "cover_alt": "Commuters inside a rail terminal beside a red train", "cover_credit": "Illustrative scene" },
+      "terms": ["category:dispatch-transit"]
+    }
+  ]
+}
