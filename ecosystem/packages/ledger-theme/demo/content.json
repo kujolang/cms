@@ -1,0 +1,88 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "advisor",
+      "label": "Advisors",
+      "singular_label": "Advisor"
+    },
+    {
+      "type_key": "faq",
+      "label": "FAQs",
+      "singular_label": "FAQ"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "ledger-home",
+      "title": "Put your records in order.",
+      "excerpt": "Talk with an accounting practice about how to organize your questions and next steps.",
+      "body": "Northfield Advisory is a fictional accounting site prepared to illustrate an advisory team. The preview provides no individualized advice.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "ledger-contact",
+      "title": "Contact the advisory team",
+      "excerpt": "Begin with a short scheduling inquiry.",
+      "body": "The office can explain its engagement process and tell you how it receives records securely. The public theme does not collect private records.",
+      "meta": {
+        "contact_email": "advisory@example.com"
+      }
+    },
+    {
+      "content_type_key": "service",
+      "slug": "business-records",
+      "title": "Business records review",
+      "excerpt": "An organized view of recurring record-keeping tasks.",
+      "body": "A fictional advisor reviews the scope of recurring records and how the client currently maintains them.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "individual-records",
+      "title": "Individual records organization",
+      "excerpt": "Get a clear view of the records you already have.",
+      "body": "The service page introduces a fictional accounting practice. Supporting records should be transferred through an approved secure workflow.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "advisor",
+      "slug": "alyssa-holt",
+      "title": "Alyssa Holt",
+      "excerpt": "Fictional advisor with a focus on small organizations.",
+      "body": "Alyssa helps fictional clients define questions and identify a workable recurring review schedule.",
+      "meta": {
+        "role": "Advisory lead (fictional)",
+        "focus": "Record organization and recurring reporting conversations",
+        "services": [
+          "business-records"
+        ]
+      }
+    },
+    {
+      "content_type_key": "article",
+      "slug": "preparing-to-share-records",
+      "title": "Preparing to share records",
+      "excerpt": "A public service note about the intake process.",
+      "body": "Ask the advisory office which records it needs and how it receives them. Do not send sensitive records to a generic contact address.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "faq",
+      "slug": "how-does-a-consultation-start",
+      "title": "How does a consultation start?",
+      "excerpt": "A first appointment generally establishes scope.",
+      "body": "The fictional firm begins by asking what should be reviewed and which people need to be involved. It then provides its own secure process for supporting records.",
+      "meta": {}
+    }
+  ]
+}

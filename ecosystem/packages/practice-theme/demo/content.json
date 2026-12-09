@@ -1,0 +1,92 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "provider",
+      "label": "Providers",
+      "singular_label": "Provider"
+    },
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "location",
+      "label": "Locations",
+      "singular_label": "Location"
+    },
+    {
+      "type_key": "patient_resource",
+      "label": "Patient resources",
+      "singular_label": "Patient resource"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "practice-home",
+      "title": "A clearer path to your visit.",
+      "excerpt": "Find a provider, check office details and arrange an appointment through the practice.",
+      "body": "Alder Grove Practice is a fictional directory and website demonstration. It does not provide care.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "practice-appointments",
+      "title": "Appointments",
+      "excerpt": "Use the practice's official appointment channel.",
+      "body": "A real deployment connects this link to the practice’s scheduling service. This demonstration does not collect contact details, appointment requests or medical information.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "provider",
+      "slug": "ren-liu",
+      "title": "Ren Liu",
+      "excerpt": "A fictional provider at the main office.",
+      "body": "The public profile helps patients identify the office and appointment process. It does not provide a diagnosis or treatment recommendation.",
+      "meta": {
+        "specialty": "General practice (fictional)",
+        "location_slug": "alder-grove-office"
+      }
+    },
+    {
+      "content_type_key": "service",
+      "slug": "office-visits",
+      "title": "Office visits",
+      "excerpt": "Information about the practice's in-person appointment service.",
+      "body": "Contact the office for its current appointment process and office hours. This fictional service entry makes no medical recommendations.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "new-patient-intake",
+      "title": "New patient intake",
+      "excerpt": "Find where to go for a first appointment.",
+      "body": "The real practice should provide a secure channel for any information it requires. This public demo has no patient form.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "location",
+      "slug": "alder-grove-office",
+      "title": "Alder Grove office",
+      "excerpt": "The fictional main office near the local library.",
+      "body": "Entrance at the side of the building. Contact the office for current access information.",
+      "meta": {
+        "address": "12 Orchard Walk, fictional Alder Grove",
+        "hours": "Monday–Thursday, 9 a.m.–4 p.m.",
+        "office_phone": "+1 555 016 0955"
+      }
+    },
+    {
+      "content_type_key": "patient_resource",
+      "slug": "arriving-for-a-visit",
+      "title": "Arriving for a visit",
+      "excerpt": "Public information about the office and check-in.",
+      "body": "Use the directions on the location page and confirm your appointment with the practice. The public website does not ask for medical details.",
+      "meta": {}
+    }
+  ]
+}

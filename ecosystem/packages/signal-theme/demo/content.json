@@ -1,0 +1,50 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "issue",
+      "label": "Issues",
+      "singular_label": "Issue"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "about-signal",
+      "title": "About Sunday Signal",
+      "excerpt": "A fictional weekly notes edition for a quieter inbox.",
+      "body": "Sunday Signal is a fictional newsletter with short observations about work, place and memory. Subscribe through an approved newsletter host when one is configured.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "issue",
+      "slug": "going-the-long-way",
+      "title": "Going the long way",
+      "excerpt": "The usefulness of a walk without a destination.",
+      "body": "I crossed the bridge before the wind came up and took a street that gave me an extra half hour. On it I noticed a small plant with a tag from a nursery twenty miles away. We had both taken a route we did not need to take.",
+      "meta": {
+        "featured": true
+      }
+    },
+    {
+      "content_type_key": "issue",
+      "slug": "where-we-keep-the-lists",
+      "title": "Where we keep the lists",
+      "excerpt": "Notes about the things we write down, and why.",
+      "body": "There's a list by the door for the things I ought to take with me. At the bottom is the name of a person I have not managed to call. It is written in a different colour now, as if the colour might make the time arrive sooner.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "issue",
+      "slug": "the-subscriber-notes",
+      "title": "The subscriber notes",
+      "excerpt": "A small preview of an edition delivered through the newsletter provider.",
+      "body": "This public preview has no restricted content.",
+      "meta": {
+        "members_only": true
+      }
+    }
+  ]
+}

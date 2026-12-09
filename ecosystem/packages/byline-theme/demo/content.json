@@ -1,0 +1,72 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "book",
+      "label": "Books",
+      "singular_label": "Book"
+    },
+    {
+      "type_key": "review",
+      "label": "Reviews",
+      "singular_label": "Review"
+    },
+    {
+      "type_key": "event",
+      "label": "Events",
+      "singular_label": "Event"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "biography",
+      "title": "About Iris Naylor",
+      "excerpt": "A fiction writer and essayist based near a fictional lakeshore.",
+      "body": "Iris Naylor is a fictional author. Her books follow people who stay near home and discover that the places they know best still change.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "book",
+      "slug": "a-map-of-low-water",
+      "title": "A Map of Low Water",
+      "excerpt": "A novel about returning to the town you left without saying goodbye.",
+      "body": "A person sorting a disused ferry office finds the maps her father used to carry from berth to berth. The high water has changed every route, except the one she knows by walking it.",
+      "meta": {
+        "book_excerpt": "The page smelled of the summer the ferry stopped. In the upper right corner, someone had made a tiny correction in pencil. It circled the spot she could see from the doorway."
+      }
+    },
+    {
+      "content_type_key": "book",
+      "slug": "small-places",
+      "title": "Small Places",
+      "excerpt": "A fictional collection of essays on overlooked rooms.",
+      "body": "Public spaces can look the same for years even as the reasons someone visits them change. These short essays consider libraries, ferries and buildings between tenants.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "review",
+      "slug": "an-open-window",
+      "title": "An open window",
+      "excerpt": "A patient, exact story about seeing the familiar differently.",
+      "body": "Fictional review used for a theme preview.",
+      "meta": {
+        "reviewer_name": "Willow Book Review (fictional)",
+        "book_slug": "a-map-of-low-water"
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "a-reading-at-the-library",
+      "title": "A reading at the library",
+      "excerpt": "A short reading and conversation about A Map of Low Water.",
+      "body": "This fictional event is intended to show the speaking schedule. An operator can connect real ticketing using a published HTTPS URL.",
+      "meta": {
+        "event_start": "2027-05-04T19:00:00Z",
+        "venue": "Fictional Northbank Library"
+      }
+    }
+  ]
+}

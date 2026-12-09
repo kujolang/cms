@@ -1,0 +1,76 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "show",
+      "label": "Shows",
+      "singular_label": "Show"
+    },
+    {
+      "type_key": "episode",
+      "label": "Episodes",
+      "singular_label": "Episode"
+    },
+    {
+      "type_key": "host",
+      "label": "Hosts",
+      "singular_label": "Host"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "frequency-home",
+      "title": "Listen closely.",
+      "excerpt": "Original conversations and short practical observations from the lakeshore.",
+      "body": "Low Harbor Audio is a fictional podcast network. The sample episode is an original narrated preview.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "host",
+      "slug": "mina-fox",
+      "title": "Mina Fox",
+      "excerpt": "Host of the Low Room podcast.",
+      "body": "Mina Fox is a fictional audio producer who notices the small sounds in cities and the places people record them.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "show",
+      "slug": "the-low-room",
+      "title": "The Low Room",
+      "excerpt": "A short audio series about the sounds that are already there.",
+      "body": "Each episode uses a simple observation exercise and a few minutes of listening.",
+      "meta": {
+        "host_slugs": [
+          "mina-fox"
+        ]
+      }
+    },
+    {
+      "content_type_key": "episode",
+      "slug": "room-tone",
+      "title": "Room tone",
+      "excerpt": "A short practical introduction to quiet listening and basic recording.",
+      "body": "Before you start a recording, pause for a minute and listen to the room.",
+      "meta": {
+        "show_slug": "the-low-room",
+        "audio_url": "/audio/room-tone.mp3",
+        "transcript": "This is Low Harbor Audio. Before you record, pause and listen for the small sounds under the room. Set the recorder down on a stable surface. Let it run for one minute. When you listen back, notice one sound you did not hear the first time.",
+        "audio_bytes": 84549
+      }
+    },
+    {
+      "content_type_key": "episode",
+      "slug": "walking-the-station",
+      "title": "Walking the station",
+      "excerpt": "A short field note on listening from different positions.",
+      "body": "Listen first at the entrance, then at the middle and far end of the station. You may notice how the walls change the sound.",
+      "meta": {
+        "show_slug": "the-low-room",
+        "transcript": "Walk the station in three parts. At each stop, write down one sound you did not hear at the previous stop."
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "practice_area",
+      "label": "Practice areas",
+      "singular_label": "Practice area"
+    },
+    {
+      "type_key": "attorney",
+      "label": "Attorneys",
+      "singular_label": "Attorney"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "counsel-home",
+      "title": "Counsel for work that matters.",
+      "excerpt": "A fictional regional firm serving local organizations and independent businesses.",
+      "body": "Pine & Mercer is an illustrative law firm site. The copy and people in this demo are fictional.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "counsel-contact",
+      "title": "Request a consultation",
+      "excerpt": "Contact the firm to check availability and intake requirements.",
+      "body": "Use the published contact address for a basic scheduling inquiry. The demo does not establish an engagement.",
+      "meta": {
+        "contact_email": "office@example.com"
+      }
+    },
+    {
+      "content_type_key": "practice_area",
+      "slug": "organization-support",
+      "title": "Organization support",
+      "excerpt": "Working with local organizations when important agreements need attention.",
+      "body": "This fictional practice page demonstrates how a firm describes services and introduces the lawyers who offer them.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "practice_area",
+      "slug": "business-transitions",
+      "title": "Business transitions",
+      "excerpt": "Planning for ownership and operations to change.",
+      "body": "The page describes a fictional service relationship. The firm works with a client to agree on scope before beginning any engagement.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "attorney",
+      "slug": "avery-pine",
+      "title": "Avery Pine",
+      "excerpt": "A fictional lawyer who works with local organizations.",
+      "body": "Avery works with organizations on matters that need a well-defined scope and clear documentation.",
+      "meta": {
+        "role": "Founding partner (fictional)",
+        "office": "Fictional Northfield office",
+        "practice_areas": [
+          "organization-support"
+        ]
+      }
+    },
+    {
+      "content_type_key": "attorney",
+      "slug": "riley-mercer",
+      "title": "Riley Mercer",
+      "excerpt": "A fictional lawyer focused on business transitions.",
+      "body": "Riley helps the team coordinate agreements and practical questions during a transition.",
+      "meta": {
+        "role": "Partner (fictional)",
+        "practice_areas": [
+          "business-transitions"
+        ]
+      }
+    },
+    {
+      "content_type_key": "article",
+      "slug": "preparing-for-a-first-meeting",
+      "title": "Preparing for a first meeting",
+      "excerpt": "A short guide to the purpose of a scheduling call.",
+      "body": "A first meeting is an opportunity to discuss whether the firm can take the work. The office can explain which materials it needs after confirming intake.",
+      "meta": {}
+    }
+  ]
+}
