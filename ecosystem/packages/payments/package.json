@@ -1,0 +1,17 @@
+{
+  "name": "@kujolang/cms-payments",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stripe test-mode hosted checkout, verification and reconciliation for Kujo CMS.",
+  "engines": { "node": ">=24.22.3 <25 || >=26.13.1" },
+  "dependencies": { "@kujolang/commerce": "0.5.1" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "package": "node scripts/package.mjs",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "test:commerce": "node scripts/verify-commerce.mjs"
+  },
+  "license": "MIT"
+}
