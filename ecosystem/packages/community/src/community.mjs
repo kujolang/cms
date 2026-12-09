@@ -50,17 +50,25 @@ export function openCommunity({ path, now = Date.now }) {
       reason TEXT NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL,created_at INTEGER NOT NULL,UNIQUE(post_id,reporter)) STRICT;
     CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT,actor INTEGER NOT NULL,action TEXT NOT NULL,
       resource TEXT NOT NULL,created_at INTEGER NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS member_profiles (subject INTEGER PRIMARY KEY, name TEXT NOT NULL, bio TEXT NOT NULL,
+      share INTEGER NOT NULL CHECK(share IN (0,1)), version INTEGER NOT NULL) STRICT;
   `);
   const group = db.prepare("SELECT * FROM groups WHERE key=?");
   const thread = db.prepare("SELECT * FROM threads WHERE id=?");
   const post = db.prepare("SELECT * FROM posts WHERE id=?");
   const report = db.prepare("SELECT * FROM reports WHERE id=?");
   const audit = db.prepare("INSERT INTO audit(actor,action,resource,created_at) VALUES(?,?,?,?)");
+  const readProfile = db.prepare("SELECT name,bio,share,version FROM member_profiles WHERE subject=?");
+  const saveProfile = db.prepare(`INSERT INTO member_profiles(subject,name,bio,share,version) VALUES(?,?,?,?,1)
+    ON CONFLICT(subject) DO UPDATE SET name=excluded.name,bio=excluded.bio,share=excluded.share,version=member_profiles.version+1
+    RETURNING name,bio,share,version`);
   const log = (actor, action, resource) => audit.run(actor.id, action, resource, now());
   const publicGroup = (row) => ({ key: row.key, name: row.name, description: row.description });
   const publicThread = (row) => ({ id: row.id, group: row.group_key, title: row.title, author: row.author_name,
     locked: row.locked === 1, created_at: row.created_at, updated_at: row.updated_at });
-  const publicPost = (row) => ({ id: row.id, author: row.author_name, body: row.body, created_at: row.created_at });
+  const publicPost = (row) => ({ id: row.id, author: row.author_name, body: row.body, created_at: row.created_at,
+    ...(row.profile_name && { profile: { name: row.profile_name, bio: row.profile_bio } }) });
+  const profile = (row) => ({ name: row.name, bio: row.bio, shared: row.share === 1, version: row.version });
   const displayName = (actor) => String(actor.display_name || actor.username || "Community member").slice(0, 120);
   const addPost = db.prepare("INSERT INTO posts VALUES(?,?,?,?,?,0,1,?) RETURNING *");
   const isManager = (actor) => permits(actor, "community.manage");
@@ -90,6 +98,22 @@ export function openCommunity({ path, now = Date.now }) {
   }
 
   return {
+    profile(actor) {
+      const row = readProfile.get(actor.id);
+      return row ? profile(row) : { name: "", bio: "", shared: false, version: 0 };
+    },
+    saveProfile(actor, input) {
+      check(typeof input.shared === "boolean", 400, "Choose whether to share your member profile.");
+      const name = text(input.name, 120, "profile name", !input.shared);
+      const bio = text(input.bio, 600, "profile biography", true);
+      return tx(() => {
+        const previous = readProfile.get(actor.id);
+        check((previous?.version ?? 0) === input.expected_version, 409, "Member profile changed.");
+        const saved = saveProfile.get(actor.id, name, bio, Number(input.shared));
+        log(actor, "profile.saved", String(actor.id));
+        return profile(saved);
+      });
+    },
     setGroup(actor, input) {
       check(isManager(actor), 403, "Community manager permission is required.");
       check(key(input.key) && typeof input.enabled === "boolean" && Array.isArray(input.tiers) &&
@@ -140,7 +164,9 @@ export function openCommunity({ path, now = Date.now }) {
     read(id, tiers, skip) {
       return tx(() => {
         const row = visibleThread(id, tiers);
-        const posts = db.prepare("SELECT * FROM posts WHERE thread_id=? AND hidden=0 ORDER BY created_at,rowid LIMIT 50 OFFSET ?")
+      const posts = db.prepare(`SELECT p.*, profile.name AS profile_name, profile.bio AS profile_bio
+        FROM posts p LEFT JOIN member_profiles profile ON profile.subject=p.author_id AND profile.share=1
+        WHERE p.thread_id=? AND p.hidden=0 ORDER BY p.created_at,p.rowid LIMIT 50 OFFSET ?`)
           .all(id, offset(skip)).map(publicPost);
         return { thread: publicThread(row), posts };
       }, false);

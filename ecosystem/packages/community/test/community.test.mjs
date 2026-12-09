@@ -51,3 +51,23 @@ test("reports are deduplicated and moderator actions are versioned and audited",
   assert.equal(store.stats().open_reports, 0);
   assert.equal(store.audit(moderator, 0).at(0).action, "report.resolve");
 });
+
+test("only explicitly shared profiles appear on visible posts and stale edits cannot restore visibility", (t) => {
+  const store = fixture(t);
+  const topic = store.create(alice, ["gold"], "gold-room", { title: "Workshop", body: "A protected post." });
+  const draft = { name: "Alice", bio: "Paper maker", shared: false, expected_version: 0 };
+  assert.equal(store.profile(alice).version, 0);
+  store.saveProfile(alice, draft);
+  assert.equal(store.profile(alice).bio, draft.bio);
+  assert.equal(store.profile(ben).bio, "");
+  assert.equal(store.read(topic.id, ["gold"], 0).posts[0].profile, undefined);
+  const publish = { ...draft, shared: true, expected_version: 1 };
+  store.saveProfile(alice, publish);
+  assert.deepEqual(store.read(topic.id, ["gold"], 0).posts[0].profile, { name: "Alice", bio: "Paper maker" });
+  assert.throws(() => store.read(topic.id, ["bronze"], 0), { status: 404 });
+  const hidden = store.saveProfile(alice, { ...draft, shared: false, expected_version: 2 });
+  assert.equal(hidden.shared, false);
+  assert.throws(() => store.saveProfile(alice, publish), { status: 409 });
+  assert.equal(store.read(topic.id, ["gold"], 0).posts[0].profile, undefined);
+  assert.doesNotMatch(JSON.stringify(store.audit(moderator, 0)), /Paper maker/);
+});

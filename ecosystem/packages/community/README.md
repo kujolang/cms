@@ -1,6 +1,6 @@
 # Community
 
-Group discussions and replies stay private to active members. The connector verifies a CMS user session and forwards that exact session to a trusted Memberships connector before each member operation. It stores posts, reports, and moderation events in a separate private SQLite database.
+Group discussions, replies and optional member profiles stay private to eligible readers. The connector verifies a CMS user session and forwards that exact session to a trusted Memberships connector before reading or creating discussion content. It stores profiles, posts, reports and moderation events in a private SQLite database.
 
 ## Install
 
@@ -25,6 +25,7 @@ Create a discussion with `{title,body}` and a reply with `{body}`. Bodies are pl
 
 | Method and path | Operation |
 | --- | --- |
+| GET or POST `/v1/profile` | Read or update the signed-in account's own profile |
 | GET `/v1/groups` | List groups allowed by the user's current membership |
 | GET or POST `/v1/groups/:key/threads` | List or create discussions in an eligible group |
 | GET `/v1/threads/:id` | Read a discussion and visible replies |
@@ -36,6 +37,8 @@ Create a discussion with `{title,body}` and a reply with `{body}`. Bodies are pl
 | POST `/v1/admin/posts/:id` | Hide or restore a post |
 | POST `/v1/admin/reports/:id` | Resolve or dismiss a report |
 | GET `/v1/admin/audit` | Read operational audit records |
+
+Save a profile with `name`, `bio`, `shared` and `expected_version`. Profiles are private by default. A current member can explicitly share the profile on their visible posts in eligible members' discussion views. The profile projects only plain-text name and biography, and the application has no member directory or account lookup. A signed-in author can withdraw sharing even after membership expires. A profile update does not change the CMS identity label recorded on older posts. Use the current version when editing and clear both text fields with `shared:false` to remove the stored text.
 
 Users can report a visible post once per account. Supported reasons are spam, harassment, unsafe, off topic and other, using keys `spam`, `harassment`, `unsafe`, `off_topic` and `other`. Operator moderation routes require `community.moderate` or `community.manage`. Send `{action,expected_version}` using version information from the protected report queue. Operators can handle reports without a member entitlement. That permission does not bypass member-facing routes.
 

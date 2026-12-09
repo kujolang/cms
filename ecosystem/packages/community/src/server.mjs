@@ -90,6 +90,15 @@ export function createCommunityServer({
       if (!identity.authenticated || !Number.isSafeInteger(actor?.id) || actor.id <= 0 || actor.status !== "active") {
         throw new CommunityError(401, "The CMS session is inactive.");
       }
+      if (method === "GET" && pathname === "/v1/profile") return send(response, 200, store.profile(actor));
+      if (method === "POST" && pathname === "/v1/profile") {
+        const input = await read(request, ["name", "bio", "shared", "expected_version"]);
+        if (input.shared === true) {
+          await active();
+          await tiers(session);
+        }
+        return send(response, 200, store.saveProfile(actor, input));
+      }
       const offset = Number(searchParams.get("offset") ?? 0);
       if (method === "GET" && pathname === "/v1/admin/groups") {
         return send(response, 200, { groups: store.managedGroups(actor) });

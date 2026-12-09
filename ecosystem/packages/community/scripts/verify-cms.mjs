@@ -175,6 +175,16 @@ try {
   const opened = await request("/v1/groups/member-lounge/threads", { token: first.token, status: 201,
     body: { title: "Verified discussion", body: "Fictitious member posting" } });
   const discussion = "/v1/threads/" + opened.id;
+  const memberProfile = { name: "Workshop novelist", bio: "Making books in the workshop.", shared: true, expected_version: 0 };
+  await request("/v1/profile", { status: 401 });
+  await request("/v1/profile", { token: outsider.token, body: memberProfile, status: 403 });
+  await request("/v1/profile", { token: second.token, body: { ...memberProfile, subject: first.id }, status: 400 });
+  await request("/v1/profile", { token: first.token, body: memberProfile });
+  assert.equal((await request("/v1/profile", { token: second.token })).version, 0);
+  const sharedPost = (await request(discussion, { token: second.token })).posts[0];
+  assert.deepEqual(sharedPost.profile, { name: memberProfile.name, bio: memberProfile.bio });
+  assert.ok(!Object.hasOwn(sharedPost, "author_id"));
+  await request(discussion, { token: outsider.token, status: 403 });
   const reply = await request(discussion + "/replies", { token: second.token, status: 201, body: { body: "Fictitious reply" } });
   const report = await request(discussion + "/reports", { token: first.token, status: 201,
     body: { post_id: reply.id, reason: "off_topic" } });
@@ -196,9 +206,11 @@ try {
   await request("/v1/admin/grants/" + firstGrant.grant.id + "/revoke", { base: membershipOrigin, token: manager.token,
     body: { expected_version: 1 } });
   await request(discussion, { token: first.token, status: 403 });
+  await request("/v1/profile", { token: first.token, body: { ...memberProfile, shared: false, expected_version: 1 } });
+  assert.ok(!Object.hasOwn((await request(discussion, { token: second.token })).posts[0], "profile"));
   await new Promise((done) => membershipServer.close(done));
   await request(discussion, { token: second.token, status: 503 });
-  console.log("Both pinned plugins, scoped CMS membership, private replies, moderation, revocation and unavailable-entitlement denial verified");
+  console.log("Both pinned plugins, scoped membership, profile visibility and withdrawal, private replies, moderation and revocation verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");
