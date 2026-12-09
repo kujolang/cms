@@ -21,6 +21,34 @@ transaction UUID. It does not require an address or customer identity.
 Existing receipts can be read with the trusted service bearer after
 deactivation. Use the private records as calculation evidence.
 
-This connector uses configured rates. Automated tax provider integrations,
-jurisdiction rules and legal filing are outside this version. Test and
-package with `npm test` and `npm run package`.
+## Stripe Tax sandbox
+
+Set `TAX_PROVIDER=stripe_sandbox`, `TAX_STRIPE_TEST_API_KEY` and
+`TAX_STRIPE_CONFIG` to select the optional provider. Use a test-only key
+with calculation permissions. Start from `examples/stripe-tax.json` and
+review each configured destination and tax code. The manual rate table
+remains the default through `TAX_PROVIDER=manual`.
+
+The adapter sends a calculation to the fixed Stripe API endpoint with the
+pinned API version `2026-11-18.endive`. This sandbox release permits
+explicitly configured Canadian provinces or territories in CAD or USD.
+Stripe Tax accepts a Canadian province and country without a street
+address. The connector sends a province, currency, amount, mapped tax
+code and opaque line reference. Stripe account setup and registrations
+are managed separately. [Stripe Tax calculation API](https://docs.stripe.com/api/tax/calculations/create), [Stripe customer location requirements](https://docs.stripe.com/tax/customer-locations).
+
+Both the quote and commit routes verify sandbox mode, currency,
+destination, every priced line, shipping and exact net, tax and gross
+totals. For Commerce shipping, reserve line ID `shipping` and map its
+tax category to `txcd_92010001`. The sandbox requires a positive
+non-shipping item. Zero-value lines add zero tax. On first commit the
+adapter recalculates and compares the approved financial fingerprint.
+Stripe may return a new calculation ID for the same totals. The receipt
+retains the ID from the accepted recalculation and replays it without
+calling Stripe again. Provider errors and unsupported destinations fail
+the quote instead of authorizing a payable total. [Stripe Tax calculation object](https://docs.stripe.com/api/tax/calculations/object).
+
+The adapter calculates sandbox prices only. It creates no Stripe Tax
+transactions, filing records, or payment intents. Tests use a local
+protocol fixture and perform no provider calls. Test and package with
+`npm test` and `npm run package`.

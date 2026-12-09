@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { compileTaxRates } from "../src/quotes.mjs";
 import { openTaxRecords } from "../src/records.mjs";
+import { compileStripeTax } from "../src/stripe.mjs";
+import { apiKey, clock, stripeFixture } from "../fixtures/stripe.mjs";
 import rates from "../examples/rates.json" with { type: "json" };
+import stripeConfiguration from "../examples/stripe-tax.json" with { type: "json" };
 
 const quote = compileTaxRates(rates);
 const item = { id: "line-a", tax_code: "standard", amount_minor: 101 };
@@ -19,16 +22,51 @@ test("configured regions and categories round minor units per line deterministic
   assert.throws(() => quote({ ...cart, items: [{ ...item, tax_code: "unknown" }] }), /No rate/u);
 });
 
-test("records are immutable and replay an accepted calculation after rates change", () => {
+test("Stripe sandbox verifies each line, shipping, price behavior and exact totals", async () => {
+  const fixture = stripeFixture();
+  const opts = { configuration: stripeConfiguration, apiKey, fetchImpl: fixture.fetchImpl, now: () => clock * 1000 };
+  assert.throws(() => compileStripeTax({ ...opts, apiKey: "sk_live_fixture_will_not_run" }), /sandbox Tax API key/u);
+  const calculate = compileStripeTax(opts);
+  const order = { country: "CA", region: "BC", currency: "CAD", amounts: "exclusive",
+    items: [{ ...item, amount_minor: 1000 }, { id: "line-b", tax_code: "standard", amount_minor: 100 },
+      { id: "shipping", tax_code: "shipping", amount_minor: 125 }] };
+  const first = await calculate(order);
+  const second = await calculate({ ...order, items: [...order.items].reverse() });
+  assert.equal(first.fingerprint, second.fingerprint);
+  assert.notEqual(first.calculation_id, second.calculation_id);
+  assert.deepEqual([first.net_minor, first.tax_minor, first.gross_minor], [1225, 147, 1372]);
+  const inclusive = await calculate({ ...order, amounts: "inclusive" });
+  assert.deepEqual([inclusive.net_minor, inclusive.tax_minor, inclusive.gross_minor], [1094, 131, 1225]);
+  for (const wrong of [{ region: "ON" }, { country: "US", region: "MI" }, { currency: "USD" }]) {
+    await assert.rejects(calculate({ ...order, ...wrong }), { status: 422 });
+  }
+  await assert.rejects(calculate({ ...order, items: [{ ...item, tax_code: "unmapped" }] }), { status: 422 });
+  assert.equal(fixture.calls.length, 3);
+  for (const change of [
+    result => ({ ...result, livemode: true }),
+    result => ({ ...result, amount_total: result.amount_total + 1 }),
+    result => ({ ...result, currency: "usd" }),
+    result => ({ ...result, expires_at: clock }),
+    result => ({ ...result, shipping_cost: { ...result.shipping_cost, tax_behavior: "inclusive" } }),
+    result => ({ ...result, line_items: { ...result.line_items, data: [result.line_items.data[0], result.line_items.data[0]] } }),
+  ]) {
+    fixture.transform(change);
+    await assert.rejects(calculate(order), { status: 502 });
+  }
+  fixture.transform(() => new Response("Do not forward provider diagnostics", { status: 400 }));
+  await assert.rejects(calculate(order), { status: 422, message: "Stripe Tax could not calculate this destination" });
+});
+
+test("records are immutable and replay an accepted calculation after rates change", async () => {
   const store = openTaxRecords(":memory:");
   const transaction = randomUUID();
   try {
     const accepted = quote(cart);
-    assert.throws(() => store.commit(transaction, cart, "0".repeat(64), quote), /differs/u);
-    assert.equal(store.commit(transaction, cart, accepted.fingerprint, quote).reused, false);
+    await assert.rejects(store.commit(transaction, cart, "0".repeat(64), quote), /differs/u);
+    assert.equal((await store.commit(transaction, cart, accepted.fingerprint, quote)).reused, false);
     const next = () => { throw new Error("Replays use stored evidence"); };
-    assert.equal(store.commit(transaction, cart, accepted.fingerprint, next).reused, true);
-    assert.throws(() => store.commit(transaction, { ...cart, region: "IL" }, accepted.fingerprint, next), /different/u);
+    assert.equal((await store.commit(transaction, cart, accepted.fingerprint, next)).reused, true);
+    await assert.rejects(store.commit(transaction, { ...cart, region: "IL" }, accepted.fingerprint, next), /different/u);
     assert.deepEqual(store.get(transaction).calculation, accepted);
   } finally { store.close(); }
 });

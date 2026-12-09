@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.stripe-tax/v1",
+  "revision": 1,
+  "destinations": [
+    { "country": "CA", "region": "BC", "currency": "CAD" }
+  ],
+  "categories": {
+    "standard": "txcd_99999999",
+    "shipping": "txcd_92010001"
+  }
+}

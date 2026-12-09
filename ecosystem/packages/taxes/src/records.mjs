@@ -12,6 +12,7 @@ export function openTaxRecords(path) {
     if (!info.isFile() || info.uid !== process.getuid() || (info.mode & 0o077)) throw new Error("Tax records require a private file");
   }
   const db = new DatabaseSync(path);
+  db.exec("PRAGMA busy_timeout=2500");
   db.exec("CREATE TABLE IF NOT EXISTS tax_records(id TEXT PRIMARY KEY, input_hash TEXT, snapshot TEXT, created_at INTEGER) WITHOUT ROWID");
   const insert = db.prepare("INSERT OR IGNORE INTO tax_records VALUES(?,?,?,?)");
   const select = db.prepare("SELECT * FROM tax_records WHERE id=?");
@@ -25,14 +26,14 @@ export function openTaxRecords(path) {
       if (!existing) throw new TaxError(404, "Tax transaction is unavailable");
       return view(existing);
     },
-    commit(id, input, expected, calculate) {
+    async commit(id, input, expected, calculate) {
       const quoteKey = hash([input, expected]);
       const stored = select.get(id);
       if (stored) {
         if (stored.input_hash !== quoteKey) throw new TaxError(409, "Transaction already has a different tax receipt");
         return { ...view(stored), reused: true };
       }
-      const quote = calculate(input);
+      const quote = await calculate(input);
       if (expected !== quote.fingerprint) throw new TaxError(409, "Expected tax result differs from the current quote");
       const changed = insert.run(id, quoteKey, JSON.stringify(quote), Date.now()).changes;
       const record = select.get(id);

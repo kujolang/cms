@@ -3,7 +3,7 @@
   "key": "taxes",
   "name": "Taxes",
   "version": "1.0.0",
-  "description": "Versioned jurisdiction rates, deterministic tax breakdowns and private calculation receipts.",
+  "description": "Configured tax rates and Stripe sandbox calculations with private calculation receipts.",
   "license": "MIT",
   "author": {
     "name": "Kujo"

@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { compileTaxRates, hash, TaxError } from "./quotes.mjs";
 import { openTaxRecords } from "./records.mjs";
+import { compileStripeTax } from "./stripe.mjs";
 
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 
@@ -26,11 +27,12 @@ async function body(request) {
   catch { throw new TaxError(400, "Invalid JSON"); }
 }
 
-export function createTaxServer({ cmsOrigin, bearer, databasePath, rates }) {
+export function createTaxServer({ cmsOrigin, bearer, databasePath, rates, stripeTax }) {
   const cms = origin(cmsOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(bearer ?? "")) throw new Error("Configure a tax connector bearer");
   const credential = Buffer.from(hash("Bearer " + bearer), "hex");
-  const quote = compileTaxRates(rates);
+  if ((rates === undefined) === (stripeTax === undefined)) throw new Error("Configure exactly one tax calculator");
+  const quote = stripeTax === undefined ? compileTaxRates(rates) : compileStripeTax(stripeTax);
   const store = openTaxRecords(databasePath);
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
@@ -46,7 +48,7 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates }) {
       if (!plugin.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "taxes")) {
         throw new TaxError(404, "Taxes is inactive");
       }
-      if (method === "POST" && url === "/v1/quote") return send(response, 200, quote(await body(request)));
+      if (method === "POST" && url === "/v1/quote") return send(response, 200, await quote(await body(request)));
       if (method === "POST" && record && idPattern.test(record)) {
         const payload = await body(request);
         if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
@@ -54,7 +56,7 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates }) {
             !/^[a-f0-9]{64}$/u.test(payload.fingerprint) || !payload.quote) {
           throw new TaxError(400, "Expected a quote and its fingerprint");
         }
-        const committed = store.commit(record, payload.quote, payload.fingerprint, quote);
+        const committed = await store.commit(record, payload.quote, payload.fingerprint, quote);
         return send(response, committed.reused ? 200 : 201, committed);
       }
       return send(response, 404, { error: "Unknown tax operation" });
@@ -63,6 +65,7 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates }) {
         { error: error instanceof TaxError ? error.message : "Tax calculation is temporarily unavailable" });
     }
   });
+  server.maxConnections = 64;
   server.on("close", store.close);
   return server;
 }
@@ -70,7 +73,12 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates }) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.TAX_PORT ?? 4333);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid TAX_PORT");
+  const mode = process.env.TAX_PROVIDER ?? "manual";
+  if (!["manual", "stripe_sandbox"].includes(mode)) throw new Error("Select the manual or Stripe sandbox tax calculator");
+  const calculator = mode === "manual" ? { rates: JSON.parse(await readFile(process.env.TAX_RATES, "utf8")) } :
+    { stripeTax: { configuration: JSON.parse(await readFile(process.env.TAX_STRIPE_CONFIG, "utf8")),
+      apiKey: process.env.TAX_STRIPE_TEST_API_KEY } };
   createTaxServer({ cmsOrigin: process.env.CMS_ORIGIN, bearer: process.env.TAX_BEARER,
-    databasePath: process.env.TAX_DB ?? "./private/tax.sqlite", rates: JSON.parse(await readFile(process.env.TAX_RATES, "utf8")),
+    databasePath: process.env.TAX_DB ?? "./private/tax.sqlite", ...calculator,
   }).listen(port, "127.0.0.1");
 }

@@ -6,10 +6,10 @@ export class TaxError extends Error {
 const countryPattern = /^[A-Z]{2}$/u;
 const currencyPattern = /^[A-Z]{3}$/u;
 const regionPattern = /^[A-Z0-9]{1,6}$/u;
-const keyPattern = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
-const valid = (value, pattern) => typeof value === "string" && pattern.test(value);
-const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
-function dict(value, allowed) {
+export const keyPattern = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
+export const valid = (value, pattern) => typeof value === "string" && pattern.test(value);
+export const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+export function dict(value, allowed) {
   if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).some(key => !allowed.includes(key))) {
     throw new TaxError(400, "Invalid tax fields");
   }
@@ -25,6 +25,19 @@ function jurisdiction(country, region, currency) {
     throw new TaxError(400, "Invalid tax jurisdiction");
   }
   return country + "/" + (region ?? "*") + "/" + currency;
+}
+
+export function taxLines(items, amounts) {
+  if (!Array.isArray(items) || !integer(items.length, 1, 100) ||
+      !["inclusive","exclusive"].includes(amounts)) throw new TaxError(400, "Invalid tax lines");
+  const seen = new Set();
+  return items.map(item => {
+    dict(item, ["id", "tax_code", "amount_minor"]);
+    if (!valid(item.id, keyPattern) || seen.has(item.id) || !valid(item.tax_code, keyPattern) ||
+        !integer(item.amount_minor, 0, 1_000_000_000)) throw new TaxError(400, "Invalid tax line");
+    seen.add(item.id);
+    return item;
+  });
 }
 
 export function compileTaxRates(input) {
@@ -52,14 +65,7 @@ export function compileTaxRates(input) {
     const key = table.has(requested) ? requested : fallback;
     const rates = table.get(key);
     if (!rates) throw new TaxError(422, "No configured rate for this destination");
-    if (!Array.isArray(input.items) || !integer(input.items.length, 1, 100) ||
-        !["inclusive","exclusive"].includes(input.amounts)) throw new TaxError(400, "Invalid tax lines");
-    const seen = new Set();
-    const lines = input.items.map(item => {
-      dict(item, ["id", "tax_code", "amount_minor"]);
-      if (!valid(item.id, keyPattern) || seen.has(item.id) || !valid(item.tax_code, keyPattern) ||
-          !integer(item.amount_minor, 0, 1_000_000_000)) throw new TaxError(400, "Invalid tax line");
-      seen.add(item.id);
+    const lines = taxLines(input.items, input.amounts).map(item => {
       if (!rates.has(item.tax_code)) throw new TaxError(422, "No rate for tax category " + item.tax_code);
       const bp = BigInt(rates.get(item.tax_code));
       const amount = BigInt(item.amount_minor);
