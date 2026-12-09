@@ -11,6 +11,7 @@ export const order = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const label = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
 const path = /^\/(?:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*)?$/u;
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+const reportLimit = 200;
 
 export function compilePrograms(config) {
   if (!config || config.schema !== "kujo.cms.affiliate-programs/v1" || Object.keys(config).length !== 3 ||
@@ -81,7 +82,7 @@ export function openLedger(file) {
   const find = db.prepare("SELECT reference_hash,record FROM conversions WHERE order_id=?");
   const add = db.prepare("INSERT OR IGNORE INTO conversions VALUES(?,?,?,?,?,?,?)");
   const report = db.prepare(`SELECT affiliate,currency,COUNT(*) AS conversions,SUM(commission_minor) AS commission_minor
-    FROM conversions WHERE recorded_at>=? AND recorded_at<? GROUP BY affiliate,currency ORDER BY affiliate,currency LIMIT 200`);
+    FROM conversions WHERE recorded_at>=? AND recorded_at<? GROUP BY affiliate,currency ORDER BY affiliate,currency LIMIT ? OFFSET ?`);
   function known(id, hash) {
     const row = find.get(id);
     if (!row) return null;
@@ -94,6 +95,10 @@ export function openLedger(file) {
       const row = add.run(receipt.order_id, hash, receipt.affiliate, receipt.currency, receipt.commission_minor, JSON.stringify(receipt), at);
       return row.changes ? { ...receipt, reused: false } : known(receipt.order_id, hash);
     },
-    report: (from, until) => report.all(from, until),
+    report(from, until, offset = 0) {
+      const rows = report.all(from, until, reportLimit + 1, offset);
+      const truncated = rows.length > reportLimit;
+      return { totals: rows.slice(0, reportLimit), truncated, next_offset: truncated ? offset + reportLimit : null };
+    },
   };
 }

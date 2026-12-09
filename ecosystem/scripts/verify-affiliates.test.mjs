@@ -72,5 +72,9 @@ test("P30 records one verified paid referral commission with CMS roles", { timeo
   assert.equal(paid.commission_minor, 736);
   assert.equal((await call(service, "/v1/conversions", integrationBearer, conversion)).reused, true);
   await call(service, "/v1/report", customer, undefined, 403);
-  assert.equal((await call(service, "/v1/report", admin)).totals[0].conversions, 1);
+  const report = await call(service, "/v1/report", admin);
+  assert.equal(report.totals[0].conversions, 1);
+  assert.equal(report.truncated, false);
+  assert.equal(report.next_offset, null);
+  assert.deepEqual((await call(service, "/v1/report?offset=200", admin)).totals, []);
 });

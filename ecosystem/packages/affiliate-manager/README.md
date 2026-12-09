@@ -24,6 +24,9 @@ Replays preserve the recorded conversion.
 
 An authorized CMS reviewer with `affiliates.report` can export grouped
 commission evidence from `GET /v1/report` using optional ISO timestamps
-`from` and `until`. Review refunds, fraud and payout obligations before
+`from` and `until`. Reports group affiliate and currency pairs by the
+recorded conversion date, up to 200 pairs per page. If `truncated` is
+true, pass `next_offset` as `offset` with the same `from` and `until`.
+Review refunds, fraud and payout obligations before
 making payments. This connector creates no disbursements or payout
 instructions. Run `npm test` and `npm run package` to verify the archive.

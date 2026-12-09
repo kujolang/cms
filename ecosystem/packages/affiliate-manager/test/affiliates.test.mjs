@@ -23,6 +23,24 @@ test("referral signatures, fixed-point commission and single-order receipts", ()
     assert.equal(ledger.record(receipt, attributed.ref_hash, now()).reused, false);
     assert.equal(ledger.record(receipt, attributed.ref_hash, now()).reused, true);
     assert.throws(() => ledger.existing(receipt.order_id, "other-receipt"), /different/u);
-    assert.equal(ledger.report(0, 20000)[0].commission_minor, 119);
+    assert.equal(ledger.report(0, 20000).totals[0].commission_minor, 119);
+  } finally { ledger.close(); }
+});
+
+test("commission reports make incomplete pages visible and allow continuation", () => {
+  const ledger = openLedger(":memory:");
+  try {
+    for (let index = 0; index < 201; index += 1) {
+      ledger.record({ order_id: randomUUID(), affiliate: "partner-" + String(index).padStart(3, "0"), currency: "USD",
+        commission_minor: 1 }, "fixture-referral", 1000);
+    }
+    const first = ledger.report(0, 2000);
+    assert.equal(first.totals.length, 200);
+    assert.equal(first.truncated, true);
+    assert.equal(first.next_offset, 200);
+    const next = ledger.report(0, 2000, first.next_offset);
+    assert.equal(next.totals[0].affiliate, "partner-200");
+    assert.equal(next.truncated, false);
+    assert.equal(next.next_offset, null);
   } finally { ledger.close(); }
 });
