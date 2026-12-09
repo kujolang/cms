@@ -1,0 +1,86 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "localization",
+  "name": "Localization",
+  "version": "1.0.0",
+  "description": "Resolve, switch and discover published language variants for CMS entries.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "localization.routes",
+    "localization.switch",
+    "localization.hreflang",
+    "localization.sitemap"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "localization",
+      "label": "Localization",
+      "purpose": "Resolve public locale routes, alternates and navigation hints.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "localization.status",
+      "description": "Read aggregate translation and rejected linkage counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "translations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "groups",
+          "translations",
+          "rejected"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

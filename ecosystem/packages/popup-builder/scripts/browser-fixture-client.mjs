@@ -1,0 +1,11 @@
+import { mountPromotions } from "/popup/client.mjs";
+window.permission = false;
+window.storageReads = 0;
+window.storageWrites = 0;
+const read = Storage.prototype.getItem;
+const write = Storage.prototype.setItem;
+Storage.prototype.getItem = function (...args) { window.storageReads++; return read.apply(this,args); };
+Storage.prototype.setItem = function (...args) { window.storageWrites++; return write.apply(this,args); };
+window.setPermission = function (allowed) { window.permission = allowed; window.dispatchEvent(new Event("kujo:promotional-consent")); };
+await mountPromotions({ hasConsent: () => window.permission });
+document.body.dataset.ready = "true";

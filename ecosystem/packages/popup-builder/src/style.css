@@ -1,0 +1,27 @@
+dialog[data-kujo-popup] {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 5vw, 2rem);
+  color: #1b2826;
+  background: #faf9f3;
+  border: 2px solid #1b2826;
+  border-radius: .3rem;
+  font: 1rem/1.55 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+dialog[data-kujo-popup]::backdrop { background: rgb(19 26 25 / .70); }
+dialog[data-kujo-popup] h2 { margin: 0; font-size: 1.55rem; line-height: 1.16; }
+dialog[data-kujo-popup] p { margin: .85rem 0 1rem; }
+dialog[data-kujo-popup] button, dialog[data-kujo-popup] a {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .35rem .75rem;
+  margin: 0 .5rem .25rem 0;
+}
+dialog[data-kujo-popup] button { color: #fff; background: #213e3a; border: 1px solid #213e3a; font: inherit; cursor: pointer; }
+dialog[data-kujo-popup] a { color: #213e3a; }
+dialog[data-kujo-popup] :focus-visible { outline: 3px solid #855301; outline-offset: 3px; }

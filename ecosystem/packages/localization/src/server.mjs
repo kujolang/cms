@@ -1,0 +1,157 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { fetchJson, origin } from "./http.mjs";
+import { buildProjection, describe, escapeXml, localesFrom, LocalizationError, navigation, sitemap } from "./locales.mjs";
+
+const digest = (value) => createHash("sha256").update(value).digest();
+const pathPattern = /^([a-z][a-z0-9-]{0,23})\/([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9-]{0,159})$/u;
+const groupPattern = /^([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9_-]{0,79})$/u;
+const maxEntries = 1000;
+
+function send(response, status, content, type = "application/json; charset=utf-8", extra = {}) {
+  const body = type.startsWith("application/json") ? JSON.stringify(content) : content;
+  response.writeHead(status, { "content-type": type, "content-length": Buffer.byteLength(body),
+    "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra });
+  response.end(body);
+}
+
+function article(result, record, locale) {
+  const esc = escapeXml;
+  const links = result.translation.indexable ? result.alternates.map(({ hreflang, href }) =>
+    '<link rel="alternate" hreflang="' + esc(hreflang) + '" href="' + esc(href) + '">').join("") : '<meta name="robots" content="noindex">';
+  const switcher = result.switches.map((item) => '<li><a href="' + esc(item.path) + '" lang="' + esc(item.hreflang) + '"' +
+    (item.locale === locale.prefix ? ' aria-current="page"' : '') + '>' + esc(item.label) + '</a></li>').join("");
+  const paragraphs = String(record.body ?? "").trim().split(/\n\s*\n/u).map((item) => "<p>" + esc(item) + "</p>").join("");
+  return '<!doctype html><html lang="' + esc(locale.tag) + '" dir="' + locale.dir + '"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(record.title) + '</title>' +
+    '<link rel="canonical" href="' + esc(result.canonical) + '">' + links + '</head><body>' +
+    '<nav><ul>' + switcher + '</ul></nav><main><article><h1>' + esc(record.title) + '</h1>' + paragraphs + '</article></main></body></html>';
+}
+
+export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, configuration }) {
+  const base = origin(cmsOrigin);
+  const site = origin(siteOrigin ?? cmsOrigin);
+  const options = localesFrom(configuration);
+  if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set a dedicated Localization status bearer.");
+  const admin = digest("Bearer " + statusBearer);
+  let running;
+  let waiting = 0;
+
+  async function cms(path, signal, maxBytes = 4 * 1024 * 1024) {
+    const reply = await fetchJson(base + path, { signal, maxBytes, cache: "no-store" });
+    if (reply.status === 404) throw new LocalizationError(404, "CMS record was not found.");
+    if (reply.status !== 200 || reply.data?.ok !== true) throw new LocalizationError(503, "CMS localization source is unavailable.");
+    return reply.data.data;
+  }
+
+  async function enforceActive(signal) {
+    const catalog = await cms("/v1/extensions/catalog", signal);
+    if (!catalog.plugins?.some((plugin) => plugin.status === "active" && plugin.manifest?.key === "localization")) {
+      throw new LocalizationError(404, "Localization is inactive.");
+    }
+  }
+
+  async function project() {
+    const signal = AbortSignal.timeout(8000);
+    await enforceActive(signal);
+    const rows = [];
+    let cursor = null;
+    do {
+      const page = await cms("/v1/entries?status=published&limit=50&pagination=cursor&sort_by=id&sort_dir=desc" +
+        "&fields=id,content_type_key,slug,title,status,meta_json" + (cursor ? "&cursor=" + cursor : ""), signal);
+      if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total > maxEntries ||
+          rows.length + page.items.length > maxEntries) {
+        throw new LocalizationError(503, "Published entry limit exceeded or the CMS page is invalid.");
+      }
+      rows.push(...page.items);
+      const next = page.next_cursor ?? page.pagination?.next_cursor ?? null;
+      const nextCursor = next === null ? null : Number(next);
+      if (nextCursor !== null && (!Number.isSafeInteger(nextCursor) || nextCursor <= 0 ||
+          (cursor !== null && nextCursor >= cursor) || page.items.length === 0)) {
+        throw new LocalizationError(503, "CMS cursor is invalid.");
+      }
+      cursor = nextCursor;
+      if (cursor === null && rows.length < page.total) throw new LocalizationError(503, "Published CMS projection could not finish.");
+    } while (cursor !== null);
+    return buildProjection(rows, options, site);
+  }
+  function projection() {
+    running ??= project().finally(() => { running = undefined; });
+    return running;
+  }
+
+  function resultForRoute(current, route, switchTo) {
+    const [, locale, type, slug] = route;
+    if (!options.definitions.has(locale)) throw new LocalizationError(404, "Unknown locale.");
+    let candidate = locale;
+    let source;
+    while (candidate !== null && !source) {
+      source = current.routes.get(candidate + "/" + type + "/" + slug);
+      candidate = options.definitions.get(candidate).fallback;
+    }
+    if (!source) throw new LocalizationError(404, "Published localized route was not found.");
+    return describe(current.groups.get(source.type + "/" + source.group), switchTo ?? locale, options);
+  }
+
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    if (request.method !== "GET" || !request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1024) {
+      return send(response, 404, { error: "Unknown localization route." });
+    }
+    const url = new URL(request.url, "http://127.0.0.1");
+    const { pathname, searchParams } = url;
+    if (pathname === "/health") return send(response, 200, { ready: true });
+    const status = pathname === "/v1/status";
+    if (status && (request.headers.origin || !timingSafeEqual(digest(request.headers.authorization ?? ""), admin))) {
+      return send(response, 401, { error: "The Localization status bearer is required." });
+    }
+    const html = pathname.startsWith("/lang/") && pathPattern.exec(pathname.slice("/lang/".length));
+    const resolveRoute = pathname.startsWith("/v1/resolve/") && pathPattern.exec(pathname.slice("/v1/resolve/".length));
+    const group = pathname.startsWith("/v1/groups/") && groupPattern.exec(pathname.slice("/v1/groups/".length));
+    const menu = /^\/v1\/navigation\/([a-z][a-z0-9-]{0,23})$/u.exec(pathname);
+    if (!html && !resolveRoute && !group && !menu && !status && pathname !== "/sitemap.xml") {
+      return send(response, 404, { error: "Unknown localization route." });
+    }
+    if (waiting >= 16) return send(response, 429, { error: "Localization is busy." }, undefined, { "retry-after": "2" });
+    waiting += 1;
+    try {
+      if (menu) {
+        await enforceActive(AbortSignal.timeout(4000));
+        return send(response, 200, navigation(menu[1], options));
+      }
+      const current = await projection();
+      if (status) return send(response, 200, { groups: current.groups.size, translations: current.routes.size, rejected: current.rejected });
+      if (pathname === "/sitemap.xml") return send(response, 200, sitemap(current, options), "application/xml; charset=utf-8");
+      const result = group ? describe(current.groups.get(group[1] + "/" + group[2]), searchParams.get("locale") ?? options.default, options)
+        : resultForRoute(current, html || resolveRoute, html ? null : searchParams.get("switch_to"));
+      if (!html) return send(response, 200, { ...result, navigation: navigation(result.resolved_locale, options) });
+      if (pathname !== result.translation.path) return send(response, 302, "", "text/plain", { location: result.translation.path });
+      const record = await cms("/v1/entries/by-slug/" + result.translation.type + "/" + result.translation.slug, AbortSignal.timeout(4000));
+      const fresh = buildProjection([record], options, site).routes.get(result.translation.path.slice("/lang/".length));
+      if (!fresh || fresh.group !== result.translation.group) throw new LocalizationError(404, "Published localized route changed.");
+      return send(response, 200, article(result, record, options.definitions.get(result.resolved_locale)), "text/html; charset=utf-8",
+        { "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof LocalizationError) return send(response, error.status, { error: error.message });
+      return send(response, 503, { error: "Localization could not complete the request." });
+    } finally {
+      waiting -= 1;
+    }
+  });
+  server.maxConnections = 64;
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const configuration = JSON.parse(await readFile(process.env.LOCALIZATION_CONFIG ?? "examples/locales.json", "utf8"));
+  const server = createLocalizationServer({
+    cmsOrigin: process.env.LOCALIZATION_CMS_ORIGIN ?? "http://127.0.0.1:4200", siteOrigin: process.env.LOCALIZATION_SITE_ORIGIN,
+    statusBearer: process.env.LOCALIZATION_STATUS_BEARER, configuration,
+  });
+  const host = process.env.LOCALIZATION_HOST ?? "127.0.0.1";
+  server.listen(Number(process.env.LOCALIZATION_PORT ?? 4336), host, () => console.log("Localization listening on " + host + ":" + server.address().port));
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());
+}

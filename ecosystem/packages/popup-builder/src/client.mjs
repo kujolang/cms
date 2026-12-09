@@ -1,0 +1,162 @@
+import { targets, validatePromotions } from "./config.mjs";
+
+const consentEvent = "kujo:promotional-consent";
+const shown = new Set();
+let activeMount;
+let sequence = 0;
+const maxPayload = 64 * 1024;
+
+async function promotions(signal) {
+  const response = await fetch("/popup/v1/promotions", { signal, credentials: "omit", redirect: "error", cache: "no-store" });
+  if (!response.ok || !response.body) return [];
+  const chunks = [];
+  let bytes = 0;
+  try {
+    for await (const chunk of response.body) {
+      bytes += chunk.byteLength;
+      if (bytes > maxPayload) return [];
+      chunks.push(chunk);
+    }
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let json = "";
+    for (const chunk of chunks) json += decoder.decode(chunk, { stream: true });
+    json += decoder.decode();
+    return validatePromotions(JSON.parse(json));
+  } catch {
+    return [];
+  }
+}
+
+export async function mountPromotions({ hasConsent = () => false } = {}) {
+  activeMount?.();
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timers = new Map();
+  let overlay, selected, target;
+
+  function close(restore = true) {
+    if (!overlay) return;
+    const previous = target;
+    overlay.close();
+    overlay.remove();
+    overlay = selected = target = undefined;
+    if (restore && previous && document.contains(previous) && previous !== document.body) previous.focus();
+  }
+  function dispose() {
+    controller.abort();
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
+    close();
+    if (activeMount === dispose) activeMount = undefined;
+  }
+  activeMount = dispose;
+
+  let configured;
+  try {
+    configured = await promotions(AbortSignal.any([signal, AbortSignal.timeout(4500)]));
+  } catch {
+    configured = [];
+  }
+  if (signal.aborted) return dispose;
+
+  function allowed(promotion) {
+    try {
+      return hasConsent() === true || (promotion.cap.mode === "document" && !promotion.requires_consent);
+    } catch {
+      return promotion.cap.mode === "document" && !promotion.requires_consent;
+    }
+  }
+  function admit(promotion, timestamp) {
+    if (promotion.cap.mode === "document") return true;
+    try {
+      const store = window.localStorage;
+      const name = "kujo:promotion-cap:" + promotion.campaign + ":" + promotion.id;
+      const previous = store.getItem(name) || "[]";
+      if (previous.length > 600) return false;
+      const times = JSON.parse(previous);
+      if (!Array.isArray(times) || times.length > 10 || times.some((time) => !Number.isSafeInteger(time))) return false;
+      const start = timestamp - promotion.cap.hours * 3600000;
+      const recent = times.filter((time) => time > start && time <= timestamp);
+      if (recent.length >= promotion.cap.limit) return false;
+      store.setItem(name, JSON.stringify([...recent, timestamp]));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function open(promotion, initiator) {
+    const timestamp = Date.now();
+    if (signal.aborted || document.visibilityState !== "visible" || document.querySelector("dialog[open]") ||
+        shown.has(promotion.id) || !targets(promotion, window.location.pathname, timestamp) || !allowed(promotion)) return;
+    const dialog = document.createElement("dialog");
+    if (typeof dialog.showModal !== "function" || !admit(promotion, timestamp)) return;
+    const id = "kujo-promotion-" + ++sequence;
+    const title = document.createElement("h2");
+    title.id = id + "-title";
+    title.textContent = promotion.title;
+    const description = document.createElement("p");
+    description.id = id + "-description";
+    description.textContent = promotion.description;
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.textContent = "Close promotion";
+    dismiss.autofocus = true;
+    dismiss.addEventListener("click", () => close());
+    dialog.dataset.kujoPopup = promotion.id;
+    dialog.dataset.campaign = promotion.campaign;
+    dialog.setAttribute("aria-labelledby", title.id);
+    dialog.setAttribute("aria-describedby", description.id);
+    dialog.append(title, description);
+    if (promotion.link) {
+      const link = document.createElement("a");
+      link.textContent = promotion.link.label;
+      link.href = promotion.link.href;
+      dialog.append(link);
+    }
+    dialog.append(dismiss);
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    document.body.append(dialog);
+    target = initiator || document.activeElement;
+    try {
+      dialog.showModal();
+    } catch {
+      dialog.remove();
+      return;
+    }
+    overlay = dialog;
+    selected = promotion;
+    shown.add(promotion.id);
+    dismiss.focus();
+  }
+  function schedule() {
+    for (const promotion of configured) {
+      if (promotion.trigger.type !== "delay" || timers.has(promotion.id) || shown.has(promotion.id) ||
+          document.visibilityState !== "visible" || !targets(promotion, window.location.pathname) || !allowed(promotion)) continue;
+      const timer = setTimeout(() => {
+        timers.delete(promotion.id);
+        open(promotion);
+      }, promotion.trigger.milliseconds);
+      timers.set(promotion.id, timer);
+    }
+  }
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button[data-promotion-open]") : null;
+    if (!button || button.disabled) return;
+    const match = configured.find((promotion) => promotion.trigger.type === "button" && promotion.id === button.dataset.promotionOpen);
+    if (match) open(match, button);
+  }, { signal });
+  document.addEventListener("visibilitychange", schedule, { signal });
+  window.addEventListener("popstate", () => {
+    if (selected && !targets(selected, window.location.pathname)) close(false);
+    schedule();
+  }, { signal });
+  window.addEventListener(consentEvent, () => {
+    if (selected && !allowed(selected)) close();
+    schedule();
+  }, { signal });
+  schedule();
+  return dispose;
+}

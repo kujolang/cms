@@ -1,0 +1,30 @@
+{
+  "default": "en",
+  "locales": [
+    {
+      "prefix": "en",
+      "tag": "en",
+      "label": "English",
+      "menu_key": "main-en"
+    },
+    {
+      "prefix": "fr",
+      "tag": "fr",
+      "label": "Français",
+      "fallback": "en",
+      "menu_key": "main-fr"
+    },
+    {
+      "prefix": "fr-ca",
+      "tag": "fr-CA",
+      "label": "Français (Canada)",
+      "fallback": "fr"
+    },
+    {
+      "prefix": "de",
+      "tag": "de",
+      "label": "Deutsch",
+      "fallback": "en"
+    }
+  ]
+}

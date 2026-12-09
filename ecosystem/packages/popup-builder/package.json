@@ -1,0 +1,16 @@
+{
+  "name": "@kujolang/cms-popup-builder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "exports": "./src/client.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "package": "python3 scripts/package.py",
+    "test:browser": "python3 scripts/test-browser.py"
+  }
+}

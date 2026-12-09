@@ -1,0 +1,27 @@
+[
+  {
+    "id": "early-look",
+    "campaign": "summer-preview",
+    "title": "See the summer collection",
+    "description": "Explore this fictional launch preview when it is available.",
+    "routes": [
+      {
+        "path": "/shop",
+        "match": "prefix"
+      }
+    ],
+    "trigger": {
+      "type": "button"
+    },
+    "cap": {
+      "mode": "document"
+    },
+    "requires_consent": false,
+    "starts_at": "2027-06-01T00:00:00Z",
+    "ends_at": "2027-07-01T00:00:00Z",
+    "link": {
+      "label": "Explore the collection",
+      "href": "/collections"
+    }
+  }
+]

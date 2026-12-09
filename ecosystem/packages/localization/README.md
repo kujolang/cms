@@ -1,0 +1,40 @@
+# Localization
+
+Localization groups published translations in Kujo CMS. It resolves localized routes and switches, returns canonical and hreflang data, projects navigation menu keys, and generates an XML sitemap.
+
+## Install
+
+Run `npm run package` with `zip` available. Verify the archive against `dist/release.json`, upload the expected SHA-256 pinned ZIP through CMS Extensions, set the plugin's `service_url`, and activate it. Set `LOCALIZATION_CMS_ORIGIN` to the CMS API origin, `LOCALIZATION_SITE_ORIGIN` to the public HTTPS origin, and `LOCALIZATION_CONFIG` to a JSON file based on the included example. Set a fresh `LOCALIZATION_STATUS_BEARER` of at least 32 characters and configure the same value in the CMS server as `CMS_PLUGIN_LOCALIZATION_BEARER`. Start with `npm start`. The connector listens on loopback by default.
+
+Route public `/lang/*` and a dedicated sitemap location, such as `/localized-sitemap.xml`, to the connector. Map the dedicated public sitemap location to the connector's `/sitemap.xml` and keep the native CMS sitemap working. Include the localized sitemap location in the site's sitemap index. CMS themes can call the JSON operations for their own rendering instead of serving the included plain-text article layout.
+
+## Author translations
+
+Set `meta.localization` on each CMS entry. Each translation of the same content type uses the same stable `group`. Its CMS slug can differ by locale. A locale definition provides a URL prefix, BCP 47 language tag, language label, optional menu key, optional text direction and explicit fallback. Locale prefixes and language tags must be unique and fallback links must be acyclic.
+
+```json
+{
+  "localization": {
+    "schema": "kujo.cms.localization/v1",
+    "group": "coastal-walk",
+    "locale": "fr"
+  }
+}
+```
+
+Use the normal CMS publishing workflow for every variant. Only published records are loaded, without a CMS session or API credential. A variant absent from the published set appears as `unavailable` regardless of its draft state. More than one published entry for the same content type, group and locale makes that locale ambiguous. Ambiguous variants are excluded and counted in the protected status operation. To omit a variant from hreflang and the localized sitemap while keeping its route, set `meta.seo.noindex` to `true`.
+
+## Routes
+
+| Operation | Behavior |
+| --- | --- |
+| `GET /lang/fr/article/balade-cotiere` | Render the published variant with HTML language, canonical URL and alternate links. If the same slug is found in an explicit fallback locale, resolve its group and redirect to the selected variant's canonical path. |
+| `GET /v1/resolve/fr/article/balade-cotiere?switch_to=en` | Resolve a route or switch to the linked variant with a different slug. Returns canonical, alternates, switches and locale availability. |
+| `GET /v1/groups/article/coastal-walk?locale=fr-ca` | Resolve a known group with fallback. The canonical points to the actual published translation. |
+| `GET /v1/navigation/fr-ca` | Return the configured CMS menu key and effective locale, following the configured menu fallback. The theme owns menu rendering. |
+| `GET /sitemap.xml` | Return localized canonical URLs and alternate references, including `x-default` when an indexable default translation exists. |
+| `GET /v1/status` | Return aggregate group, variant and rejected counts with the dedicated service bearer. |
+
+The included HTML escapes the CMS body and renders it as paragraphs. Use the JSON projection from a theme when rich CMS body formatting is needed. Public routes refresh from CMS for each request, sharing only in-flight work. This connector supports up to 1,000 published entries and returns an unavailable response if it cannot finish the projection within that limit.
+
+Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify the pinned ZIP and workflows against real CMS.
