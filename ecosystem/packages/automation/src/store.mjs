@@ -71,6 +71,7 @@ export function automationStore(path, now) {
     get: (id) => sql.get.get(id),
     list: (offset) => sql.list.all(offset),
     history: (id) => sql.history.all(id),
+    hasDue: () => Boolean(sql.due.get(now())),
     summary: () => sql.counts.get(),
     close: () => db.close(),
     add(event, rules) {

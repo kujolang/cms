@@ -16,7 +16,7 @@ async function fixture(t) {
   const hookSecret = secret(), statusBearer = secret(), cmsBearer = secret();
   const operator = "cms_session_" + secret(), nonoperator = "cms_session_" + secret();
   const entry = { id: 1, content_type_key: "post", slug: "fixture-draft", status: "draft",
-    title: "Editorial fixture", excerpt: "", meta_json: "{}",
+    title: "Editorial fixture", excerpt: "", meta_json: "{}", terms: [],
     updated_at: "1" };
   let now = Date.now();
   let failed = false, ambiguousWrite = false, writes = 0;
@@ -33,18 +33,25 @@ async function fixture(t) {
         } } });
       }
       assert.equal(req.headers.authorization, "Bearer " + cmsBearer);
+      if (target.pathname === "/v1/extensions/catalog") {
+        return Response.json({ ok: true, data: { plugins: [{ status: "active", manifest: { key: "automation" } }] } });
+      }
       if (failed) return new Response(null, { status: 503 });
+      if (target.pathname === "/v1/extensions/contracts") {
+        return Response.json({ ok: true, data: { content_workflow: { compose_entry_guard: "sha256/v1" } } });
+      }
       if (target.pathname === "/v1/entries/1") return Response.json({ ok: true, data: entry });
       assert.equal(target.pathname, "/v1/entries/1/compose");
       const write = JSON.parse(req.body);
       assert.deepEqual(Object.keys(write.entry), ["meta"]);
       assert.equal(req.method, "PATCH");
       assert.equal(write.expected_updated_at, entry.updated_at);
-      entry.meta_json = JSON.stringify(write.entry.meta);
+      assert.match(write.expected_entry_sha256, /^[a-f0-9]{64}$/u);
+      entry.meta_json = write.entry.meta;
       entry.updated_at = String(Number(entry.updated_at) + 1);
       writes += 1;
       if (ambiguousWrite) return new Response(null, { status: 503 });
-      return Response.json({ ok: true, data: { entry } });
+      return Response.json({ ok: true, data: { entry, terms: entry.terms } });
     },
   };
   async function start() {
@@ -105,7 +112,7 @@ test("signed webhook handling rejects source and contract mismatches, deduplicat
   assert.equal((await f.api("/v1/status", { bearer: f.statusBearer })).queued, 1);
 });
 
-test("approval gates writes, recovers a lost receipt once and suppresses the generated event", async (t) => {
+test("approval gates writes, recovers a lost receipt once and preserves intervening editorial changes", async (t) => {
   const f = await fixture(t);
   const run = (await f.webhook(f.event())).run_ids[0];
   const path = "/v1/admin/runs/" + run;
@@ -122,6 +129,7 @@ test("approval gates writes, recovers a lost receipt once and suppresses the gen
   assert.equal(f.writes(), 1);
   assert.deepEqual(JSON.parse(f.entry.meta_json), { kujo_automation_review: { state: "needs_review", run_id: run } });
   await f.restart();
+  f.entry.title = "A human changed the draft before receipt recovery";
   f.advance(5001);
   assert.equal((await f.process()).state, "completed");
   assert.equal(f.writes(), 1);
@@ -129,7 +137,7 @@ test("approval gates writes, recovers a lost receipt once and suppresses the gen
   assert.ok(written.history.some((event) => event.details === "confirmed_prior_write"));
   const update = f.event({ trigger: "updated", id: "0123456789abcdef98765432" });
   await f.webhook(update);
-  assert.equal((await f.process()).state, "skipped");
+  assert.equal((await f.process()).state, "completed");
   assert.equal(f.writes(), 1);
   f.entry.updated_at = "3";
   await f.webhook(f.event({ trigger: "updated", id: "0123456789abcdef98765433" }));
@@ -156,7 +164,7 @@ test("bounded retries persist, and changed/rejected proposals do not mutate", as
   const stale = await f.webhook(f.event({ id: "0123456789abcdefabcd0123" }));
   const two = await f.process();
   await f.api("/v1/admin/runs/" + stale.run_ids[0] + "/decision", { body: { decision: "approve", expected_version: two.version } });
-  f.entry.updated_at = "2";
+  f.entry.title = "Edited under the same CMS timestamp";
   assert.equal((await f.process()).state, "failed");
   assert.equal(f.writes(), 0);
 });

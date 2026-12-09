@@ -25,6 +25,7 @@ export function automationService({ rules, store, cms, dispatch, now }) {
   };
 
   async function processOne() {
+    if (!store.hasDue() || !(await cms.active())) return null;
     const row = store.claim();
     if (!row) return null;
     try {
@@ -35,7 +36,7 @@ export function automationService({ rules, store, cms, dispatch, now }) {
           throw new AutomationError(409, "Automation apply guard denied.");
         }
         if (marker?.run_id === row.id && marker.state === "needs_review") {
-          store.finish(row, "completed", { report: { ...JSON.parse(row.report), applied_version: entry.version }, details: "confirmed_prior_write" });
+          store.finish(row, "completed", { details: "confirmed_prior_write" });
         } else {
           if (entry.version !== row.version || entry.status !== "draft" || entry.slug !== row.slug || entry.type !== row.content_type || marker !== undefined) {
             throw new AutomationError(409, "The approved draft version or review marker changed.");
@@ -47,8 +48,7 @@ export function automationService({ rules, store, cms, dispatch, now }) {
         store.finish(row, "skipped", { details: "event_no_longer_matches_entry" });
       } else {
         const previous = row.trigger === "entry.updated" && uuid.test(marker?.run_id ?? "") ? store.get(marker.run_id) : null;
-        if (previous?.entry_id === entry.id && (previous.state === "applying" ||
-            previous.report && JSON.parse(previous.report).applied_version === entry.version)) {
+        if (previous?.entry_id === entry.id && previous.report && JSON.parse(previous.report).applied_version === entry.version) {
           store.finish(row, "skipped", { details: "automation_originated_update" });
         } else {
           const issues = findings(entry);

@@ -142,6 +142,10 @@ try {
   } }), 201);
   const entryId = entry.id ?? entry.entry?.id;
   assert.ok(Number.isInteger(entryId), JSON.stringify(entry));
+  const precisionDb = new DatabaseSync(join(dir, "cms.sqlite"));
+  try {
+    precisionDb.prepare("UPDATE entries SET meta_json=? WHERE id=?").run('{"preserved":"fixture","exact":9007199254740993}', entryId);
+  } finally { precisionDb.close(); }
   const job = (script) => promisify(execFile)("bash", [script], { cwd: root, encoding: "utf8", timeout: 12_000,
     env: { ...process.env, CMS_DB_PATH: join(dir, "cms.sqlite"), CMS_PLUGIN_HOOK_ALLOW_PRIVATE: "true",
       CMS_PLUGIN_HOOK_ALLOW_HTTP: "true" } });
@@ -165,11 +169,17 @@ try {
   assert.equal(reviewed.entry_id, entryId);
   let current = check(await call("/v1/entries/" + entryId), 200);
   assert.equal(JSON.parse(current.meta_json).kujo_automation_review, undefined);
+  assert.match(current.meta_json, /"exact"\s*:\s*9007199254740993/u);
   await automation("/v1/admin/runs/" + reviewed.id + "/decision", { decision: "approve", expected_version: reviewed.version });
+  check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
+  assert.equal((await automation("/v1/admin/process", {})).processed, null);
+  assert.equal((await automation("/v1/admin/runs/" + reviewed.id)).state, "approved");
+  check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "active" } }), 200);
   assert.equal((await automation("/v1/admin/process", {})).processed.state, "completed");
   current = check(await call("/v1/entries/" + entryId), 200);
   assert.equal(JSON.parse(current.meta_json).kujo_automation_review.run_id, reviewed.id);
   assert.equal(JSON.parse(current.meta_json).preserved, "fixture");
+  assert.match(current.meta_json, /"exact"\s*:\s*9007199254740993/u);
   assert.match(await sendJobs(), /delivered/u);
   assert.equal((await automation("/v1/admin/process", {})).processed.state, "skipped");
   assert.equal((await automation("/v1/admin/process", {})).processed, null);
@@ -182,6 +192,22 @@ try {
   assert.equal(published.trigger, "entry.published");
   assert.equal(published.state, "completed");
   assert.equal((await automation("/v1/admin/process", {})).processed, null);
+  const secondDraft = check(await call("/v1/entries", { method: "POST", body: {
+    title: "Second fixture draft", slug: "fixture-second-draft", content_type_key: "post", body: "Before review.", status: "draft",
+  } }), 201);
+  const secondId = secondDraft.id ?? secondDraft.entry?.id;
+  assert.match(await sendJobs(), /delivered/u);
+  const pending = (await automation("/v1/admin/process", {})).processed;
+  assert.equal(pending.state, "awaiting_approval");
+  await automation("/v1/admin/runs/" + pending.id + "/decision", { decision: "approve", expected_version: pending.version });
+  const secondDb = new DatabaseSync(join(dir, "cms.sqlite"));
+  try {
+    // Force the collision deterministically, independently of the host clock speed.
+    secondDb.prepare("UPDATE entries SET body=? WHERE id=?").run("Edited under the same CMS timestamp.", secondId);
+  } finally { secondDb.close(); }
+  assert.equal((await automation("/v1/admin/process", {})).processed.state, "failed");
+  const unmarked = check(await call("/v1/entries/" + secondId), 200);
+  assert.equal(JSON.parse(unmarked.meta_json).kujo_automation_review, undefined);
   console.log("Actual CMS creation, update and publication delivery, operator approval, atomic draft metadata, and generated-event loop suppression verified");
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   const after = check(await call("/v1/extensions/catalog", { token: null }), 200);
