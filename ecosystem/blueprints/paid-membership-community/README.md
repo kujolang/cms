@@ -32,7 +32,10 @@ of the site's identity service. Use HTTPS for a deployed member site.
 
 `/member/join` starts checkout for the signed-in user and configured plan.
 `/member/account` shows membership access and supports cancellation at
-period end. `/member/discussion` and its thread pages use Community's
+period end. Members can start discussions and reply at `/member/discussion`.
+The account's profile form lets a member share a name and biography on
+eligible discussion posts and withdraw them even after cancellation.
+Discussion pages use Community's
 live Memberships authorization. Keep private thread bodies in Community.
 This assembly uses a stable enrollment reference per user and plan.
 After a terminal subscription and recorded entitlement revocation,

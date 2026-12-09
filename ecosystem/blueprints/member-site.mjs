@@ -16,7 +16,7 @@ const lifetime = 30 * 60 * 1000;
 const html = "text/html; charset=utf-8";
 const closed = new Set(["canceled", "incomplete_expired", "checkout_expired"]);
 const staticRoutes = new Set(["/member/join", "/member/sign-in", "/member/account", "/member/discussion",
-  "/member/start", "/member/cancel", "/member/sign-out", "/checkout/return"]);
+  "/member/profile", "/member/start", "/member/cancel", "/member/sign-out", "/checkout/return"]);
 const purchaseRoutes = new Set(["/cart", "/checkout", "/checkout/quote", "/checkout/order", "/checkout/orders", "/assets/checkout-browser.mjs"]);
 export const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -76,12 +76,21 @@ async function bytes(stream, limit) {
   return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
 }
 
-export async function form(request) {
+export async function form(request, limit = 2048) {
   if (request.headers["content-type"]?.split(";", 1)[0] !== "application/x-www-form-urlencoded") {
     throw new SiteError(415, "Submit the member site form.");
   }
-  if (Number(request.headers["content-length"]) > 2048) throw new SiteError(413, "Request is too large.");
-  return new URLSearchParams(await bytes(request.iterator({ destroyOnReturn: false }), 2048));
+  if (Number(request.headers["content-length"]) > limit) throw new SiteError(413, "Request is too large.");
+  return new URLSearchParams(await bytes(request.iterator({ destroyOnReturn: false }), limit));
+}
+
+async function communityFields(request, required, optional = []) {
+  const fields = await form(request, 20 * 1024);
+  if (required.some(name => !fields.has(name)) || new Set(fields.keys()).size !== fields.size ||
+      [...fields.keys()].some(name => !required.includes(name) && !optional.includes(name))) {
+    throw new SiteError(400, "Submit the current community form.");
+  }
+  return Object.fromEntries(fields);
 }
 
 export async function upstream(base, path, { token, credential, body, missing = false } = {}) {
@@ -94,8 +103,8 @@ export async function upstream(base, path, { token, credential, body, missing = 
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 404 && missing) return null;
-    if ([401, 403, 404, 409, 422, 429].includes(response.status)) {
-      const message = response.status === 409 || response.status === 422 ? "The member request could not be completed." :
+    if ([400, 401, 403, 404, 409, 422, 429].includes(response.status)) {
+      const message = [400, 409, 422].includes(response.status) ? "The member request could not be completed." :
         response.status === 429 ? "Too many requests. Try again later." : "Member access is unavailable.";
       throw new SiteError(response.status, message);
     }
@@ -193,6 +202,59 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
   function checkoutGeneration(record) {
     return record ? record.generation + Number(closed.has(record.state)) : 1;
   }
+  async function communityPage(request, response, token, path, thread) {
+    const credential = token;
+    const posting = request.method === "POST";
+    if (path === "/member/profile") {
+      if (posting) {
+        const fields = await communityFields(request, ["name", "bio", "version"], ["shared"]);
+        if (!/^\d{1,12}$/u.test(fields.version) || (fields.shared !== undefined && fields.shared !== "yes")) {
+          throw new SiteError(400, "Open your current profile before saving it.");
+        }
+        await upstream(discussion, "/v1/profile", { credential, body: { name: fields.name, bio: fields.bio,
+          shared: fields.shared === "yes", expected_version: Number(fields.version) } });
+        return send(response, 303, "", { Location: path });
+      }
+      const profile = await upstream(discussion, "/v1/profile", { credential });
+      return send(response, 200, render("Member profile",
+        '<p>Shared profiles appear on your visible workshop posts.</p><form method="post">' +
+        '<input type="hidden" name="version" value="' + escape(profile.version) + '">' +
+        '<p><label>Profile name <input name="name" maxlength="120" value="' + escape(profile.name) + '"></label></p>' +
+        '<p><label>Biography <textarea name="bio" maxlength="600">' + escape(profile.bio) + '</textarea></label></p>' +
+        '<p><label><input type="checkbox" name="shared" value="yes"' + (profile.shared ? " checked" : "") +
+        '> Share with eligible members</label></p><button>Save profile</button></form>'));
+    }
+    if (thread) {
+      if (!uuid.test(thread)) throw new SiteError(404, "Discussion was not found.");
+      const discussionApi = "/v1/threads/" + thread;
+      const value = await upstream(discussion, discussionApi, { credential });
+      if (value.thread?.group !== group || !Array.isArray(value.posts)) throw new SiteError(404, "Discussion was not found.");
+      if (posting) {
+        const body = await communityFields(request, ["body"]);
+        await upstream(discussion, discussionApi + "/replies", { credential, body });
+        return send(response, 303, "", { Location: path });
+      }
+      const posts = value.posts.map(item => "<article><h2>" + escape(item.profile?.name ?? item.author) + "</h2>" +
+        (item.profile?.bio ? "<p>" + escape(item.profile.bio) + "</p>" : "") + "<p>" + escape(item.body) + "</p></article>").join("");
+      const reply = value.thread.locked ? "<p>This discussion is closed to replies.</p>" :
+        '<form method="post"><label>Reply <textarea name="body" required maxlength="1200"></textarea></label><button>Post reply</button></form>';
+      return send(response, 200, render(value.thread.title, '<p><a href="/member/discussion">All discussions</a></p>' + posts + reply));
+    }
+    const listing = "/v1/groups/" + group + "/threads";
+    if (posting) {
+      const body = await communityFields(request, ["title", "body"]);
+      const entry = await upstream(discussion, listing, { credential, body });
+      if (!uuid.test(entry.id)) throw new SiteError(503, "Discussion was not confirmed.");
+      return send(response, 303, "", { Location: path + "/" + entry.id });
+    }
+    const value = await upstream(discussion, listing, { credential });
+    if (!Array.isArray(value.threads)) throw new SiteError(503, "Discussion list is unavailable.");
+    const links = value.threads.filter(item => uuid.test(item.id)).map(item => '<li><a href="/member/discussion/' +
+      item.id + '">' + escape(item.title) + "</a></li>").join("");
+    const create = '<h2>Start a discussion</h2><form method="post"><p><label>Title <input name="title" required maxlength="180"></label></p>' +
+      '<p><label>Message <textarea name="body" required maxlength="1200"></textarea></label></p><button>Post discussion</button></form>';
+    return send(response, 200, render("Private workshop discussion", (links ? "<ul>" + links + "</ul>" : "<p>No discussions yet.</p>") + create));
+  }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
@@ -215,7 +277,13 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
         const entitled = async () => (await account(token)).tiers.some(item => item.key === tier);
         return await learning({ request, response, path, token, entitled, render });
       }
-      if (learning && (thread || path === "/member/discussion")) throw new SiteError(404, "Discussion was not found.");
+      const communityRoute = thread || path === "/member/discussion" || path === "/member/profile";
+      if (communityRoute) {
+        if (learning) throw new SiteError(404, "Community page was not found.");
+        if (!["GET", "POST"].includes(method)) throw new SiteError(405, "Unknown community action.");
+        const { token } = await signedIn(request);
+        return await communityPage(request, response, token, path, thread);
+      }
       if (method === "GET" && path === "/checkout/return") {
         return send(response, 200, render("Checkout returned", '<p>Membership updates after verified test payment.</p><a href="/member/account">Open member account</a>' +
           (purchase ? '<p><a href="/checkout/orders">View course materials orders</a></p>' : "")));
@@ -250,7 +318,7 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       }
       const checkout = method === "POST" && path === "/member/start";
       const cancel = method === "POST" && path === "/member/cancel";
-      const view = method === "GET" && (path === "/member/account" || path === "/member/discussion" || thread);
+      const view = method === "GET" && path === "/member/account";
       if (!checkout && !cancel && !view) throw new SiteError(405, "Unknown member site action.");
       const { token, user } = await signedIn(request);
       if (checkout || cancel) {
@@ -283,7 +351,7 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
         });
         return send(response, 303, "", { Location: "/member/account" });
       }
-      if (path === "/member/account") {
+      if (view) {
         const state = await account(token);
         const record = await billingRecord(user);
         const access = state.tiers.some(item => item.key === tier);
@@ -296,20 +364,9 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
           (closed.has(record.state) ? "" : record.cancel_at_period_end ? "<p>Cancellation is scheduled at the end of the paid period.</p>" :
             record.state === "active" ? button("/member/cancel", "Cancel at the end of the paid period", record.generation) : "") : "";
         return send(response, 200, render("Member account", "<p>Signed in as " + escape(user.display_name || user.username) + ".</p>" +
-          current + billingState + button("/member/sign-out", "Sign out")));
+          current + billingState + (learning ? "" : '<p><a href="/member/profile">Edit member profile</a></p>') +
+          button("/member/sign-out", "Sign out")));
       }
-      if (thread) {
-        if (!uuid.test(thread)) throw new SiteError(404, "Discussion was not found.");
-        const value = await upstream(discussion, "/v1/threads/" + thread, { credential: token });
-        if (value.thread?.group !== group || !Array.isArray(value.posts)) throw new SiteError(404, "Discussion was not found.");
-        return send(response, 200, render(value.thread.title, '<p><a href="/member/discussion">All discussions</a></p>' +
-          value.posts.map(item => "<article><h2>" + escape(item.author) + "</h2><p>" + escape(item.body) + "</p></article>").join("")));
-      }
-      const value = await upstream(discussion, "/v1/groups/" + group + "/threads", { credential: token });
-      if (!Array.isArray(value.threads)) throw new SiteError(503, "Discussion list is unavailable.");
-      const links = value.threads.filter(item => uuid.test(item.id)).map(item => '<li><a href="/member/discussion/' +
-        item.id + '">' + escape(item.title) + "</a></li>").join("");
-      return send(response, 200, render("Private workshop discussion", links ? "<ul>" + links + "</ul>" : "<p>No discussions yet.</p>"));
     } catch (error) {
       if (response.destroyed) return;
       const status = error instanceof SiteError ? error.status : 503;

@@ -8,7 +8,6 @@ import { pathToFileURL } from "node:url";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createCommunityServer } from "../packages/community/src/server.mjs";
 import { createMembershipServer } from "../packages/memberships/src/server.mjs";
 import { stripeFixture, stripeKey, webhookSecret, plans } from "../packages/subscriptions/fixtures/stripe.mjs";
 import { theme } from "../packages/collective-theme/app/theme.mjs";
@@ -45,6 +44,8 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   const input = await loadBlueprint(archive ? join(archive, "blueprint.json") :
     join(repository, "ecosystem/blueprints/paid-membership-community/blueprint.json"));
   const collective = await install(env, "collective", "collective-theme", "theme");
+  const community = await install(env, "community", "community", "plugin");
+  const { createCommunityServer } = await import(pathToFileURL(join(community.storage.install_root, "src/server.mjs")));
   await patch(base, env, "/v1/themes/" + collective.extension.id, {
     status: "active", config: { package_manifest: collective.manifest, package: collective.package, storage: collective.storage,
       settings: { ...collective.manifest.defaults, ...input.value.theme.settings } },
@@ -90,7 +91,8 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   t.after(() => subscriptions.close());
 
   const dependencies = input.value.plugins.filter(item => item.required);
-  await Promise.all(dependencies.map(plugin => install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
+  await Promise.all(dependencies.filter(plugin => plugin.key !== "community").map(plugin =>
+    install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
   const records = (await request("/v1/plugins")).items;
   for (const plugin of dependencies) {
     const record = records.find(row => row.plugin_key === plugin.key);
@@ -182,13 +184,27 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   stripe.complete();
   stripe.invoice({ paid: true, first: true });
   await webhook("checkout.session.completed", stripe.checkout);
-  const thread = await call("community", discussions, { bearer: member.session, expected: 201,
-    body: { title: "Repair notes", body: privateBody },
+  const profile = "/member/profile";
+  await browser(profile, { expected: 401 });
+  const profileForm = { name: "Bench <writer>", bio: "A <tool> reviewer", shared: "yes", version: "0" };
+  await browser(profile, { cookie: memberCookie, form: profileForm, origin: "https://untrusted.example.test", expected: 403 });
+  await browser(profile, { cookie: outsiderCookie, form: profileForm, expected: 403 });
+  await browser(profile, { cookie: memberCookie, form: profileForm, expected: 303 });
+  await browser(profile, { cookie: memberCookie, form: profileForm, expected: 409 });
+  assert.match((await browser(profile, { cookie: memberCookie })).body, /value="Bench &lt;writer&gt;"/u);
+  assert.doesNotMatch((await browser(profile, { cookie: outsiderCookie })).body, /Bench/u);
+  const created = await browser("/member/discussion", { cookie: memberCookie, expected: 303,
+    form: { title: "Repair notes", body: privateBody },
   });
+  const threadPath = created.headers.get("location");
+  assert.match(threadPath, /^\/member\/discussion\/[a-f0-9-]{36}$/u);
+  await browser(threadPath, { cookie: outsiderCookie, form: { body: "Unauthorized reply" }, expected: 403 });
+  await browser(threadPath, { cookie: memberCookie, form: { body: "A guarded <reply>" }, expected: 303 });
   assert.match((await browser("/member/account", { cookie: memberCookie })).body, /Membership access is active/u);
   assert.match((await browser("/member/discussion", { cookie: memberCookie })).body, /Repair notes/u);
-  const threadPath = "/member/discussion/" + thread.id;
-  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+  const memberDiscussion = (await browser(threadPath, { cookie: memberCookie })).body;
+  assert.match(memberDiscussion, /Bench &lt;writer&gt;[\s\S]*?A &lt;tool&gt; reviewer[\s\S]*?A guarded &lt;reply&gt;/u);
+  assert.ok(memberDiscussion.includes(privateBody));
   assert.ok(!(await browser(threadPath, { expected: 401 })).body.includes(privateBody));
   assert.ok(!(await browser(threadPath, { cookie: outsiderCookie, expected: 403 })).body.includes(privateBody));
   await browser("/member/cancel", { cookie: outsiderCookie, form: {}, expected: 404 });
@@ -205,6 +221,7 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   assert.match(canceledAccount.body, /No active membership access/u);
   assert.match(canceledAccount.body, /Start a new membership/u);
   await browser(threadPath, { cookie: memberCookie, expected: 403 });
+  await browser(profile, { cookie: memberCookie, form: { name: "", bio: "", version: "1" }, expected: 303 });
   await browser("/member/start", { cookie: memberCookie, form: { generation: "1" }, expected: 409 });
   assert.match((await browser("/member/join", { cookie: memberCookie })).body, /name="generation" value="2"/u);
   const restarted = await browser("/member/start", { cookie: memberCookie, form: { generation: "2" }, expected: 303 });
@@ -230,7 +247,9 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   renewedStripe.complete();
   renewedStripe.invoice({ paid: true, first: true });
   await webhook("checkout.session.completed", renewedStripe.checkout, renewedStripe);
-  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+  const returnedDiscussion = (await browser(threadPath, { cookie: memberCookie })).body;
+  assert.ok(returnedDiscussion.includes(privateBody));
+  assert.doesNotMatch(returnedDiscussion, /Bench &lt;writer&gt;/u);
   await browser(threadPath, { cookie: outsiderCookie, expected: 403 });
   await webhook("customer.subscription.deleted", stripe.subscription);
   assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
