@@ -1,0 +1,127 @@
+from backend.core.http import fail, guard_request, idempotency_complete, ok, parse_json_body, write_audit
+from backend.core.utils import dict_get_or
+
+func migration_error(status, code, message) {
+	return {"ok": false, "status": status, "code": code, "message": message}
+}
+
+func valid_migration_field(value) {
+	if type(value) != "string" || len(value) < 1 || len(value) > 64 || contains(["constructor", "prototype"], value) {
+		return false
+	}
+	return regex_replace(value, "^[a-z][a-z0-9_-]*$", "") == ""
+}
+
+func field_rename_plan(db, model_id, source_key, destination_key) {
+	models := db_query(db, "SELECT type_key, is_system, supports_json FROM content_types WHERE id = ?", [model_id])
+	if len(models) == 0 { return migration_error(404, "model_not_found", "Content type not found") }
+	model := models[0]
+	if model["is_system"] == 1 { return migration_error(409, "system_model", "System content models cannot be renamed here") }
+	raw_supports := model["supports_json"]
+	if len(raw_supports) > 65536 { return migration_error(413, "model_too_large", "The content model exceeds the migration limit") }
+	updated_supports := null
+	try { updated_supports = parse_json(raw_supports) } except e { updated_supports = null }
+	model_fields := dict_get_or(updated_supports, "custom_fields", {})
+	field_definitions := dict_get_or(model_fields, "fields", {})
+	if dict_get_or(model_fields, "schema", "") != "kujo.cms.custom-fields/v1" ||
+		type(dict_get_or(field_definitions, source_key, null)) != "dict" {
+		return migration_error(409, "source_field_not_found", "The portable content model does not contain the source field")
+	}
+	if has_key(field_definitions, destination_key) == 1 {
+		return migration_error(409, "destination_field_exists", "The destination field is already declared")
+	}
+	type_key := model["type_key"]
+	limits := db_query(db, "SELECT COUNT(*) AS total, COALESCE(SUM(LENGTH(CAST(meta_json AS BLOB))), 0) AS bytes FROM entries WHERE content_type_key = ?", [type_key])
+	if limits[0]["total"] > 500 || limits[0]["bytes"] > 4194304 {
+		return migration_error(413, "migration_too_large", "Use a migration window for models beyond 500 entries or 4 MiB of metadata")
+	}
+	source_path := "$.custom_fields.\"" + source_key + "\""
+	destination_path := "$.custom_fields.\"" + destination_key + "\""
+	entry_rows := db_query(db, "SELECT e.id, e.updated_at, e.meta_json, CASE WHEN json_valid(e.meta_json) THEN json_type(e.meta_json) ELSE 'invalid' END AS root_type, CASE WHEN json_valid(e.meta_json) THEN json_type(e.meta_json, '$.custom_fields') END AS field_type, CASE WHEN json_valid(e.meta_json) THEN json_type(e.meta_json, ?) END AS source_type, CASE WHEN json_valid(e.meta_json) THEN json_type(e.meta_json, ?) END AS destination_type, EXISTS (SELECT 1 FROM entry_locks l WHERE l.entry_id = e.id AND CASE WHEN instr(CAST(l.expires_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', l.expires_at) AS INTEGER) * 1000 ELSE CAST(l.expires_at AS INTEGER) END > ?) AS is_locked FROM entries e WHERE e.content_type_key = ? ORDER BY e.id", [source_path, destination_path, current_timestamp(), type_key])
+	fingerprint_rows := []
+	affected := 0
+	for migration_row in entry_rows {
+		field_type := migration_row["field_type"]
+		if migration_row["root_type"] != "object" || (type(field_type) != "null" && field_type != "object" && field_type != "null") {
+			return migration_error(409, "invalid_entry_metadata", "An entry has unsupported custom field metadata")
+		}
+		if type(migration_row["destination_type"]) != "null" {
+			return migration_error(409, "destination_value_exists", "An entry already uses the destination field name")
+		}
+		if type(migration_row["source_type"]) != "null" {
+			if migration_row["is_locked"] == 1 {
+				return migration_error(409, "entry_locked", "Release the affected entry locks before migrating")
+			}
+			affected = affected + 1
+		}
+		fingerprint_rows = push(fingerprint_rows, [migration_row["id"], migration_row["updated_at"], migration_row["meta_json"]])
+	}
+	plan_sha256 := sha256(to_json(["kujo.cms.field-rename/v1", model_id, type_key, source_key, destination_key, raw_supports, fingerprint_rows]))
+	return {"ok": true, "type_key": type_key, "source_path": source_path, "destination_path": destination_path, "checked": len(entry_rows), "affected": affected, "plan_sha256": plan_sha256}
+}
+
+export register_content_migration_routes := func(server, ctx) {
+	server = server.route("POST", "/v1/content-types/:id/field-migration", func(req) {
+		guard := guard_request(req, ctx, "admin.settings")
+		if guard["ok"] == false { return guard["response"] }
+		req = guard["request"]
+		cfg := ctx["cfg"]; db := ctx["db"]
+		model_id := to_int(dict_get_or(dict_get_or(req, "params", {}), "id", 0))
+		parsed := parse_json_body(req, cfg)
+		if parsed["ok"] == false { return fail(cfg, 400, "invalid_body", parsed["error"], {}) }
+		input := parsed["data"]
+		if model_id <= 0 || type(input) != "dict" { return fail(cfg, 400, "invalid_migration", "Provide a content type and field names", {}) }
+		for migration_key in keys(input) {
+			if contains(["from", "to", "expected_plan"], migration_key) == false { return fail(cfg, 400, "invalid_migration", "Unsupported migration field", {}) }
+		}
+		source_key := dict_get_or(input, "from", null)
+		destination_key := dict_get_or(input, "to", null)
+		if valid_migration_field(source_key) == false || valid_migration_field(destination_key) == false || source_key == destination_key {
+			return fail(cfg, 400, "invalid_migration", "Provide two different portable field names", {})
+		}
+		apply := has_key(input, "expected_plan") == 1
+		expected_plan := dict_get_or(input, "expected_plan", "")
+		if apply && (type(expected_plan) != "string" || regex_replace(to_string(expected_plan), "^[a-f0-9]{64}$", "") != "" || len(to_string(expected_plan)) != 64) {
+			return fail(cfg, 400, "invalid_expected_plan", "Use the exact SHA-256 from the preview", {})
+		}
+		transaction := false
+		migration_err := null
+		plan := null
+		evidence := null
+		try {
+			if apply { db_execute(db, "BEGIN IMMEDIATE", []) } else { db_execute(db, "BEGIN", []) }
+			transaction = true
+			plan = field_rename_plan(db, model_id, source_key, destination_key)
+			if plan["ok"] == false || (apply && plan["plan_sha256"] != expected_plan) {
+				db_execute(db, "ROLLBACK", [])
+				if plan["ok"] == false { return fail(cfg, plan["status"], plan["code"], plan["message"], {}) }
+				return fail(cfg, 409, "migration_plan_changed", "Preview the migration again after changes", {})
+			}
+			if apply {
+				type_key := plan["type_key"]
+				source_path := plan["source_path"]
+				destination_path := plan["destination_path"]
+				revision_note := "field_migration: " + source_key + " to " + destination_key
+				db_execute(db, "INSERT INTO entry_revisions (entry_id, title, slug, status, excerpt, body, meta_json, author_id, published_at, revision_note, created_at) SELECT id, title, slug, status, excerpt, body, meta_json, author_id, published_at, ?, ? FROM entries WHERE content_type_key = ? AND json_type(meta_json, ?) IS NOT NULL", [revision_note, now(), type_key, source_path])
+				db_execute(db, "UPDATE entries SET meta_json = json_set(json_remove(meta_json, ?), ?, json(meta_json -> ?)), updated_at = printf('%.3f', MAX(CAST(updated_at AS REAL) + 0.001, ?)) WHERE content_type_key = ? AND json_type(meta_json, ?) IS NOT NULL", [source_path, destination_path, source_path, current_timestamp() / 1000.0, type_key, source_path])
+				model_source := "$.custom_fields.fields.\"" + source_key + "\""
+				model_destination := "$.custom_fields.fields.\"" + destination_key + "\""
+				db_execute(db, "UPDATE content_types SET supports_json = json_set(json_remove(supports_json, ?), ?, json(supports_json -> ?)), updated_at = ? WHERE id = ?", [model_source, model_destination, model_source, now(), model_id])
+			}
+			evidence = {"type_key": plan["type_key"], "from": source_key, "to": destination_key, "checked": plan["checked"], "affected": plan["affected"], "plan_sha256": plan["plan_sha256"], "applied": apply}
+			receipt := idempotency_complete(req, ctx, 200, {"ok": true, "data": evidence})
+			if receipt["ok"] == false {
+				db_execute(db, "ROLLBACK", [])
+				return fail(cfg, 500, "migration_receipt_failed", "No field migration was committed", {})
+			}
+			db_execute(db, "COMMIT", [])
+		} except e { migration_err = e }
+		if type(migration_err) != "null" {
+			if transaction { try { db_execute(db, "ROLLBACK", []) } except rollback_error { _ = rollback_error } }
+			return fail(cfg, 409, "migration_failed", "No field migration was committed", {})
+		}
+		if apply { _ = write_audit(ctx, req, "content_type.field_migration", 200, "content_type", model_id, evidence) }
+		return ok(cfg, evidence)
+	})
+	return server
+}

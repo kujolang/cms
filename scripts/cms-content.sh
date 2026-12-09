@@ -11,6 +11,7 @@ usage() {
     'Commands:' \
     '  entry:create <json>                   Atomically create an entry and optional term_ids.' \
     '  entry:compose <id> <json>             Atomically snapshot and update entry fields/terms.' \
+    '  field:migrate <content-type-id> <json> Preview or apply a custom-field rename.' \
     '  terms:bulk <taxonomy-id> <json>       Create or update up to 100 terms atomically.' \
     '  media:ingest <filename> [alt-text]    Ingest a file staged in the CMS media inbox.' \
     '  media:upload <file> [alt-text]        Upload and signature-verify a local media file.' \
@@ -45,6 +46,11 @@ case "${command}" in
     id="${2:-}"; body="${3:-}"
     if [[ ! "${id}" =~ ^[1-9][0-9]*$ || -z "${body}" ]]; then usage >&2; exit 2; fi
     request PATCH "/v1/entries/${id}/compose" "${body}"
+    ;;
+  field:migrate)
+    id="${2:-}"; body="${3:-}"
+    if [[ ! "${id}" =~ ^[1-9][0-9]*$ || -z "${body}" ]]; then usage >&2; exit 2; fi
+    request POST "/v1/content-types/${id}/field-migration" "${body}"
     ;;
   terms:bulk)
     id="${2:-}"; body="${3:-}"

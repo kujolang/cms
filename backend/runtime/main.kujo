@@ -3,6 +3,7 @@ from backend.core.database import connect_database
 from backend.core.http import api_text, fail, guard_request, ok, create_http_state, load_http_metrics
 from backend.core.utils import dict_get_or
 from backend.routes.content_types import register_content_type_routes
+from backend.routes.content_migrations import register_content_migration_routes
 from backend.routes.taxonomies import register_taxonomy_routes
 from backend.routes.entries import register_entry_routes
 from backend.routes.media import register_media_routes
@@ -111,6 +112,7 @@ func register_options(server, cfg) {
 		"/v1/webmcp/record",
 		"/v1/content-types",
 		"/v1/content-types/:id",
+		"/v1/content-types/:id/field-migration",
 		"/v1/taxonomies",
 		"/v1/taxonomies/:id",
 		"/v1/taxonomies/:id/terms",
@@ -209,6 +211,7 @@ func build_api_contract(cfg, schema_version) {
 			"/v1/openapi.json": {"get": {"summary": "OpenAPI-like contract alias", "x-auth": "public"}},
 			"/v1/content-types": {"get": {"x-auth": "public"}, "post": {"x-auth": "bearer"}},
 			"/v1/content-types/:id": {"get": {"x-auth": "public"}, "patch": {"x-auth": "bearer"}, "delete": {"x-auth": "bearer"}},
+			"/v1/content-types/:id/field-migration": {"post": {"summary": "Preview or apply a pinned custom-field rename", "x-auth": "bearer:admin.settings"}},
 			"/v1/taxonomies": {"get": {"x-auth": "public", "x-query": ["limit", "offset", "sort_by", "sort_dir"]}, "post": {"x-auth": "bearer"}},
 			"/v1/taxonomies/:id": {"get": {"x-auth": "public"}, "patch": {"x-auth": "bearer"}, "delete": {"x-auth": "bearer"}},
 			"/v1/taxonomies/:id/terms": {"get": {"x-auth": "public", "x-query": ["limit", "offset", "sort_by", "sort_dir"]}, "post": {"x-auth": "bearer"}},
@@ -697,6 +700,7 @@ server = register_content_type_routes(server, ctx)
 server = register_taxonomy_routes(server, ctx)
 server = register_entry_routes(server, ctx)
 server = register_content_workflow_routes(server, ctx)
+server = register_content_migration_routes(server, ctx)
 server = register_delivery_routes(server, ctx)
 server = register_webmcp_routes(server, ctx)
 server = register_media_routes(server, ctx)

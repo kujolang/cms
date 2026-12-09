@@ -291,6 +291,9 @@ func idempotency_supported_request(method, path) {
 	if method == "POST" && path == "/v1/content-types" {
 		return true
 	}
+	if method == "POST" && regex_replace(path, "^/v1/content-types/[1-9][0-9]*/field-migration$", "") == "" {
+		return true
+	}
 	if method == "POST" && path == "/v1/taxonomies" {
 		return true
 	}
@@ -503,6 +506,10 @@ func idempotency_prepare(req, ctx, cfg, method, path, idempotency_key) {
 				actions := {"/v1/entries": ["entry.create", "entry"], "/v1/content-types": ["content_type.create", "content_type"], "/v1/taxonomies": ["taxonomy.create", "taxonomy"], "/v1/plugins": ["plugin.create", "plugin"], "/v1/tenants": ["tenant.create", "tenant"], "/v1/workspaces": ["workspace.create", "workspace"]}
 				action := dict_get_or(actions, path, ["entry.delete", "entry"])
 				if method == "DELETE" { target_id = substring(path, len("/v1/entries/"), len(path)) }
+				if method == "POST" && regex_replace(path, "^/v1/content-types/[1-9][0-9]*/field-migration$", "") == "" {
+					action = ["content_type.field_migration", "content_type"]
+					target_id = substring(path, len("/v1/content-types/"), len(path) - len("/field-migration"))
+				}
 				replay_data["idempotency"] = {"replayed": true, "action": action[0], "target_type": action[1], "target_id": target_id, "request_id": to_string(dict_get_or(req, "request_id", "")), "status_code": replay_status}
 				replay_payload["data"] = replay_data
 			}

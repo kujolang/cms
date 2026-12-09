@@ -115,3 +115,25 @@ cannot grant deletion authority. Keep these sidecars with the installed storage
 when moving or restoring it. Legacy directories without ownership records remain
 usable but are retained during replacement for operator inspection. Cleanup does
 not follow directory symlinks.
+
+## Rename a portable content model field
+
+For a custom model declaring `kujo.cms.custom-fields/v1`, preview a field
+rename with `POST /v1/content-types/:id/field-migration` and the JSON fields
+`from` and `to`. The endpoint requires `admin.settings`. Preview reports the
+checked and affected entries and returns a `plan_sha256`. Supply that hash in
+`expected_plan` to apply the same change, or use the terminal commands:
+
+```sh
+bash scripts/cms-content.sh type:field-migration <type-id> <old-key> <new-key>
+bash scripts/cms-content.sh type:field-migration <type-id> <old-key> <new-key> <plan-sha256>
+```
+
+The migration preserves the field definition, typed values and all unrelated
+content. It applies the model change and entry revisions in one transaction.
+Existing destination keys, active locks on affected entries and stale plans
+stop the change. The endpoint accepts at most 500 entries and 4 MiB of metadata.
+Before applying, review any theme or integration references to the field.
+To recover, preview and apply the reverse rename when its destination is
+available. Entry snapshots that would bring back a retired key require this
+model-level recovery before they can be restored.

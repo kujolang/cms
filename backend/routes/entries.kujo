@@ -1700,6 +1700,26 @@ export register_entry_routes := func(server, ctx) {
 		}
 		revision_entry := revision_rows[0]
 
+		// A historical snapshot must not bring back a field removed from a portable model.
+		current_meta := to_string(dict_get_or(current_entry, "meta_json", "{}"))
+		revision_meta := to_string(dict_get_or(revision_entry, "meta_json", "{}"))
+		retired_fields := []
+		field_check_err := null
+		try {
+			retired_fields = db_query(db,
+				"WITH snapshot AS (SELECT CASE WHEN json_valid(?) THEN ? ELSE '{}' END AS previous, CASE WHEN json_valid(?) THEN ? ELSE '{}' END AS current), model AS (SELECT CASE WHEN json_valid(supports_json) THEN supports_json ELSE '{}' END AS definition FROM content_types WHERE type_key = ?) SELECT old.key FROM snapshot, model, json_each(snapshot.previous, '$.custom_fields') old WHERE json_extract(model.definition, '$.custom_fields.schema') = 'kujo.cms.custom-fields/v1' AND json_type(snapshot.previous, '$.custom_fields') = 'object' AND NOT EXISTS (SELECT 1 FROM json_each(model.definition, '$.custom_fields.fields') declared WHERE declared.key = old.key) AND NOT EXISTS (SELECT 1 FROM json_each(snapshot.current, '$.custom_fields') active WHERE active.key = old.key) LIMIT 1",
+				[revision_meta, revision_meta, current_meta, current_meta, current_entry["content_type_key"]]
+			)
+		} except e {
+			field_check_err = e
+		}
+		if type(field_check_err) != "null" || type(retired_fields) == "error" {
+			return fail(cfg, 500, "db_query_failed", "Failed to check the revision against the content model", {})
+		}
+		if len(retired_fields) > 0 {
+			return fail(cfg, 409, "revision_model_conflict", "The revision uses a field absent from the current content model. Preview a reverse field migration before restoring.", {})
+		}
+
 		now_ts := now()
 		pre_restore_note := "pre_restore_backup_from_revision_" + to_string(revision_id)
 		backup_err := null
