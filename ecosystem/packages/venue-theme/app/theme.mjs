@@ -3,14 +3,15 @@ import {kit} from "../kit.mjs";
 import {professionalTheme} from "./directory.mjs";
 const {date,h,metadata,paragraphs,publicLink}=kit;
 const manifest=JSON.parse(readFileSync(new URL("../kujo-theme.json",import.meta.url)));
-const dates=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
+const dates=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"UTC"});
 const when=(entry)=>date(metadata(entry.meta_json).event_start);
 const order=(items)=>[...items].sort((a,b)=>(when(a)?.getTime()??Infinity)-(when(b)?.getTime()??Infinity));
+const scheduled=time=>`<time datetime="${time.toISOString()}">${dates.format(time)} UTC</time>`;
 function calendar(items,{anchor,action}){
   return `<ol class="schedule">${order(items).map((entry)=>{
     const event=metadata(entry.meta_json);
     const time=when(entry);
-    return `<li>${time?`<time datetime="${time.toISOString()}">${dates.format(time)}</time>`:'<span>Date to be announced</span>'}
+    return `<li>${time?scheduled(time):'<span>Date to be announced</span>'}
       <div><h3>${anchor(entry)}</h3><p>${h(entry.excerpt)}</p>${event.room?`<small>${h(event.room)}</small>`:""}</div>
       ${action(event.tickets_url,"Tickets","nav-action")}</li>`;
   }).join("")}</ol>`;
@@ -36,7 +37,7 @@ const config={
     const time=when(entry);
     const line=Array.isArray(data.lineup)?data.lineup.slice(0,12):[];
     const lineup=await Promise.all(line.map((person)=>person&&["speaker","performer"].includes(person.kind)?context.cms.entry(person.kind,person.slug):null));
-    return `<div class="event-information">${time?`<p>${dates.format(time)}</p>`:""}${paragraphs(data.room)}${paragraphs(data.access_information)}
+    return `<div class="event-information">${time?`<p>${scheduled(time)}</p>`:""}${paragraphs(data.room)}${paragraphs(data.access_information)}
       ${lineup.some(Boolean)?`<h2>Lineup</h2><ul>${lineup.filter(Boolean).map((person)=>`<li>${anchor(person)}</li>`).join("")}</ul>`:""}</div>`;
   }
 };

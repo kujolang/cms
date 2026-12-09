@@ -17,7 +17,7 @@ test("Table renders its CMS public routes and preserves the admin boundary",asyn
   ],
   [
     "/visit",
-    "2 Ferry Street"
+    "2 Ferry Street[\\s\\S]*Tuesday–Saturday"
   ],
   [
     "/location/riverside-dining-room",
@@ -25,7 +25,7 @@ test("Table renders its CMS public routes and preserves the admin boundary",asyn
   ],
   [
     "/events",
-    "Late harvest supper"
+    "Late harvest supper[\\s\\S]*<time datetime=\"2027-11-14T18:30:00.000Z\">[^<]*6:30[^<]*UTC"
   ]
 ]){
     const response=await fetch(url+path,{headers:{Authorization:"Bearer ignored"}});

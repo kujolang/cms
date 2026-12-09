@@ -80,7 +80,7 @@ async function lesson(context,entry) {
   const following=current>=0 ? siblings[current+1] : null;
   const account=publicLink(data.entitlement_url) || publicLink(settings.learning_url) || publicLink(settings.enrollment_url);
   const restricted=data.requires_enrollment === true;
-  return {...seo(entry,""),body:`<article class="width detail"><header>${parent ? `<p>${link(parent)}</p>` : ""}<h1>${h(entry.title)}</h1>
+  return {...seo(entry,""),...(restricted && { robots: "noindex,follow" }),body:`<article class="width detail"><header>${parent ? `<p>${link(parent)}</p>` : ""}<h1>${h(entry.title)}</h1>
     <p class="deck">${h(entry.excerpt)}</p></header><div class="course-grid"><div class="prose">${restricted
     ? `<div class="restricted"><h2>Continue in your learning account</h2><p>Open the course provider to verify enrollment before viewing this lesson.</p>
     ${button(account,"Open learning account")}</div>`

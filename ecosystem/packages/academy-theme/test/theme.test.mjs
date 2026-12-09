@@ -13,7 +13,7 @@ test("Academy provides courses, instructor profiles and lesson navigation",async
     ["/course/drawing-as-observation",/Inez Sato[\s\S]*Course lessons[\s\S]*A line for shadow[\s\S]*Two views of the same room/],
     ["/instructor/inez-sato",/Courses[\s\S]*Drawing as observation/],
     ["/lesson/a-line-for-shadow",/Mark complete on this device[\s\S]*Lesson navigation/],
-    ["/lesson/review-work",/Continue in your learning account[\s\S]*https:\/\/learning.example\/account/]
+    ["/lesson/review-work",/noindex,follow[\s\S]*Continue in your learning account[\s\S]*https:\/\/learning.example\/account/]
   ]) {
     const response=await fetch(url+route,{headers:{Authorization:"Bearer ignored"}});
     assert.equal(response.status,200,route);

@@ -13,11 +13,11 @@ test("Venue renders its CMS public routes and preserves the admin boundary",asyn
   ],
   [
     "/calendar",
-    "Evening in the small room[\\s\\S]*Design reading room"
+    "<time datetime=\"2027-07-18T17:30:00.000Z\">[^<]*5:30[^<]*UTC[\\s\\S]*Evening in the small room[\\s\\S]*Design reading room"
   ],
   [
     "/event/evening-in-the-small-room",
-    "Lineup[\\s\\S]*Windrow Quartet[\\s\\S]*Lena Ives"
+    "<time datetime=\"2027-07-18T17:30:00.000Z\">[^<]*5:30[^<]*UTC[\\s\\S]*Lineup[\\s\\S]*Windrow Quartet[\\s\\S]*Lena Ives"
   ],
   [
     "/speakers",

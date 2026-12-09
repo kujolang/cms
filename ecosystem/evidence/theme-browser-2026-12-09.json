@@ -528,8 +528,31 @@
       "issues": [],
       "id": "T21",
       "key": "table",
-      "archive_sha256": "e1daaccf03d357cd6b3ae01bed95e800947d11213ec48a313959bee4be23c88b",
-      "portable_tests": 1
+      "archive_sha256": "1f2f7c37b1bc1d78146c56a392f15eea07ed22bd9eb1c855b796c15d35604073",
+      "portable_tests": 1,
+      "screenshots": [
+        {
+          "path": "/visit",
+          "viewport": "390x844",
+          "file": "theme-browser-captures/T21-table-390x844.jpg",
+          "sha256": "58ee97fea84c2d9883e40d0ba3a9b42b1fa0644595f4ac063519f27c17fd8012",
+          "size_bytes": 21437
+        },
+        {
+          "path": "/visit",
+          "viewport": "768x1024",
+          "file": "theme-browser-captures/T21-table-768x1024.jpg",
+          "sha256": "7b83cdf64bb0a56d71bf86233837642ea5d4559543d8d4056a9d91eebe11b3b1",
+          "size_bytes": 28835
+        },
+        {
+          "path": "/visit",
+          "viewport": "1440x1050",
+          "file": "theme-browser-captures/T21-table-1440x1050.jpg",
+          "sha256": "c7890f00cbada1a91368a36758b7a8c3bcb99232b2f8c8fc8b5b1a53d9ab62cf",
+          "size_bytes": 46490
+        }
+      ]
     },
     {
       "home": "Meet the people behind the stall.",
@@ -606,8 +629,31 @@
       "issues": [],
       "id": "T24",
       "key": "venue",
-      "archive_sha256": "b7b83ef02b13a912e96d0fefc32d8f22bcf565e57e6b95e362cf09b87658046c",
-      "portable_tests": 1
+      "archive_sha256": "97fde6b61d91850059b20a35d5400eb92755011516db465f8540924547d7acf3",
+      "portable_tests": 1,
+      "screenshots": [
+        {
+          "path": "/calendar",
+          "viewport": "390x844",
+          "file": "theme-browser-captures/T24-venue-390x844.jpg",
+          "sha256": "5f07598dece929c83b12ba790255105e125fef92a4aeb951290326e516e795dd",
+          "size_bytes": 30590
+        },
+        {
+          "path": "/calendar",
+          "viewport": "768x1024",
+          "file": "theme-browser-captures/T24-venue-768x1024.jpg",
+          "sha256": "9e20cc062d6eada9064fe3c17c60631a0b40bd91e001804d1dd09ed0df0748d1",
+          "size_bytes": 37510
+        },
+        {
+          "path": "/calendar",
+          "viewport": "1440x1050",
+          "file": "theme-browser-captures/T24-venue-1440x1050.jpg",
+          "sha256": "f92c3feb5888b1929b8538a3e3f9238471251f5b7b8da227fe62ff148e35cf75",
+          "size_bytes": 56536
+        }
+      ]
     },
     {
       "home": "A room for the work in progress.",
@@ -656,8 +702,31 @@
       "issues": [],
       "id": "T26",
       "key": "academy",
-      "archive_sha256": "a987824c596fb19279f1eb2f0f8c8db07cc1aefdd7947a67ba1495e06b39a8a2",
-      "portable_tests": 2
+      "archive_sha256": "9f836e2a0674beb5fe3030b38a6c4b70b44f8ffe65ca7a981a93eb013ff2d7d2",
+      "portable_tests": 2,
+      "screenshots": [
+        {
+          "path": "/lesson/review-work",
+          "viewport": "390x844",
+          "file": "theme-browser-captures/T26-academy-390x844.jpg",
+          "sha256": "338b4fa93c5e321d046088feb13035a4dbaff15a42582e27e5759ded53d04101",
+          "size_bytes": 36683
+        },
+        {
+          "path": "/lesson/review-work",
+          "viewport": "768x1024",
+          "file": "theme-browser-captures/T26-academy-768x1024.jpg",
+          "sha256": "53b6700690a8f65a920657062a539e17a5bb075e6dacec4e79d727e54b1cc4f8",
+          "size_bytes": 48121
+        },
+        {
+          "path": "/lesson/review-work",
+          "viewport": "1440x1050",
+          "file": "theme-browser-captures/T26-academy-1440x1050.jpg",
+          "sha256": "db723cb7d84ac599d460c3af359cde7259d298062e02616559218fe3ea86f2cd",
+          "size_bytes": 68848
+        }
+      ]
     },
     {
       "home": "A garden with room for everyone.",
