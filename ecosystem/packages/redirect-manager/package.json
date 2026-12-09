@@ -1,0 +1,19 @@
+{
+  "name": "@kujolang/cms-redirect-manager",
+  "version": "1.0.0",
+  "description": "Same-origin redirects and aggregate 404 monitoring for Kujo CMS sites.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "exports": "./src/frontend.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs",
+    "test": "node --test",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "license": "MIT"
+}

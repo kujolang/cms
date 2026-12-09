@@ -1,0 +1,83 @@
+import { open } from "node:fs/promises";
+import { MAX_BODY_BYTES } from "./rules.mjs";
+
+const [command, value, flag] = process.argv.slice(2);
+const help = `Usage: npm run --silent cli -- <command>
+
+  health
+  list [offset]
+  preview <rules.csv> [--replace]
+  import <rules.csv> [--replace]
+  export
+  remove <source>
+  misses
+  fingerprint <source>
+
+Environment: REDIRECT_URL (default http://127.0.0.1:4318) and REDIRECT_ADMIN_BEARER.
+`;
+
+async function readCsv(path) {
+  if (!path) throw new Error("Supply a CSV file.");
+  const file = await open(path);
+  try {
+    const target = Buffer.alloc(MAX_BODY_BYTES + 1);
+    const { bytesRead } = await file.read({ buffer: target, length: target.length });
+    if (bytesRead > MAX_BODY_BYTES) throw new Error("The CSV exceeds 128 KiB.");
+    return new TextDecoder("utf-8", { fatal: true }).decode(target.subarray(0, bytesRead));
+  } finally {
+    await file.close();
+  }
+}
+
+async function run() {
+  if (!command || command === "help" || command === "--help") return process.stdout.write(help);
+  const base = new URL(process.env.REDIRECT_URL ?? "http://127.0.0.1:4318");
+  if (
+    base.username || base.password || base.pathname !== "/" || base.search || base.hash ||
+    (base.protocol !== "https:" && !(base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname)))
+  ) throw new Error("REDIRECT_URL must be an HTTPS origin or a loopback HTTP origin.");
+
+  const bearer = process.env.REDIRECT_ADMIN_BEARER;
+  if (command !== "health" && !bearer) throw new Error("REDIRECT_ADMIN_BEARER is required.");
+  let path, body;
+  switch (command) {
+    case "health": path = "/health"; break;
+    case "list": path = "/v1/rules?offset=" + encodeURIComponent(value ?? "0"); break;
+    case "export": path = "/v1/rules.csv"; break;
+    case "misses": path = "/v1/misses"; break;
+    case "preview":
+    case "import":
+      if (flag && flag !== "--replace") throw new Error("Unsupported import option.");
+      path = "/v1/rules/import";
+      body = { csv: await readCsv(value), dry_run: command === "preview", replace: flag === "--replace" };
+      break;
+    case "remove":
+    case "fingerprint":
+      if (!value) throw new Error("Supply a source path.");
+      path = command === "remove" ? "/v1/rules/remove" : "/v1/misses/fingerprint";
+      body = { source: value };
+      break;
+    default: throw new Error(help);
+  }
+
+  const headers = {};
+  if (bearer && command !== "health") headers.authorization = "Bearer " + bearer;
+  if (body) headers["content-type"] = "application/json";
+  const response = await fetch(new URL(path, base), {
+    headers,
+    method: body ? "POST" : "GET",
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+  });
+  const output = await response.text();
+  if (!response.ok) throw new Error("Redirect Manager HTTP " + response.status + "\n" + output);
+  process.stdout.write(output + (command === "export" ? "" : "\n"));
+}
+
+try {
+  await run();
+} catch (error) {
+  process.stderr.write(error.message + "\n");
+  process.exitCode = 1;
+}

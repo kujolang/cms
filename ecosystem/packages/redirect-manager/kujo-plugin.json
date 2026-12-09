@@ -1,0 +1,275 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "redirect_manager",
+  "name": "Redirect Manager",
+  "version": "1.0.0",
+  "description": "Manage same-origin redirects with conflict-safe CSV imports and private aggregate 404 monitoring.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "redirects.read",
+    "redirects.manage",
+    "redirects.report"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "redirect-manager",
+      "label": "Redirect Manager",
+      "purpose": "Serve validated, durable redirect rules and aggregate 404 data.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "redirects.list",
+      "label": "List redirect rules",
+      "description": "Return a bounded page of saved redirects.",
+      "method": "GET",
+      "path": "/v1/rules",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "status": {
+                  "type": "integer",
+                  "enum": [
+                    301,
+                    302,
+                    307,
+                    308
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "target",
+                "status"
+              ]
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "rules",
+          "total"
+        ]
+      }
+    },
+    {
+      "name": "redirects.import",
+      "label": "Import redirect rules",
+      "description": "Preview or apply an atomic CSV import. Replacing an existing rule requires explicit opt-in.",
+      "method": "POST",
+      "path": "/v1/rules/import",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120000
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "replace": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "csv"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "type": "boolean"
+          },
+          "inserted": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "replaced": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "dry_run",
+          "inserted",
+          "replaced",
+          "unchanged"
+        ]
+      }
+    },
+    {
+      "name": "redirects.remove",
+      "label": "Remove a redirect rule",
+      "description": "Remove one exact source path and return whether a rule existed.",
+      "method": "POST",
+      "path": "/v1/rules/remove",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      }
+    },
+    {
+      "name": "redirects.misses",
+      "label": "List aggregate 404 counts",
+      "description": "Return bounded counts for pseudonymous path fingerprints.",
+      "method": "GET",
+      "path": "/v1/misses",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retention_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "misses": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "hits": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "digest",
+                "hits"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "retention_days",
+          "misses"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}
