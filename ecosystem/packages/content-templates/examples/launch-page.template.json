@@ -1,0 +1,21 @@
+{
+  "schema":"kujo.cms.content-template/v1",
+  "key":"launch-page",
+  "version":"1.0.0",
+  "name":"Software release announcement",
+  "content_type":"page",
+  "inputs":{
+    "product":{"type":"text"},
+    "audience":{"type":"select","choices":["developers","designers","operators"],"default":"developers"},
+    "edition":{"type":"integer","default":1},
+    "preview":{"type":"boolean","default":false}
+  },
+  "title":"Introducing {{product}}",
+  "excerpt":"Meet {{product}}, built for {{audience}}.",
+  "sections":[
+    {"title":"What is new","text":"{{product}} brings release notes and rollout status together in one place."},
+    {"title":"Try edition {{edition}}","text":"Start with a small shared project, invite your team, and record the first milestone."},
+    {"title":"Share your feedback","text":"Tell us which workflow should be easier next."}
+  ],
+  "field_defaults":{"custom_fields":{"audience":"{{audience}}","edition":"{{edition}}","preview":"{{preview}}"}}
+}

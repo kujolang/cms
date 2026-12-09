@@ -1,0 +1,23 @@
+{
+  "schema": "kujo.cms.custom-fields/v1",
+  "fields": {
+    "price": {"type":"number","min":0,"required":true,"label":"Asking price"},
+    "address": {
+      "type":"group","required":true,"fields":{
+        "street":{"type":"text","required":true,"min":1,"max":140},
+        "city":{"type":"text","required":true,"min":1,"max":80}
+      }
+    },
+    "available": {"type":"boolean","required":true},
+    "listed_on": {"type":"date"},
+    "category": {"type":"select","choices":["house","condo","land"],"required":true},
+    "features": {"type":"multi_select","choices":["garden","garage","accessible"],"max":3},
+    "photos": {
+      "type":"repeater","max":8,"fields":{
+        "image":{"type":"media","required":true},
+        "caption":{"type":"text","max":160}
+      }
+    },
+    "agent": {"type":"relationship","content_type":"page"}
+  }
+}

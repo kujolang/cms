@@ -1,0 +1,96 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "content_templates",
+  "name": "Content Templates",
+  "version": "1.0.0",
+  "description": "Create reviewed draft content from reusable page patterns and typed starter defaults.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "templates.preview",
+    "templates.create_draft"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "content-templates",
+      "label": "Content Templates",
+      "purpose": "Prepare bounded draft content for editorial review.",
+      "mode": "plugin_runtime",
+      "approval_required": true
+    }
+  ],
+  "abilities": [
+    {
+      "name": "templates.preview",
+      "description": "Prepare a draft pattern preview without writing CMS content.",
+      "method": "POST",
+      "path": "/v1/preview",
+      "permission": "cms.write",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "type": "object"
+          },
+          "inputs": {
+            "type": "object"
+          },
+          "slug": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "definition",
+          "inputs",
+          "slug"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "entry": {
+            "type": "object"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "valid"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

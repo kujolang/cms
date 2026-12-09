@@ -1,0 +1,97 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "custom_fields",
+  "name": "Custom Fields",
+  "version": "1.0.0",
+  "description": "Validate typed content fields, verify CMS references and persist edits with native entry revisions.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "fields.validate",
+    "fields.compose"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "custom-fields",
+      "label": "Custom Fields Validation",
+      "purpose": "Validate portable typed metadata documents without changing CMS content.",
+      "mode": "plugin_runtime",
+      "approval_required": true
+    }
+  ],
+  "abilities": [
+    {
+      "name": "fields.validate",
+      "description": "Validate a portable field definition and values without writing content or resolving resource IDs.",
+      "method": "POST",
+      "path": "/v1/validate",
+      "permission": "cms.write",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "type": "object"
+          },
+          "values": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "definition",
+          "values"
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "references": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 1024
+          }
+        },
+        "required": [
+          "valid"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

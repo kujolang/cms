@@ -1,0 +1,8 @@
+{
+  "price": 314000,
+  "address": {"street":"4410 Mockingbird Lane","city":"Harbor Point"},
+  "available": true,
+  "listed_on": "2026-12-09",
+  "category": "house",
+  "features": ["garden","garage"]
+}

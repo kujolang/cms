@@ -1,0 +1,16 @@
+{
+  "name": "@kujolang/cms-content-templates",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.22.1 <25 || >=26.12.1" },
+  "exports": { ".": "./src/templates.mjs", "./cms": "./src/cms.mjs" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs",
+    "test": "node --test",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "license": "MIT"
+}
