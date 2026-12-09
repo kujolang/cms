@@ -34,11 +34,15 @@ function grid(items) {
     : '<p class="empty">Nothing has been announced here yet.</p>';
 }
 
+function showDateMarkup(start) {
+  const showDate = (typeof start === "string" || typeof start === "number") && date(start);
+  return showDate ? `<time datetime="${showDate.toISOString()}">${printedDates.format(showDate)}</time>` : "Dates pending";
+}
+
 function shows(items) {
   return items.length ? `<ol class="shows">${items.map((entry) => {
     const data = metadata(entry.meta_json);
-    const showDate = date(data.event_start);
-    return `<li>${showDate ? `<time datetime="${showDate.toISOString()}">${printedDates.format(showDate)}</time>` : "<span>Dates pending</span>"}
+    return `<li><span>${showDateMarkup(data.event_start)}</span>
     <div><h3>${hrefFor(entry)}</h3>${data.venue ? `<p>${h(data.venue)}</p>` : ""}</div>${action(data.tickets_url,"Tickets","text-link")}</li>`;
   }).join("")}</ol>` : '<p class="empty">No dates have been announced.</p>';
 }
@@ -93,7 +97,8 @@ async function detail(context, type, slug) {
   const destination = type === "product" || type === "album" ? action(data.purchase_url,"Purchase")
     : type === "event" ? action(data.tickets_url,"Tickets") : type === "page" ? action(data.download_url, "Download press materials") : "";
   return { ...seo(entry,""), body: `<article class="width detail"><header><h1>${h(entry.title)}</h1>
-    <p>${h(entry.excerpt)}</p>${artist ? `<p>By ${hrefFor(artist)}</p>` : ""}</header>
+    <p>${h(entry.excerpt)}</p>${artist ? `<p>By ${hrefFor(artist)}</p>` : ""}
+    ${type === "event" ? `<p>${showDateMarkup(data.event_start)}${data.venue ? ` · ${h(data.venue)}` : ""}</p>` : ""}</header>
     ${cover(entry,'fetchpriority="high"')}<div class="prose">${paragraphs(entry.body)}</div>
     ${type === "album" ? `<section class="track-section"><h2>Tracks</h2>${tracklist(related)}</section>` : ""}
     ${type === "track" ? tracklist([entry]) : ""}

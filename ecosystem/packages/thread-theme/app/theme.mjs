@@ -52,6 +52,8 @@ function variants(raw) {
 
 function chooseVariant(entry,data,context) {
   const options = variants(data.variants);
+  const declaredVariants = Object.hasOwn(data, "variants") && (!Array.isArray(data.variants) || data.variants.length > 0);
+  if (declaredVariants && !options.length) return '<p class="unavailable">No purchase options are available.</p>';
   const key = context.searchParams.get("variant");
   const chosen = options.find((item) => item.key === key) || options.find((item) => item.available) || options[0];
   const selected = chosen || { key:"standard", label:"Standard", available:data.available !== false };

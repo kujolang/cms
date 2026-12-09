@@ -36,3 +36,31 @@ test("Cart limits and validates variants before persisting display state",()=>{
   assert.equal(items.length,1);
   assert.equal(items[0].count,20);
 });
+
+test("Declared invalid variants cannot fall back to a standard purchase", async (t) => {
+  const checkout = "https://checkout.example/direct";
+  const item = (slug, meta) => ({
+    content_type_key: "product", status: "published", title: slug, slug,
+    meta_json: JSON.stringify({ price_cents: 9200, checkout_url: checkout, ...meta }),
+  });
+  const { url } = await themeFixture(t, {
+    theme, root, extraEntries: [
+      item("invalid-variant-list", { variants: [{ key: "pink", label: "Pink", available: "true" }] }),
+      item("invalid-variant-shape", { variants: { key: "pink", label: "Pink", available: true } }),
+      item("simple-purchase", {}),
+      item("empty-variant-list", { variants: [] }),
+    ],
+  });
+  for (const slug of ["invalid-variant-list", "invalid-variant-shape", "simple-purchase", "empty-variant-list"]) {
+    const response = await fetch(url + "/product/" + slug);
+    assert.equal(response.status, 200, slug);
+    const html = await response.text();
+    if (slug.startsWith("invalid-")) {
+      assert.match(html, /No purchase options are available/u);
+      assert.doesNotMatch(html, /data-add-item|Buy selected option|checkout\.example/u);
+    } else {
+      assert.match(html, /data-add-item/u);
+      assert.match(html, /href="https:\/\/checkout\.example\/direct"[^>]*>Buy selected option/u);
+    }
+  }
+});

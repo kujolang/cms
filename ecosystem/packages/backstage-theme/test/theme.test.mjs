@@ -28,3 +28,11 @@ test("Unknown and protected routes fail closed", async (t) => {
   assert.equal((await fetch(url + "/v1/entries")).status,404);
   assert.equal((await fetch(url + "/tour",{ method:"POST" })).status,405);
 });
+
+test("A directly opened show has a visible schedule and venue", async (t) => {
+  const { url } = await themeFixture(t, { theme, root });
+  const response = await fetch(url + "/event/signal-house-session");
+  assert.equal(response.status, 200);
+  assert.match(await response.text(),
+    /<time datetime="2027-02-26T19:30:00\.000Z">Feb 26, 2027<\/time> · Signal House · Northbank/u);
+});

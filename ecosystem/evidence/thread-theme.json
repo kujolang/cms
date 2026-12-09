@@ -4,8 +4,8 @@
   "key": "thread",
   "version": "1.0.0",
   "artifact": "cms-thread-theme-1.0.0.zip",
-  "sha256": "1d915302720f892507841975a13cb1193a102a4fedba11a147d2818e09506432",
-  "size_bytes": 206253,
+  "sha256": "b7f97368c547262f5a1581d28aca7315bee3ae54812bfaef9c57ea8cc98a1570",
+  "size_bytes": 206747,
   "file_count": 26,
-  "expanded_bytes": 244773
+  "expanded_bytes": 246355
 }
