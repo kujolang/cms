@@ -11,11 +11,19 @@ npm run cli -- audit http://127.0.0.1:4200 http://127.0.0.1:4310 --probe
 npm run package
 ```
 
-The audit reads at most 200 public entries and probes at most 30 same-origin
-article and page paths. It skips drafts and noindex entries. Markdown inline
+The audit reads at most 200 public entries and probes at most 30 eligible
+same-origin paths. It skips drafts and noindex entries. Markdown inline
 links and simple HTML anchors are supported. Redirects, failures and links
 outside the known page set stay unchecked. Apply recommended edits with the
 normal Studio SEO workspace or CMS SEO CLI. Run again after changes.
+
+Pass `--discovery` to include the site's CMS header and footer links and
+compare audited entries with the public sitemap. The check reads at most 200
+links per chosen menu, eight child sitemap documents, and 1,000 locations
+per document. Incomplete discovery suppresses orphan or sitemap conclusions
+that depend on missing data. With `--probe`, the audit can confirm broken
+same-origin navigation links and other safe public routes. It skips
+administration, accounts, checkout, downloads, and external origins.
 
 Pass `--localization LOCALIZATION_ORIGIN` to audit canonical translated pages
 when a Localization connector uses the same CMS and public site. The audit

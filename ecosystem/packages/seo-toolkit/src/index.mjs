@@ -1,3 +1,5 @@
+import { discoveryPath, menuLinks, sitemapLinks } from "./discovery.mjs";
+
 const stopWords = new Set(["the", "this", "that", "and", "for", "with", "from", "your", "you", "about", "into", "are", "was", "will", "can", "our"]);
 const slug = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 const publicPath = /^\/(?:article|articles|page|pages)\/[a-z0-9_-]+\/?$/u;
@@ -16,7 +18,7 @@ function parseOrigin(value) {
   return url.origin;
 }
 
-function auditRow(raw, site, localizedPaths) {
+function auditRow(raw, site, localizedPaths, preserveLinkPaths) {
   if (raw?.status !== "published" || !slug.test(raw.slug ?? "") || !slug.test(raw.content_type_key ?? "")) return null;
   const plain = value => typeof value === "string" ? value.trim().slice(0, 16000) : "";
   let metadata;
@@ -35,11 +37,11 @@ function auditRow(raw, site, localizedPaths) {
   const seoDescription = plain(metadata?.seo?.description);
   return {
     path: url.pathname, title, seoTitle, seoDescription, body: plain(raw.body), excerpt: plain(raw.excerpt),
-    links: internalLinks(plain(raw.body), site, url),
+    links: internalLinks(plain(raw.body), site, url, preserveLinkPaths),
   };
 }
 
-function internalLinks(body, site, pageUrl) {
+function internalLinks(body, site, pageUrl, preserveLinkPaths) {
   const links = new Set();
   const matched = body.matchAll(/(?<!!)\[[^\]\n]{1,240}\]\(<?([^\s)>]{1,2048})>?(?:\s+"[^"\r\n]*")?\)|<a\s[^>]{0,240}?href=["']([^"'\s]{1,2048})["']/giu);
   for (const match of matched) {
@@ -47,7 +49,7 @@ function internalLinks(body, site, pageUrl) {
     if (source.startsWith("#") || source.startsWith("//") || source.includes("\\")) continue;
     let url;
     try { url = new URL(source, pageUrl); } catch { continue; }
-    if (url.origin === site && !url.username && !url.password && !url.search) links.add(normalPath(url.pathname));
+    if (url.origin === site && !url.username && !url.password && !url.search) links.add(preserveLinkPaths ? url.pathname : normalPath(url.pathname));
     if (links.size >= 50) break;
   }
   return [...links].sort();
@@ -60,16 +62,16 @@ const issueText = {
   long_description: "Move the most useful sentence to the front and shorten the metadata description.",
   duplicate_title: "Distinguish the metadata title from the other pages that use it.",
   thin_copy: "Add specific information that supports this page's purpose.",
-  orphan: "The audited article and page bodies have no links to this page. Consider adding a relevant link.",
+  orphan: "The audited content and enabled navigation checks found no links to this page. Consider adding a relevant link.",
 };
 
-export function auditEntries(entries, publicOrigin, { truncated = false, localizedPaths } = {}) {
+export function auditEntries(entries, publicOrigin, { truncated = false, localizedPaths, navPaths = [], preserveLinkPaths = false } = {}) {
   if (!Array.isArray(entries) || entries.length > 200) throw new TypeError("Audit accepts up to 200 entries");
   const site = parseOrigin(publicOrigin);
-  const records = entries.map(item => auditRow(item, site, localizedPaths)).filter(Boolean);
-  const byPath = new Map(records.map(record => [record.path, record]));
+  const records = entries.map(item => auditRow(item, site, localizedPaths, preserveLinkPaths)).filter(Boolean);
+  const byPath = new Map(records.map(record => [normalPath(record.path), record]));
   if (byPath.size !== records.length) throw new Error("CMS pages changed during collection; run the audit again");
-  const inbound = new Set(records.flatMap(item => item.links));
+  const inbound = new Set([...navPaths, ...records.flatMap(item => item.links)].map(normalPath));
   const titles = new Map();
   for (const record of records) {
     const label = (record.seoTitle || record.title).toLowerCase();
@@ -87,9 +89,9 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
       else if (record.seoDescription.length > 170) issues.push("long_description");
       if (titles.get((record.seoTitle || record.title).toLowerCase()) > 1) issues.push("duplicate_title");
       if (record.body.trim().split(/\s+/u).filter(Boolean).length < 40) issues.push("thin_copy");
-      if (!inbound.has(record.path) && !truncated) issues.push("orphan");
+      if (!inbound.has(normalPath(record.path)) && !truncated) issues.push("orphan");
       const ownWords = words.get(record.path);
-      const suggested = records.filter(item => item.path !== record.path && !record.links.includes(item.path))
+      const suggested = records.filter(item => item.path !== record.path && !record.links.some(path => normalPath(path) === normalPath(item.path)))
         .map(item => ({ path: item.path, title: item.title, shared_terms: [...words.get(item.path)].filter(term => ownWords.has(term)).sort() }))
         .filter(item => item.shared_terms.length >= 2)
         .sort((a, b) => b.shared_terms.length - a.shared_terms.length || a.path.localeCompare(b.path))
@@ -98,7 +100,7 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
         path: record.path,
         recommendations: issues.map(code => ({ code, advice: issueText[code] })),
         suggestions: suggested,
-        unchecked_links: record.links.filter(path => !byPath.has(path)),
+        unchecked_links: record.links.filter(path => !byPath.has(normalPath(path))),
       };
     }),
   };
@@ -148,7 +150,7 @@ async function seoPaths(base, site, signal, fetcher) {
   return paths;
 }
 
-export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, probe = false, fetcher = fetch }) {
+export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, probe = false, discovery = false, fetcher = fetch }) {
   const cms = parseOrigin(cmsOrigin);
   const site = parseOrigin(siteOrigin);
   const entries = [];
@@ -170,10 +172,29 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
     if (data.items.length < 25 || entries.length >= total) break;
   }
   const localizedPaths = localizationOrigin === undefined ? undefined : await seoPaths(parseOrigin(localizationOrigin), site, signal, fetcher);
-  const report = auditEntries(entries, site, { truncated: entries.length < total, localizedPaths });
+  const [navigation, sitemap] = discovery ? await Promise.all([
+    menuLinks(cms, site, signal, fetcher), sitemapLinks(site, signal, fetcher),
+  ]) : [null, null];
+  const report = auditEntries(entries, site, { truncated: entries.length < total, localizedPaths, navPaths: navigation?.paths, preserveLinkPaths: discovery });
+  if (discovery) {
+    const known = new Set(report.pages.map(page => normalPath(page.path)));
+    const indexed = new Set([...sitemap.paths].map(normalPath));
+    report.discovery = {
+      navigation: { available: navigation.available, paths: navigation.paths, truncated: navigation.truncated,
+        unchecked_links: navigation.paths.filter(path => !known.has(normalPath(path))) },
+      sitemap: { available: sitemap.available, documents: sitemap.documents, paths_found: sitemap.paths.size,
+        truncated: sitemap.truncated,
+        missing_audited_paths: !sitemap.truncated ? [...known].filter(path => !indexed.has(path)) : [] },
+    };
+    if (navigation.truncated) {
+      for (const page of report.pages) page.recommendations = page.recommendations.filter(issue => issue.code !== "orphan");
+    }
+  }
   if (!probe) return report;
-  const candidates = [...new Set(report.pages.flatMap(page => page.unchecked_links))]
-    .filter(path => publicPath.test(path) || localizedPaths && localizedPath.test(path)).slice(0, 30);
+  const links = report.pages.flatMap(page => page.unchecked_links);
+  const candidates = [...new Set([...(report.discovery?.navigation.unchecked_links ?? []), ...links])]
+    .filter(path => discovery ? discoveryPath(path, site) === path :
+      publicPath.test(path) || localizedPaths && localizedPath.test(path)).slice(0, 30);
   const results = new Map();
   for (let offset = 0; offset < candidates.length; offset += 5) {
     const batch = candidates.slice(offset, offset + 5);
@@ -185,15 +206,15 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
       } catch { results.set(path, null); }
     }));
   }
-  return {
-    ...report,
-    pages: report.pages.map(page => ({
-      ...page,
-      broken_links: page.unchecked_links.filter(path => [404, 410].includes(results.get(path))),
-      unchecked_links: page.unchecked_links.filter(path => !(results.get(path) >= 200 && results.get(path) < 300) &&
+  function annotate(item) {
+    return {
+      ...item, broken_links: item.unchecked_links.filter(path => [404, 410].includes(results.get(path))),
+      unchecked_links: item.unchecked_links.filter(path => !(results.get(path) >= 200 && results.get(path) < 300) &&
         ![404, 410].includes(results.get(path))),
-    })),
-  };
+    };
+  }
+  if (report.discovery) report.discovery.navigation = annotate(report.discovery.navigation);
+  return { ...report, pages: report.pages.map(annotate) };
 }
 
 export function renderMetadata(template, values) {
