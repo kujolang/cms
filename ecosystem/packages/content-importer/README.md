@@ -1,0 +1,30 @@
+# Content Importer
+
+Normalize a local export, inspect a collision-aware plan and import new
+drafts into CMS. Accepted source shapes include arrays of JSON entry
+objects, UTF-8 CSV with headers, Markdown with flat metadata between
+`---` markers, XML `<entries><entry>…</entry></entries>`, and WordPress
+WXR posts and pages. The parser rejects XML document types and entity
+declarations. File attachments, comments, users and remote assets are
+outside the import.
+
+```sh
+python3 scripts/normalize.py csv source.csv --map title=headline > drafts.json
+```
+
+Supported mapping fields are `title`, `slug`, `type`, `body` and
+`excerpt`. Use at most 100 records and 1 MiB per normalized request.
+Register the target content types first. Install the pinned package,
+activate it and start the service with `CMS_ORIGIN` and optionally
+`CONTENT_IMPORTER_PORT` (4340).
+
+A trusted site server sends the current CMS session with
+`content_import.write` and CMS entry creation access. Post `drafts.json`
+as the JSON body to `/v1/preview`. Review its normalized slugs and
+proposed operations. Post `{"document": ...,"reviewed_plan": ...}` to
+`/v1/apply` using the returned plan digest. The output identifies the
+entries created or reused. Rerun the same reviewed plan after an
+interruption. A source marker and CMS idempotency key prevent duplicate
+drafts. Existing entries and subsequent editor changes are preserved.
+
+Run `npm test` and `npm run package` to build the independent archive.

@@ -1,0 +1,41 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "content_importer",
+  "name": "Content Importer",
+  "version": "1.0.0",
+  "description": "Portable draft import from Markdown, JSON, CSV and XML with dry runs and receipts.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "content_import.preview",
+    "content_import.drafts"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "content_importer",
+      "label": "Content Importer",
+      "purpose": "Check the portable draft import connector.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

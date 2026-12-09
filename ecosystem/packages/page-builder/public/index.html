@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Page Builder</title>
+<link rel="stylesheet" href="/page-builder.css"><script type="module" src="/editor.mjs"></script>
+<main><h1>Page Builder</h1>
+<form id="open">
+<p><label>CMS editor session <input id="session" type="password" autocomplete="off" required></label>
+<label>Draft entry ID <input id="draft" type="number" min="1" required></label>
+<button>Open draft</button></p>
+</form>
+<section id="workspace" hidden>
+<h2 id="title"></h2>
+<p><label>Add section <select id="starter"><option value="heading">Heading</option><option value="text">Text</option>
+<option value="image">Image</option><option value="feature">Feature</option><option value="columns">Two columns</option></select></label>
+<button id="add">Add section</button> <button id="undo" disabled>Undo</button></p>
+<ol id="sections"></ol>
+<p><label>Layout <select id="layout"><option value="standard">Standard</option><option value="narrow">Narrow</option>
+<option value="wide">Wide</option></select></label>
+<label>Preview width <select id="viewport"><option value="390">Phone</option>
+<option value="768">Tablet</option><option value="1240">Desktop</option></select></label>
+<label><input id="autosave" type="checkbox"> Autosave changes</label>
+<button id="save">Save draft</button></p>
+<iframe id="preview" sandbox title="Rendered page preview" width="390" height="480"></iframe>
+</section>
+<p><output id="status" aria-live="polite"></output></p>
+</main></html>

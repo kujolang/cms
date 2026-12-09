@@ -1,0 +1,9 @@
+{
+  "archive": "dist/page-builder-1.0.0.zip",
+  "category": "Content",
+  "dependencies": [
+    "content_blocks"
+  ],
+  "verification": "verified",
+  "updated_at": "2026-12-09"
+}
