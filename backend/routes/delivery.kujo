@@ -121,16 +121,7 @@ func normalize_rss_rows(rows, default_content_type_key) {
 }
 
 func lines_to_text(lines) {
-	text := ""
-	for line in lines {
-		line_text := to_string(line)
-		if text == "" {
-			text = line_text
-		} else {
-			text = text + "\n" + line_text
-		}
-	}
-	return text + "\n"
+	return join(lines, "\n") + "\n"
 }
 
 export build_robots_txt := func(cfg) {
