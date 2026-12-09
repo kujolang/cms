@@ -1,0 +1,13 @@
+{
+  "port": 4384,
+  "siteOrigin": "http://127.0.0.1:4384",
+  "cmsOrigin": "http://127.0.0.1:4200",
+  "theme": "http://127.0.0.1:4322",
+  "memberships": "http://127.0.0.1:4331",
+  "subscriptions": "http://127.0.0.1:4354",
+  "learningOrigin": "http://127.0.0.1:4333",
+  "course": "field-audio",
+  "plan": "silver-monthly",
+  "tier": "silver",
+  "planLabel": "Field Audio Fundamentals · $10 monthly in test checkout"
+}

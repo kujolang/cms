@@ -30,11 +30,15 @@ for manifest_path in packages:
     }
     if manifest["id"] in {"B06", "B08"}:
         files["runtime/forms-lead-bridge.mjs"] = root / "forms-lead-bridge.mjs"
-    if manifest["id"] in {"B01", "B02", "B03", "B05", "B06", "B07", "B08"}:
+    if manifest["id"] in {"B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08"}:
         files["runtime/site-gateway.mjs"] = root / "site-gateway.mjs"
-    if manifest["id"] == "B03":
+    if manifest["id"] in {"B03", "B04"}:
         files["runtime/member-site.mjs"] = root / "member-site.mjs"
+    if manifest["id"] == "B03":
         files["member-site.example.json"] = folder / "member-site.example.json"
+    if manifest["id"] == "B04":
+        files["runtime/course-site.mjs"] = root / "course-site.mjs"
+        files["course-site.example.json"] = folder / "course-site.example.json"
     if manifest["id"] in {"B02", "B05"}:
         for runtime in ("checkout-gateway.mjs", "checkout-browser.mjs"):
             files["runtime/" + runtime] = root / runtime

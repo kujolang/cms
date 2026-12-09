@@ -10,4 +10,31 @@ node runtime/cli.mjs preview blueprint.json
 node runtime/cli.mjs apply blueprint.json --publish-demo
 ```
 
-Enroll a fixture learner through sandbox checkout, open a lesson and test progress and restricted downloads.
+Copy `course-site.example.json` and configure the Academy, Memberships,
+Subscriptions, and Learning Management origins. Create the `silver`
+Memberships tier and the matching sandbox billing plan before joining.
+Set the same public site origin in Subscriptions, whose hosted checkout
+returns to `/checkout/return`. Set `B04_SUBSCRIPTION_BEARER` to the
+Subscriptions operator credential and `B04_REFERENCE_SECRET` to a
+distinct private value of at least 32 URL-safe characters. Keep the
+reference secret stable for this site. Configure the Learning Management
+connector to use the same Memberships service. Run the bundled adapter
+with Node 24 or later.
+
+```sh
+node runtime/course-site.mjs course-site.example.json
+```
+
+Issue a CMS session for a fixture learner through the existing identity
+API and continue at `/member/sign-in`. Use `/member/join` to start
+checkout for the configured plan and the verified learner. A verified
+test settlement grants the tier. At `/learn`, enroll, complete the
+listening lesson, pass the quiz, and open the private completion
+certificate. Course access and progress stay behind current membership.
+An issued certificate remains available to its owner when the plan ends.
+
+Store complete lessons and quiz answers in Learning Management. The
+public CMS entries contain course outlines and safe lesson previews. The
+acceptance fixture uses a local Stripe protocol simulation. Production
+identity provisioning and digital-download fulfillment need their own
+configuration.

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSiteGateway } from "./site-gateway.mjs";
 
-class SiteError extends Error {
+export class SiteError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 const key = /^[a-z][a-z0-9_-]{1,63}$/u;
@@ -17,10 +17,10 @@ const html = "text/html; charset=utf-8";
 const closed = new Set(["canceled", "incomplete_expired", "checkout_expired"]);
 const staticRoutes = new Set(["/member/join", "/member/sign-in", "/member/account", "/member/discussion",
   "/member/start", "/member/cancel", "/member/sign-out", "/checkout/return"]);
-const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+export const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-function origin(value) {
+export function origin(value) {
   const url = new URL(value);
   if (value !== url.origin || (url.protocol !== "https:" &&
       !(url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)))) {
@@ -39,14 +39,14 @@ export function billingReference(referenceSecret, subject, plan, operation = "jo
   return [value.slice(0, 8), value.slice(8, 12), value.slice(12, 16), value.slice(16, 20), value.slice(20)].join("-");
 }
 
-function page(title, content) {
+function page(title, content, catalogue, catalogueLabel) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     "<title>" + escape(title) + "</title></head><body><header><nav><a href=\"/\">Home</a> · " +
-    '<a href="/membership">Membership</a> · <a href="/member/account">Member account</a></nav></header><main><h1>' +
+    '<a href="' + catalogue + '">' + catalogueLabel + '</a> · <a href="/member/account">Member account</a></nav></header><main><h1>' +
     escape(title) + "</h1>" + content + "</main></body></html>";
 }
 
-function send(response, status, body = "", headers = {}) {
+export function send(response, status, body = "", headers = {}) {
   response.writeHead(status, { "Content-Type": html, "Content-Length": Buffer.byteLength(body),
     "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", ...(status === 413 && { Connection: "close" }), ...headers }).end(body);
@@ -56,8 +56,8 @@ function button(path, text) {
   return '<form action="' + path + '" method="post"><button>' + text + "</button></form>";
 }
 
-function signIn() {
-  return '<p>Continue with an active CMS session issued for this community.</p>' +
+function signIn(name) {
+  return '<p>Continue with an active CMS session issued for ' + escape(name) + '.</p>' +
     '<form action="/member/sign-in" method="post"><label>CMS session <input name="session" type="password" autocomplete="off" required maxlength="76">' +
     "</label><button>Continue</button></form>";
 }
@@ -74,7 +74,7 @@ async function bytes(stream, limit) {
   return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
 }
 
-async function form(request) {
+export async function form(request) {
   if (request.headers["content-type"]?.split(";", 1)[0] !== "application/x-www-form-urlencoded") {
     throw new SiteError(415, "Submit the member site form.");
   }
@@ -82,7 +82,7 @@ async function form(request) {
   return new URLSearchParams(await bytes(request.iterator({ destroyOnReturn: false }), 2048));
 }
 
-async function upstream(base, path, { token, credential, body, missing = false } = {}) {
+export async function upstream(base, path, { token, credential, body, missing = false } = {}) {
   const response = await fetch(base + path, {
     method: body ? "POST" : "GET", redirect: "error", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(8000),
     headers: { Accept: "application/json", ...(token && { "X-CMS-Session": token }),
@@ -92,8 +92,10 @@ async function upstream(base, path, { token, credential, body, missing = false }
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 404 && missing) return null;
-    if ([401, 403, 404, 409].includes(response.status)) {
-      throw new SiteError(response.status, response.status === 409 ? "The membership request could not be completed." : "Member access is unavailable.");
+    if ([401, 403, 404, 409, 422, 429].includes(response.status)) {
+      const message = response.status === 409 || response.status === 422 ? "The member request could not be completed." :
+        response.status === 429 ? "Too many requests. Try again later." : "Member access is unavailable.";
+      throw new SiteError(response.status, message);
     }
     throw new SiteError(503, "The member service is temporarily unavailable.");
   }
@@ -110,23 +112,27 @@ function hostedCheckout(value) {
 }
 
 export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, community, subscriptions,
-  subscriptionBearer, referenceSecret, plan, tier, group, planLabel }) {
+  subscriptionBearer, referenceSecret, plan, tier, group, planLabel, learning }) {
   const site = origin(siteOrigin);
   const cms = origin(cmsOrigin);
   const membership = origin(memberships);
-  const discussion = origin(community);
+  const discussion = learning ? null : origin(community);
   const billing = origin(subscriptions);
   if (!secret.test(subscriptionBearer ?? "") || !secret.test(referenceSecret ?? "") || subscriptionBearer === referenceSecret ||
-      !key.test(plan ?? "") || !key.test(tier ?? "") || !key.test(group ?? "") ||
+      !key.test(plan ?? "") || !key.test(tier ?? "") || (learning ? typeof learning !== "function" : !key.test(group ?? "")) ||
       typeof planLabel !== "string" || !planLabel.trim() || planLabel.length > 120) {
-    throw new Error("Configure one fixed plan, member tier and discussion group with distinct private credentials");
+    throw new Error("Configure a fixed plan and tier with distinct private credentials and a supported member area");
   }
   const host = new URL(site).host;
+  const name = learning ? "Signal School" : "Commons Workshop";
+  const catalogue = learning ? "/courses" : "/membership";
+  const catalogueLabel = learning ? "Courses" : "Membership";
+  const render = (title, content) => page(title, content, catalogue, catalogueLabel);
   const fallback = createSiteGateway({ siteOrigin: site, theme, routes: [] }).listeners("request")[0];
   const sessions = new Map();
   const tls = site.startsWith("https:");
-  const cookie = tls ? "__Secure-kujo-workshop" : "kujo-workshop";
-  const cookieHeader = (value, age) => cookie + "=" + value + "; Path=/member; Max-Age=" + age +
+  const cookie = (tls ? "__Secure-" : "") + (learning ? "kujo-signal-school" : "kujo-workshop");
+  const cookieHeader = (value, age) => cookie + "=" + value + "; Path=" + (learning ? "/" : "/member") + "; Max-Age=" + age +
     "; HttpOnly; SameSite=Lax" + (tls ? "; Secure" : "");
   const currentKey = request => {
     const matching = String(request.headers.cookie ?? "").split(";").map(value => value.trim()).filter(value => value.startsWith(cookie + "="));
@@ -180,13 +186,20 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       const target = new URL(url, site);
       const path = target.pathname;
       const thread = path.startsWith("/member/discussion/") ? path.slice("/member/discussion/".length) : null;
-      if (!staticRoutes.has(path) && !thread) return await fallback(request, response);
+      const learningRoute = learning && (path === "/learn" || path.startsWith("/learn/"));
+      if (!staticRoutes.has(path) && !thread && !learningRoute) return await fallback(request, response);
       if (headers.host !== host) throw new SiteError(421, "Use the configured member site.");
       if (method === "POST" && headers.origin !== site) throw new SiteError(403, "Submit from the configured member site.");
-      if (method === "GET" && path === "/checkout/return") {
-        return send(response, 200, page("Checkout returned", '<p>Membership updates after verified test payment.</p><a href="/member/account">Open member account</a>'));
+      if (learningRoute) {
+        const { token } = await signedIn(request);
+        const entitled = async () => (await account(token)).tiers.some(item => item.key === tier);
+        return await learning({ request, response, path, token, entitled, render });
       }
-      if (method === "GET" && path === "/member/sign-in") return send(response, 200, page("Continue to member account", signIn()));
+      if (learning && (thread || path === "/member/discussion")) throw new SiteError(404, "Discussion was not found.");
+      if (method === "GET" && path === "/checkout/return") {
+        return send(response, 200, render("Checkout returned", '<p>Membership updates after verified test payment.</p><a href="/member/account">Open member account</a>'));
+      }
+      if (method === "GET" && path === "/member/sign-in") return send(response, 200, render("Continue to member account", signIn(name)));
       if (method === "POST" && path === "/member/sign-in") {
         const input = await form(request);
         if (input.size !== 1 || !input.has("session")) throw new SiteError(400, "Supply one CMS session.");
@@ -202,14 +215,14 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       }
       if (method === "POST" && path === "/member/sign-out") {
         sessions.delete(currentKey(request));
-        return send(response, 303, "", { Location: "/membership", "Set-Cookie": cookieHeader("", 0) });
+        return send(response, 303, "", { Location: catalogue, "Set-Cookie": cookieHeader("", 0) });
       }
       if (method === "GET" && path === "/member/join") {
         const session = sessions.get(currentKey(request));
         const action = session?.expires > Date.now()
           ? button("/member/start", "Continue to test checkout")
           : '<p><a href="/member/sign-in">Continue with your CMS session</a> to start test checkout.</p>';
-        return send(response, 200, page("Join Commons Workshop", "<p>" + escape(planLabel) + "</p>" + action));
+        return send(response, 200, render("Join " + name, "<p>" + escape(planLabel) + "</p>" + action));
       }
       const checkout = method === "POST" && path === "/member/start";
       const cancel = method === "POST" && path === "/member/cancel";
@@ -228,7 +241,7 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
           if (result.subject !== user.id || result.plan !== plan || result.subscription_id !== id) {
             throw new SiteError(503, "Membership checkout details could not be verified.");
           }
-          if (closed.has(result.state)) throw new SiteError(409, "Contact the workshop to start a new membership.");
+          if (closed.has(result.state)) throw new SiteError(409, "Contact " + (learning ? "the school" : "the workshop") + " to start a new membership.");
           if (result.checkout_url) return send(response, 303, "", { Location: hostedCheckout(result.checkout_url) });
           return send(response, 303, "", { Location: "/member/account" });
         }
@@ -243,34 +256,36 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
         const state = await account(token);
         const record = await billingRecord(user);
         const access = state.tiers.some(item => item.key === tier);
-        const start = closed.has(record?.state) ? "<p>Contact the workshop to start a new membership.</p>" :
-          '<p><a href="/member/join">Join Commons Workshop</a></p>';
-        const current = access ? '<p>Membership access is active.</p><p><a href="/member/discussion">Open the private discussion</a></p>' :
+        const start = closed.has(record?.state) ? "<p>Contact " + (learning ? "the school" : "the workshop") + " to start a new membership.</p>" :
+          '<p><a href="/member/join">Join ' + name + '</a></p>';
+        const privateLink = learning ? '<a href="/learn">Open learning workspace</a>' :
+          '<a href="/member/discussion">Open the private discussion</a>';
+        const current = access ? "<p>Membership access is active.</p><p>" + privateLink + "</p>" :
           "<p>No active membership access.</p>" + start;
         const billingState = record ? "<p>Subscription: " + escape(record.state) + ".</p>" +
           (record.cancel_at_period_end ? "<p>Cancellation is scheduled at the end of the paid period.</p>" :
             record.state === "active" ? button("/member/cancel", "Cancel at the end of the paid period") : "") : "";
-        return send(response, 200, page("Member account", "<p>Signed in as " + escape(user.display_name || user.username) + ".</p>" +
+        return send(response, 200, render("Member account", "<p>Signed in as " + escape(user.display_name || user.username) + ".</p>" +
           current + billingState + button("/member/sign-out", "Sign out")));
       }
       if (thread) {
         if (!uuid.test(thread)) throw new SiteError(404, "Discussion was not found.");
         const value = await upstream(discussion, "/v1/threads/" + thread, { credential: token });
         if (value.thread?.group !== group || !Array.isArray(value.posts)) throw new SiteError(404, "Discussion was not found.");
-        return send(response, 200, page(value.thread.title, '<p><a href="/member/discussion">All discussions</a></p>' +
+        return send(response, 200, render(value.thread.title, '<p><a href="/member/discussion">All discussions</a></p>' +
           value.posts.map(item => "<article><h2>" + escape(item.author) + "</h2><p>" + escape(item.body) + "</p></article>").join("")));
       }
       const value = await upstream(discussion, "/v1/groups/" + group + "/threads", { credential: token });
       if (!Array.isArray(value.threads)) throw new SiteError(503, "Discussion list is unavailable.");
       const links = value.threads.filter(item => uuid.test(item.id)).map(item => '<li><a href="/member/discussion/' +
         item.id + '">' + escape(item.title) + "</a></li>").join("");
-      return send(response, 200, page("Private workshop discussion", links ? "<ul>" + links + "</ul>" : "<p>No discussions yet.</p>"));
+      return send(response, 200, render("Private workshop discussion", links ? "<ul>" + links + "</ul>" : "<p>No discussions yet.</p>"));
     } catch (error) {
       if (response.destroyed) return;
       const status = error instanceof SiteError ? error.status : 503;
       const message = error instanceof SiteError ? error.message : "The member site is temporarily unavailable.";
-      return send(response, status, page(status === 401 ? "Sign in required" : "Member site", "<p>" + escape(message) + "</p>" +
-        (status === 401 ? signIn() : '<p><a href="/member/account">Member account</a></p>')));
+      return send(response, status, render(status === 401 ? "Sign in required" : "Member site", "<p>" + escape(message) + "</p>" +
+        (status === 401 ? signIn(name) : '<p><a href="/member/account">Member account</a></p>')));
     }
   });
   server.maxConnections = 64;

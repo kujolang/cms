@@ -7,7 +7,9 @@
     "key": "academy",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Signal School"
+      "site_title": "Signal School",
+      "enrollment_url": "/member/join",
+      "learning_url": "/learn"
     }
   },
   "plugins": [
@@ -19,6 +21,12 @@
     },
     {
       "key": "memberships",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "subscriptions",
       "version": "1.0.0",
       "required": true,
       "config": {}
@@ -153,7 +161,8 @@
       "meta": {
         "lesson_minutes": 25,
         "course_slug": "field-audio",
-        "requires_enrollment": true
+        "requires_enrollment": true,
+        "entitlement_url": "/learn/lesson/windshield-lab"
       },
       "cover": "hero"
     },
@@ -187,7 +196,7 @@
         "level": "Introductory",
         "learning": {
           "schema": "kujo.cms.course/v1",
-          "tiers": [],
+          "tiers": ["silver"],
           "modules": [
             {
               "key": "basics",
@@ -220,11 +229,11 @@
   ],
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
-    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Set the Academy theme settings and start the bundled course site with the matching sandbox subscription plan and membership tier.",
     "Preview the import, then publish the fictional fixture entries when the preview is clear."
   ],
   "validation": [
-    "Enroll a fixture learner through sandbox checkout, open a lesson and test progress and restricted downloads."
+    "Acquire course access through sandbox checkout, enroll, complete the lessons and quiz, and verify an owner-only certificate."
   ],
   "recovery": [
     "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",

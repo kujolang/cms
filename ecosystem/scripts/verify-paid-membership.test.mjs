@@ -4,10 +4,10 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { billingReference, createMemberSite } from "../blueprints/member-site.mjs";
 import { createCommunityServer } from "../packages/community/src/server.mjs";
 import { createMembershipServer } from "../packages/memberships/src/server.mjs";
 import { createSubscriptionsServer } from "../packages/subscriptions/src/server.mjs";
@@ -21,6 +21,9 @@ const privateBody = "The members-only notes describe checking the loose drive be
 
 test("B03 joins from the site and keeps discussions behind a recurring sandbox entitlement", { timeout: 60_000 }, async t => {
   const { base, request, env, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
+  const archive = process.env.B03_BLUEPRINT_ARCHIVE_DIR;
+  const { billingReference, createMemberSite } = archive
+    ? await import(pathToFileURL(join(archive, "runtime/member-site.mjs")).href) : await import("../blueprints/member-site.mjs");
   const probe = createServer().listen(0, "127.0.0.1");
   await once(probe, "listening");
   const port = probe.address().port;
@@ -37,7 +40,8 @@ test("B03 joins from the site and keeps discussions behind a recurring sandbox e
   const member = await account("workshop-member", "subscriber");
   const outsider = await account("workshop-outsider", "subscriber");
 
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/paid-membership-community/blueprint.json"));
+  const input = await loadBlueprint(archive ? join(archive, "blueprint.json") :
+    join(repository, "ecosystem/blueprints/paid-membership-community/blueprint.json"));
   const collective = await install(env, "collective", "collective-theme", "theme");
   await patch(base, env, "/v1/themes/" + collective.extension.id, {
     status: "active", config: { package_manifest: collective.manifest, package: collective.package, storage: collective.storage,
