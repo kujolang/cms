@@ -1,0 +1,83 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "project_collection",
+      "label": "Project collections",
+      "singular_label": "Project collection"
+    },
+    {
+      "type_key": "project",
+      "label": "Projects",
+      "singular_label": "Project"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "blueprint-home",
+      "title": "Rooms for the lives around them.",
+      "excerpt": "Wren & Cornice works on public interiors, modest homes and reusable buildings.",
+      "body": "Wren & Cornice is a fictional architecture practice for the Blueprint theme preview.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "about-blueprint",
+      "title": "About Wren & Cornice",
+      "excerpt": "A fictional design studio.",
+      "body": "The practice narrative is an example of how a team can explain its approach and discuss project fit.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "blueprint-contact",
+      "title": "Discuss a project",
+      "excerpt": "Contact the practice with a short description of the site and project scope.",
+      "body": "The fictional practice directs prospective clients to public office contacts.",
+      "meta": {
+        "contact_email": "works@example.com"
+      }
+    },
+    {
+      "content_type_key": "project_collection",
+      "slug": "public-interiors",
+      "title": "Public interiors",
+      "excerpt": "A small collection of cultural buildings and adaptive reuse projects.",
+      "body": "Projects consider arrival, circulation and exterior rooms as a coherent sequence.",
+      "meta": {
+        "cover_image": "/assets/courtyard-plan.webp",
+        "cover_alt": "An architectural drawing of a courtyard surrounded by building rooms"
+      }
+    },
+    {
+      "content_type_key": "project",
+      "slug": "courtyard-reading-room",
+      "title": "Courtyard reading room",
+      "excerpt": "A public reading room organized around an outdoor courtyard.",
+      "body": "The fictional scheme preserves an existing perimeter and adds a garden at its center.",
+      "meta": {
+        "featured": true,
+        "collection_slug": "public-interiors",
+        "location": "Fictional Northbank",
+        "area": "320 m²",
+        "completed": "2026 (illustrative)",
+        "client": "Fictional Northbank Library",
+        "brief": "Give readers a quiet public room and a direct route to the garden.",
+        "design": "Use the courtyard to orient readers from both entries.",
+        "materials": "Reused masonry and new timber trims frame the existing structure.",
+        "cover_image": "/assets/east-elevation.webp",
+        "cover_alt": "Architectural line illustration of the east facade",
+        "gallery": [
+          {
+            "src": "/assets/courtyard-plan.webp",
+            "alt": "Courtyard plan with four planted circles",
+            "caption": "Courtyard plan"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "menu_item",
+      "label": "Menu items",
+      "singular_label": "Menu item"
+    },
+    {
+      "type_key": "location",
+      "label": "Locations",
+      "singular_label": "Location"
+    },
+    {
+      "type_key": "event",
+      "label": "Events",
+      "singular_label": "Event"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "table-home",
+      "title": "A place at the table.",
+      "excerpt": "Oak Salt Kitchen cooks around the season and leaves room for a long conversation.",
+      "body": "Oak Salt Kitchen is a fictional restaurant used to illustrate Table.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "table-reservations",
+      "title": "Reservations",
+      "excerpt": "Arrange your next visit through the restaurant’s approved reservation channel.",
+      "body": "This demonstration does not book tables. A live site can use its connected scheduling service.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "location",
+      "slug": "riverside-dining-room",
+      "title": "Riverside dining room",
+      "excerpt": "Our fictional dining room beside the river path.",
+      "body": "The location page shows public directions, operating hours and venue details when configured.",
+      "meta": {
+        "address": "2 Ferry Street, fictional Northbank",
+        "hours": "Tuesday–Saturday, 5 p.m.–10 p.m."
+      }
+    },
+    {
+      "content_type_key": "menu_item",
+      "slug": "roasted-leek-toast",
+      "title": "Roasted leek toast",
+      "excerpt": "Slow-roasted leeks, cultured butter and grilled country bread.",
+      "body": "A fictional starter listing using exact integer prices.",
+      "meta": {
+        "course": "Starters",
+        "price_cents": 1300,
+        "dietary_notes": "Menu ingredients may change. Ask the restaurant for current information."
+      }
+    },
+    {
+      "content_type_key": "menu_item",
+      "slug": "white-beans-and-greens",
+      "title": "White beans and greens",
+      "excerpt": "Braised beans, winter greens, lemon and parsley.",
+      "body": "A fictional seasonal plate.",
+      "meta": {
+        "course": "Main plates",
+        "price_cents": 2400
+      }
+    },
+    {
+      "content_type_key": "menu_item",
+      "slug": "pear-and-almond-cake",
+      "title": "Pear and almond cake",
+      "excerpt": "Warm pear cake with cold cream.",
+      "body": "A fictional dessert menu entry.",
+      "meta": {
+        "course": "Desserts",
+        "price_cents": 1100
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "late-harvest-supper",
+      "title": "Late harvest supper",
+      "excerpt": "A sample restaurant dinner with one shared seasonal menu.",
+      "body": "This fictional event illustrates a dated event page. No real reservation is made by visiting this page.",
+      "meta": {
+        "event_start": "2027-11-14T18:30:00Z"
+      }
+    }
+  ]
+}

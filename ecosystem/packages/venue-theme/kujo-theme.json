@@ -1,0 +1,81 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "venue",
+  "name": "Venue",
+  "version": "1.0.0",
+  "description": "A venue site with events, schedules, performers, speakers and ticket links.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": []
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "tickets_url": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "The Azimuth Hall",
+    "site_description": "Performances, talks and gatherings in a restored municipal hall.",
+    "page_size": 12,
+    "tickets_url": ""
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "event",
+    "performer",
+    "speaker",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

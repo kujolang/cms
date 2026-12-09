@@ -1,0 +1,107 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "program",
+      "label": "Programs",
+      "singular_label": "Program"
+    },
+    {
+      "type_key": "trainer",
+      "label": "Trainers",
+      "singular_label": "Trainer"
+    },
+    {
+      "type_key": "class_session",
+      "label": "Class sessions",
+      "singular_label": "Class session"
+    },
+    {
+      "type_key": "membership_tier",
+      "label": "Membership tiers",
+      "singular_label": "Membership tier"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "athletic-home",
+      "title": "Make room to move.",
+      "excerpt": "Fictional classes, trainers and programs for building a steady routine.",
+      "body": "Hearth Athletics is a theme demo. The content is illustrative and does not offer individualized fitness advice.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "athletic-contact",
+      "title": "Contact Hearth Athletics",
+      "excerpt": "Operator details and visiting information.",
+      "body": "The public demo does not book classes, bill memberships or collect private information.",
+      "meta": {
+        "contact_email": "studio@example.com"
+      }
+    },
+    {
+      "content_type_key": "program",
+      "slug": "starter-training",
+      "title": "Starter training",
+      "excerpt": "A group program for people looking for a straightforward studio routine.",
+      "body": "The fictional program introduces the coach, class format and requirements before a booking is made.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "program",
+      "slug": "circuit-practice",
+      "title": "Circuit practice",
+      "excerpt": "A small-group workout led by a named trainer.",
+      "body": "Contact the studio for current session details and availability.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "trainer",
+      "slug": "sky-dawson",
+      "title": "Sky Dawson",
+      "excerpt": "Fictional coach who leads the starter sessions.",
+      "body": "Sky helps visitors understand the structure of the studio classes.",
+      "meta": {
+        "focus": "Introductory group sessions"
+      }
+    },
+    {
+      "content_type_key": "class_session",
+      "slug": "tuesday-starter",
+      "title": "Tuesday starter session",
+      "excerpt": "A beginner-friendly group in the main studio.",
+      "body": "This example does not provide personalized training recommendations or take bookings.",
+      "meta": {
+        "session_start": "2027-05-04T17:30:00Z",
+        "studio": "Studio A",
+        "trainer_slug": "sky-dawson"
+      }
+    },
+    {
+      "content_type_key": "class_session",
+      "slug": "friday-circuit",
+      "title": "Friday circuit session",
+      "excerpt": "A small-group session led by Sky Dawson.",
+      "body": "The class description is fictional and demonstrates the scheduling view.",
+      "meta": {
+        "session_start": "2027-05-07T12:00:00Z",
+        "studio": "Studio B",
+        "trainer_slug": "sky-dawson"
+      }
+    },
+    {
+      "content_type_key": "membership_tier",
+      "slug": "studio-pass",
+      "title": "Studio pass",
+      "excerpt": "A membership tier for regular visits.",
+      "body": "This tier lists illustrative benefits and can connect to an approved membership service.",
+      "meta": {
+        "price_label": "$35 / month (fictional)"
+      }
+    }
+  ]
+}

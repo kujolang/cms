@@ -1,0 +1,93 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "event",
+      "label": "Events",
+      "singular_label": "Event"
+    },
+    {
+      "type_key": "performer",
+      "label": "Performers",
+      "singular_label": "Performer"
+    },
+    {
+      "type_key": "speaker",
+      "label": "Speakers",
+      "singular_label": "Speaker"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "venue-home",
+      "title": "A stage for the city.",
+      "excerpt": "Music, talks and small gatherings at a fictional downtown hall.",
+      "body": "The Azimuth Hall is a fictional venue produced for the Venue theme demonstration.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "venue-information",
+      "title": "Visit the hall",
+      "excerpt": "Public entrances, room layout and travel information.",
+      "body": "The fictional main entrance is off Market Avenue. Ask an event organizer to confirm current access details before travelling.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "performer",
+      "slug": "windrow-quartet",
+      "title": "Windrow Quartet",
+      "excerpt": "Fictional chamber group working with open strings and prepared percussion.",
+      "body": "The Windrow Quartet assembles acoustic works for small rooms.",
+      "meta": {
+        "discipline": "Chamber music"
+      }
+    },
+    {
+      "content_type_key": "speaker",
+      "slug": "lena-ives",
+      "title": "Lena Ives",
+      "excerpt": "Fictional writer and speaker on the histories of public rooms.",
+      "body": "Lena presents a short talk about how simple spaces become places to gather.",
+      "meta": {
+        "topic": "Public space"
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "evening-in-the-small-room",
+      "title": "Evening in the small room",
+      "excerpt": "A fictional chamber concert and pre-show conversation.",
+      "body": "Join the Windrow Quartet and Lena Ives for a short talk followed by an acoustic set. This is a demo event page.",
+      "meta": {
+        "event_start": "2027-07-18T17:30:00Z",
+        "room": "Small Hall",
+        "access_information": "Contact the fictional event operator for current seating and access information.",
+        "lineup": [
+          {
+            "kind": "performer",
+            "slug": "windrow-quartet"
+          },
+          {
+            "kind": "speaker",
+            "slug": "lena-ives"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "design-reading-room",
+      "title": "Design reading room",
+      "excerpt": "A quiet afternoon with a short public reading.",
+      "body": "This fictional event uses a simple walk-in program.",
+      "meta": {
+        "event_start": "2027-07-24T14:00:00Z",
+        "room": "North Gallery"
+      }
+    }
+  ]
+}
