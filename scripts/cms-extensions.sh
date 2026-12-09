@@ -22,6 +22,7 @@ usage() {
     '  plugin:validate <manifest>        Validate kujo-plugin.json.' \
     '  plugin:install <manifest> [active] Install or update a plugin package.' \
     '  plugin:install-zip <archive> [active] Upload, verify, and install a plugin ZIP.' \
+    '  plugin:replace-zip <archive> <json-file>  Switch to a verified archive using the stated revision and settings.' \
     '  plugin:export <id>                Export a secret-free plugin manifest.' \
     '' \
     'Environment: CMS_BASE_URL, CMS_API_TOKEN, and optional CMS_EXTENSION_EXPECTED_SHA256 for ZIP installs.'
@@ -62,11 +63,11 @@ install_payload() {
 }
 
 upload_zip() (
-  local archive_path="$1" active_value="${2:-false}" expected_kind="$3"
+  local archive_path="$1" active_value="${2:-false}" expected_kind="$3" replacement_file="${4:-}"
   local payload_file
   payload_file="$(mktemp "${TMPDIR:-/tmp}/cms-extension-upload.XXXXXX")" || return
   trap 'rm -f -- "$payload_file"' EXIT
-  if ! node "${ROOT_DIR}/scripts/encode-upload.mjs" "${archive_path}" "${active_value}" "${expected_kind}" >"${payload_file}"; then
+  if ! node "${ROOT_DIR}/scripts/encode-upload.mjs" "${archive_path}" "${active_value}" "${expected_kind}" "${replacement_file}" >"${payload_file}"; then
     return 1
   fi
   local output status=0
@@ -91,6 +92,7 @@ case "${command}" in
   plugin:validate) require_token; require_file "${2:-}"; request POST '/v1/plugins/validate' "${2}" ;;
   plugin:install) require_token; require_file "${2:-}"; request POST '/v1/plugins/install' '' "$(install_payload "${2}" "${3:-false}")" ;;
   plugin:install-zip) require_token; require_file "${2:-}"; upload_zip "${2}" "${3:-false}" plugin ;;
+  plugin:replace-zip) require_token; require_file "${2:-}"; require_file "${3:-}"; upload_zip "${2}" false plugin "${3}" ;;
   plugin:export) require_token; require_id "${2:-}"; request GET "/v1/plugins/${2}/export" ;;
   *) usage >&2; exit 2 ;;
 esac

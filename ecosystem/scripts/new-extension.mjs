@@ -80,7 +80,12 @@ export function site(env = process.env) {
   return createServer({ requestTimeout: 6000, headersTimeout: 3000 }, async (req, res) => {
     try {
       const url = new URL(req.url, "http://127.0.0.1");
-      if (req.method === "GET" && url.pathname === "/health") return json(res, 200, { ready: true });
+      if (req.method === "GET" && url.pathname === "/health") {
+        ${kind === "plugin" ? `if (/^[a-f0-9]{64}$/.test(env.EXTENSION_ARCHIVE_SHA256 ?? "")) {
+          return json(res, 200, { ready: true, plugin_key: ${JSON.stringify(key)}, archive_sha256: env.EXTENSION_ARCHIVE_SHA256 });
+        }` : ""}
+        return json(res, 200, { ready: true });
+      }
       ${specialized ? "if (await feature(req, res, url)) return;" : ""}
       if (req.method !== "GET") return res.writeHead(405, { Allow: "GET" }).end();
       ${kind === "theme" && !specialized ? `if (url.pathname === "/") return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(${JSON.stringify(themeResponse)});` : ""}

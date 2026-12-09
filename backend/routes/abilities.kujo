@@ -364,10 +364,7 @@ func run_seo_summary(ctx, input) {
 	return {"summary": summary, "priority_items": priority_items, "limit": limit}
 }
 
-func plugin_runtime_url(ctx, plugin_key, path_value) {
-	runtime := extension_plugin_runtime(ctx["db"], plugin_key)
-	if runtime["ok"] == false { return runtime }
-	service_url := trim(to_string(dict_get_or(runtime["settings"], "service_url", "")))
+func plugin_runtime_endpoint(ctx, service_url, path_value) {
 	if service_url == "" { return {"ok": false, "code": "plugin_runtime_not_configured", "message": "Plugin service_url is not configured"} }
 	runtime_policy_cfg := {
 		"plugin_hook_allow_http": dict_get_or(ctx["cfg"], "plugin_hook_allow_http", false),
@@ -380,7 +377,45 @@ func plugin_runtime_url(ctx, plugin_key, path_value) {
 	path_text := trim(to_string(path_value))
 	if starts_with(path_text, "/") == false || contains(path_text, "..") || starts_with(path_text, "//") { return {"ok": false, "code": "invalid_plugin_runtime_path", "message": "Plugin runtime path must be an absolute safe path"} }
 	while ends_with(service_url, "/") { service_url = substring(service_url, 0, len(service_url) - 1) }
-	return {"ok": true, "url": service_url + path_text, "runtime": runtime}
+	return {"ok": true, "url": service_url + path_text}
+}
+
+func plugin_runtime_url(ctx, plugin_key, path_value) {
+	runtime := extension_plugin_runtime(ctx["db"], plugin_key)
+	if runtime["ok"] == false { return runtime }
+	service_url := trim(to_string(dict_get_or(runtime["settings"], "service_url", "")))
+	endpoint := plugin_runtime_endpoint(ctx, service_url, path_value)
+	if endpoint["ok"] { endpoint["runtime"] := runtime }
+	return endpoint
+}
+
+export verify_plugin_replacement_health := func(ctx, candidate_url, candidate_key, candidate_digest) {
+	if contains(candidate_url, "?") || contains(candidate_url, "#") || contains(candidate_url, "@") {
+		return {"ok": false, "status": 422, "code": "invalid_plugin_runtime_url", "message": "Use a service URL without credentials, query or fragment"}
+	}
+	endpoint := plugin_runtime_endpoint(ctx, candidate_url, "/health")
+	if endpoint["ok"] == false {
+		return {"ok": false, "status": 422, "code": endpoint["code"], "message": endpoint["message"]}
+	}
+	allow_private := dict_get_or(ctx["cfg"], "plugin_runtime_allow_private", false) == true
+	options := bounded_runtime_options("GET", 5.0, {"Accept": "application/json", "User-Agent": "Kujo-CMS-Plugin-Replacement/1.0"}, allow_private)
+	options["max_response_bytes"] := 4096
+	transport := http_request(endpoint["url"], options)
+	report := null
+	match transport {
+		case Ok(response): {
+			status_value := to_int(dict_get_or(response, "_status", 0))
+			response_text := to_string(dict_get_or(response, "_body", ""))
+			if status_value >= 200 && status_value < 300 && len(response_text) <= 4096 {
+				try { report = parse_json(response_text) } except e { report = null }
+			}
+		}
+		case other: { report = null }
+	}
+	if dict_get_or(report, "ready", false) != true || dict_get_or(report, "plugin_key", "") != candidate_key || dict_get_or(report, "archive_sha256", "") != candidate_digest {
+		return {"ok": false, "status": 502, "code": "plugin_candidate_unhealthy", "message": "The candidate health check did not attest to the exact ready plugin archive"}
+	}
+	return {"ok": true}
 }
 
 func safe_runtime_component(value) {

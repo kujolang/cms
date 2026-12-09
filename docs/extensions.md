@@ -138,3 +138,43 @@ Before applying, review any theme or integration references to the field.
 To recover, preview and apply the reverse rename when its destination is
 available. Entry snapshots that would bring back a retired key require this
 model-level recovery before they can be restored.
+
+## Test a connector replacement and recover
+
+Use the guarded replacement path for a connector or hybrid runtime upgrade.
+Retain the deployed ZIP, its settings and its independently managed service
+before preparing a candidate. Deploy the reviewed candidate archive to an
+approved separate service with the same runtime credential configuration.
+Its deployment adapter must serve a bounded JSON health check at
+`GET /health` with `ready: true`, `plugin_key`, and `archive_sha256` from the
+verified archive actually running there. This is an assertion from a service
+you control. The generated connector starter supports this deployment
+contract, and the isolated development command only supplies the digest when
+it starts from the verified extracted archive.
+
+Read the installed plugin's current status and the `revision` from
+`GET /v1/extensions/settings/plugin/:id`. Prepare a local options file with
+`expected_status`, `expected_revision`, and, when moving runtimes or changing
+the settings schema, a complete replacement `settings` object. Include the
+new `service_url` in that object when switching endpoints. Keep credentials
+in protected operational configuration. Then run:
+
+```sh
+CMS_EXTENSION_EXPECTED_SHA256="$CANDIDATE_SHA256" \
+  bash scripts/cms-extensions.sh plugin:replace-zip ./candidate.zip ./replacement.json
+```
+
+Both ZIP endpoints accept the same `replacement` object for an installed
+plugin, with an exact `expected_sha256` and `expected_kind: "plugin"`. Native
+CMS checks the candidate settings against the manifest schema. For connector
+and hybrid packages, CMS checks the candidate identity and readiness without
+forwarding credentials or redirects, using its configured runtime egress
+policy. The replacement preserves ID and activation. A stale revision or
+failed readiness check leaves the original extension in service.
+
+If a later regression needs rollback, get the new revision and submit the
+previous verified ZIP and settings to the same command. Keep both services
+available through verification to allow this reversal. Ordinary ZIP imports
+remain available for packages with existing install procedures. For browser
+and webhook packages, verify the candidate externally before replacement
+because CMS does not run a service readiness probe for these runtimes.

@@ -133,12 +133,22 @@ try {
   }
   await seed(request, profile);
 
-  const runtime = start(process.execPath, ["server.mjs"], packageRoot, {
+  const installedDirectory = installed.storage?.install_root;
+  if (typeof installedDirectory !== "string" || !/^package-[a-f0-9]{32}$/u.test(installedDirectory.split("/").at(-1)) ||
+      resolve(installedDirectory, "..") !== join(scratch, "extensions")) {
+    throw new Error("The verified package was not extracted inside the disposable instance.");
+  }
+  const runtime = start(process.execPath, ["server.mjs"], installedDirectory, {
     ...inherited, EXTENSION_PORT: "0", EXTENSION_CMS_URL: base, EXTENSION_RUNTIME_BEARER: runtimeBearer,
+    EXTENSION_ARCHIVE_SHA256: release.sha256,
   });
   const preview = await until(runtime, async () => /EXTENSION_READY=(http:\/\/127\.0\.0\.1:\d+)\n/u.exec(runtime.output)?.[1]);
   const health = await fetch(preview + "/health", { signal: AbortSignal.timeout(2000) });
-  if (!health.ok || (await health.json()).ready !== true) throw new Error("The starter preview is unavailable.");
+  const readiness = await health.json();
+  if (!health.ok || readiness.ready !== true || (kind === "plugin" &&
+      (readiness.plugin_key !== manifest.key || readiness.archive_sha256 !== release.sha256))) {
+    throw new Error("The exact starter preview is unavailable.");
+  }
   if (profile === "content-theme" || profile === "commerce-theme") {
     const commerce = profile === "commerce-theme";
     const route = commerce ? "/shop/" + demoProduct.slug : "/articles/" + demoArticle.slug;

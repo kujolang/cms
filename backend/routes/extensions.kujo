@@ -309,6 +309,13 @@ func settings_projection(raw_config, settings, properties) {
 	return {"revision": sha256(raw_config), "fields": fields, "values": values}
 }
 
+export valid_replacement_settings := func(candidate_settings, candidate_schema) {
+	if type(candidate_settings) != "dict" || len(to_json(candidate_settings)) > 65536 || contains_sensitive_keys(candidate_settings) { return false }
+	replacement_report := null
+	try { replacement_report = json_schema_validate(candidate_settings, candidate_schema) } except e { return false }
+	return dict_get_or(replacement_report, "valid", false) == true
+}
+
 func extension_settings(req, ctx, update_settings) {
 	cfg := ctx["cfg"]
 	params := dict_get_or(req, "params", {})
