@@ -46,6 +46,18 @@
       "version": "1.0.0",
       "required": false,
       "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
+    },
+    {
+      "key": "commerce",
+      "version": "1.0.0",
+      "required": true,
+      "config": {}
     }
   ],
   "environment": [
@@ -61,6 +73,13 @@
       "fields": {
         "lesson_minutes": "integer"
       }
+    },
+    {
+      "key": "course",
+      "label": "Courses",
+      "singular_label": "Course",
+      "description": "Published course outlines.",
+      "fields": {}
     }
   ],
   "taxonomies": [
@@ -115,7 +134,9 @@
         "category/field-audio"
       ],
       "meta": {
-        "lesson_minutes": 15
+        "lesson_minutes": 15,
+        "course_slug": "field-audio",
+        "requires_enrollment": false
       },
       "cover": "hero"
     },
@@ -124,13 +145,15 @@
       "slug": "windshield-lab",
       "title": "Build a wind protection test",
       "excerpt": "Compare two recordings with the same position and gain.",
-      "body": "Place an empty cardboard box a meter from the recorder. Make one take with the foam shield and one without. Keep the gain and microphone position fixed. Compare the low-frequency peaks and report which setup left the bird calls clear.",
+      "body": "A public outline of the lab. Enrolled learners access the complete exercise through the learning connector.",
       "author": "avery-ramos",
       "terms": [
         "category/field-audio"
       ],
       "meta": {
-        "lesson_minutes": 25
+        "lesson_minutes": 25,
+        "course_slug": "field-audio",
+        "requires_enrollment": true
       },
       "cover": "hero"
     },
@@ -148,6 +171,43 @@
         "author_name": "Avery Ramos"
       },
       "cover": "hero"
+    },
+    {
+      "type": "course",
+      "slug": "field-audio",
+      "title": "Field Audio Fundamentals",
+      "excerpt": "Practice listening and microphone handling in two short lessons.",
+      "body": "A fictional introductory course. Begin with a quiet listening exercise and finish with a controlled outdoor comparison.",
+      "author": "avery-ramos",
+      "terms": [
+        "category/field-audio"
+      ],
+      "cover": "hero",
+      "meta": {
+        "level": "Introductory",
+        "learning": {
+          "schema": "kujo.cms.course/v1",
+          "tiers": [],
+          "modules": [
+            {
+              "key": "basics",
+              "title": "Recording basics",
+              "lessons": [
+                {
+                  "key": "room-tone",
+                  "title": "Listening for room tone",
+                  "requires_quiz": false
+                },
+                {
+                  "key": "windshield-lab",
+                  "title": "Build a wind protection test",
+                  "requires_quiz": true
+                }
+              ]
+            }
+          ]
+        }
+      }
     }
   ],
   "media": [
