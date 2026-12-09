@@ -7,7 +7,8 @@
     "key": "cause",
     "version": "1.0.0",
     "settings": {
-      "site_title": "Fresh Route Cooperative"
+      "site_title": "Fresh Route Cooperative",
+      "donation_url": "https://donations.fresh-route.example/campaigns/community-garden"
     }
   },
   "plugins": [
@@ -33,9 +34,7 @@
       "key": "newsletter",
       "version": "1.0.0",
       "required": true,
-      "config": {
-        "service_url": "http://127.0.0.1:4325"
-      }
+      "config": {}
     },
     {
       "key": "privacy_manager",
@@ -47,6 +46,12 @@
       "key": "redirect_manager",
       "version": "1.0.0",
       "required": false,
+      "config": {}
+    },
+    {
+      "key": "custom_fields",
+      "version": "1.0.0",
+      "required": true,
       "config": {}
     }
   ],
@@ -63,6 +68,13 @@
       "fields": {
         "weekly_boxes": "integer"
       }
+    },
+    {
+      "key": "event",
+      "label": "Events",
+      "singular_label": "Event",
+      "description": "Community volunteer events.",
+      "fields": {}
     }
   ],
   "taxonomies": [
@@ -149,6 +161,41 @@
       "meta": {
         "author_name": "Avery Ramos"
       },
+      "cover": "hero"
+    },
+    {
+      "type": "event",
+      "slug": "community-garden-day",
+      "title": "Community garden workday",
+      "excerpt": "Help assemble shared raised beds.",
+      "body": "A fictional Saturday volunteer workday. Bring garden gloves and sturdy footwear.",
+      "author": "demo-editor",
+      "terms": [
+        "category/food-access"
+      ],
+      "cover": "hero",
+      "meta": {
+        "event_start": "2027-02-20T14:00:00Z",
+        "event": {
+          "starts_at": "2027-02-20T14:00:00Z",
+          "ends_at": "2027-02-20T17:00:00Z",
+          "venue": {
+            "name": "Community Garden",
+            "address": "12 Fixture Road"
+          },
+          "capacity": 30
+        }
+      }
+    },
+    {
+      "type": "page",
+      "slug": "get-involved",
+      "title": "Get involved",
+      "excerpt": "Volunteer to pack or deliver a weekly food box.",
+      "body": "Fictional volunteer orientation takes place at Ermine Market before the evening bike shift. Read the events listing for the next open workday.",
+      "author": "demo-editor",
+      "terms": [],
+      "meta": {},
       "cover": "hero"
     }
   ],
