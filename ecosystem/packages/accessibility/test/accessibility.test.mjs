@@ -41,3 +41,35 @@ test("reports missing labels and suspicious headings and skips unmeasurable cont
   assert.equal(report.groups[0].findings[0].status, undefined);
   assert.equal(reviewed.groups[0].findings[0].status, "resolved");
 });
+
+test("recognizes native action names and image labels but flags an empty associated label", () => {
+  const icon = node("IMG", { alt: "Save changes" });
+  const controls = [
+    node("INPUT", {}, { type: "submit", value: "" }),
+    node("INPUT", {}, { type: "reset", value: "" }),
+    node("BUTTON", {}, { querySelectorAll: () => [icon] }),
+    node("INPUT", {}, { labels: [{ textContent: " " }] }),
+    node("INPUT", {}, { labels: [{ textContent: "Project title" }] }),
+  ];
+  const report = auditDocument({
+    URL: "https://cms.example/",
+    querySelectorAll: selector => selector.startsWith("input") ? controls : [],
+  });
+  assert.deepEqual(report.groups[0].findings.map(({key}) => key), ["control-name-input-4"]);
+});
+
+test("contrast is unsupported if an opaque child belongs to a translucent ancestor", () => {
+  const parent = node("DIV");
+  const masked = node("P", {}, { parentElement: parent });
+  const normal = node("P");
+  const report = auditDocument({
+    URL: "https://cms.example/",
+    querySelectorAll: selector => selector.includes(",p,") ? [normal, masked] : [],
+  }, { styleOf: element => ({
+    color: "rgb(119, 119, 119)", backgroundColor: "rgb(255, 255, 255)", backgroundImage: "none",
+    mixBlendMode: "normal", opacity: element === parent ? "0.5" : "1",
+    fontSize: "16px", fontWeight: "400", display: "block", visibility: "visible",
+  }) });
+  assert.equal(report.unsupportedContrast, 1);
+  assert.deepEqual(report.groups[0].findings.map(({key}) => key), ["contrast-p-1"]);
+});

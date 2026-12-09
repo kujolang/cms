@@ -27,3 +27,6 @@ npm run cli -- status before.json /page/demo image-alt-img-1 resolved > after.js
 Compare findings against a fresh audit after changes. Each ordinal finding key
 belongs to the page snapshot and may move when that page changes. Deactivating
 the plugin leaves independently saved audit and remediation files intact.
+
+Run the optional `npm run test:browser` with Python Playwright and Chromium.
+Set `ACCESSIBILITY_CHROMIUM` to use an existing compatible Chromium executable.

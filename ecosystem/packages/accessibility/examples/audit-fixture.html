@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Accessibility audit fixture</title>
+</head>
+<body style="background: #fff; color: #111">
+  <h1>Project settings</h1>
+  <h3 id="skipped-heading">Projects</h3>
+  <img id="missing-alt" src="missing-cover.png">
+  <input id="unlabelled">
+  <input type="submit">
+  <input type="reset">
+  <button><img alt="Save changes" src="missing-icon.png"></button>
+  <label for="empty-label"></label><input id="empty-label">
+  <p id="poor-contrast" style="color: #777">A low-contrast note.</p>
+  <p style="background: linear-gradient(white, white)">A gradient backdrop.</p>
+  <div style="opacity: .5">
+    <p style="color: #000; background: #fff">This paragraph inherits group opacity.</p>
+  </div>
+</body>
+</html>

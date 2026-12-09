@@ -35,15 +35,25 @@ function parsedColor(value) {
 }
 function backgroundFor(element, styleOf) {
   let current = element;
+  let background = null;
   while (current) {
     const style = styleOf(current);
-    if (style.backgroundImage !== "none" || Number(style.opacity) !== 1 || style.mixBlendMode !== "normal") return null;
-    const color = parsedColor(style.backgroundColor);
-    if (!color || (color.alpha > 0 && color.alpha < 1)) return null;
-    if (color.alpha === 1) return color.channels;
+    if (Number(style.opacity) !== 1 || style.mixBlendMode !== "normal") return null;
+    if (!background) {
+      if (style.backgroundImage !== "none") return null;
+      const color = parsedColor(style.backgroundColor);
+      if (!color || (color.alpha > 0 && color.alpha < 1)) return null;
+      if (color.alpha === 1) background = color.channels;
+    }
     current = current.parentElement;
   }
-  return null;
+  return background;
+}
+
+function hasNameContent(element) {
+  return Boolean(element?.textContent?.trim() ||
+    Array.from(element?.querySelectorAll?.("img[alt]") ?? []).some(image =>
+      !image.closest?.("[hidden], [aria-hidden=true]") && image.getAttribute("alt").trim()));
 }
 
 export function auditDocument(document, { styleOf } = {}) {
@@ -76,11 +86,14 @@ export function auditDocument(document, { styleOf } = {}) {
   });
   inspect("input:not([type=hidden]),textarea,select,button", (element, index) => {
     const refs = (element.getAttribute("aria-labelledby") ?? "").trim().split(/\s+/u).filter(Boolean);
-    const reference = refs.some(id => Boolean(document.getElementById(id)?.textContent?.trim()));
-    const explicit = Boolean(element.getAttribute("aria-label")?.trim() || element.labels?.length || reference);
-    const native = (element.tagName === "BUTTON" && Boolean(element.textContent?.trim())) ||
-      (element.tagName === "INPUT" && ["button","submit","reset"].includes(element.type) && Boolean(element.value?.trim())) ||
-      (element.tagName === "INPUT" && element.type === "image" && Boolean(element.getAttribute("alt")?.trim()));
+    const reference = refs.some(id => hasNameContent(document.getElementById(id)));
+    const labels = Array.from(element.labels ?? []).some(hasNameContent);
+    const explicit = Boolean(element.getAttribute("aria-label")?.trim() || labels || reference);
+    const defaultAction = ["submit", "reset"].includes(element.type) && !element.hasAttribute("value");
+    const native = (element.tagName === "BUTTON" && hasNameContent(element)) ||
+      (element.tagName === "INPUT" && (defaultAction ||
+        (["button", "submit", "reset"].includes(element.type) && Boolean(element.value?.trim())) ||
+        (element.type === "image" && Boolean(element.getAttribute("alt")?.trim()))));
     if (!explicit && !native) report("control-name", element.tagName, index);
   });
   if (styleOf) inspect("h1,h2,h3,h4,h5,h6,p,a,button,li,label", (element, index) => {

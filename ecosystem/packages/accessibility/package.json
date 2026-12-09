@@ -9,6 +9,7 @@
   "exports": "./src/index.mjs",
   "scripts": {
     "test": "node --test",
+    "test:browser": "python3 scripts/verify-browser.py",
     "cli": "node src/cli.mjs",
     "package": "python3 scripts/package.py"
   }
