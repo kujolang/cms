@@ -49,12 +49,19 @@ jobs:
             npm --prefix "$dir" run package
           done
           python3 ecosystem/blueprints/package.py
+      - name: Set up browser test bindings
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/cms-browser"
+          "$RUNNER_TEMP/cms-browser/bin/python" -m pip install --disable-pip-version-check 'playwright==1.49.0'
+          printf '%s\n' "$RUNNER_TEMP/cms-browser/bin" >> "$GITHUB_PATH"
       - name: Run compatibility and composition checks
         env:
           KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
         run: |
           set -euo pipefail
           export CMS_PAGE_BUILDER_CHROMIUM="$(command -v google-chrome)"
+          export POPUP_RUN_BROWSER=1 PORTAL_RUN_BROWSER=1 PORTAL_CHROMIUM="$CMS_PAGE_BUILDER_CHROMIUM"
           node ecosystem/scripts/certify.mjs --artifact-check --summary
           blueprint_root="$(mktemp -d "$RUNNER_TEMP/cms-blueprints.XXXXXX")"
           trap 'find "$blueprint_root" -depth -delete' EXIT
