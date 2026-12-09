@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { openCommunity } from "../src/community.mjs";
+
+const manager = { id: 1, permissions: ["community.manage"] };
+const moderator = { id: 2, permissions: ["community.moderate"] };
+const alice = { id: 3, username: "fixture-alice", permissions: [] };
+const ben = { id: 4, display_name: "Fixture Ben", permissions: [] };
+const groups = [
+  { key: "common", name: "Common room", enabled: true, expected_version: 0, tiers: [] },
+  { key: "gold-room", name: "Gold room", enabled: true, expected_version: 0, tiers: ["gold"] },
+];
+
+function fixture(t) {
+  const store = openCommunity({ path: ":memory:" });
+  t.after(() => store.close());
+  for (const group of groups) store.setGroup(manager, group);
+  return store;
+}
+
+test("group access requires an active qualifying membership and hides private identities", (t) => {
+  const store = fixture(t);
+  assert.deepEqual(store.groups([]), []);
+  assert.equal(store.groups(["bronze"]).length, 1);
+  assert.throws(() => store.create(alice, ["bronze"], "gold-room", { title: "A protected discussion", body: "Example text." }), { status: 404 });
+  const topic = store.create(alice, ["gold"], "gold-room", { title: "A protected discussion", body: "Example text." });
+  const detail = store.read(topic.id, ["gold"], 0);
+  assert.equal(detail.posts[0].author, "fixture-alice");
+  assert.equal(Object.hasOwn(detail.posts[0], "author_id"), false);
+  assert.throws(() => store.read(topic.id, ["silver"], 0), { status: 404 });
+  assert.throws(() => store.setGroup(moderator, { ...groups[1], expected_version: 1, enabled: false }), { status: 403 });
+  store.setGroup(manager, { ...groups[1], expected_version: 1, enabled: false });
+  assert.throws(() => store.read(topic.id, ["gold"], 0), { status: 404 });
+});
+
+test("reports are deduplicated and moderator actions are versioned and audited", (t) => {
+  const store = fixture(t);
+  const topic = store.create(alice, ["gold"], "common", { title: "Fixture discussion", body: "Original post." });
+  const reply = store.reply(ben, ["bronze"], topic.id, { body: "Example reply." });
+  const report = store.submitReport(alice, ["gold"], topic.id, { post_id: reply.id, reason: "off_topic" });
+  assert.equal(store.submitReport(alice, ["gold"], topic.id, { post_id: reply.id, reason: "off_topic" }).id, report.id);
+  assert.throws(() => store.moderatorQueue(ben, 0), { status: 403 });
+  const issue = store.moderatorQueue(moderator, 0).at(0);
+  assert.equal(issue.body, reply.body);
+  store.moderate(moderator, "post", reply.id, { action: "hide", expected_version: issue.post_version });
+  assert.equal(store.read(topic.id, ["gold"], 0).posts.length, 1);
+  assert.throws(() => store.moderate(moderator, "post", reply.id, { action: "restore", expected_version: 1 }), { status: 409 });
+  store.moderate(moderator, "thread", topic.id, { action: "lock", expected_version: issue.thread_version });
+  assert.throws(() => store.reply(ben, ["bronze"], topic.id, { body: "Late reply." }), { status: 409 });
+  store.moderate(moderator, "report", report.id, { action: "resolve", expected_version: issue.version });
+  assert.equal(store.stats().open_reports, 0);
+  assert.equal(store.audit(moderator, 0).at(0).action, "report.resolve");
+});

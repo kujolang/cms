@@ -1,0 +1,212 @@
+import { randomUUID } from "node:crypto";
+import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+export class CommunityError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+const check = (condition, status, message) => { if (!condition) throw new CommunityError(status, message); };
+const key = (value) => typeof value === "string" && /^[a-z][a-z0-9_-]{0,63}$/u.test(value);
+export const permits = (actor, permission) => actor.permissions?.some((value) => value === "*" || value === permission ||
+  (typeof value === "string" && value.endsWith(".*") && permission.startsWith(value.slice(0, -1))));
+const reasons = ["spam", "harassment", "unsafe", "off_topic", "other"];
+
+function text(value, maximum, name, optional = false) {
+  check(typeof value === "string" && value.length <= maximum && (optional || value.trim().length > 0) &&
+    !/\u0000/u.test(value), 400, "Invalid " + name + ".");
+  return value.trim();
+}
+
+function offset(value) {
+  check(Number.isSafeInteger(value) && value >= 0 && value <= 100_000, 400, "Invalid page offset.");
+  return value;
+}
+
+function privateFile(path) {
+  if (path === ":memory:") return;
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  try { closeSync(openSync(path, "wx", 0o600)); }
+  catch (error) { if (error.code !== "EEXIST") throw error; }
+  const info = lstatSync(path);
+  if (!info.isFile() || (info.mode & 0o077)) throw new Error("Community needs a private mode-0600 database file.");
+}
+
+export function openCommunity({ path, now = Date.now }) {
+  privateFile(path);
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000; PRAGMA foreign_keys=ON;
+    CREATE TABLE IF NOT EXISTS groups (key TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,
+      tiers TEXT NOT NULL,enabled INTEGER NOT NULL,version INTEGER NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS threads (id TEXT PRIMARY KEY,group_key TEXT NOT NULL REFERENCES groups(key),title TEXT NOT NULL,
+      author_name TEXT NOT NULL,author_id INTEGER NOT NULL,locked INTEGER NOT NULL,hidden INTEGER NOT NULL,
+      version INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS group_threads ON threads(group_key,updated_at DESC);
+    CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY,thread_id TEXT NOT NULL REFERENCES threads(id),
+      author_name TEXT NOT NULL,author_id INTEGER NOT NULL,body TEXT NOT NULL,hidden INTEGER NOT NULL,
+      version INTEGER NOT NULL,created_at INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS thread_posts ON posts(thread_id,created_at);
+    CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY,post_id TEXT NOT NULL REFERENCES posts(id),reporter INTEGER NOT NULL,
+      reason TEXT NOT NULL,state TEXT NOT NULL,version INTEGER NOT NULL,created_at INTEGER NOT NULL,UNIQUE(post_id,reporter)) STRICT;
+    CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT,actor INTEGER NOT NULL,action TEXT NOT NULL,
+      resource TEXT NOT NULL,created_at INTEGER NOT NULL) STRICT;
+  `);
+  const group = db.prepare("SELECT * FROM groups WHERE key=?");
+  const thread = db.prepare("SELECT * FROM threads WHERE id=?");
+  const post = db.prepare("SELECT * FROM posts WHERE id=?");
+  const report = db.prepare("SELECT * FROM reports WHERE id=?");
+  const audit = db.prepare("INSERT INTO audit(actor,action,resource,created_at) VALUES(?,?,?,?)");
+  const log = (actor, action, resource) => audit.run(actor.id, action, resource, now());
+  const publicGroup = (row) => ({ key: row.key, name: row.name, description: row.description });
+  const publicThread = (row) => ({ id: row.id, group: row.group_key, title: row.title, author: row.author_name,
+    locked: row.locked === 1, created_at: row.created_at, updated_at: row.updated_at });
+  const publicPost = (row) => ({ id: row.id, author: row.author_name, body: row.body, created_at: row.created_at });
+  const displayName = (actor) => String(actor.display_name || actor.username || "Community member").slice(0, 120);
+  const addPost = db.prepare("INSERT INTO posts VALUES(?,?,?,?,?,0,1,?) RETURNING *");
+  const isManager = (actor) => permits(actor, "community.manage");
+  function moderator(actor) {
+    check(isManager(actor) || permits(actor, "community.moderate"), 403, "Community moderator permission is required.");
+  }
+  function tx(operation, write = true) {
+    db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
+    try { const result = operation(); db.exec("COMMIT"); return result; }
+    catch (error) { db.exec("ROLLBACK"); throw error; }
+  }
+  function eligible(row, tiers) {
+    if (!row?.enabled || !tiers.length) return false;
+    const required = JSON.parse(row.tiers);
+    return required.length === 0 || required.some((tier) => tiers.includes(tier));
+  }
+  function visibleGroup(groupKey, tiers) {
+    const row = group.get(groupKey);
+    check(eligible(row, tiers), 404, "Discussion group was not found.");
+    return row;
+  }
+  function visibleThread(threadId, tiers) {
+    const row = thread.get(threadId);
+    check(row && !row.hidden, 404, "Discussion was not found.");
+    visibleGroup(row.group_key, tiers);
+    return row;
+  }
+
+  return {
+    setGroup(actor, input) {
+      check(isManager(actor), 403, "Community manager permission is required.");
+      check(key(input.key) && typeof input.enabled === "boolean" && Array.isArray(input.tiers) &&
+        input.tiers.length <= 30 && new Set(input.tiers).size === input.tiers.length &&
+        input.tiers.every(key), 400, "Invalid group or membership tiers.");
+      const name = text(input.name, 120, "group name");
+      const description = text(input.description ?? "", 500, "group description", true);
+      return tx(() => {
+        const current = group.get(input.key);
+        check((current?.version ?? 0) === input.expected_version, 409, "Discussion group changed.");
+        check(current || db.prepare("SELECT count(*) AS n FROM groups").get().n < 100, 409, "Discussion group limit reached.");
+        const saved = db.prepare(`INSERT INTO groups VALUES(?,?,?,?,?,1) ON CONFLICT(key) DO UPDATE SET name=excluded.name,
+          description=excluded.description,tiers=excluded.tiers,enabled=excluded.enabled,version=version+1 RETURNING *`)
+          .get(input.key, name, description, JSON.stringify([...input.tiers].sort()), Number(input.enabled));
+        log(actor, "group.saved", input.key);
+        return { key: saved.key, version: saved.version };
+      });
+    },
+
+    managedGroups(actor) {
+      check(isManager(actor), 403, "Community manager permission is required.");
+      return db.prepare("SELECT * FROM groups ORDER BY key").all().map((row) =>
+        ({ ...row, enabled: row.enabled === 1, tiers: JSON.parse(row.tiers) }));
+    },
+    groups(tiers) {
+      return db.prepare("SELECT * FROM groups WHERE enabled=1 ORDER BY key").all().filter((row) => eligible(row, tiers)).map(publicGroup);
+    },
+    threads(groupKey, tiers, skip) {
+      return tx(() => {
+        visibleGroup(groupKey, tiers);
+        return db.prepare("SELECT * FROM threads WHERE group_key=? AND hidden=0 ORDER BY updated_at DESC,id LIMIT 50 OFFSET ?")
+          .all(groupKey, offset(skip)).map(publicThread);
+      }, false);
+    },
+    create(actor, tiers, groupKey, input) {
+      const title = text(input.title, 180, "discussion title");
+      const body = text(input.body, 12000, "discussion text");
+      return tx(() => {
+        visibleGroup(groupKey, tiers);
+        const id = randomUUID();
+        const time = now();
+        const inserted = db.prepare("INSERT INTO threads VALUES(?,?,?,?,?,0,0,1,?,?) RETURNING *")
+          .get(id, groupKey, title, displayName(actor), actor.id, time, time);
+        addPost.get(randomUUID(), id, displayName(actor), actor.id, body, time);
+        return publicThread(inserted);
+      });
+    },
+    read(id, tiers, skip) {
+      return tx(() => {
+        const row = visibleThread(id, tiers);
+        const posts = db.prepare("SELECT * FROM posts WHERE thread_id=? AND hidden=0 ORDER BY created_at,rowid LIMIT 50 OFFSET ?")
+          .all(id, offset(skip)).map(publicPost);
+        return { thread: publicThread(row), posts };
+      }, false);
+    },
+    reply(actor, tiers, id, input) {
+      const body = text(input.body, 12000, "reply");
+      return tx(() => {
+        const discussion = visibleThread(id, tiers);
+        check(!discussion.locked, 409, "This discussion is locked.");
+        const time = now();
+        const item = addPost.get(randomUUID(), id, displayName(actor), actor.id, body, time);
+        db.prepare("UPDATE threads SET updated_at=? WHERE id=?").run(time, id);
+        return publicPost(item);
+      });
+    },
+    submitReport(actor, tiers, threadId, input) {
+      check(typeof input.post_id === "string" && reasons.includes(input.reason), 400, "Choose a supported report reason.");
+      return tx(() => {
+        visibleThread(threadId, tiers);
+        const item = post.get(input.post_id);
+        check(item?.thread_id === threadId && !item.hidden, 404, "Post was not found.");
+        const existing = db.prepare("SELECT id FROM reports WHERE post_id=? AND reporter=?").get(item.id, actor.id);
+        if (existing) return { id: existing.id, reused: true };
+        const id = randomUUID();
+        db.prepare("INSERT INTO reports VALUES(?,?,?,?,'open',1,?)").run(id, item.id, actor.id, input.reason, now());
+        log(actor, "report.opened", id);
+        return { id, reused: false };
+      });
+    },
+    moderatorQueue(actor, skip) {
+      moderator(actor);
+      return db.prepare(`SELECT r.*,p.thread_id,p.body,p.hidden AS post_hidden,p.version AS post_version,t.version AS thread_version
+        FROM reports r JOIN posts p ON p.id=r.post_id JOIN threads t ON p.thread_id=t.id
+        ORDER BY r.created_at DESC,r.id LIMIT 50 OFFSET ?`).all(offset(skip));
+    },
+    moderate(actor, item, id, input) {
+      moderator(actor);
+      return tx(() => {
+        const row = (item === "thread" ? thread : item === "post" ? post : report).get(id);
+        check(row, 404, "Moderation target was not found.");
+        check(row.version === input.expected_version, 409, "Moderation target changed.");
+        if (item === "thread") {
+          const supported = { hide: ["hidden", 1], restore: ["hidden", 0], lock: ["locked", 1], unlock: ["locked", 0] };
+          check(Object.hasOwn(supported, input.action), 400, "Unknown thread moderation action.");
+          const [column, value] = supported[input.action];
+          db.prepare("UPDATE threads SET " + column + "=?,version=version+1 WHERE id=?").run(value, id);
+        } else if (item === "post") {
+          check(["hide", "restore"].includes(input.action), 400, "Unknown post moderation action.");
+          db.prepare("UPDATE posts SET hidden=?,version=version+1 WHERE id=?").run(Number(input.action === "hide"), id);
+        } else {
+          check(["resolve", "dismiss"].includes(input.action), 400, "Unknown report disposition.");
+          check(row.state === "open", 409, "Report was already closed.");
+          db.prepare("UPDATE reports SET state=?,version=version+1 WHERE id=?").run(input.action === "resolve" ? "resolved" : "dismissed", id);
+        }
+        log(actor, item + "." + input.action, id);
+        return { id, version: row.version + 1 };
+      });
+    },
+    audit(actor, skip) {
+      moderator(actor);
+      return db.prepare("SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?").all(offset(skip));
+    },
+    stats() {
+      return { discussion_threads: db.prepare("SELECT count(*) AS n FROM threads WHERE hidden=0").get().n,
+        open_reports: db.prepare("SELECT count(*) AS n FROM reports WHERE state='open'").get().n };
+    },
+    close() { db.close(); },
+  };
+}

@@ -1,0 +1,8 @@
+{
+  "key": "member-lounge",
+  "name": "Member lounge",
+  "description": "A private discussion group for current members.",
+  "enabled": true,
+  "tiers": [],
+  "expected_version": 0
+}
