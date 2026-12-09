@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
 import { cmsDraft } from "../packages/publishing-house/src/factory.mjs";
@@ -12,22 +13,28 @@ const sha256 = "c5859546f37719a02ac2c90d131fa3eaeabc465223d190f8523303a94c394250
 test("P49 verifies the retained published demo Factory run and imports a private CMS draft", {
   timeout: 45000, skip: !factoryRoot && "Set CMS_PUBLISHING_FACTORY_FIXTURE to the approved checkout with the complete public demo run",
 }, async t => {
-  const { base, env, request } = await fixtureCms(t);
-  const service = await listen(t, createPublishingHouseServer({ cmsOrigin: base, factoryRoot, factoryCommit }));
+  const { base, env, request, scratch } = await fixtureCms(t);
+  const databasePath = join(scratch, "handoff.sqlite");
+  const start = (state) => listen(t, createPublishingHouseServer({ cmsOrigin: base, factoryRoot, factoryCommit, databasePath: state }));
+  const service = await start(databasePath);
   const installed = await install(env, "publishing_house", "publishing-house", "plugin");
   const plugin = (await request("/v1/plugins")).items.find(item => item.plugin_key === "publishing_house");
   await patch(base, env, "/v1/plugins/" + installed.extension.id, {
     status: "active", config: { ...JSON.parse(plugin.config_json), settings: { service_url: service } },
   });
   const random = () => randomBytes(32).toString("hex");
-  const owner = await request("/v1/users", { payload: {
-    username: "factory-fixture-editor", display_name: "Factory Fixture Editor", role_key: "super_admin", status: "active",
-    email: "factory-editor@example.test", password_hash: random(), password_salt: random(),
-  } });
-  const token = (await request("/v1/auth/sessions", { payload: { user_id: owner.id } })).session.token;
-  async function call(path, body, status) {
-    const response = await fetch(service + path, { method: "POST", body: JSON.stringify(body),
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+  async function editor(name) {
+    const owner = await request("/v1/users", { payload: {
+      username: name, display_name: name, role_key: "super_admin", status: "active",
+      email: name + "@example.test", password_hash: random(), password_salt: random(),
+    } });
+    return (await request("/v1/auth/sessions", { payload: { user_id: owner.id } })).session.token;
+  }
+  const token = await editor("factory-fixture-editor");
+  const second = await editor("factory-second-editor");
+  async function call(path, body, status, baseUrl = service, actor = token) {
+    const response = await fetch(baseUrl + path, { method: "POST", body: JSON.stringify(body),
+      headers: { Authorization: "Bearer " + actor, "Content-Type": "application/json" },
     });
     const result = await response.json();
     assert.equal(response.status, status, JSON.stringify(result));
@@ -48,7 +55,19 @@ test("P49 verifies the retained published demo Factory run and imports a private
   const found = await request(path);
   assert.equal(found.status, "draft");
   assert.deepEqual(JSON.parse(found.meta_json).publishing_house, preview.provenance);
-  const delivery = await fetch(base + path);
+  await patch(base, env, "/v1/entries/" + created.id + "/compose", {
+    entry: { slug: "fixture-edited-factory-draft" }, revision_note: "Editorial slug change",
+  });
+  const restarted = await start(databasePath);
+  assert.equal((await call("/v1/draft", body, 200, restarted, second)).id, created.id);
+  const legacy = await start(join(scratch, "first-use-upgrade.sqlite"));
+  assert.equal((await call("/v1/draft", body, 200, legacy, second)).id, created.id);
+  const retained = await request("/v1/entries/" + created.id);
+  assert.equal(retained.slug, "fixture-edited-factory-draft");
+  assert.deepEqual(JSON.parse(retained.meta_json).publishing_house, preview.provenance);
+  assert.equal((await request("/v1/entries?content_type=article")).items.filter(item =>
+    JSON.parse(item.meta_json).publishing_house?.run === run).length, 1);
+  const delivery = await fetch(base + "/v1/entries/by-slug/article/fixture-edited-factory-draft");
   assert.equal(delivery.status, 404);
   await delivery.body.cancel();
 });

@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { open, realpath } from "node:fs/promises";
+import { mkdtemp, open, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { promisify } from "node:util";
 
@@ -9,6 +10,13 @@ const launch = promisify(execFile);
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 const pin = /^[a-f0-9]{64}$/u;
 const runId = /^[a-z0-9][a-z0-9-]{0,79}$/u;
+const verifier = [
+  "from pathlib import Path",
+  "from runpy import run_path",
+  "import sys",
+  "verify = run_path(sys.argv[1])['verify_package']",
+  "print(verify(Path(sys.argv[2])))",
+].join("\n");
 const text = bytes => new TextDecoder("utf-8", { fatal: true }).decode(bytes);
 export class FactoryError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -36,9 +44,23 @@ async function bounded(root, relative, maximum) {
 
 export function createFactoryReader({ factoryRoot, factoryCommit, verify = launch }) {
   if (typeof factoryCommit !== "string" || !/^[a-f0-9]{40}$/u.test(factoryCommit)) throw new Error("Require a reviewed Factory source commit");
-  async function command(file, args, cwd) {
-    return verify(file, args, { cwd, timeout: 15000, maxBuffer: 64 * 1024,
-      env: { PATH: process.env.PATH, LANG: "C.UTF-8", PYTHONDONTWRITEBYTECODE: "1" } });
+  async function command(file, args, cwd, maxBuffer = 64 * 1024) {
+    return verify(file, args, { cwd, timeout: 15000, maxBuffer,
+      env: { PATH: process.env.PATH, LANG: "C.UTF-8", GIT_NO_REPLACE_OBJECTS: "1" } });
+  }
+
+  async function verifyPinned(root, state, sha256) {
+    const { stdout: current } = await command("git", ["rev-parse", "--show-toplevel", "HEAD"], root);
+    const [repository, head] = current.trim().split("\n");
+    if (repository !== root || head !== factoryCommit) throw new FactoryError(409, "Factory checkout differs from its approved commit");
+    const { stdout: pinnedSource } = await command("git", ["cat-file", "blob", factoryCommit + ":src/common.py"], root, 256 * 1024);
+    const temp = await mkdtemp(join(tmpdir(), "kujo-factory-verifier-"));
+    try {
+      const file = join(temp, "verifier.py");
+      await writeFile(file, pinnedSource, { mode: 0o600, flag: "wx" });
+      const { stdout } = await command("python3", ["-I", "-B", "-S", "-c", verifier, file, state], temp);
+      if (stdout.trim() !== sha256) throw new FactoryError(409, "The canonical Factory artifact verifier did not verify the reviewed package");
+    } finally { await rm(temp, { recursive: true, force: true }); }
   }
   return async ({ run, sha256 }) => {
     if (typeof run !== "string" || !runId.test(run) || typeof sha256 !== "string" || !pin.test(sha256)) {
@@ -46,15 +68,10 @@ export function createFactoryReader({ factoryRoot, factoryCommit, verify = launc
     }
     try {
       const root = await realpath(factoryRoot);
-      const { stdout: head } = await command("git", ["rev-parse", "HEAD"], root);
-      if (head.trim() !== factoryCommit) throw new FactoryError(409, "Factory checkout differs from its approved commit");
-      await command("git", ["diff", "--quiet", factoryCommit, "--", "src", "sources.lock.json"], root);
-      const { stdout } = await command("python3", ["src/factory.py", "verify", run], root);
-      const receipt = JSON.parse(stdout);
-      if (receipt.ok !== true || receipt.run !== run || receipt.packageSha256 !== sha256) {
-        throw new FactoryError(409, "The canonical Factory did not verify the reviewed package");
-      }
       const relative = ".runtime/runs/" + run;
+      const state = join(root, relative);
+      if (await realpath(state) !== state) throw new FactoryError(409, "Factory run must be a contained directory");
+      await verifyPinned(root, state, sha256);
       const manifestBytes = await bounded(root, relative + "/output/package.json", 2 * 1024 * 1024);
       const manifest = JSON.parse(text(manifestBytes));
       if (digest(manifestBytes) !== sha256 || manifest.schema !== "kujo.publishing-house-factory.package/v1" ||

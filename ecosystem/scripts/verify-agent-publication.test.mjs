@@ -39,7 +39,7 @@ test("B10 stages a verified Factory draft, checks evidence and requires separate
       storage: release.storage, settings: { ...release.manifest.defaults, ...blueprint.value.theme.settings } },
   });
   const services = {
-    publishing_house: await listen(t, createPublishingHouseServer({ cmsOrigin: base, factoryRoot, factoryCommit })),
+    publishing_house: await listen(t, createPublishingHouseServer({ cmsOrigin: base, factoryRoot, factoryCommit, databasePath: join(scratch, "publishing-house.sqlite") })),
     editorial_workflow: await listen(t, createEditorialServer({ cmsOrigin: base, databasePath: join(scratch, "reviews.sqlite"),
       serviceBearer: secret() })),
     ai_editorial_assistant: await listen(t, createEditorialAssistant({ cmsOrigin: base, provider: async input => ({
