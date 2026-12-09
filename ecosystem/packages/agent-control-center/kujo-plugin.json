@@ -1,0 +1,79 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "agent_control_center",
+  "name": "Agent Control Center",
+  "version": "1.0.0",
+  "description": "Review registered Kujo agents, scoped assignments, native CMS approval references and projected execution evidence.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "agents.registry",
+    "agents.assignments",
+    "agents.evidence",
+    "agents.approvals"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "agent-control-center",
+      "label": "Agent Control Center",
+      "purpose": "Read aggregate registered agents and scoped assignments.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "agents.summary",
+      "description": "Read registry and assignment counts without agent evidence or approval details.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "type": "integer"
+          },
+          "assignments": {
+            "type": "integer"
+          },
+          "evidence_references": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agents",
+          "assignments",
+          "evidence_references"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    }
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

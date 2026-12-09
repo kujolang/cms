@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Control Center</title>
+<link rel="stylesheet" href="/assets/control.css">
+<script type="module" src="/assets/control.mjs"></script>
+</head>
+<body>
+<header><a href="/control">Kujo CMS</a><button id="close" type="button" hidden>Close session view</button></header>
+<main>
+<h1>Agent Control Center</h1>
+<form id="open">
+<label>CMS operator session <input required type="password" name="session" autocomplete="off" spellcheck="false"></label>
+<button type="submit">Open assignments</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="workspace" hidden>
+<nav id="assignments" aria-label="Assignments"></nav>
+<article id="assignment"></article>
+</div>
+</main>
+</body>
+</html>

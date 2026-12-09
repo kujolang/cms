@@ -1,0 +1,31 @@
+{
+  "agents": [
+    {
+      "key": "editorial-observer",
+      "name": "Editorial Observer",
+      "runtime": "dispatch",
+      "capabilities": [
+        "plugin-automation/automation-summary",
+        "seo/update-entry"
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "key": "editorial-review",
+      "agent": "editorial-observer",
+      "label": "Editorial review",
+      "entry_id": 1,
+      "operators": [
+        1
+      ],
+      "capabilities": [
+        "plugin-automation/automation-summary",
+        "seo/update-entry"
+      ],
+      "approvals": [],
+      "dispatch": [],
+      "runledger": []
+    }
+  ]
+}

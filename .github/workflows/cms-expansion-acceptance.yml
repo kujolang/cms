@@ -53,5 +53,5 @@ jobs:
           KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
         run: |
           set -euo pipefail
-          node --test --test-concurrency=2 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
+          node --test --test-concurrency=1 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
           node ecosystem/scripts/prepare-local-catalog.mjs ecosystem/packages/*/catalog-entry.json --blueprints
