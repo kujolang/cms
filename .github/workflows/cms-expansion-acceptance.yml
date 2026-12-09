@@ -49,11 +49,14 @@ jobs:
             npm --prefix "$dir" run package
           done
           python3 ecosystem/blueprints/package.py
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
       - name: Set up browser test bindings
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/cms-browser"
-          "$RUNNER_TEMP/cms-browser/bin/python" -m pip install --disable-pip-version-check 'playwright==1.49.0'
+          "$RUNNER_TEMP/cms-browser/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: 'playwright==1.49.0'
           printf '%s\n' "$RUNNER_TEMP/cms-browser/bin" >> "$GITHUB_PATH"
       - name: Run compatibility and composition checks
         env:
