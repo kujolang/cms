@@ -1,0 +1,14 @@
+{
+  "audit_logging": true,
+  "trust_forwarded_headers": false,
+  "allow_bootstrap_tokens": false,
+  "rate_limit_enabled": true,
+  "https_required": true,
+  "max_request_bytes": 1200000,
+  "dependency_snapshot": {
+    "captured_at": "2026-12-09T15:00:00Z",
+    "critical": 0,
+    "high": 0,
+    "moderate": 0
+  }
+}

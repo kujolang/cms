@@ -1,0 +1,86 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "automation",
+  "name": "Automation",
+  "version": "1.0.0",
+  "description": "Queue signed CMS content events, review editorial metadata, and apply only approved draft metadata updates.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "automation.review",
+    "automation.approval",
+    "automation.history"
+  ],
+  "events": [
+    "entry.created",
+    "entry.updated",
+    "entry.published"
+  ],
+  "connectors": [
+    {
+      "key": "automation",
+      "label": "Automation",
+      "purpose": "Read content automation queue and review state.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "automation.summary",
+      "description": "Read aggregate automation states without draft content or secrets.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "type": "integer"
+          },
+          "pending_approval": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "failed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "pending_approval",
+          "completed",
+          "failed"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    }
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

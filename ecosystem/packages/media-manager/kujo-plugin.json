@@ -1,0 +1,76 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "media_manager",
+  "name": "Media Manager",
+  "version": "1.0.0",
+  "description": "Organize CMS media, review entry usage, and detect byte-identical managed files.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "media.collections",
+    "media.usage",
+    "media.duplicates",
+    "media.metadata"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "media-manager",
+      "label": "Media Manager",
+      "purpose": "Inspect and organize the native CMS media library.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "media.status",
+      "description": "Read aggregate media collection count.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collections": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "collections"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

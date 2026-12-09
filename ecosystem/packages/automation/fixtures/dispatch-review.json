@@ -1,0 +1,43 @@
+{
+  "id": "cms-metadata-review",
+  "name": "CMS metadata review evidence",
+  "description": "Records a local, read-only CMS metadata review observation.",
+  "input_schema": {
+    "type": "dict",
+    "required": [
+      "topic"
+    ]
+  },
+  "tools": [
+    "timestamp_tool"
+  ],
+  "steps": [
+    {
+      "id": "observed",
+      "name": "Timestamp observation",
+      "type": "tool",
+      "tool_name": "timestamp_tool",
+      "input_from": [
+        "input"
+      ],
+      "output_key": "observation"
+    },
+    {
+      "id": "report",
+      "name": "Record review evidence",
+      "type": "report",
+      "input_from": [
+        "observation"
+      ],
+      "output_key": "final_output"
+    }
+  ],
+  "default_retry_policy": {
+    "max_attempts": 1,
+    "base_delay_ms": 0,
+    "max_delay_ms": 0
+  },
+  "output_schema": {
+    "type": "dict"
+  }
+}

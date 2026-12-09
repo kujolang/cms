@@ -1,0 +1,27 @@
+[
+  {
+    "key": "new-article-review",
+    "trigger": "entry.created",
+    "conditions": {
+      "content_type": "post",
+      "status": "draft"
+    },
+    "action": "propose_review_marker"
+  },
+  {
+    "key": "updated-article-review",
+    "trigger": "entry.updated",
+    "conditions": {
+      "content_type": "post"
+    },
+    "action": "review_metadata"
+  },
+  {
+    "key": "published-review",
+    "trigger": "entry.published",
+    "conditions": {
+      "content_type": "post"
+    },
+    "action": "review_metadata"
+  }
+]

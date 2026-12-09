@@ -1,0 +1,18 @@
+{
+  "name": "@kujolang/cms-automation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Queue signed CMS content events, review editorial metadata, and apply only approved draft metadata updates.",
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "package": "node scripts/package.mjs",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "test:dispatch": "node scripts/verify-dispatch.mjs"
+  },
+  "license": "MIT"
+}
