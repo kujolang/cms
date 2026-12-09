@@ -40,3 +40,25 @@ test("metadata templates accept four literal tokens and return bounded plain tex
   assert.throws(() => renderMetadata({ ...template, title: "{constructor}" }, {}), /Unknown/);
   assert.throws(() => renderMetadata(template, { title: "x".repeat(161), site: "Publication", excerpt: "Spring" }), /rendered/);
 });
+
+test("localized audits reject ambiguous and off-site canonical projections", async () => {
+  const canonical = { type: "article", slug: "harbor-route", path: "/lang/en/article/harbor-route",
+    canonical: origin + "/lang/en/article/harbor-route" };
+  const localizationOrigin = "https://localization.example";
+  const entries = [{ ...posts[0], meta_json: JSON.stringify({ localization: { schema: "kujo.cms.localization/v1", locale: "en" } }) }];
+  function fetcher(variants) {
+    return async (url, options) => {
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.redirect, "error");
+      if (url.startsWith(cms + "/v1/entries?")) return Response.json({ ok: true, data: { items: entries, total: 1 } });
+      assert.equal(url, localizationOrigin + "/v1/seo/variants");
+      return Response.json({ schema: "kujo.cms.localization.seo/v1", variants });
+    };
+  }
+  const options = { cmsOrigin: cms, siteOrigin: origin, localizationOrigin };
+  const report = await auditSite({ ...options, fetcher: fetcher([canonical]) });
+  assert.equal(report.pages[0].path, canonical.path);
+  await assert.rejects(auditSite({ ...options, fetcher: fetcher([canonical, canonical]) }), /Duplicate/);
+  await assert.rejects(auditSite({ ...options, fetcher: fetcher([{ ...canonical,
+    canonical: "https://foreign.invalid" + canonical.path }]) }), /Invalid localized canonical URL/);
+});

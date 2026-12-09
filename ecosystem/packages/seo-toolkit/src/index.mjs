@@ -1,6 +1,8 @@
 const stopWords = new Set(["the", "this", "that", "and", "for", "with", "from", "your", "you", "about", "into", "are", "was", "will", "can", "our"]);
 const slug = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 const publicPath = /^\/(?:article|articles|page|pages)\/[a-z0-9_-]+\/?$/u;
+const localizedPath = /^\/lang\/[a-z][a-z0-9-]{0,23}\/(?:article|articles|page|pages)\/[a-z0-9-]{1,160}$/u;
+const localizedVariant = /^\/lang\/[a-z][a-z0-9-]{0,23}\/([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9-]{0,159})$/u;
 const word = text => new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(item => !stopWords.has(item)));
 const normalPath = path => path.replace(/\/$/u, "") || "/";
 
@@ -14,14 +16,20 @@ function parseOrigin(value) {
   return url.origin;
 }
 
-function auditRow(raw, site) {
+function auditRow(raw, site, localizedPaths) {
   if (raw?.status !== "published" || !slug.test(raw.slug ?? "") || !slug.test(raw.content_type_key ?? "")) return null;
   const plain = value => typeof value === "string" ? value.trim().slice(0, 16000) : "";
   let metadata;
   try { metadata = typeof raw.meta_json === "string" ? JSON.parse(raw.meta_json) : {}; }
   catch { metadata = {}; }
   if (metadata?.seo?.noindex === true) return null;
-  const url = new URL(`/${raw.content_type_key}/${raw.slug}`, site);
+  let localized;
+  if (localizedPaths && metadata?.localization !== undefined) {
+    if (metadata.localization?.schema !== "kujo.cms.localization/v1") return null;
+    localized = localizedPaths.get(raw.content_type_key + "/" + raw.slug);
+    if (!localized?.startsWith("/lang/" + metadata.localization?.locale + "/")) return null;
+  }
+  const url = new URL(localized ?? `/${raw.content_type_key}/${raw.slug}`, site);
   const title = plain(raw.title);
   const seoTitle = plain(metadata?.seo?.title);
   const seoDescription = plain(metadata?.seo?.description);
@@ -55,10 +63,10 @@ const issueText = {
   orphan: "The audited article and page bodies have no links to this page. Consider adding a relevant link.",
 };
 
-export function auditEntries(entries, publicOrigin, { truncated = false } = {}) {
+export function auditEntries(entries, publicOrigin, { truncated = false, localizedPaths } = {}) {
   if (!Array.isArray(entries) || entries.length > 200) throw new TypeError("Audit accepts up to 200 entries");
   const site = parseOrigin(publicOrigin);
-  const records = entries.map(item => auditRow(item, site)).filter(Boolean);
+  const records = entries.map(item => auditRow(item, site, localizedPaths)).filter(Boolean);
   const byPath = new Map(records.map(record => [record.path, record]));
   if (byPath.size !== records.length) throw new Error("CMS pages changed during collection; run the audit again");
   const inbound = new Set(records.flatMap(item => item.links));
@@ -109,7 +117,7 @@ async function readResponse(response) {
       bytes += value.length;
       if (bytes > 4 * 1024 * 1024) {
         await reader.cancel();
-        throw new Error("SEO audit CMS response exceeds 4 MiB");
+        throw new Error("SEO audit response exceeds 4 MiB");
       }
       text += decoder.decode(value, { stream: true });
     }
@@ -117,7 +125,30 @@ async function readResponse(response) {
   return JSON.parse(text + decoder.decode());
 }
 
-export async function auditSite({ cmsOrigin, siteOrigin, probe = false, fetcher = fetch }) {
+async function seoPaths(base, site, signal, fetcher) {
+  const projection = await fetcher(base + "/v1/seo/variants", { credentials: "omit", redirect: "error", signal });
+  if (!projection.ok) {
+    await projection.body?.cancel();
+    throw new Error(`Localization SEO projection returned HTTP ${projection.status}`);
+  }
+  const { schema, variants } = await readResponse(projection);
+  if (schema !== "kujo.cms.localization.seo/v1" || !Array.isArray(variants) || variants.length > 1000) {
+    throw new Error("Invalid Localization SEO projection");
+  }
+  const paths = new Map();
+  for (const variant of variants) {
+    const matched = typeof variant?.path === "string" && localizedVariant.exec(variant.path);
+    if (!matched || matched[1] !== variant.type || matched[2] !== variant.slug || variant.canonical !== site + variant.path) {
+      throw new Error("Invalid localized canonical URL for this site");
+    }
+    const key = variant.type + "/" + variant.slug;
+    if (paths.has(key)) throw new Error("Duplicate localized canonical route for a CMS entry");
+    paths.set(key, variant.path);
+  }
+  return paths;
+}
+
+export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, probe = false, fetcher = fetch }) {
   const cms = parseOrigin(cmsOrigin);
   const site = parseOrigin(siteOrigin);
   const entries = [];
@@ -138,9 +169,11 @@ export async function auditSite({ cmsOrigin, siteOrigin, probe = false, fetcher 
     total = data.total;
     if (data.items.length < 25 || entries.length >= total) break;
   }
-  const report = auditEntries(entries, site, { truncated: entries.length < total });
+  const localizedPaths = localizationOrigin === undefined ? undefined : await seoPaths(parseOrigin(localizationOrigin), site, signal, fetcher);
+  const report = auditEntries(entries, site, { truncated: entries.length < total, localizedPaths });
   if (!probe) return report;
-  const candidates = [...new Set(report.pages.flatMap(page => page.unchecked_links))].filter(path => publicPath.test(path)).slice(0, 30);
+  const candidates = [...new Set(report.pages.flatMap(page => page.unchecked_links))]
+    .filter(path => publicPath.test(path) || localizedPaths && localizedPath.test(path)).slice(0, 30);
   const results = new Map();
   for (let offset = 0; offset < candidates.length; offset += 5) {
     const batch = candidates.slice(offset, offset + 5);

@@ -32,9 +32,14 @@ Use the normal CMS publishing workflow for every variant. Only published records
 | `GET /v1/resolve/fr/article/balade-cotiere?switch_to=en` | Resolve a route or switch to the linked variant with a different slug. Returns canonical, alternates, switches and locale availability. |
 | `GET /v1/groups/article/coastal-walk?locale=fr-ca` | Resolve a known group with fallback. The canonical points to the actual published translation. |
 | `GET /v1/navigation/fr-ca` | Return the configured CMS menu key and effective locale, following the configured menu fallback. The theme owns menu rendering. |
+| `GET /v1/seo/variants` | Return published, indexable CMS content keys and their canonical localized routes for SEO Toolkit. |
 | `GET /sitemap.xml` | Return localized canonical URLs and alternate references, including `x-default` when an indexable default translation exists. |
 | `GET /v1/status` | Return aggregate group, variant and rejected counts with the dedicated service bearer. |
 
 The included HTML escapes the CMS body and renders it as paragraphs. Use the JSON projection from a theme when rich CMS body formatting is needed. Public routes refresh from CMS for each request, sharing only in-flight work. This connector supports up to 1,000 published entries and returns an unavailable response if it cannot finish the projection within that limit.
+
+Forward `HEAD` in addition to `GET` on the public `/lang/*` route if SEO
+Toolkit will check localized links. The audit reads the SEO variants endpoint
+from the configured connector origin.
 
 Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify the pinned ZIP and workflows against real CMS.

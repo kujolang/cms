@@ -97,21 +97,23 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
   }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
-    if (request.method !== "GET" || !request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1024) {
+    if (!["GET", "HEAD"].includes(request.method) || !request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1024) {
       return send(response, 404, { error: "Unknown localization route." });
     }
     const url = new URL(request.url, "http://127.0.0.1");
     const { pathname, searchParams } = url;
+    const html = pathname.startsWith("/lang/") && pathPattern.exec(pathname.slice("/lang/".length));
+    if (request.method === "HEAD" && !html) return send(response, 404, { error: "Unknown localization route." });
     if (pathname === "/health") return send(response, 200, { ready: true });
     const status = pathname === "/v1/status";
     if (status && (request.headers.origin || !timingSafeEqual(digest(request.headers.authorization ?? ""), admin))) {
       return send(response, 401, { error: "The Localization status bearer is required." });
     }
-    const html = pathname.startsWith("/lang/") && pathPattern.exec(pathname.slice("/lang/".length));
+    const seo = pathname === "/v1/seo/variants";
     const resolveRoute = pathname.startsWith("/v1/resolve/") && pathPattern.exec(pathname.slice("/v1/resolve/".length));
     const group = pathname.startsWith("/v1/groups/") && groupPattern.exec(pathname.slice("/v1/groups/".length));
     const menu = /^\/v1\/navigation\/([a-z][a-z0-9-]{0,23})$/u.exec(pathname);
-    if (!html && !resolveRoute && !group && !menu && !status && pathname !== "/sitemap.xml") {
+    if (!html && !resolveRoute && !group && !menu && !status && !seo && pathname !== "/sitemap.xml") {
       return send(response, 404, { error: "Unknown localization route." });
     }
     if (waiting >= 16) return send(response, 429, { error: "Localization is busy." }, undefined, { "retry-after": "2" });
@@ -123,6 +125,11 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       }
       const current = await projection();
       if (status) return send(response, 200, { groups: current.groups.size, translations: current.routes.size, rejected: current.rejected });
+      if (seo) {
+        const variants = [...current.routes.values()].filter(item => item.indexable).map(({ type, slug, path, url }) =>
+          ({ type, slug, path, canonical: url }));
+        return send(response, 200, { schema: "kujo.cms.localization.seo/v1", variants });
+      }
       if (pathname === "/sitemap.xml") return send(response, 200, sitemap(current, options), "application/xml; charset=utf-8");
       const result = group ? describe(current.groups.get(group[1] + "/" + group[2]), searchParams.get("locale") ?? options.default, options)
         : resultForRoute(current, html || resolveRoute, html ? null : searchParams.get("switch_to"));

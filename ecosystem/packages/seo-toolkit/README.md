@@ -17,6 +17,13 @@ links and simple HTML anchors are supported. Redirects, failures and links
 outside the known page set stay unchecked. Apply recommended edits with the
 normal Studio SEO workspace or CMS SEO CLI. Run again after changes.
 
+Pass `--localization LOCALIZATION_ORIGIN` to audit canonical translated pages
+when a Localization connector uses the same CMS and public site. The audit
+uses the connector's published and indexable route projection. It excludes
+ambiguous or unavailable translations and continues to audit nontranslated
+entries at their usual paths. With `--probe`, the audit can check localized
+article and page links if the site's gateway forwards `HEAD` to Localization.
+
 Use the browser-compatible `renderMetadata` export for plain-text templates.
 Tokens are `{title}`, `{excerpt}`, `{site}` and `{section}`. Escape results using
 the theme's normal HTML renderer before using them as text or attributes.

@@ -3,6 +3,17 @@ import { open } from "node:fs/promises";
 import { auditSite, renderMetadata } from "./index.mjs";
 
 const [command, first, second, ...options] = process.argv.slice(2);
+function auditOptions(args) {
+  const result = {};
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === "--probe" && !result.probe) result.probe = true;
+    else if (args[index] === "--localization" && !result.localizationOrigin && args[index + 1] && !args[index + 1].startsWith("--")) {
+      result.localizationOrigin = args[++index];
+    } else throw new Error("Set --probe and --localization ORIGIN at most once");
+  }
+  return result;
+}
+
 async function configuration(path) {
   const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
@@ -21,12 +32,12 @@ async function configuration(path) {
 }
 try {
   let output;
-  if (command === "audit" && first && second && (!options.length || options.join(" ") === "--probe")) {
-    output = await auditSite({ cmsOrigin: first, siteOrigin: second, probe: Boolean(options.length) });
+  if (command === "audit" && first && second) {
+    output = await auditSite({ cmsOrigin: first, siteOrigin: second, ...auditOptions(options) });
   } else if (command === "render" && first && second && !options.length) {
     output = renderMetadata(await configuration(first), await configuration(second));
   } else {
-    throw new Error("Usage: npm run cli -- audit CMS_ORIGIN PUBLIC_ORIGIN [--probe] | render TEMPLATE.json VALUES.json");
+    throw new Error("Usage: npm run cli -- audit CMS_ORIGIN PUBLIC_ORIGIN [--probe] [--localization ORIGIN] | render TEMPLATE.json VALUES.json");
   }
   console.log(JSON.stringify(output, null, 2));
 } catch (error) {
