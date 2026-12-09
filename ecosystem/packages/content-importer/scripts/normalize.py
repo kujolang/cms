@@ -11,6 +11,16 @@ from xml.etree import ElementTree
 
 FIELDS = ("title", "slug", "body", "excerpt", "type")
 LIMIT = 1024 * 1024
+WXR_NAMESPACES = tuple(f"http://wordpress.org/export/{version}/" for version in ("1.2", "1.1", "1.0"))
+CONTENT_NAMESPACE = "http://purl.org/rss/1.0/modules/content/"
+
+
+def wxr_text(item, tag, suffix=""):
+    for namespace in WXR_NAMESPACES:
+        value = item.findtext(f"{{{namespace}{suffix}}}{tag}")
+        if value is not None:
+            return value
+    return None
 
 
 def rows(content, kind):
@@ -43,11 +53,13 @@ def rows(content, kind):
             raise ValueError("Use a WordPress WXR RSS export")
         normalized = []
         for item in root.findall("./channel/item"):
-            fields = {child.tag.rsplit("}", 1)[-1]: child.text or "" for child in item}
-            if fields.get("post_type") in ("post", "page"):
-                normalized.append({"title": fields.get("title"), "slug": fields.get("post_name"),
-                    "body": fields.get("encoded"), "excerpt": fields.get("description", ""),
-                    "type": "page" if fields.get("post_type") == "page" else "article"})
+            post_type = wxr_text(item, "post_type")
+            if post_type in ("post", "page"):
+                excerpt = wxr_text(item, "encoded", "excerpt/")
+                normalized.append({"title": item.findtext("title"), "slug": wxr_text(item, "post_name"),
+                    "body": item.findtext(f"{{{CONTENT_NAMESPACE}}}encoded"),
+                    "excerpt": excerpt if excerpt is not None else item.findtext("description", ""),
+                    "type": "page" if post_type == "page" else "article"})
         return normalized
     if root.tag != "entries":
         raise ValueError("XML export must use the entries root")

@@ -4,6 +4,7 @@ export class ImportError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 const slug = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
+const entrySlug = /^(?!.*(--|__))[a-z0-9][a-z0-9_-]{1,63}$/u;
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 function text(value, min, max) {
   return typeof value === "string" && value.trim().length >= min && value.length <= max && !/\x00/u.test(value);
@@ -17,7 +18,7 @@ export function parseImport(input) {
   const seen = new Set();
   return input.entries.map(item => {
     if (!item || Array.isArray(item) || typeof item !== "object" || Object.keys(item).length !== 5 ||
-        typeof item.type !== "string" || !slug.test(item.type) || typeof item.slug !== "string" || !slug.test(item.slug) ||
+        typeof item.type !== "string" || !slug.test(item.type) || typeof item.slug !== "string" || !entrySlug.test(item.slug) ||
         !text(item.title, 2, 180) || !text(item.excerpt, 0, 600) || !text(item.body, 1, 32000)) {
       throw new ImportError(400, "Invalid imported entry");
     }

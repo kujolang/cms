@@ -25,6 +25,24 @@ test("normalizes quoted CSV and markdown, maps columns and rejects XML entity de
   assert.throws(() => normalize("xml"), /declarations are disabled/u);
 });
 
+test("WordPress WXR keeps the namespaced body and excerpt separate", async t => {
+  const root = await mkdtemp(join(tmpdir(), "kujo-wxr-unit-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = join(root, "wordpress.xml");
+  const normalizer = fileURLToPath(new URL("../scripts/normalize.py", import.meta.url));
+  await writeFile(source, `<rss xmlns:wp="http://wordpress.org/export/1.2/"
+    xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/">
+    <channel>
+      <item><title>Fixture post</title><description></description><content:encoded><![CDATA[<p>Complete body.</p>]]></content:encoded>
+        <excerpt:encoded>Short excerpt.</excerpt:encoded><wp:post_name>fixture-post</wp:post_name><wp:post_type>post</wp:post_type></item>
+      <item><title>Fixture page</title><content:encoded>Page body.</content:encoded><excerpt:encoded></excerpt:encoded>
+        <wp:post_name>fixture-page</wp:post_name><wp:post_type>page</wp:post_type></item>
+    </channel></rss>`);
+  const items = parseImport(JSON.parse(execFileSync("python3", [normalizer, "wordpress", source])));
+  assert.deepEqual(items.map(({ content_type_key, body, excerpt }) => [content_type_key, body, excerpt]),
+    [["article", "<p>Complete body.</p>", "Short excerpt."], ["page", "Page body.", ""]]);
+});
+
 test("dry run writes nothing, commits exact drafts once and preserves edits", async () => {
   const entries = new Map();
   const imported = workflow(async (path, body) => {
@@ -34,6 +52,10 @@ test("dry run writes nothing, commits exact drafts once and preserves edits", as
     entries.set(body.slug, next);
     return next;
   });
+  for (const invalid of ["fixture--article", "fixture__article"]) {
+    await assert.rejects(imported.preview({ ...document, entries: [article, { ...article, slug: invalid }] }));
+  }
+  assert.equal(entries.size, 0);
   const preview = await imported.preview(document);
   assert.equal(preview.operations[0].operation, "create");
   assert.equal(entries.size, 0);
