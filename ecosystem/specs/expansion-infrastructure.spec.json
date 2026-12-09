@@ -1,0 +1,17 @@
+{
+  "name": "CMS expansion foundations",
+  "goal": "Provide the supported extension lifecycle, authoring, deployment and certification infrastructure.",
+  "status": "review",
+  "priority": "high",
+  "acceptance_criteria": [
+    "F00 Record the local and released baselines, executable package contracts and mission dependencies.",
+    "F01 Share a versioned searchable catalog and bind installations to trusted detached SHA-256 digests.",
+    "F02 Observe runtime readiness separately from activation and support recoverable upgrades.",
+    "F03 Expose configuration, health and capability-scoped extension operations in Studio.",
+    "F04 Build trusted themes in isolation, verify previews, promote after authorization, and retain rollback targets.",
+    "F05 Preview, detect conflicts and idempotently apply portable content and settings.",
+    "F06 Enforce exact monetary values, transactional state, payment event verification, and entitlement boundaries.",
+    "F07 Support authoring, validation, packaging, integrity, local installation and release metadata.",
+    "F08 Run per-package and cross-package acceptance and independent review and retain release evidence."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Composable CMS blueprints",
+  "goal": "Deliver 10 portable, recoverable website configurations with verified end-to-end workflows.",
+  "status": "review",
+  "priority": "high",
+  "acceptance_criteria": [
+    "B01 Editorial theme with Editorial Workflow, Newsletter, SEO Toolkit, Schema Builder and Search.",
+    "B02 Thread theme with Commerce, Payments, Discounts & Coupons, Shipping, Taxes and Analytics.",
+    "B03 Collective theme with Memberships, Subscriptions, Payments, Community and Privacy Manager.",
+    "B04 Academy theme with Learning Management, Memberships, Payments, Digital Downloads and Newsletter.",
+    "B05 Backstage theme with Events, Digital Downloads, Commerce, Payments and Newsletter.",
+    "B06 Tradesman theme with Forms Builder, Bookings, Lead Manager, CRM and Reviews & Testimonials.",
+    "B07 Launchpad theme with Analytics, Forms Builder, Campaign Manager, SEO Toolkit and Content Templates.",
+    "B08 Estate theme with Directories, Custom Fields, CRM, Lead Manager and Forms Builder.",
+    "B09 Cause theme with Donations, Payments, Events, Newsletter and Privacy Manager.",
+    "B10 Dispatch theme with Publishing House, Editorial Workflow, AI Editorial Assistant, Agent Control Center, Automation and SEO Toolkit.\n\nEach blueprint must produce a complete, believable, locally functional website with realistic fictional demo content.\n\nUse sandbox services for external integrations.\n\nClearly identify simulated payments, messages, notifications and other external effects."
+  ]
+}

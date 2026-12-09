@@ -52,3 +52,12 @@ test("expansion mission covers all 90 identities and has an acyclic dependency g
   }
   for (const id of nodes.keys()) visit(id);
 });
+
+test("every mission has an exact acceptance criterion in its Kujo Spec contract", () => {
+  const ledger = JSON.parse(readFileSync(new URL("../mission.json", import.meta.url), "utf8"));
+  for (const kind of ["infrastructure", "theme", "plugin", "blueprint"]) {
+    const spec = JSON.parse(readFileSync(new URL(`../specs/expansion-${kind}.spec.json`, import.meta.url), "utf8"));
+    assert.deepEqual(spec.acceptance_criteria, ledger.missions.filter(item => item.kind === kind)
+      .map(item => item.id + " " + item.acceptance));
+  }
+});
