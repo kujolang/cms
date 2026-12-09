@@ -142,34 +142,39 @@ export function validateDocument(document) {
   return document;
 }
 
-const imageHtml = block => `<figure><img loading="lazy" decoding="async" src="${escape(block.src)}" alt="${escape(block.alt)}">${block.caption ? `<figcaption>${escape(block.caption)}</figcaption>` : ""}</figure>`;
+const managedImage = /^\/media\/[a-f0-9]{32}\.(png|jpe?g|gif|webp)$/u;
+const imageHtml = (block, preview) => {
+  if (preview && !managedImage.test(block.src)) return paragraph("Image preview unavailable" + (block.alt ? " · " + block.alt : ""));
+  return `<figure><img loading="lazy" decoding="async" src="${escape(block.src)}" alt="${escape(block.alt)}">${block.caption ? `<figcaption>${escape(block.caption)}</figcaption>` : ""}</figure>`;
+};
 const buttonHtml = block => `<a class="kujo-block-action" href="${escape(block.href)}">${escape(block.label)}</a>`;
 const paragraph = value => `<p>${escape(value)}</p>`;
 
-function render(blocks) {
+function render(blocks, preview) {
   return blocks.map(block => {
     switch (block.type) {
       case "text": return paragraph(block.text);
       case "heading": return `<h${block.level}>${escape(block.text)}</h${block.level}>`;
-      case "image": return imageHtml(block);
-      case "gallery": return `<div class="kujo-block-gallery">${block.images.map(imageHtml).join("")}</div>`;
+      case "image": return imageHtml(block, preview);
+      case "gallery": return `<div class="kujo-block-gallery">${block.images.map(image => imageHtml(image, preview)).join("")}</div>`;
       case "video":
+        if (preview) return paragraph("Video preview unavailable · " + block.label);
         return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="en" label="English" src="${escape(block.captions)}" default></video>`;
       case "button": return buttonHtml(block);
       case "quotation":
         return `<figure><blockquote>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
       case "columns":
-        return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column)}</div>`).join("")}</div>`;
+        return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column, preview)}</div>`).join("")}</div>`;
       case "table":
         return `<div class="kujo-block-table"><table><caption>${escape(block.caption)}</caption><thead><tr>${block.headers.map(value => `<th scope="col">${escape(value)}</th>`).join("")}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map(value => `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       case "accordion":
-        return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks)}</details>`).join("");
+        return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
       case "feature":
-        return `<section><h2>${escape(block.title)}</h2>${paragraph(block.text)}${block.image ? imageHtml(block.image) : ""}${block.action ? buttonHtml(block.action) : ""}</section>`;
+        return `<section><h2>${escape(block.title)}</h2>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action) : ""}</section>`;
     }
   }).join("\n");
 }
 
-export function renderDocument(document) {
-  return render(validateDocument(document).blocks);
+export function renderDocument(document, { preview = false } = {}) {
+  return render(validateDocument(document).blocks, preview);
 }

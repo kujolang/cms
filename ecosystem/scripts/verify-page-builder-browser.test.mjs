@@ -16,7 +16,8 @@ const secret = () => randomBytes(32).toString("hex");
 async function connectBrowser(t, scratch) {
   const profile = await mkdtemp(join(scratch, "chromium-"));
   const chrome = spawn(chromium, [
-    "--headless", "--no-sandbox", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+    "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
+    "--disable-default-apps", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   t.after(async () => {
     if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
@@ -36,7 +37,9 @@ async function connectBrowser(t, scratch) {
   });
   const response = await fetch("http://" + debugging + "/json/list", { signal: AbortSignal.timeout(5000) });
   const tabs = await response.json();
-  const socket = new WebSocket(tabs[0].webSocketDebuggerUrl);
+  const tab = tabs.find(target => target.type === "page" && target.url === "about:blank");
+  assert.ok(tab, "Chromium did not create the fixture tab");
+  const socket = new WebSocket(tab.webSocketDebuggerUrl);
   await once(socket, "open");
   t.after(() => socket.close());
 
@@ -60,7 +63,14 @@ async function connectBrowser(t, scratch) {
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => {
     const id = ++nextId;
-    callbacks.set(id, { resolve, reject });
+    const deadline = setTimeout(() => {
+      callbacks.delete(id);
+      reject(new Error("Chromium did not respond to " + method));
+    }, 5000);
+    callbacks.set(id, {
+      resolve: value => { clearTimeout(deadline); resolve(value); },
+      reject: error => { clearTimeout(deadline); reject(error); },
+    });
     socket.send(JSON.stringify({ id, method, params }));
   });
   const evaluate = async expression => {
@@ -69,11 +79,12 @@ async function connectBrowser(t, scratch) {
   };
   await send("Log.enable");
   await send("Network.enable");
+  await send("Page.enable");
   return { send, evaluate, logs, received };
 }
 
 async function waitFor(check, description) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
     const result = await check();
     if (result) return result;
     await delay(100);
@@ -94,6 +105,12 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
 
   const editorOrigin = "http://127.0.0.1:" + port;
   const service = createPageBuilder({ cmsOrigin: base, editorOrigin });
+  const images = new Map();
+  service.prependListener("request", (request, response) => {
+    if (request.headers["sec-fetch-dest"] === "image") {
+      response.once("finish", () => images.set(request.url, response.statusCode));
+    }
+  });
   service.listen(port, "127.0.0.1");
   await once(service, "listening");
   t.after(() => new Promise(resolve => {
@@ -115,6 +132,9 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   const media = await request("/v1/media/upload", { payload: {
     filename: "fixture.webp", data_base64: imageBytes.toString("base64"),
   } });
+  const previewResponse = await fetch(editorOrigin + media.storage_path);
+  assert.equal(previewResponse.status, 200, previewResponse.ok ? undefined : await previewResponse.text());
+  assert.deepEqual(Buffer.from(await previewResponse.arrayBuffer()), imageBytes);
   const managedImage = { type: "image", src: media.storage_path, alt: "CMS-managed fixture image" };
   const externalImage = { type: "image", src: "https://127.0.0.1:1/fixture.png", alt: "External image fixture" };
   const blocks = { schema: "kujo.cms.blocks/v1", blocks: [managedImage, externalImage] };
@@ -125,9 +145,14 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(draft.body, "");
 
   const { send, evaluate, logs, received } = await connectBrowser(t, scratch);
-  await send("Page.navigate", { url: editorOrigin });
+  const navigation = await send("Page.navigate", { url: editorOrigin + "/" });
+  assert.equal(navigation.errorText, undefined);
   await waitFor(() => evaluate("document.readyState === 'complete' && !!document.getElementById('open')"),
-    "Page Builder editor did not load");
+    "Page Builder editor did not load")
+    .catch(error => {
+      throw new Error(error.message + "\nPage requests: " + JSON.stringify([...received]) +
+        "\nBrowser logs: " + JSON.stringify(logs), { cause: error });
+    });
   await evaluate(`
     document.getElementById('session').value = ${JSON.stringify(token)};
     document.getElementById('draft').value = ${draft.id};
@@ -135,10 +160,16 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   `);
   await waitFor(() => evaluate("document.getElementById('status')?.textContent === 'Editing a private draft.'"),
     "Opening a draft in Chromium did not succeed");
-  await waitFor(() => received.get(editorOrigin + media.storage_path) === 200,
-    "Chromium did not load the CMS-managed image from the editor origin");
-  await waitFor(() => logs.some(message => message.includes(externalImage.src) && message.includes("Content Security Policy")),
-    "Chromium did not block the external image");
+  await waitFor(() => images.get(media.storage_path) === 200 || received.get(editorOrigin + media.storage_path) === 200,
+    "Chromium did not load the CMS-managed image from the editor origin")
+    .catch(error => {
+      throw new Error(error.message + "\nImage requests: " + JSON.stringify([...images]) +
+        "\nBrowser logs: " + JSON.stringify(logs), { cause: error });
+    });
+  const preview = await evaluate("document.getElementById('preview').srcdoc");
+  assert.match(preview, /Image preview unavailable/u);
+  assert.ok(!preview.includes(externalImage.src));
+  assert.equal(received.has(externalImage.src), false);
   await evaluate(`
     document.getElementById('add').click();
     document.getElementById('layout').value = 'narrow';
@@ -156,4 +187,27 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
     blocks: { ...blocks, blocks: [...blocks.blocks, { type: "heading", level: 2, text: "New section" }] },
     page_builder: { layout: "narrow" },
   });
+  const priorStatus = await evaluate("document.getElementById('status').textContent");
+  const firstSection = "JSON.parse(document.querySelector('#sections textarea').value).type";
+  await evaluate(`
+    const rows = document.getElementById('sections').children;
+    const transfer = new DataTransfer();
+    rows[2].dispatchEvent(new DragEvent('dragstart', { dataTransfer: transfer, bubbles: true }));
+    rows[0].dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
+  `);
+  assert.equal(await evaluate(firstSection), "heading");
+  await evaluate("document.getElementById('undo').click()");
+  assert.equal(await evaluate(firstSection), "image");
+  await evaluate(`
+    document.getElementById('viewport').value = '1240';
+    document.getElementById('viewport').dispatchEvent(new Event('change'));
+    document.getElementById('autosave').click();
+    document.getElementById('starter').value = 'feature';
+    document.getElementById('add').click();
+  `);
+  assert.equal(await evaluate("document.getElementById('preview').width"), "1240");
+  await waitFor(() => evaluate(`document.getElementById('status')?.textContent.startsWith('Saved revision ') &&
+    document.getElementById('status').textContent !== ${JSON.stringify(priorStatus)}`), "Autosave did not create a revision");
+  const autosaved = await request("/v1/entries/" + draft.id);
+  assert.equal(JSON.parse(autosaved.meta_json).blocks.blocks.at(-1).type, "feature");
 });

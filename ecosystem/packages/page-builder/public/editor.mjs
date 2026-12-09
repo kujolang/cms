@@ -27,7 +27,7 @@ async function api(id, value, session = activeSession) {
 
 function picture() {
   const mode = byId("layout").value;
-  const content = renderDocument(documentState);
+  const content = renderDocument(documentState, { preview: true });
   preview.width = Number(byId("viewport").value);
   preview.srcdoc = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;self&apos;; img-src &apos;self&apos;; form-action &apos;none&apos;">' +
