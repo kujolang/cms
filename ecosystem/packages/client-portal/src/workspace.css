@@ -1,0 +1,41 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #202b25;
+  background: #f6f7f4;
+  line-height: 1.55;
+  --border: #d7ded7;
+  --muted: #48574d;
+  --accent: #1e563e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); text-underline-offset: .16em; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #23654a; outline-offset: 3px; }
+.skip { position: absolute; top: -12rem; left: 1rem; background: white; padding: .65rem; z-index: 1; }
+.skip:focus { top: .65rem; }
+header { border-bottom: 1px solid var(--border); background: #fff; padding: 1rem max(1.1rem, calc((100% - 61rem) / 2)); }
+header a { font-weight: 700; text-decoration: none; white-space: nowrap; }
+main { width: min(100% - 2.2rem, 61rem); margin: 2.8rem auto 4rem; }
+h1, h2, h3 { line-height: 1.15; margin: 0 0 .7rem; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.85rem); letter-spacing: -.045em; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 1.09rem; }
+.account, .meta, .files span { color: var(--muted); font-size: .88rem; }
+.description { margin: .5rem 0 1.5rem; }
+.projects, .timeline, .files { list-style: none; padding: 0; }
+.projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+section, .projects li { background: white; border: 1px solid var(--border); border-radius: .5rem; padding: 1.2rem; min-width: 0; }
+.projects li p { margin: .3rem 0 .8rem; }
+.columns { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; margin: 1.3rem 0 1rem; }
+.timeline > li, .files > li { border-top: 1px solid var(--border); padding: .8rem 0; }
+.timeline p { margin: .25rem 0; }
+.body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.files li { display: grid; gap: .2rem; overflow-wrap: anywhere; }
+form { border-top: 1px solid var(--border); margin: 1rem 0 0; padding-top: 1rem; display: grid; gap: .8rem; }
+label { display: grid; gap: .3rem; font-weight: 600; }
+input, textarea, button { font: inherit; }
+input, textarea { padding: .65rem; border: 1px solid #718176; border-radius: .3rem; width: 100%; }
+textarea { resize: vertical; }
+button { justify-self: start; padding: .65rem 1rem; border-radius: .3rem; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+@media (max-width: 44rem) { .columns { grid-template-columns: 1fr; } main { margin-top: 1.8rem; } }

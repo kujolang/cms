@@ -8,7 +8,32 @@ Run `npm test` and `npm run package` with Node.js 24.22.1+ or 26.12.1+. Verify t
 
 Start the service with `npm start`. Set `CMS_ORIGIN`, `PORTAL_CONFIG` to the reviewed JSON file, and `PORTAL_DATABASE` to a SQLite file in an operator-owned private directory. The service listens on `127.0.0.1:4346` by default. Configure `PORTAL_FILES` when an account has downloadable resources. Keep both data directories out of any public web root. Keep this service behind a trusted frontend or site gateway.
 
-A frontend keeps the signed-in person's CMS session on its server and passes it through the `Authorization: Bearer` header on private portal requests. The portal checks the current CMS activation and user status on each request. A site needs its own authenticated screen and request validation before forwarding browser writes. Preserve private no-store headers when proxying and render returned message text as text.
+The included browser workspace mounts at `/portal` in an existing Node
+site. It renders assigned projects, private downloads, staff updates and
+client messages on the server. The host keeps the CMS session server-side
+and connects its current sign-in session to the existing CMS session.
+
+```js
+import { createPortalWorkspace } from "./client-portal/src/workspace.mjs";
+
+const portalWorkspace = createPortalWorkspace({
+  siteOrigin: "https://clients.example.com",
+  portalOrigin: "http://127.0.0.1:4346",
+  resolveSession: request => existingSessionStore.cmsSessionFor(request),
+});
+
+// In the host's existing request handler, before the fallback router:
+if (await portalWorkspace(request, response)) return;
+```
+
+`resolveSession` is the host's trusted authentication callback. Return the
+current native `cms_session_…` token for the signed-in person, or no value
+for anonymous or expired sessions. Use your site's existing sign-in and
+account lifecycle. Keep the connector private, and serve the browser
+workspace on HTTPS outside loopback. The browser never sees the CMS
+bearer. The workspace accepts form submissions only from the configured
+site origin, serves attachments as private downloads and forwards the
+current user's identity to the native ownership checks on every request.
 
 ## Accounts and grants
 
@@ -33,3 +58,7 @@ Use a UUID as `request_id` and reuse it with the original payload on retry. Use 
 ## Verify against CMS
 
 Run `npm run package` and `npm run test:cms` with a local Kujo CMS repository and installed Kujo runtime. Set `CMS_REPOSITORY` when running from an extracted archive or an alternate directory. Set `KUJO_BIN` if the runtime is outside your PATH. The test starts an isolated CMS, verifies the exact archive pin and exercises genuine CMS sessions.
+
+Set `PORTAL_RUN_BROWSER=1` on that command to exercise the installed
+workspace with Python Playwright and Chromium. Set `PORTAL_CHROMIUM` when
+using an existing browser executable instead of Playwright's bundled one.

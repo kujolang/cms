@@ -19,10 +19,13 @@ files = [
     "package.json",
     "scripts/package.py",
     "scripts/verify-cms.mjs",
+    "scripts/verify-browser.py",
     "src/files.mjs",
     "src/model.mjs",
     "src/server.mjs",
     "src/store.mjs",
+    "src/workspace.mjs",
+    "src/workspace.css",
     "examples/config.json",
     "test/portal.test.mjs"
 ]
