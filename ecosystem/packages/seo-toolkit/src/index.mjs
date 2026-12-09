@@ -1,0 +1,183 @@
+const stopWords = new Set(["the", "this", "that", "and", "for", "with", "from", "your", "you", "about", "into", "are", "was", "will", "can", "our"]);
+const slug = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
+const publicPath = /^\/(?:article|articles|page|pages)\/[a-z0-9_-]+\/?$/u;
+const word = text => new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(item => !stopWords.has(item)));
+const normalPath = path => path.replace(/\/$/u, "") || "/";
+
+function parseOrigin(value) {
+  const url = new URL(value);
+  const loopback = ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
+  if (!(url.protocol === "https:" || (url.protocol === "http:" && loopback)) ||
+      url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    throw new TypeError("Use an HTTPS origin or loopback HTTP origin");
+  }
+  return url.origin;
+}
+
+function auditRow(raw, site) {
+  if (raw?.status !== "published" || !slug.test(raw.slug ?? "") || !slug.test(raw.content_type_key ?? "")) return null;
+  const plain = value => typeof value === "string" ? value.trim().slice(0, 16000) : "";
+  let metadata;
+  try { metadata = typeof raw.meta_json === "string" ? JSON.parse(raw.meta_json) : {}; }
+  catch { metadata = {}; }
+  if (metadata?.seo?.noindex === true) return null;
+  const url = new URL(`/${raw.content_type_key}/${raw.slug}`, site);
+  const title = plain(raw.title);
+  const seoTitle = plain(metadata?.seo?.title);
+  const seoDescription = plain(metadata?.seo?.description);
+  return {
+    path: url.pathname, title, seoTitle, seoDescription, body: plain(raw.body), excerpt: plain(raw.excerpt),
+    links: internalLinks(plain(raw.body), site, url),
+  };
+}
+
+function internalLinks(body, site, pageUrl) {
+  const links = new Set();
+  const matched = body.matchAll(/(?<!!)\[[^\]\n]{1,240}\]\(<?([^\s)>]{1,2048})>?(?:\s+"[^"\r\n]*")?\)|<a\s[^>]{0,240}?href=["']([^"'\s]{1,2048})["']/giu);
+  for (const match of matched) {
+    const source = match[1] ?? match[2];
+    if (source.startsWith("#") || source.startsWith("//") || source.includes("\\")) continue;
+    let url;
+    try { url = new URL(source, pageUrl); } catch { continue; }
+    if (url.origin === site && !url.username && !url.password && !url.search) links.add(normalPath(url.pathname));
+    if (links.size >= 50) break;
+  }
+  return [...links].sort();
+}
+
+const issueText = {
+  missing_title: "Write a unique title for search results.",
+  long_title: "Shorten the metadata title to its distinguishing words.",
+  missing_description: "Summarize what this page offers in the metadata description.",
+  long_description: "Move the most useful sentence to the front and shorten the metadata description.",
+  duplicate_title: "Distinguish the metadata title from the other pages that use it.",
+  thin_copy: "Add specific information that supports this page's purpose.",
+  orphan: "The audited article and page bodies have no links to this page. Consider adding a relevant link.",
+};
+
+export function auditEntries(entries, publicOrigin, { truncated = false } = {}) {
+  if (!Array.isArray(entries) || entries.length > 200) throw new TypeError("Audit accepts up to 200 entries");
+  const site = parseOrigin(publicOrigin);
+  const records = entries.map(item => auditRow(item, site)).filter(Boolean);
+  const byPath = new Map(records.map(record => [record.path, record]));
+  if (byPath.size !== records.length) throw new Error("CMS pages changed during collection; run the audit again");
+  const inbound = new Set(records.flatMap(item => item.links));
+  const titles = new Map();
+  for (const record of records) {
+    const label = (record.seoTitle || record.title).toLowerCase();
+    titles.set(label, (titles.get(label) ?? 0) + 1);
+  }
+  const words = new Map(records.map(item => [item.path, word([item.title, item.excerpt].join(" "))]));
+  return {
+    audited: records.length,
+    truncated,
+    pages: records.map(record => {
+      const issues = [];
+      if (!record.seoTitle) issues.push("missing_title");
+      else if (record.seoTitle.length > 65) issues.push("long_title");
+      if (!record.seoDescription) issues.push("missing_description");
+      else if (record.seoDescription.length > 170) issues.push("long_description");
+      if (titles.get((record.seoTitle || record.title).toLowerCase()) > 1) issues.push("duplicate_title");
+      if (record.body.trim().split(/\s+/u).filter(Boolean).length < 40) issues.push("thin_copy");
+      if (!inbound.has(record.path) && !truncated) issues.push("orphan");
+      const ownWords = words.get(record.path);
+      const suggested = records.filter(item => item.path !== record.path && !record.links.includes(item.path))
+        .map(item => ({ path: item.path, title: item.title, shared_terms: [...words.get(item.path)].filter(term => ownWords.has(term)).sort() }))
+        .filter(item => item.shared_terms.length >= 2)
+        .sort((a, b) => b.shared_terms.length - a.shared_terms.length || a.path.localeCompare(b.path))
+        .slice(0, 5);
+      return {
+        path: record.path,
+        recommendations: issues.map(code => ({ code, advice: issueText[code] })),
+        suggestions: suggested,
+        unchecked_links: record.links.filter(path => !byPath.has(path)),
+      };
+    }),
+  };
+}
+
+async function readResponse(response) {
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Missing CMS response body");
+  const decoder = new TextDecoder();
+  let text = "";
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.length;
+      if (bytes > 4 * 1024 * 1024) {
+        await reader.cancel();
+        throw new Error("SEO audit CMS response exceeds 4 MiB");
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally { reader.releaseLock(); }
+  return JSON.parse(text + decoder.decode());
+}
+
+export async function auditSite({ cmsOrigin, siteOrigin, probe = false, fetcher = fetch }) {
+  const cms = parseOrigin(cmsOrigin);
+  const site = parseOrigin(siteOrigin);
+  const entries = [];
+  let total = 0;
+  const signal = AbortSignal.timeout(15000);
+  for (let offset = 0; offset < 200; offset += 25) {
+    const query = new URLSearchParams({ status: "published", limit: "25", offset: String(offset) });
+    const response = await fetcher(cms + "/v1/entries?" + query, { credentials: "omit", redirect: "error", signal });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`CMS content listing returned HTTP ${response.status}`);
+    }
+    const { ok, data } = await readResponse(response);
+    if (ok !== true || !Array.isArray(data?.items) || data.items.length > 25 || !Number.isSafeInteger(data.total)) {
+      throw new Error("Invalid public CMS content listing");
+    }
+    entries.push(...data.items);
+    total = data.total;
+    if (data.items.length < 25 || entries.length >= total) break;
+  }
+  const report = auditEntries(entries, site, { truncated: entries.length < total });
+  if (!probe) return report;
+  const candidates = [...new Set(report.pages.flatMap(page => page.unchecked_links))].filter(path => publicPath.test(path)).slice(0, 30);
+  const results = new Map();
+  for (let offset = 0; offset < candidates.length; offset += 5) {
+    const batch = candidates.slice(offset, offset + 5);
+    await Promise.all(batch.map(async path => {
+      try {
+        const response = await fetcher(site + path, { method: "HEAD", credentials: "omit", redirect: "manual", signal });
+        await response.body?.cancel();
+        results.set(path, response.status);
+      } catch { results.set(path, null); }
+    }));
+  }
+  return {
+    ...report,
+    pages: report.pages.map(page => ({
+      ...page,
+      broken_links: page.unchecked_links.filter(path => [404, 410].includes(results.get(path))),
+      unchecked_links: page.unchecked_links.filter(path => !(results.get(path) >= 200 && results.get(path) < 300) &&
+        ![404, 410].includes(results.get(path))),
+    })),
+  };
+}
+
+export function renderMetadata(template, values) {
+  if (!template || typeof template !== "object" || Array.isArray(template) ||
+      Object.keys(template).some(key => !["title", "description"].includes(key))) throw new TypeError("Unknown metadata template field");
+  const result = {};
+  for (const [field, maximum] of [["title", 160], ["description", 320]]) {
+    const pattern = template[field];
+    if (typeof pattern !== "string" || pattern.length > maximum || !pattern.trim()) throw new TypeError(`Invalid ${field} template`);
+    const content = pattern.replace(/\{([^{}]+)\}/gu, (_, name) => {
+      if (!["title","excerpt","site","section"].includes(name) || typeof values?.[name] !== "string") {
+        throw new TypeError(`Unknown metadata token ${name}`);
+      }
+      return values[name].replace(/[\u0000-\u001f\u007f]/gu, " ").trim();
+    }).trim();
+    if (!content || content.length > maximum || /[{}\u0000-\u001f\u007f]/u.test(content)) throw new TypeError(`Invalid rendered ${field}`);
+    result[field] = content;
+  }
+  return result;
+}

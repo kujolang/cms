@@ -1,0 +1,27 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "schema_builder",
+  "name": "Schema Builder",
+  "version": "1.0.0",
+  "description": "Validate and render Schema.org structured data for six supported content models.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "schema.validate",
+    "schema.render"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

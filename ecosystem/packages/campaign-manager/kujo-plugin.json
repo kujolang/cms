@@ -1,0 +1,28 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "campaign_manager",
+  "name": "Campaign Manager",
+  "version": "1.0.0",
+  "description": "Draft campaign records, verified landing pages, UTM links and aggregate conversion reporting.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "campaigns.plan",
+    "campaigns.links",
+    "campaigns.report"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

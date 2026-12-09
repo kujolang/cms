@@ -1,0 +1,27 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "seo_toolkit",
+  "name": "SEO Toolkit",
+  "version": "1.0.0",
+  "description": "Site-wide SEO audits, metadata templates, internal link suggestions and broken link reports.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "seo.audit",
+    "seo.templates"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

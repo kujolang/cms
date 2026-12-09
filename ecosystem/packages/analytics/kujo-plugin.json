@@ -1,0 +1,110 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "analytics",
+  "name": "Analytics",
+  "version": "1.0.0",
+  "description": "Consent-aware first-party page traffic, referrals, campaign attribution and conversion aggregates.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "analytics.collect",
+    "analytics.report"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "analytics",
+      "label": "Analytics",
+      "purpose": "Read first-party aggregate traffic and conversion reporting.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "analytics.report",
+      "description": "Read daily aggregate counts from the configured analytics service.",
+      "method": "GET",
+      "path": "/v1/report",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "event": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "campaign": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "referrer": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "day",
+                "event",
+                "path",
+                "campaign",
+                "referrer",
+                "count"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rows",
+          "truncated"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "distribution": {}
+}

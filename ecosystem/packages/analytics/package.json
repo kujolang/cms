@@ -1,0 +1,16 @@
+{
+  "name": "@kujolang/cms-analytics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "exports": "./src/client.mjs",
+  "scripts": {
+    "test": "node --test",
+    "start": "node src/server.mjs",
+    "cli": "node src/cli.mjs",
+    "package": "python3 scripts/package.py"
+  }
+}

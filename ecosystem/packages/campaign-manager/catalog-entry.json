@@ -1,0 +1,9 @@
+{
+  "archive": "dist/campaign-manager-1.0.0.zip",
+  "category": "Marketing",
+  "dependencies": [
+    "analytics"
+  ],
+  "verification": "unverified",
+  "updated_at": "2026-12-09"
+}

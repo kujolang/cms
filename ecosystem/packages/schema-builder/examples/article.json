@@ -1,0 +1,10 @@
+{
+  "type": "Article",
+  "fields": {
+    "headline": "The third watch at Plover Point",
+    "description": "A field report from the spring waterfront.",
+    "author": {"name": "Avery Ramos", "url": "/author/avery-ramos"},
+    "datePublished": "2026-03-18",
+    "mainEntityOfPage": "/article/third-watch"
+  }
+}

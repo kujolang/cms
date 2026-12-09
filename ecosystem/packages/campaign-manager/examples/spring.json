@@ -1,0 +1,9 @@
+{
+  "key": "spring-open-house",
+  "name": "Spring Open House",
+  "landing": "/page/open-house",
+  "source": "member-news",
+  "medium": "email",
+  "content": "april-invite",
+  "conversion_event": "rsvp_complete"
+}

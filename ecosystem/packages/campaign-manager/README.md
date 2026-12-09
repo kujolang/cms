@@ -1,0 +1,29 @@
+# Campaign Manager
+
+Plan private marketing campaigns in CMS, generate first-party UTM links and
+summarize consent-aware conversion events from the Analytics connector.
+
+```sh
+npm test
+npm run cli -- link examples/spring.json https://community.example
+npm run cli -- report examples/spring.json analytics-export.json
+npm run package
+```
+
+Create a CMS content type with key `campaign`, and create and publish the
+referenced landing article or page. With an authorized `CMS_API_TOKEN`, run
+`npm run cli -- save examples/spring.json http://127.0.0.1:4200`. The save
+command verifies the public landing entry and creates a private draft.
+It reuses an identical draft and reports a conflict on customer edits.
+
+Add the campaign key and conversion event to the first-party Analytics
+allowlists. Attribution comes from the current consented landing URL or a
+site-owned consent-aware adapter. The module never stores a visitor
+identifier. A conversion may be recorded on another configured route with
+the same campaign key. Exports are aggregate only.
+
+Register the ZIP using the CMS plugin route. The frontend exports generate
+links and summarize data without sending requests. Install Analytics when
+collecting events. Stop including a campaign in the consented tracker to
+retire it. CMS drafts and analytics retention remain governed by their
+respective operator procedures.
