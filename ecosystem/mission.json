@@ -119,7 +119,7 @@
       "checks": [
         "Full Studio check, 10 render tests, 15 route/auth tests, production build and dependency audit passed.",
         "Live CMS identity and pinned intake passed.",
-        "Studio now checks active plugin-owned connectors through the native CMS health route and reports readiness separately from activation."
+        "Studio checks active plugin-owned connectors and edits only supported scalar settings through revision-bound native CMS operations."
       ],
       "independent_review": null,
       "receipts": [
@@ -127,7 +127,7 @@
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Schema-generated settings forms, extension-owned workspaces and integrated rollback controls remain open."
+        "Supported scalar settings and active connector health are available. Extension-owned workspaces, complex settings and integrated rollback controls remain open."
       ],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
@@ -1633,7 +1633,7 @@
       "name": "Page Builder",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1651,13 +1651,11 @@
         "Visual Content Blocks editing and real draft compose revisions.",
         "Release ZIP and detached digest match."
       ],
-      "independent_review": "Real Chromium and CMS proved a blocks-only draft opens, securely previews a managed image, blocks external media, changes layout and saves with a revision and preserved body.",
+      "independent_review": "Independent native and Chromium review found and verified draft open, text preservation and managed image fixes. Regression checks also verified non-fetching external previews, responsive viewport, reusable starter sections, drag reordering, undo, autosave and a CMS revision.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Full reusable section, comprehensive responsive preview and autosave acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/page-builder.json",
@@ -2220,12 +2218,12 @@
         "Permission-gated scheduling, approval and delivery status under a local provider fixture.",
         "Release ZIP and detached digest match."
       ],
-      "independent_review": null,
+      "independent_review": "A separate reviewer found queued delivery could continue after CMS deactivation. Exact-archive native tests verified manual, background and mid-attempt checks preserve queued work without a provider call.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Release-wide compatibility and acceptance remain open."
+        "One Mastodon protocol adapter was verified against a local fixture. Actual provider accounts and additional social adapters remain open."
       ],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
@@ -2507,7 +2505,7 @@
       "name": "Digital Downloads",
       "kind": "plugin",
       "phase": 3,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2525,13 +2523,11 @@
         "Pinned activation, private digest-verified bytes and same-owner settled-order gate.",
         "Release ZIP and detached digest match."
       ],
-      "independent_review": null,
+      "independent_review": "Independent exact ZIP and native CMS/Commerce tests verified buyer-owned delivery, optional expiring one-time claims, atomic limits, private history, replay and full-refund revocation.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/digital-downloads.json",
@@ -3658,7 +3654,7 @@
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Paid acquisition and a browser learning workspace remain open; free enrollment and gated package access are verified."
+        "Production identity provisioning, linked course-media commerce fulfillment and real provider sandbox qualification remain open. Buyer enrollment, private lesson workspace, quiz, progress and certificate passed from the extracted archive."
       ],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
@@ -3703,7 +3699,7 @@
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Application-owned production account ingress and real provider qualification remain open. Signed fixture checkout, same-buyer downloads and full-refund revocation passed."
+        "Application-owned production account ingress and real provider qualification remain open. Signed fixture checkout, buyer order discovery, private receipt navigation, same-buyer downloads and full-refund revocation passed."
       ],
       "specification": "specs/expansion-blueprint.spec.json",
       "release": {
@@ -3959,7 +3955,7 @@
         "target": 50,
         "candidate_archives": 50,
         "integration_verified": 50,
-        "release_ready": 3
+        "release_ready": 5
       },
       "blueprint": {
         "target": 10,
