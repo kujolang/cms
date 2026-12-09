@@ -1,0 +1,5 @@
+{
+  "database_path": ".data/download-claims.sqlite",
+  "ttl_seconds": 120,
+  "max_downloads": 3
+}

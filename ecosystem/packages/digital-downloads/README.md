@@ -23,4 +23,31 @@ to that customer. Preserve the attachment disposition and private no-store
 headers. Keep the CMS session in the site server. This connector has no
 anonymous file handler.
 
-Run `npm test` and `npm run package` under a supported Node version.
+## Optional expiring claims and delivery history
+
+Set `DOWNLOADS_POLICY` to a private operator-managed JSON file. Use
+[`examples/policy.json`](examples/policy.json) as the configuration model.
+Set `database_path` to a persistent SQLite file protected by the service
+user, `ttl_seconds` to 15–900 seconds, and `max_downloads` to 1–100 deliveries
+per order and file. Back up this database to preserve delivery counts. Run
+replicas against the same local SQLite state when enforcing a shared limit.
+
+Enabling the policy disables the direct route. From the trusted site server,
+use the buyer's current CMS session as the Authorization bearer:
+
+| Request | Purpose |
+| --- | --- |
+| `POST /v1/claims` with `{"order_id":"ORDER_UUID","file_key":"FILE_KEY"}` | Check current ownership and entitlement, then return a short-lived path and remaining deliveries. |
+| `GET /downloads/claims/CLAIM_UUID` | Redeem a single delivery using the same active CMS buyer account. |
+| `GET /v1/history?offset=0` | Return 25 recorded deliveries at a time, only for the current buyer. |
+
+The returned path holds a reference with no session or bearer credential. It
+works only when the trusted server forwards a current session for the original
+buyer. The service checks ownership and payment again when serving the file,
+so a full refund invalidates already-issued claims. Reissuing an unused link
+does not extend its original expiry. A verified file and an atomic allowance
+check are required before sending bytes. Each admitted delivery uses one
+allowance, even if the recipient disconnects while receiving the file.
+
+With policy unset, the trusted direct route continues to work. Run
+`npm test` and `npm run package` under a supported Node version.

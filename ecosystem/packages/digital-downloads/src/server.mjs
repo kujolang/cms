@@ -4,12 +4,13 @@ import { lstat, open, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { ClaimError, claimStore } from "./claims.mjs";
 
 const key = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const filenamePattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,89}\.[a-z0-9]{1,10}$/u;
 const limit = 8 * 1024 * 1024;
-const security = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+const security = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 
 function origin(input) {
   const url = new URL(input);
@@ -35,10 +36,10 @@ function configuration(value) {
   return map;
 }
 
-async function upstream(base, path, session) {
+async function upstream(base, path, headers) {
   const response = await fetch(base + path, {
     redirect: "error", credentials: "omit", signal: AbortSignal.timeout(3500),
-    headers: session && { Authorization: session },
+    headers,
   });
   if (!response.ok) {
     await response.body?.cancel();
@@ -79,48 +80,134 @@ async function verifiedFile(root, file) {
   } finally { await handle.close(); }
 }
 
-export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files }) {
+async function claimRequest(request) {
+  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") {
+    throw new ClaimError(415, "Expected JSON");
+  }
+  if (Number(request.headers["content-length"]) > 4096) throw new ClaimError(413, "Request is too large");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 4096) throw new ClaimError(413, "Request is too large");
+    chunks.push(chunk);
+  }
+  let value;
+  try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
+  catch { throw new ClaimError(400, "Invalid JSON"); }
+  if (!value || typeof value !== "object" || Object.keys(value).length !== 2 ||
+      typeof value.order_id !== "string" || !idPattern.test(value.order_id) ||
+      typeof value.file_key !== "string" || !key.test(value.file_key)) throw new ClaimError(400, "Provide order_id and file_key");
+  return value;
+}
+
+function fingerprint(file) {
+  const { product, sku, file: name, sha256 } = file;
+  return createHash("sha256").update(JSON.stringify([product, sku, name, sha256])).digest("hex");
+}
+
+export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, policy, now = Date.now }) {
   const cms = origin(cmsOrigin);
   const commerce = origin(commerceOrigin);
   const entries = configuration(files);
-  const deny = (res, status, message) => res.writeHead(status, { ...security, "Content-Type": "text/plain; charset=utf-8" }).end(message);
-  return createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+  const claims = policy === undefined ? null : claimStore(policy, JSON.stringify([cms, commerce]), now);
+  const deny = (res, status, message) => res.writeHead(status, {
+    ...security, "Content-Type": "text/plain; charset=utf-8", ...(status === 413 && { Connection: "close" }),
+  }).end(message);
+  const data = (res, status, value) => res.writeHead(status, { ...security, "Content-Type": "application/json; charset=utf-8" }).end(JSON.stringify(value));
+  const unavailable = res => deny(res, 404, "Download unavailable");
+
+  async function active() {
+    const catalog = await upstream(cms, "/v1/extensions/catalog");
+    return catalog?.data?.plugins?.some(item => item.status === "active" && item.manifest?.key === "digital_downloads");
+  }
+  async function eligible(id, file, credential) {
+    const order = await upstream(commerce, "/v1/orders/" + id, { Authorization: credential });
+    return order?.id === id && order.state === "paid" && Number.isSafeInteger(order.total_minor) &&
+      Number.isSafeInteger(order.refunded_minor) && order.refunded_minor >= 0 && order.refunded_minor < order.total_minor &&
+      Array.isArray(order.lines) && order.lines.some(item => item.sku === file.sku && item.product === file.product && item.quantity > 0);
+  }
+  async function buyer(session) {
+    const account = await upstream(cms, "/v1/auth/me", { "x-cms-session": session });
+    const user = account?.data?.user;
+    if (account?.ok !== true || account.data?.authenticated !== true || user?.status !== "active" ||
+        !Number.isSafeInteger(user.id) || user.id < 1) throw new ClaimError(401, "CMS session required");
+    return user.id;
+  }
+  function deliver(response, file, bytes) {
+    return response.writeHead(200, {
+      ...security, "Content-Type": "application/octet-stream", "Content-Length": bytes.length,
+      "Content-Disposition": 'attachment; filename="' + file.file + '"',
+    }).end(bytes);
+  }
+
+  const server = createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
-      if (request.method === "GET" && request.url === "/health") return deny(response, 200, "ready");
-      const match = /^\/downloads\/([a-f0-9-]{36})\/([a-z0-9_-]{2,64})$/u.exec(request.url ?? "");
-      if (request.method !== "GET" || request.headers.origin || !match || !idPattern.test(match[1]) || !entries.has(match[2])) {
-        return deny(response, 404, "Download unavailable");
+      const raw = request.url ?? "";
+      if (request.method === "GET" && raw === "/health") return deny(response, 200, "ready");
+      if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.length > 512 || request.headers.origin) {
+        return unavailable(response);
       }
+      const direct = claims === null && request.method === "GET" ?
+        /^\/downloads\/([a-f0-9-]{36})\/([a-z0-9_-]{2,64})$/u.exec(raw) : null;
+      const claimed = claims && request.method === "GET" ?
+        /^\/downloads\/claims\/([a-f0-9-]{36})$/u.exec(raw) : null;
+      const issuance = claims && request.method === "POST" && raw === "/v1/claims";
+      const history = claims && request.method === "GET" && /^\/v1\/history(?:\?offset=[0-9]{1,6})?$/u.test(raw);
+      if ((!direct || !idPattern.test(direct[1]) || !entries.has(direct[2])) &&
+          (!claimed || !idPattern.test(claimed[1])) && !issuance && !history) return unavailable(response);
+
       const credential = request.headers.authorization ?? "";
-      if (!/^Bearer cms_session_[a-f0-9]{64}$/u.test(credential)) return deny(response, 401, "CMS session required");
-      const catalog = await upstream(cms, "/v1/extensions/catalog");
-      if (!catalog?.data?.plugins?.some(item => item.status === "active" && item.manifest?.key === "digital_downloads")) {
-        return deny(response, 404, "Download unavailable");
+      const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(credential)?.[1];
+      if (!session) return deny(response, 401, "CMS session required");
+      if (!await active()) return unavailable(response);
+      if (direct) {
+        const file = entries.get(direct[2]);
+        if (!await eligible(direct[1], file, credential)) return unavailable(response);
+        return deliver(response, file, await verifiedFile(root, file));
       }
-      const order = await upstream(commerce, "/v1/orders/" + match[1], credential);
-      const file = entries.get(match[2]);
-      if (order?.id !== match[1] || order.state !== "paid" || !Number.isSafeInteger(order.total_minor) ||
-          !Number.isSafeInteger(order.refunded_minor) || order.refunded_minor < 0 || order.refunded_minor >= order.total_minor ||
-          !order.lines?.some(item => item.sku === file.sku && item.product === file.product && item.quantity > 0)) {
-        return deny(response, 404, "Download unavailable");
+
+      const owner = await buyer(session);
+      if (issuance) {
+        const { order_id, file_key } = await claimRequest(request);
+        const file = entries.get(file_key);
+        if (!file || !await eligible(order_id, file, credential)) return unavailable(response);
+        const grant = claims.issue(owner, order_id, file_key, fingerprint(file));
+        return data(response, 200, { claim_id: grant.id, path: "/downloads/claims/" + grant.id,
+          expires_at: new Date(grant.expiry).toISOString(), remaining: grant.remaining });
       }
+      if (history) {
+        const offset = Number(new URL(raw, cms).searchParams.get("offset") ?? 0);
+        if (offset > 100000 || offset % 25 !== 0) throw new ClaimError(400, "Use an offset in multiples of 25");
+        const items = claims.history(owner, offset).map(item => ({ ...item, delivered_at: new Date(item.delivered_at).toISOString() }));
+        return data(response, 200, { items, offset });
+      }
+      const reference = claims.find(claimed[1], owner);
+      const file = reference && entries.get(reference.file_key);
+      if (!file || reference.fingerprint !== fingerprint(file)) return unavailable(response);
+      if (!await eligible(reference.order_id, file, credential)) return unavailable(response);
       const bytes = await verifiedFile(root, file);
-      return response.writeHead(200, {
-        ...security, "Content-Type": "application/octet-stream", "Content-Length": bytes.length,
-        "Content-Disposition": 'attachment; filename="' + file.file + '"',
-      }).end(bytes);
-    } catch {
-      if (!response.destroyed) return deny(response, 503, "Download temporarily unavailable");
+      if (response.destroyed) return;
+      claims.consume(reference.id, owner, reference.fingerprint);
+      return deliver(response, file, bytes);
+    } catch (error) {
+      if (response.destroyed) return;
+      if (response.headersSent) return response.destroy();
+      if (error instanceof ClaimError) return deny(response, error.status, error.message);
+      return deny(response, 503, "Download temporarily unavailable");
     }
   });
+  if (claims) server.once("close", () => claims.close());
+  return server;
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.DOWNLOADS_PORT ?? 4295);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid DOWNLOADS_PORT");
   const files = JSON.parse(await readFile(process.env.DOWNLOADS_MAP, "utf8"));
+  const policy = process.env.DOWNLOADS_POLICY ? JSON.parse(await readFile(process.env.DOWNLOADS_POLICY, "utf8")) : undefined;
   createDownloadsServer({
     cmsOrigin: process.env.CMS_ORIGIN, commerceOrigin: process.env.COMMERCE_ORIGIN,
-    root: process.env.DOWNLOADS_ROOT, files,
+    root: process.env.DOWNLOADS_ROOT, files, policy,
   }).listen(port, "127.0.0.1");
 }

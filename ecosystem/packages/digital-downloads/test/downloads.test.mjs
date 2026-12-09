@@ -74,3 +74,115 @@ test("downloads require an authenticated paid owner and a configured, verified p
   await symlink("/dev/null", file);
   await (await download(owner, 503)).body.cancel();
 });
+
+
+test("optional claims expire, stay with the buyer, recheck refunds and atomically limit verified deliveries", async t => {
+  const root = await mkdtemp(join(tmpdir(), "kujo-p25-policy-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const firstOrder = randomUUID();
+  const laterOrder = randomUUID();
+  const owner = "cms_session_" + "a".repeat(64);
+  const rotated = "cms_session_" + "c".repeat(64);
+  const outsider = "cms_session_" + "b".repeat(64);
+  const bytes = "Fictional protected guide.";
+  const file = join(root, "guide.txt");
+  await writeFile(file, bytes, { mode: 0o600 });
+  const available = new Map([[firstOrder, 0], [laterOrder, 0]]);
+  let cmsReads = 0;
+  let commerceReads = 0;
+  let now = 1_797_000_000_000;
+
+  const cmsOrigin = await bind(t, createServer((request, response) => {
+    const session = request.headers["x-cms-session"];
+    if (request.url === "/v1/auth/me") {
+      cmsReads++;
+      const id = [owner, rotated].includes(session) ? 11 : session === outsider ? 12 : null;
+      if (id === null) return response.writeHead(401).end();
+      return response.end(JSON.stringify({ ok: true, data: { authenticated: true, user: { id, status: "active" } } }));
+    }
+    assert.equal(request.url, "/v1/extensions/catalog");
+    assert.equal(session, undefined);
+    return response.end(JSON.stringify({ data: { plugins: [{ status: "active", manifest: { key: "digital_downloads" } }] } }));
+  }));
+  const commerceOrigin = await bind(t, createServer((request, response) => {
+    commerceReads++;
+    const id = request.url.split("/").at(-1);
+    if (![owner, rotated].some(session => request.headers.authorization === "Bearer " + session) || !available.has(id)) {
+      return response.writeHead(404).end();
+    }
+    return response.end(JSON.stringify({ id, state: "paid", total_minor: 1000, refunded_minor: available.get(id),
+      lines: [{ product: "private-guide", sku: "guide-file", quantity: 1 }] }));
+  }));
+
+  const files = { guide: { sku: "guide-file", product: "private-guide", file: "guide.txt",
+    sha256: createHash("sha256").update(bytes).digest("hex") } };
+  const options = { cmsOrigin, commerceOrigin, root, files, now: () => now,
+    policy: { database_path: join(root, "claims.sqlite"), ttl_seconds: 30, max_downloads: 2 } };
+  let service = createDownloadsServer(options);
+  let base = await bind(t, service);
+  async function restart() {
+    await new Promise(resolve => service.close(resolve));
+    service = createDownloadsServer(options);
+    base = await bind(t, service);
+  }
+  const request = (path, token, payload, headers = {}) => fetch(base + path, {
+    method: payload ? "POST" : "GET",
+    headers: { ...(token && { Authorization: "Bearer " + token }), ...(payload && { "Content-Type": "application/json" }), ...headers },
+    body: payload ? JSON.stringify(payload) : undefined,
+  });
+  async function expect(path, token, status, body, headers) {
+    const reply = await request(path, token, body, headers);
+    assert.equal(reply.status, status);
+    assert.match(reply.headers.get("cache-control"), /private.*no-store/u);
+    return reply;
+  }
+  async function issue(order = firstOrder) {
+    const receipt = await (await expect("/v1/claims", owner, 200, { order_id: order, file_key: "guide" })).json();
+    assert.match(receipt.path, /^\/downloads\/claims\/[a-f0-9-]{36}$/u);
+    assert.ok(!JSON.stringify(receipt).includes(owner));
+    return receipt;
+  }
+
+  await (await expect("/v1/claims", null, 401, { order_id: firstOrder, file_key: "guide" })).body.cancel();
+  await (await expect("/v1/claims", outsider, 404, { order_id: firstOrder, file_key: "guide" })).body.cancel();
+  await (await expect("/downloads/" + firstOrder + "/guide", owner, 404)).body.cancel();
+  const expires = await issue();
+  assert.equal(expires.expires_at, new Date(now + 30_000).toISOString());
+  assert.deepEqual(await issue(), expires);
+  const checksBefore = commerceReads;
+  await (await expect(expires.path, outsider, 404)).body.cancel();
+  await (await expect(expires.path, owner, 404, undefined, { Origin: "https://other.example.test" })).body.cancel();
+  assert.equal(commerceReads, checksBefore);
+  now += 30_000;
+  await (await expect(expires.path, owner, 404)).body.cancel();
+  assert.deepEqual((await (await expect("/v1/history", owner, 200)).json()).items, []);
+
+  const one = await issue();
+  assert.notEqual(expires.claim_id, one.claim_id);
+  await restart();
+  await writeFile(file, "Corrupt local contents");
+  await (await expect(one.path, rotated, 503)).body.cancel();
+  await writeFile(file, bytes);
+  const raced = await Promise.all([request(one.path, owner), request(one.path, rotated)]);
+  assert.deepEqual(raced.map(reply => reply.status).sort(), [200, 404]);
+  const winner = raced.find(reply => reply.status === 200);
+  assert.match(winner.headers.get("content-disposition"), /^attachment; filename="guide.txt"$/u);
+  assert.equal(await winner.text(), bytes);
+  await raced.find(reply => reply !== winner).body.cancel();
+  const two = await issue();
+  assert.equal(two.remaining, 1);
+  assert.equal(await (await expect(two.path, rotated, 200)).text(), bytes);
+  await restart();
+  await (await expect("/v1/claims", owner, 429, { order_id: firstOrder, file_key: "guide" })).body.cancel();
+
+  const beforeRefund = await issue(laterOrder);
+  available.set(laterOrder, 1000);
+  await (await expect(beforeRefund.path, owner, 404)).body.cancel();
+  await (await expect("/v1/claims", owner, 404, { order_id: laterOrder, file_key: "guide" })).body.cancel();
+  const history = await (await expect("/v1/history", rotated, 200)).json();
+  assert.deepEqual(history.items.map(item => item.claim_id).sort(), [one.claim_id, two.claim_id].sort());
+  assert.ok(history.items.every(item => item.order_id === firstOrder && item.file_key === "guide"));
+  assert.deepEqual((await (await expect("/v1/history", outsider, 200)).json()).items, []);
+  assert.deepEqual((await (await expect("/v1/history?offset=25", owner, 200)).json()).items, []);
+  assert.ok(cmsReads > 0);
+});
