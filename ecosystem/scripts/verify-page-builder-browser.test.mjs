@@ -27,20 +27,28 @@ async function connectBrowser(t, scratch) {
     }
     await rm(profile, { recursive: true, force: true });
   });
-  const debugging = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Browser startup timeout")), 8000);
-    chrome.stderr.on("data", data => {
-      const match = /DevTools listening on ws:\/\/([^/]+)/u.exec(String(data));
-      if (match) { clearTimeout(timer); resolve(match[1]); }
-    });
-    chrome.once("error", error => { clearTimeout(timer); reject(error); });
+  let stderr = "";
+  let launchError;
+  chrome.stderr.on("data", data => { stderr = (stderr + data).slice(-3000); });
+  chrome.once("error", error => { launchError = error; });
+  const startupDeadline = Date.now() + 20_000;
+  let port;
+  while (Date.now() < startupDeadline) {
+    if (launchError) throw launchError;
+    if (chrome.exitCode !== null || chrome.signalCode !== null) throw new Error("Chromium exited during startup\n" + stderr);
+    const metadata = await readFile(join(profile, "DevToolsActivePort"), "utf8").catch(() => "");
+    const candidate = /^([1-9][0-9]{1,4})\n\/devtools\/browser\//u.exec(metadata)?.[1];
+    if (candidate) { port = candidate; break; }
+    await delay(100);
+  }
+  assert.ok(port, "Browser startup timeout\n" + stderr);
+  const response = await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", {
+    method: "PUT", signal: AbortSignal.timeout(5000),
   });
-  const response = await fetch("http://" + debugging + "/json/list", { signal: AbortSignal.timeout(5000) });
-  const tabs = await response.json();
-  const tab = tabs.find(target => target.type === "page" && target.url === "about:blank");
-  assert.ok(tab, "Chromium did not create the fixture tab");
+  assert.equal(response.status, 200);
+  const tab = await response.json();
   const socket = new WebSocket(tab.webSocketDebuggerUrl);
-  await once(socket, "open");
+  await once(socket, "open", { signal: AbortSignal.timeout(5000) });
   t.after(() => socket.close());
 
   let nextId = 0;
