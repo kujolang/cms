@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { cmsAuth } from "./cms.mjs";
+import { cmsAuth, cmsDeliveryGate } from "./cms.mjs";
 import { hash, json, readBytes, safeBearer, shape, SocialError, uuid } from "./contracts.mjs";
 import { mastodonProvider } from "./provider.mjs";
 import { socialService } from "./service.mjs";
@@ -32,7 +32,7 @@ export function createSocialPublisher({
   const provider = mastodonProvider({ ...providerConfig, fetchImpl: providerFetch });
   const authenticate = cmsAuth(cmsOrigin, cmsFetch);
   const store = socialStore(databasePath, now);
-  const social = socialService({ store, provider, now, enabled: enableDelivery });
+  const social = socialService({ store, provider, now, enabled: enableDelivery, assertActive: cmsDeliveryGate(cmsOrigin, cmsFetch) });
   const summaryHash = hash("Bearer " + statusBearer);
 
   async function handle(request, response) {
@@ -97,7 +97,7 @@ export function createSocialPublisher({
     });
   });
   server.maxConnections = 96;
-  const worker = enableDelivery && autoProcess ? setInterval(() => void social.process().catch(() => {}), 1000).unref() : null;
+  const worker = enableDelivery && autoProcess ? setInterval(() => void social.process({ onlyDue: true }).catch(() => {}), 1000).unref() : null;
   let closing;
   return { server, close: () => closing ??= (async () => {
     if (worker) clearInterval(worker);

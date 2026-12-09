@@ -8,6 +8,8 @@ Copy `.env.example` to `.env` and run `node --env-file=.env src/server.mjs` with
 
 Delivery defaults to disabled, including on a restarted process. Set `SOCIAL_PUBLISHER_ENABLE_DELIVERY=true` on the deployment after provisioning the approved account and reviewing the queue. `SOCIAL_PUBLISHER_FIXTURE=true` requires an HTTP loopback destination and labels the preview as simulated. Development verification exercises only a fake local Mastodon account and sends nothing to an external instance.
 
+Both scheduled and manual processing require current CMS activation. If the plugin becomes inactive or CMS cannot verify its catalog, unsent work stays queued and can resume after activation returns. The connector checks again immediately before sending a provider post, after verifying the account.
+
 Grant `social.edit` to writers and `social.approve` to reviewers through CMS roles. A combined-role user may create or approve posts but cannot approve their own draft. Writers see their own drafts. Reviewers can see the queue and verify account receipts. Use the existing CMS login/session flow and keep the connector's operator endpoints private. The connector accepts no user-supplied account, token, URL or provider API path.
 
 ## Draft, preview and approve

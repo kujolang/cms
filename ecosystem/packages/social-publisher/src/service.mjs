@@ -1,10 +1,11 @@
 import { DeliveryError } from "./provider.mjs";
+import { DeliveryGateError } from "./cms.mjs";
 import { draft, revision, shape, SocialError, uuid } from "./contracts.mjs";
 
 const retryDelays = [60_000, 5 * 60_000, 15 * 60_000];
 const fields = ["text", "warning", "visibility", "deliver_at"];
 
-export function socialService({ store, provider, now, enabled }) {
+export function socialService({ store, provider, now, enabled, assertActive }) {
   let active;
   function read(id, actor) {
     const row = store.get(id);
@@ -31,9 +32,13 @@ export function socialService({ store, provider, now, enabled }) {
     if (!row) return null;
     if (row.destination !== provider.digest) return view(store.finish(row, "failed", { reason: "destination_changed" }));
     try {
-      const receipt = await provider.deliver(row);
+      const receipt = await provider.deliver(row, assertActive);
       return view(store.finish(row, "delivered", { reason: "provider_receipt_verified", receipt }));
     } catch (error) {
+      if (error instanceof DeliveryGateError) {
+        store.defer(row);
+        throw error;
+      }
       const disposition = error instanceof DeliveryError ? error.disposition : "needs_review";
       const reason = error instanceof DeliveryError ? error.reason : "provider_outcome_unknown";
       if (disposition === "retry" && row.attempts <= retryDelays.length) {
@@ -84,10 +89,10 @@ export function socialService({ store, provider, now, enabled }) {
       const receipt = await provider.reconcile(row, value.status_id);
       return view(store.reconcile(id, row.revision, actor, receipt));
     },
-    async process() {
-      if (!enabled) return null;
+    async process({ onlyDue = false } = {}) {
+      if (!enabled || onlyDue && !store.hasWork()) return null;
       if (active) return active;
-      active = next().finally(() => { active = undefined; });
+      active = assertActive().then(next).finally(() => { active = undefined; });
       return active;
     },
     pending: () => active,

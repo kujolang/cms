@@ -1,5 +1,33 @@
 import { json, origin, readBytes, SocialError } from "./contracts.mjs";
 
+export class DeliveryGateError extends SocialError {}
+
+export function cmsDeliveryGate(address, fetchImpl = fetch) {
+  const base = origin(address);
+  return async function assertActive() {
+    let catalog;
+    try {
+      const response = await fetchImpl(base + "/v1/extensions/catalog", {
+        headers: { accept: "application/json" }, credentials: "omit",
+        redirect: "error", signal: AbortSignal.timeout(4500),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error("CMS catalog unavailable.");
+      }
+      catalog = json(await readBytes(response.body, 4 * 1024 * 1024));
+    } catch {
+      throw new DeliveryGateError(503, "CMS could not confirm Social Publisher activation.");
+    }
+    if (catalog?.ok !== true || !Array.isArray(catalog.data?.plugins)) {
+      throw new DeliveryGateError(503, "CMS could not confirm Social Publisher activation.");
+    }
+    if (!catalog.data.plugins.some(item => item?.status === "active" && item.manifest?.key === "social_publisher")) {
+      throw new DeliveryGateError(409, "Social Publisher delivery is paused while the plugin is inactive.");
+    }
+  };
+}
+
 function permits(permissions, need) {
   return permissions.some((value) => typeof value === "string" &&
     (value === "*" || value === need || value.endsWith(".*") && need.startsWith(value.slice(0, -1))));

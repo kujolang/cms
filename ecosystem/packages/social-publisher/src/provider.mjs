@@ -54,8 +54,9 @@ export function mastodonProvider({ baseUrl, token, accountId, account, fixture =
   }
   return {
     destination, digest,
-    async deliver(draft) {
+    async deliver(draft, assertActive) {
       await authorize();
+      await assertActive();
       const result = await contact("/api/v1/statuses", { status: draft.text, spoiler_text: draft.warning, visibility: draft.visibility },
         "kujo-social-" + draft.id + "-r" + draft.revision);
       const verified = receipt(result, draft);

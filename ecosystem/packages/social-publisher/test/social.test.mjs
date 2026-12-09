@@ -17,6 +17,8 @@ async function fixture(t, initiallyEnabled = true) {
   let now = Date.now(), mode = "normal", publisher, appOrigin, enabled = initiallyEnabled;
   const posted = [], receipts = new Map();
   let account = "localfixture";
+  let activation = "active";
+  let deactivateOnCredentialCheck = false;
   const protector = randomBytes(32).toString("hex");
   function respond(res, status, value) {
     return res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
@@ -24,7 +26,13 @@ async function fixture(t, initiallyEnabled = true) {
   const provider = createServer(async (req, res) => {
     try {
       assert.equal(req.headers.authorization, "Bearer " + token);
-      if (req.url === "/api/v1/accounts/verify_credentials") return respond(res, 200, { id: "120", username: account, acct: account });
+      if (req.url === "/api/v1/accounts/verify_credentials") {
+        if (deactivateOnCredentialCheck) {
+          activation = "inactive";
+          deactivateOnCredentialCheck = false;
+        }
+        return respond(res, 200, { id: "120", username: account, acct: account });
+      }
       if (req.url === "/api/v1/statuses" && req.method === "POST") {
         const chunks = [];
         for await (const chunk of req) chunks.push(chunk);
@@ -61,6 +69,12 @@ async function fixture(t, initiallyEnabled = true) {
       now: () => now,
       databasePath: join(dir, "social.sqlite"),
       cmsFetch: async (url, options) => {
+        if (url === "http://127.0.0.1:4200/v1/extensions/catalog") {
+          assert.deepEqual(options.headers, { accept: "application/json" });
+          if (activation === "unavailable") return new Response(null, { status: 503 });
+          if (activation === "malformed") return Response.json({ ok: true, data: {} });
+          return Response.json({ ok: true, data: { plugins: [{ status: activation, manifest: { key: "social_publisher" } }] } });
+        }
         assert.equal(url, "http://127.0.0.1:4200/v1/auth/me");
         const identity = options.headers["x-cms-session"];
         if (![author, reviewer, other].includes(identity)) return new Response(null, { status: 401 });
@@ -91,6 +105,8 @@ async function fixture(t, initiallyEnabled = true) {
   return {
     call, future, newDraft, posted, receipts, protector,
     advance: (ms) => { now += ms; }, mode: (value) => { mode = value; }, account: (value) => { account = value; },
+    activation: (value) => { activation = value; },
+    deactivateOnCredentialCheck: () => { deactivateOnCredentialCheck = true; },
     restart: async (newEnabled = enabled) => { await publisher.close(); enabled = newEnabled; await start(); },
   };
 }
@@ -184,5 +200,32 @@ test("lost POST responses are never resubmitted and native source reconciliation
   const history = (await f.call(path)).history;
   assert.equal(history[0].reason, "provider_source_verified");
   assert.equal(history[0].actor, 2);
+  assert.equal(f.posted.length, 1);
+});
+
+test("delivery fails closed at CMS deactivation, catalog failure, and mid-attempt deactivation", async (t) => {
+  const f = await fixture(t);
+  const input = f.newDraft();
+  const path = route + "/" + input.request_id;
+  await f.call(route, { body: input, expected: 201 });
+  await f.call(path + "/approve", { actor: reviewer, body: approved });
+  f.advance(60_001);
+
+  for (const [state, code] of [["inactive", 409], ["unavailable", 503], ["malformed", 503]]) {
+    f.activation(state);
+    await process(f, code);
+    assert.equal(f.posted.length, 0);
+  }
+  f.activation("active");
+  f.deactivateOnCredentialCheck();
+  await process(f, 409);
+  const paused = await f.call(path);
+  assert.equal(paused.state, "approved");
+  assert.equal(paused.attempts, 0);
+  assert.equal(paused.history[0].reason, "cms_delivery_paused");
+  assert.equal(f.posted.length, 0);
+
+  f.activation("active");
+  assert.equal((await process(f)).processed.state, "delivered");
   assert.equal(f.posted.length, 1);
 });

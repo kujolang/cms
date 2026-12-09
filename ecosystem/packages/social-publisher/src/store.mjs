@@ -41,8 +41,9 @@ export function socialStore(databasePath, now) {
     approve: "UPDATE posts SET state='approved',approver=?,next_at=deliver_at WHERE id=?",
     cancel: "UPDATE posts SET state='canceled' WHERE id=?",
     claim: "UPDATE posts SET state='delivering',lease=?,lease_until=?,last_attempt_at=?,attempts=attempts+1 WHERE id=?",
-    due: "SELECT id FROM posts WHERE state IN ('approved','retry') AND next_at<=? ORDER BY next_at,id LIMIT 1",
+    due: "SELECT * FROM posts WHERE state IN ('approved','retry') AND next_at<=? ORDER BY next_at,id LIMIT 1",
     expired: "SELECT * FROM posts WHERE state='delivering' AND lease_until<=? ORDER BY lease_until LIMIT 1",
+    defer: "UPDATE posts SET state=?,attempts=attempts-1,last_attempt_at=?,lease=NULL,lease_until=NULL WHERE id=? AND lease=?",
     settle: "UPDATE posts SET state=?,next_at=?,lease=NULL,lease_until=NULL,provider_id=?,provider_url=?,provider_at=? WHERE id=? AND lease=?",
     reconcile: "UPDATE posts SET state='delivered',provider_id=?,provider_url=?,provider_at=? WHERE id=? AND state='needs_review'",
     knownReceipt: "SELECT id FROM posts WHERE provider_id=?",
@@ -85,6 +86,7 @@ export function socialStore(databasePath, now) {
     history: (id) => query.history.all(id),
     list: (actor, offset) => query.list.all(actor.id, Number(actor.approve), offset),
     summary: () => query.summary.get(),
+    hasWork: () => Boolean(query.due.get(now()) || query.expired.get(now())),
     close: () => db.close(),
     create(id, fields, actor, destination) {
       return transaction(() => {
@@ -139,7 +141,14 @@ export function socialStore(databasePath, now) {
         if (!due) return null;
         const time = now();
         query.claim.run(randomUUID(), time + 30_000, time, due.id);
-        return note(get(due.id));
+        return { ...note(get(due.id)), priorState: due.state, priorAttemptAt: due.last_attempt_at };
+      });
+    },
+    defer(row) {
+      return transaction(() => {
+        if (query.defer.run(row.priorState, row.priorAttemptAt, row.id, row.lease).changes) {
+          note(get(row.id), null, "cms_delivery_paused");
+        }
       });
     },
     finish(row, state, { retryAt = null, receipt = null, reason = null } = {}) {

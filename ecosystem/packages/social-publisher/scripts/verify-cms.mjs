@@ -20,10 +20,25 @@ await once(probe, "listening");
 const port = probe.address().port;
 await new Promise((done) => probe.close(done));
 const origin = "http://127.0.0.1:" + port;
+let clock = Date.now();
+let catalogReads = 0;
+let failCatalog = false;
+let providerCalls = 0;
 const connector = createSocialPublisher({
-  cmsOrigin: origin, statusBearer: adminBearer, enableDelivery: false, databasePath: join(dir, "social.sqlite"),
+  cmsOrigin: origin, statusBearer: adminBearer, enableDelivery: true, databasePath: join(dir, "social.sqlite"),
+  now: () => clock,
+  cmsFetch: async (url, options) => {
+    if (url.endsWith("/v1/extensions/catalog")) {
+      catalogReads += 1;
+      if (failCatalog) return new Response(null, { status: 503 });
+    }
+    return fetch(url, options);
+  },
   providerConfig: { baseUrl: "http://127.0.0.1:4360", token: secret(), accountId: "101", account: "fixturepublisher", fixture: true },
-  providerFetch: () => { throw new Error("The CMS discovery fixture never visits a provider."); },
+  providerFetch: () => {
+    providerCalls += 1;
+    throw new Error("The CMS lifecycle fixture never visits a provider.");
+  },
 });
 connector.server.listen(0, "127.0.0.1");
 await once(connector.server, "listening");
@@ -136,8 +151,9 @@ try {
     return result;
   }
   const request_id = randomUUID();
+  const delay = 3600_000;
   const created = await social("/v1/admin/posts", writer, { request_id, text: "Fictional scheduled preview.",
-    warning: "", visibility: "unlisted", deliver_at: new Date(Date.now() + 3600_000).toISOString() }, 201);
+    warning: "", visibility: "unlisted", deliver_at: new Date(clock + delay).toISOString() }, 201);
   assert.equal(created.preview.destination.simulated, true);
   assert.equal(created.state, "draft");
   const path = "/v1/admin/posts/" + request_id;
@@ -145,7 +161,7 @@ try {
   const approved = { expected_revision: created.revision, decision: "approve" };
   await social(path + "/approve", writer, approved, 403);
   assert.equal((await social(path + "/approve", reviewer, approved)).state, "approved");
-  await social("/v1/admin/process", reviewer, {}, 409);
+  assert.equal((await social("/v1/admin/process", reviewer, {})).processed, null);
   const counts = check(await call(summaryPath, { method: "POST", body: { input: {} } }), 200).result;
   assert.deepEqual(counts, { drafts: 0, scheduled: 1, delivered: 0, needs_review: 0 });
   console.log("Actual CMS sessions verified separate writer and reviewer scope, private preview, approval and scheduled count without provider egress");
@@ -153,7 +169,21 @@ try {
   const after = check(await call("/v1/extensions/catalog", { token: null }), 200);
   assert.ok(!after.plugins.some((item) => item.manifest.key === manifest.key));
   assert.equal((await fetch(connectorOrigin + "/health")).status, 200);
-  console.log("CMS deactivation removed the discovery record while the standalone service remained available");
+  clock += delay + 1;
+  async function checkPaused(expected) {
+    await social("/v1/admin/process", reviewer, {}, expected);
+    const observed = catalogReads;
+    for (let attempt = 0; attempt < 30 && catalogReads === observed; attempt += 1) await setTimeout(100);
+    assert.ok(catalogReads > observed, "A due job triggers another timer-based CMS check");
+    const queued = await social(path, reviewer);
+    assert.equal(queued.state, "approved");
+    assert.equal(queued.attempts, 0);
+    assert.equal(providerCalls, 0);
+  }
+  await checkPaused(409);
+  failCatalog = true;
+  await checkPaused(503);
+  console.log("Real CMS deactivation and a catalog failure each paused due timer and manual delivery without provider requests");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");
