@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Behavior regressions for the October hardening pass; stdlib only."""
 import base64
+import hashlib
 import io
 import zipfile
 import datetime
@@ -171,7 +172,50 @@ with tempfile.TemporaryDirectory(prefix='hardening-', dir=ROOT / 'results') as d
                 package.writestr('kujo-plugin.json', json.dumps(manifest))
                 package.writestr('nested/asset.txt', 'fixture')
             payload = {'data_base64': base64.b64encode(archive.getvalue()).decode()}
-            installed = request('POST', '/v1/extensions/packages/upload', payload)['data']
+            archive_digest = hashlib.sha256(archive.getvalue()).hexdigest()
+            for route, supplied in [
+                ('upload', payload),
+                ('ingest', {'filename': 'pinned.zip'}),
+            ]:
+                (Path(directory) / 'inbox').mkdir(exist_ok=True)
+                (Path(directory) / 'inbox/pinned.zip').write_bytes(archive.getvalue())
+                endpoint = f'/v1/extensions/packages/{route}'
+                for extra, status, code in [
+                    ({'expected_sha256': 'invalid'}, 400, 'invalid_expected_package_digest'),
+                    ({'expected_sha256': '0' * 64}, 422, 'package_digest_mismatch'),
+                    ({'expected_kind': 'theme'}, 422, 'package_kind_mismatch'),
+                ]:
+                    error = request('POST', endpoint, supplied | extra, status=status)
+                    assert error['error']['code'] == code, error
+            assert not list((Path(directory) / 'installed').glob('package-*'))
+            installed = request('POST', '/v1/extensions/packages/upload',
+                                payload | {'expected_sha256': archive_digest.upper(), 'expected_kind': 'plugin'})['data']
+            assert installed['package']['sha256'] == archive_digest
+            staged = request('POST', '/v1/extensions/packages/ingest',
+                             {'filename': 'pinned.zip', 'expected_sha256': archive_digest, 'expected_kind': 'plugin'})['data']
+            assert staged['package']['sha256'] == archive_digest
+            installed = staged
+            print('PASS detached digest and package-kind binding through upload and staged ingestion')
+            for kind in ('plugin', 'theme'):
+                candidate = json.loads((ROOT / f'examples/extensions/starter-{kind}/kujo-{kind}.json').read_text())
+                candidate['key'] = f'{kind}_upgrade'
+                candidate['version'] = '1.0.0'
+                settings = {'site_title': 'Kept Title'} if kind == 'theme' else {'service_url': 'https://fixture.example'}
+                path = f'/v1/{kind}s/install'
+                initial = request('POST', path, {'manifest': candidate, 'settings': settings, 'activate': True})['data'][kind]
+                candidate['version'] = '1.0.1'
+                upgrade_zip = io.BytesIO()
+                with zipfile.ZipFile(upgrade_zip, 'w') as package:
+                    package.writestr(f'kujo-{kind}.json', json.dumps(candidate))
+                upgraded = request('POST', '/v1/extensions/packages/upload',
+                                   {'data_base64': base64.b64encode(upgrade_zip.getvalue()).decode()})['data']['extension']
+                assert upgraded['id'] == initial['id'] and upgraded['version'] == '1.0.1'
+                assert upgraded['status'] == 'active'
+                with sqlite3.connect(db) as connection:
+                    upgraded_config = json.loads(connection.execute(f'SELECT config_json FROM {kind}s WHERE id=?', (upgraded['id'],)).fetchone()[0])
+                    assert upgraded_config['settings'] == settings
+            print('PASS ZIP upgrades preserve theme and plugin activation and settings')
+
             old_root = Path(installed['storage']['install_root'])
             victim = Path(directory) / 'victim'
             victim.mkdir()

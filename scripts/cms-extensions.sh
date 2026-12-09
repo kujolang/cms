@@ -24,7 +24,7 @@ usage() {
     '  plugin:install-zip <archive> [active] Upload, verify, and install a plugin ZIP.' \
     '  plugin:export <id>                Export a secret-free plugin manifest.' \
     '' \
-    'Environment: CMS_BASE_URL and CMS_API_TOKEN. Contracts, catalog, and theme export are public.'
+    'Environment: CMS_BASE_URL, CMS_API_TOKEN, and optional CMS_EXTENSION_EXPECTED_SHA256 for ZIP installs.'
 }
 
 require_token() {
@@ -65,11 +65,14 @@ upload_zip() {
   local archive_path="$1" active_value="${2:-false}" expected_kind="$3"
   local payload_file
   payload_file="$(mktemp /tmp/cms-extension-upload.XXXXXX.json)"
-  node "${ROOT_DIR}/scripts/encode-upload.mjs" "${archive_path}" "${active_value}" >"${payload_file}"
+  if ! node "${ROOT_DIR}/scripts/encode-upload.mjs" "${archive_path}" "${active_value}" "${expected_kind}" >"${payload_file}"; then
+    rm -f "${payload_file}"
+    return 1
+  fi
   local output status=0
   output="$(request POST '/v1/extensions/packages/upload' "${payload_file}")" || status=$?
   rm -f "${payload_file}"
-  if [[ ${status} -ne 0 ]]; then return "${status}"; fi
+  if [[ ${status} -ne 0 ]]; then printf '%s\n' "${output}" >&2; return "${status}"; fi
   if [[ "$(jq -r '.data.kind // empty' <<<"${output}")" != "${expected_kind}" ]]; then printf '%s\n' "CMS verified a different package kind than ${expected_kind}." >&2; return 1; fi
   printf '%s\n' "${output}"
 }

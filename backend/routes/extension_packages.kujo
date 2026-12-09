@@ -80,24 +80,54 @@ func prior_package_root(ctx, kind, extension_key) {
 func persist_ingested_extension(ctx, kind, manifest, receipt, install_root, activate) {
 	storage := {"adapter": "filesystem", "install_root": install_root, "verified_at": now(), "digest": receipt["sha256"]}
 	config_json := to_json({"package_manifest": manifest, "settings": manifest["defaults"], "package": receipt, "storage": storage})
+	status := "inactive"; if activate { status = "active" }
+	stamp := now()
+	// Preserve an operator's settings on a replacement, including deliberate empty objects.
+	preserve_settings_sql := "CASE WHEN json_valid(config_json) THEN CASE WHEN json_type(config_json, '$.settings') = 'object' THEN json_set(excluded.config_json, '$.settings', json_extract(config_json, '$.settings')) ELSE excluded.config_json END ELSE excluded.config_json END"
+	preserve_status_sql := "CASE WHEN excluded.status = 'active' THEN 'active' ELSE status END"
+	update_sql := "name = excluded.name, version = excluded.version, status = " + preserve_status_sql + ", config_json = " + preserve_settings_sql + ", updated_at = excluded.updated_at"
 	if kind == "theme" {
-		if activate { deactivate_result := db_execute_safe(ctx["db"], "UPDATE themes SET status = 'inactive', updated_at = ?", [now()]); if deactivate_result["ok"] == false { return {"ok": false, "code": "theme_deactivate_failed", "message": "Could not deactivate the current theme"} } }
-		status := "inactive"; if activate { status = "active" }
-		write_result := db_execute_safe(ctx["db"], "INSERT INTO themes (theme_key, name, version, status, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(theme_key) DO UPDATE SET name = excluded.name, version = excluded.version, status = excluded.status, config_json = excluded.config_json, updated_at = excluded.updated_at", [manifest["key"], manifest["name"], manifest["version"], status, config_json, now(), now()])
-		if write_result["ok"] == false { return {"ok": false, "code": "theme_install_failed", "message": "Could not register the ingested theme"} }
+		theme_sql := "INSERT INTO themes (theme_key, name, version, status, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(theme_key) DO UPDATE SET " + update_sql
+		theme_params := [manifest["key"], manifest["name"], manifest["version"], status, config_json, stamp, stamp]
+		theme_write := null
+		if activate {
+			transaction := db_execute_safe(ctx["db"], "BEGIN IMMEDIATE", [])
+			if transaction["ok"] == false { return {"ok": false, "code": "theme_install_failed", "message": "Could not start theme installation"} }
+			theme_error := null
+			try {
+				db_execute(ctx["db"], "UPDATE themes SET status = 'inactive', updated_at = ? WHERE status = 'active' AND theme_key != ?", [stamp, manifest["key"]])
+				db_execute(ctx["db"], theme_sql, theme_params)
+				db_execute(ctx["db"], "COMMIT", [])
+			} except e { theme_error = e }
+			if type(theme_error) != "null" {
+				_ = db_execute_safe(ctx["db"], "ROLLBACK", [])
+				return {"ok": false, "code": "theme_install_failed", "message": "Could not register the ingested theme"}
+			}
+		} else {
+			theme_write = db_execute_safe(ctx["db"], theme_sql, theme_params)
+			if theme_write["ok"] == false { return {"ok": false, "code": "theme_install_failed", "message": "Could not register the ingested theme"} }
+		}
 		rows := db_query_safe(ctx["db"], "SELECT id, theme_key, name, version, status, created_at, updated_at FROM themes WHERE theme_key = ? LIMIT 1", [manifest["key"]])
 		return {"ok": true, "kind": kind, "extension": rows["rows"][0], "manifest": manifest, "package": receipt, "storage": storage}
 	}
-	status := "inactive"; if activate { status = "active" }
-	write_result := db_execute_safe(ctx["db"], "INSERT INTO plugins (plugin_key, name, version, status, capabilities_json, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plugin_key) DO UPDATE SET name = excluded.name, version = excluded.version, status = excluded.status, capabilities_json = excluded.capabilities_json, config_json = excluded.config_json, updated_at = excluded.updated_at", [manifest["key"], manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, now(), now()])
+	plugin_sql := "INSERT INTO plugins (plugin_key, name, version, status, capabilities_json, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plugin_key) DO UPDATE SET capabilities_json = excluded.capabilities_json, " + update_sql
+	write_result := db_execute_safe(ctx["db"], plugin_sql, [manifest["key"], manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, stamp, stamp])
 	if write_result["ok"] == false { return {"ok": false, "code": "plugin_install_failed", "message": "Could not register the ingested plugin"} }
 	rows := db_query_safe(ctx["db"], "SELECT id, plugin_key, name, version, status, created_at, updated_at FROM plugins WHERE plugin_key = ? LIMIT 1", [manifest["key"]])
 	return {"ok": true, "kind": kind, "extension": rows["rows"][0], "manifest": manifest, "package": receipt, "storage": storage}
 }
 
-export ingest_extension_archive := func(ctx, filename_value, activate, allowed_kinds) {
+export ingest_extension_archive := func(ctx, filename_value, activate, allowed_kinds, package_options) {
 	filename := safe_archive_filename(filename_value)
 	if filename == "" { return {"ok": false, "status": 400, "code": "invalid_package_filename", "message": "filename must be a simple .zip filename"} }
+	expected_digest := dict_get_or(package_options, "expected_sha256", "")
+	if type(expected_digest) != "string" || (expected_digest != "" && (len(expected_digest) != 64 || regex_replace(expected_digest, "[0-9a-fA-F]", "") != "")) {
+		return {"ok": false, "status": 400, "code": "invalid_expected_package_digest", "message": "expected_sha256 must be a 64-character hexadecimal digest"}
+	}
+	expected_kind := dict_get_or(package_options, "expected_kind", "")
+	if expected_kind != "" && expected_kind != "theme" && expected_kind != "plugin" {
+		return {"ok": false, "status": 400, "code": "invalid_expected_package_kind", "message": "expected_kind must be theme or plugin"}
+	}
 	inbox_root := trim(to_string(dict_get_or(ctx["cfg"], "extension_inbox_dir", ".data/extensions/inbox")))
 	store_root := trim(to_string(dict_get_or(ctx["cfg"], "extension_store_dir", ".data/extensions/installed")))
 	archive_path := path_join(inbox_root, filename)
@@ -106,6 +136,9 @@ export ingest_extension_archive := func(ctx, filename_value, activate, allowed_k
 	if type(archive_size) == "error" || archive_size <= 0 || archive_size > 16777216 { return {"ok": false, "status": 413, "code": "invalid_package_size", "message": "Package must be between 1 byte and 16 MB"} }
 	digest := sha256_file(archive_path)
 	if type(digest) == "error" || len(digest) != 64 { return {"ok": false, "status": 422, "code": "package_digest_failed", "message": "Could not calculate package digest"} }
+	if expected_digest != "" && to_lower(expected_digest) != digest {
+		return {"ok": false, "status": 422, "code": "package_digest_mismatch", "message": "Package digest does not match the supplied release digest"}
+	}
 	install_root := path_join(store_root, "package-" + regex_replace(uuid_v4(), "-", ""))
 	extracted_files := unzip(archive_path, install_root)
 	if type(extracted_files) == "error" || type(extracted_files) != "array" { _ = remove_managed_package_tree(store_root, install_root); return {"ok": false, "status": 422, "code": "package_extract_failed", "message": "Package could not be extracted safely"} }
@@ -123,6 +156,10 @@ export ingest_extension_archive := func(ctx, filename_value, activate, allowed_k
 	manifest_result := parse_extension_manifest(manifest_paths[0])
 	if manifest_result["ok"] == false { _ = remove_managed_package_tree(store_root, install_root); return {"ok": false, "status": 422, "code": manifest_result["code"], "message": manifest_result["message"]} }
 	if type(allowed_kinds) != "array" || contains(allowed_kinds, manifest_result["kind"]) == false { _ = remove_managed_package_tree(store_root, install_root); return {"ok": false, "status": 403, "code": "forbidden", "message": "This principal cannot install the package type found in the archive"} }
+	if expected_kind != "" && expected_kind != manifest_result["kind"] {
+		_ = remove_managed_package_tree(store_root, install_root)
+		return {"ok": false, "status": 422, "code": "package_kind_mismatch", "message": "Package kind does not match expected_kind"}
+	}
 	prefix := install_root + "/"
 	manifest_relative := manifest_paths[0]
 	if starts_with(manifest_relative, prefix) { manifest_relative = substring(manifest_relative, len(prefix), len(manifest_relative)) }
@@ -152,7 +189,7 @@ export register_extension_package_routes := func(server, ctx) {
 		staged_filename := "api-" + regex_replace(uuid_v4(), "-", "") + ".zip"; staged_path := path_join(ctx["cfg"]["extension_inbox_dir"], staged_filename)
 		write_result := write_binary_file(staged_path, package_bytes); if type(write_result) == "error" { return fail(ctx["cfg"], 500, "package_stage_failed", "Package could not be staged for verification", {}) }
 		allowed_kinds := []; if permissions_allow(permissions, "admin.settings") { allowed_kinds = push(allowed_kinds, "theme") }; if permissions_allow(permissions, "admin.plugins") { allowed_kinds = push(allowed_kinds, "plugin") }
-		result := ingest_extension_archive(ctx, staged_filename, dict_get_or(body, "activate", false) == true, allowed_kinds)
+		result := ingest_extension_archive(ctx, staged_filename, dict_get_or(body, "activate", false) == true, allowed_kinds, body)
 		if file_exists(staged_path) { delete_file(staged_path) }
 		if result["ok"] == false { return fail(ctx["cfg"], dict_get_or(result, "status", 422), result["code"], result["message"], {}) }
 		_ = write_audit(ctx, req, "extension.package.upload", 200, result["kind"], result["extension"]["id"], {"sha256": result["package"]["sha256"], "storage_adapter": "filesystem"})
@@ -168,7 +205,7 @@ export register_extension_package_routes := func(server, ctx) {
 		allowed_kinds := []
 		if permissions_allow(permissions, "admin.settings") { allowed_kinds = push(allowed_kinds, "theme") }
 		if permissions_allow(permissions, "admin.plugins") { allowed_kinds = push(allowed_kinds, "plugin") }
-		result := ingest_extension_archive(ctx, dict_get_or(body, "filename", ""), dict_get_or(body, "activate", false) == true, allowed_kinds)
+		result := ingest_extension_archive(ctx, dict_get_or(body, "filename", ""), dict_get_or(body, "activate", false) == true, allowed_kinds, body)
 		if result["ok"] == false { return fail(ctx["cfg"], dict_get_or(result, "status", 422), result["code"], result["message"], {}) }
 		_ = write_audit(ctx, req, "extension.package.ingest", 200, result["kind"], result["extension"]["id"], {"filename": result["package"]["filename"], "sha256": result["package"]["sha256"], "storage_adapter": "filesystem"})
 		return ok(ctx["cfg"], result)

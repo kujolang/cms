@@ -72,6 +72,22 @@ Set `CMS_EXTENSION_INBOX_DIR` to a server-only staging directory and `CMS_EXTENS
 
 Bounded administration adapters that cannot share a filesystem may call `POST /v1/extensions/packages/upload` with `data_base64` and the activation flag. Set an ingress and `CMS_MAX_BODY_BYTES` limit large enough for base64 overhead, while retaining the 16 MB decoded archive ceiling.
 
+Both ZIP routes accept `expected_sha256` and `expected_kind`. Use the
+64-character hexadecimal SHA-256 from trusted detached release metadata and
+set the kind to `theme` or `plugin`. A digest mismatch returns
+`package_digest_mismatch` before extraction. A kind mismatch returns
+`package_kind_mismatch` before installation. Existing clients can omit
+both fields. The terminal installer binds its command to the expected kind
+and accepts the optional `CMS_EXTENSION_EXPECTED_SHA256` environment variable.
+
+ZIP replacements preserve the existing extension ID, activation state, and
+settings object. An explicit activation still promotes the specified package.
+Test stored settings with the new runtime before replacing an archive, and keep
+a copy of the previous ZIP and database backup for recovery. The CMS retains
+the registered package and its verification receipt. A separate deployment
+service builds and serves theme code and starts plugin runtimes.
+
+
 `GET /v1/extensions/manage` gives authenticated administration adapters an all-installed catalog without exposing extension settings. Terminal users may continue to validate archives locally with `theme:install-zip` or `plugin:install-zip`; production administration surfaces should prefer staged server ingestion so the trust decision lives in CMS.
 
 ## Compatibility policy
