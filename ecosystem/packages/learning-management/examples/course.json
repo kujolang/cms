@@ -1,0 +1,32 @@
+{
+  "content_type_key": "course",
+  "slug": "harbor-woodworking",
+  "title": "Harbor Woodworking Fundamentals",
+  "excerpt": "An introductory course with a short knowledge check.",
+  "body": "Public course overview. Lessons are opened in the learning connector.",
+  "status": "draft",
+  "meta": {
+    "learning": {
+      "schema": "kujo.cms.course/v1",
+      "tiers": [],
+      "modules": [
+        {
+          "key": "fundamentals",
+          "title": "Fundamentals",
+          "lessons": [
+            {
+              "key": "introduction",
+              "title": "Introduction",
+              "requires_quiz": true
+            },
+            {
+              "key": "reflection",
+              "title": "Reflection",
+              "requires_quiz": false
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

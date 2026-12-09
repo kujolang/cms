@@ -21,8 +21,10 @@ await once(probe, "listening");
 const port = probe.address().port;
 await new Promise((done) => probe.close(done));
 const origin = "http://127.0.0.1:" + port;
+const bridgeBearer = secret();
 let membershipTime = Date.UTC(2026, 11, 9, 10);
 const connector = createMembershipServer({ cmsOrigin: origin, statusBearer: adminBearer,
+  subscriptionsBearer: bridgeBearer, subscriptionTiers: ["gold", "silver"],
   databasePath: join(dir, "memberships.sqlite"), now: () => membershipTime });
 connector.listen(0, "127.0.0.1");
 await once(connector, "listening");
@@ -126,9 +128,9 @@ try {
   const member = await person("fixture-memberships-member", "subscriber");
   const other = await person("fixture-memberships-other", "subscriber");
 
-  async function membership(path, { body, token, status = 200 } = {}) {
+  async function membership(path, { body, token, status = 200, method = body ? "POST" : "GET" } = {}) {
     const headers = { ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) };
-    const response = await fetch(connectorOrigin + path, { method: body ? "POST" : "GET", headers,
+    const response = await fetch(connectorOrigin + path, { method, headers,
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(5000) });
     const data = await response.json();
     assert.equal(response.status, status, data.error);
@@ -178,6 +180,26 @@ try {
   await membership("/v1/admin/grants", { token: manager.token, status: 201,
     body: { ...grant, request_id:"59526aa2-b03a-490f-9d0e-12192533c11f", starts_at: date(membershipTime), expires_at: date(membershipTime + 5000) } });
   assert.equal((await privateClient.resource("fixture-reading", member.token)).body, confidential.body);
+  const bridgePath = "/v1/integrations/subscriptions/40a3a3ff-756f-4fb0-9b5f-b6e965c87b66";
+  const snapshot = { subject: other.id, tier: "gold", active_until: date(membershipTime + 3000), revision: 1 };
+  const sync = (body, status = 200, token = bridgeBearer) => membership(bridgePath, { method: "PUT", body, token, status });
+  await sync(snapshot, 401, adminBearer);
+  await sync(snapshot, 401, manager.token);
+  await sync({ ...snapshot, tier: "bronze" }, 403);
+  assert.deepEqual((await sync(snapshot)).data, { applied: true, stale: false, revision: 1, active: true });
+  assert.deepEqual((await sync(snapshot)).data, { applied: false, stale: false, revision: 1, active: true });
+  assert.equal((await privateClient.resource("fixture-reading", other.token)).body, confidential.body);
+  await sync({ ...snapshot, subject: member.id, revision: 2 }, 409);
+  await sync({ ...snapshot, active_until: null }, 409);
+  const downgraded = await sync({ ...snapshot, tier: "silver", revision: 2 });
+  assert.equal(downgraded.data.active, true);
+  assert.equal(await privateClient.resource("fixture-reading", other.token), null);
+  assert.equal((await sync(snapshot)).data.stale, true);
+  await sync({ ...snapshot, tier: "silver", active_until: null, revision: 3 });
+  assert.equal((await privateClient.resource("fixture-reading", member.token)).body, confidential.body);
+  assert.equal(await privateClient.resource("fixture-reading", other.token), null);
+  console.log("Dedicated subscription bearer, tier scope, monotonic replay and independent manual grant verified");
+
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   assert.equal(await privateClient.resource("fixture-reading", member.token), null);
   console.log("Pinned ZIP, active CMS identities, private read, no public exposure, expiry, revocation and fail-closed deactivation verified");

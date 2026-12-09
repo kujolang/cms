@@ -49,7 +49,12 @@ function privatePath(path) {
   if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error("Memberships needs a private mode-0600 database file.");
 }
 
-export function openMemberships({ path, now = Date.now }) {
+export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }) {
+  check(Array.isArray(subscriptionTiers) && subscriptionTiers.length <= 100 &&
+    subscriptionTiers.every(validKey) && new Set(subscriptionTiers).size === subscriptionTiers.length,
+  400, "Configure distinct subscription tier keys.");
+  const sourceTiers = new Set(subscriptionTiers);
+  const sourceTierJson = JSON.stringify(subscriptionTiers);
   privatePath(path);
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
@@ -59,6 +64,9 @@ export function openMemberships({ path, now = Date.now }) {
       tier TEXT NOT NULL REFERENCES tiers(key),starts_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,
       issuer INTEGER NOT NULL,created_at INTEGER NOT NULL,starts_explicit INTEGER NOT NULL,revoked_at INTEGER,version INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS member_grants ON grants(subject,expires_at,starts_at);
+    CREATE TABLE IF NOT EXISTS subscription_grants (id TEXT PRIMARY KEY,subject INTEGER NOT NULL,
+      tier TEXT NOT NULL REFERENCES tiers(key),active_until INTEGER,revision INTEGER NOT NULL,updated_at INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS member_subscriptions ON subscription_grants(subject,active_until);
     CREATE TABLE IF NOT EXISTS resources (key TEXT PRIMARY KEY,title TEXT NOT NULL,summary TEXT NOT NULL,body TEXT NOT NULL,
       rule TEXT NOT NULL,active INTEGER NOT NULL,version INTEGER NOT NULL,updated_at INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT,actor INTEGER NOT NULL,
@@ -67,11 +75,16 @@ export function openMemberships({ path, now = Date.now }) {
   const getTier = db.prepare("SELECT * FROM tiers WHERE key=?");
   const getGrant = db.prepare("SELECT * FROM grants WHERE id=?");
   const findGrant = db.prepare("SELECT * FROM grants WHERE request_id=?");
+  const getSubscription = db.prepare("SELECT * FROM subscription_grants WHERE id=?");
   const getResource = db.prepare("SELECT * FROM resources WHERE key=?");
   const audit = db.prepare("INSERT INTO audit(actor,action,resource,at) VALUES(?,?,?,?)");
   const addAudit = (actor, action, resource) => audit.run(actor.id, action, resource, now());
-  const validTiers = db.prepare(`SELECT DISTINCT t.key,t.rank FROM grants g JOIN tiers t ON t.key=g.tier
-    WHERE g.subject=? AND g.starts_at<=? AND g.expires_at>? AND g.revoked_at IS NULL AND t.active=1`);
+  const validTiers = db.prepare(`SELECT t.key,t.rank FROM grants g JOIN tiers t ON t.key=g.tier
+    WHERE g.subject=? AND g.starts_at<=? AND g.expires_at>? AND g.revoked_at IS NULL AND t.active=1
+    UNION SELECT t.key,t.rank FROM subscription_grants s JOIN tiers t ON t.key=s.tier
+    WHERE s.subject=? AND s.active_until>? AND t.active=1 AND t.key IN (SELECT value FROM json_each(?))
+    ORDER BY rank,key`);
+  const effective = (subject, current) => validTiers.all(subject, current, current, subject, current, sourceTierJson);
   const tierView = (row) => ({ ...row, active: row.active === 1 });
 
   function tx(operation, write = true) {
@@ -136,6 +149,37 @@ export function openMemberships({ path, now = Date.now }) {
         return { grant: row, reused: false };
       });
     },
+    syncSubscription(subscriptionId, input) {
+      check(typeof subscriptionId === "string" && /^[a-z0-9_-]{2,128}$/iu.test(subscriptionId) &&
+        positive(input.subject) && validKey(input.tier) && positive(input.revision) &&
+        Object.hasOwn(input, "active_until"), 400, "Invalid subscription entitlement snapshot.");
+      const until = input.active_until === null ? null : instant(input.active_until);
+      return tx(() => {
+        const previous = getSubscription.get(subscriptionId);
+        check(!previous || previous.subject === input.subject, 409, "A subscription cannot change its CMS subject.");
+        const current = now();
+        const active = (snapshot) => snapshot.active_until > current &&
+          sourceTiers.has(snapshot.tier) && getTier.get(snapshot.tier)?.active === 1;
+        if (previous && input.revision < previous.revision) {
+          return { applied: false, stale: true, revision: previous.revision, active: active(previous) };
+        }
+        if (previous && previous.revision === input.revision) {
+          check(previous.tier === input.tier && previous.active_until === until, 409, "This subscription revision already has different terms.");
+          return { applied: false, stale: false, revision: previous.revision, active: active(previous) };
+        }
+        const enabled = sourceTiers.has(input.tier);
+        const revokingExisting = previous?.tier === input.tier && (until === null || until <= current);
+        check(enabled || revokingExisting, 403, "The subscription is outside its allowed membership tiers.");
+        const tier = getTier.get(input.tier);
+        check(tier && ((until === null || until <= current) || tier.active === 1), 409, "An active mapped tier is required.");
+        check(until === null || until < current + 3650 * day, 400, "Subscription expiry exceeds the supported horizon.");
+        const row = db.prepare(`INSERT INTO subscription_grants VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+          tier=excluded.tier,active_until=excluded.active_until,revision=excluded.revision,updated_at=excluded.updated_at RETURNING *`)
+          .get(subscriptionId, input.subject, input.tier, until, input.revision, current);
+        addAudit({ id: 0 }, "subscription.synced", subscriptionId);
+        return { applied: true, stale: false, revision: row.revision, active: active(row) };
+      });
+    },
     revoke(actor, grantId, { expected_version }) {
       manage(actor);
       return tx(() => {
@@ -158,7 +202,9 @@ export function openMemberships({ path, now = Date.now }) {
       const current = now();
       const history = db.prepare(`SELECT id,tier,starts_at,expires_at,created_at,revoked_at FROM grants
         WHERE subject=? ORDER BY created_at DESC,id LIMIT 100`).all(actor.id);
-      return { tiers: validTiers.all(actor.id, current, current), grants: history };
+      const subscriptions = db.prepare(`SELECT tier,active_until,updated_at FROM subscription_grants
+        WHERE subject=? ORDER BY updated_at DESC,id LIMIT 100`).all(actor.id);
+      return { tiers: effective(actor.id, current), grants: history, subscriptions };
     },
     setResource(actor, input) {
       manage(actor);
@@ -193,14 +239,14 @@ export function openMemberships({ path, now = Date.now }) {
       return tx(() => {
         const current = now();
         const row = getResource.get(resourceKey);
-        check(ruleView(row, validTiers.all(actor.id, current, current)), 404, "Membership resource was not found.");
+        check(ruleView(row, effective(actor.id, current)), 404, "Membership resource was not found.");
         return { ...portable(row), body: row.body };
       }, false);
     },
     listResources(actor) {
       return tx(() => {
         const current = now();
-        const memberTiers = validTiers.all(actor.id, current, current);
+        const memberTiers = effective(actor.id, current);
         return db.prepare("SELECT key,title,summary,rule,active,updated_at FROM resources WHERE active=1 ORDER BY key")
           .all().filter((row) => ruleView(row, memberTiers)).slice(0, 100).map(portable);
       }, false);
@@ -217,8 +263,12 @@ export function openMemberships({ path, now = Date.now }) {
       return db.prepare("SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?").all(offset);
     },
     stats() {
-      return { active_grants: db.prepare(`SELECT count(*) AS n FROM grants g JOIN tiers t ON t.key=g.tier
-        WHERE g.starts_at<=? AND g.expires_at>? AND g.revoked_at IS NULL AND t.active=1`).get(now(), now()).n,
+      const current = now();
+      const manual = db.prepare(`SELECT count(*) AS n FROM grants g JOIN tiers t ON t.key=g.tier
+        WHERE g.starts_at<=? AND g.expires_at>? AND g.revoked_at IS NULL AND t.active=1`).get(current, current).n;
+      const subscriptions = db.prepare(`SELECT count(*) AS n FROM subscription_grants s JOIN tiers t ON t.key=s.tier
+        WHERE s.active_until>? AND t.active=1 AND t.key IN (SELECT value FROM json_each(?))`).get(current, sourceTierJson).n;
+      return { active_grants: manual + subscriptions,
         private_resources: db.prepare("SELECT count(*) AS n FROM resources WHERE active=1").get().n };
     },
     close() { db.close(); },

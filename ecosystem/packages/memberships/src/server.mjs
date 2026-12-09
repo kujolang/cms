@@ -36,12 +36,17 @@ async function read(request, fields) {
 }
 
 export function createMembershipServer({
-  cmsOrigin, statusBearer, databasePath = ".data/memberships.sqlite", now,
+  cmsOrigin, statusBearer, subscriptionsBearer, subscriptionTiers = [], databasePath = ".data/memberships.sqlite", now,
 } = {}) {
   const base = origin(cmsOrigin);
   if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set a dedicated membership status bearer.");
+  if (subscriptionsBearer !== undefined && (typeof subscriptionsBearer !== "string" || subscriptionsBearer.length < 32 ||
+      subscriptionsBearer === statusBearer || !Array.isArray(subscriptionTiers) || subscriptionTiers.length === 0)) {
+    throw new Error("Use a distinct subscription bearer and explicit tier allowlist.");
+  }
   const status = digest("Bearer " + statusBearer);
-  const store = openMemberships({ path: databasePath, now });
+  const subscription = subscriptionsBearer ? digest("Bearer " + subscriptionsBearer) : null;
+  const store = openMemberships({ path: databasePath, now, subscriptionTiers: subscription ? subscriptionTiers : [] });
 
   async function cms(path, session) {
     const reply = await fetchJson(base + path, { maxBytes: 2 * 1024 * 1024, cache: "no-store",
@@ -72,6 +77,13 @@ export function createMembershipServer({
       if (method === "GET" && pathname === "/v1/status") {
         if (!timingSafeEqual(digest(bearer), status)) throw new MembershipError(401, "The status bearer is required.");
         return send(response, 200, store.stats());
+      }
+      const sync = /^\/v1\/integrations\/subscriptions\/([a-z0-9_-]{2,128})$/iu.exec(pathname);
+      if (method === "PUT" && sync) {
+        if (!subscription || !timingSafeEqual(digest(bearer), subscription)) throw new MembershipError(401, "A subscription integration bearer is required.");
+        await active();
+        return send(response, 200, store.syncSubscription(sync[1],
+          await read(request, ["subject", "tier", "active_until", "revision"])));
       }
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(bearer)?.[1];
       if (!token) throw new MembershipError(401, "A CMS user session is required.");
@@ -132,7 +144,10 @@ export function createMembershipServer({
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const server = createMembershipServer({
     cmsOrigin: process.env.MEMBERSHIPS_CMS_ORIGIN ?? "http://127.0.0.1:4200",
-    statusBearer: process.env.MEMBERSHIPS_STATUS_BEARER, databasePath: process.env.MEMBERSHIPS_DATABASE_PATH,
+    statusBearer: process.env.MEMBERSHIPS_STATUS_BEARER,
+    subscriptionsBearer: process.env.MEMBERSHIPS_SUBSCRIPTIONS_BEARER || undefined,
+    subscriptionTiers: process.env.MEMBERSHIPS_SUBSCRIPTION_TIERS?.split(",").map((tier) => tier.trim()).filter(Boolean),
+    databasePath: process.env.MEMBERSHIPS_DATABASE_PATH,
   });
   const host = process.env.MEMBERSHIPS_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.MEMBERSHIPS_PORT ?? 4331), host, () => console.log("Memberships listening on " + host + ":" + server.address().port));

@@ -78,3 +78,26 @@ test("server client validates fixed private origin and refuses redirects or unve
   mode = "wrong-resource";
   await assert.rejects(client.resource("gold-reading", token), /not be verified/u);
 });
+
+test("scoped subscription snapshots ignore stale revisions and revoke only their own source", (t) => {
+  const store = openMemberships({ path: ":memory:", now: () => start, subscriptionTiers: ["gold"] });
+  t.after(() => store.close());
+  store.setTier(manager, tier("gold", 3));
+  store.setTier(manager, tier("bronze", 1));
+  store.setResource(manager, resource("gold-reading", { mode: "tiers", keys: ["gold"] }));
+  const expiry = iso(start + 1000);
+  const input = { subject: user.id, tier: "gold", active_until: expiry, revision: 1 };
+  assert.throws(() => store.syncSubscription("sub_invalid", { ...input, tier: "bronze" }), { status: 403 });
+  assert.deepEqual(store.syncSubscription("sub_one", input), { applied: true, stale: false, revision: 1, active: true });
+  assert.deepEqual(store.syncSubscription("sub_one", input), { applied: false, stale: false, revision: 1, active: true });
+  assert.throws(() => store.syncSubscription("sub_one", { ...input, subject: outsider.id, revision: 2 }), { status: 409 });
+  assert.throws(() => store.syncSubscription("sub_one", { ...input, active_until: null }), { status: 409 });
+  store.syncSubscription("sub_two", input);
+  assert.equal(store.syncSubscription("sub_one", { ...input, active_until: null, revision: 2 }).active, false);
+  assert.deepEqual(store.syncSubscription("sub_one", input), { applied: false, stale: true, revision: 2, active: false });
+  assert.equal(store.readResource(user, "gold-reading").key, "gold-reading");
+  store.grant(manager, { request_id: randomUUID(), subject: user.id, tier: "gold", expires_at: expiry });
+  store.syncSubscription("sub_two", { ...input, active_until: null, revision: 2 });
+  assert.equal(store.readResource(user, "gold-reading").key, "gold-reading");
+  assert.equal(store.stats().active_grants, 1);
+});

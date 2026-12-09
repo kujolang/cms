@@ -16,7 +16,13 @@ Membership managers use real CMS user sessions and `memberships.manage`. Grantin
 2. Define a private text resource. A rule of `{"mode":"minimum_rank","rank":3}` permits any active grant at rank 3 or above. A rule of `{"mode":"tiers","keys":["silver","gold"]}` permits those exact tiers. The rules apply at read time, including tier changes and grant revocations.
 3. Grant a tier to an active CMS user with a stable request UUID, optional `starts_at`, and required `expires_at`. Use ISO-8601 instants that include a time zone. The same request UUID and payload replay the existing receipt. Attempts to reuse it with a different grant are rejected. A grant expires at the specified instant. Revocation takes effect on the next request. If a user has a second qualifying grant, access continues through that grant.
 
-Grant creation is an explicit management operation. The package takes no payments and does not accept checkout redirects, browser claims, or payment receipts as proof of membership. Automated payment and subscription synchronization require separately verified integrations.
+Grant creation is an explicit management operation. The package takes no payments and does not accept checkout redirects, browser claims, or payment receipts as proof of membership. A separately verified subscription connector can sync only its own entitlement sources using the restricted interface below.
+
+## Subscription connector
+
+Configure a distinct `MEMBERSHIPS_SUBSCRIPTIONS_BEARER` of at least 32 characters and an explicit comma-separated `MEMBERSHIPS_SUBSCRIPTION_TIERS` allowlist. Without the separate credential the bridge is disabled and persisted subscription grants confer no access. Keep the service private and give this credential only to the verified subscription connector. The connector is responsible for verifying authoritative provider state before projecting its entitlement. Memberships does not inspect checkout or payment data.
+
+Send `PUT /v1/integrations/subscriptions/:subscription_id` with the subscription bearer and `{subject,tier,active_until,revision}`. Use the verified CMS user ID, one allowed tier, an explicit ISO-8601 deadline (or null to revoke), and a positive monotonically increasing revision. A subscription ID is bound to one CMS subject. Exact retries and older revisions return successfully without mutating state. Same-revision conflicts and subject changes are rejected. Tier changes require a higher revision and affect only that subscription. The server's response reports `applied`, `stale`, `revision` and `active`. A null or expired deadline never removes an operator grant or any other subscription's access.
 
 ## Private delivery
 

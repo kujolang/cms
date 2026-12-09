@@ -1,0 +1,40 @@
+import { open } from "node:fs/promises";
+import { fetchJson, origin } from "./http.mjs";
+
+const [method, path, file] = process.argv.slice(2);
+const help = "Usage: npm run --silent cli -- GET /v1/courses | POST /v1/courses/SLUG/enroll | GET /v1/courses/SLUG/progress\n" +
+  "Environment: LEARNING_URL (default loopback port 4333), CMS_SESSION_TOKEN, or LEARNING_STATUS_BEARER for /v1/status.";
+async function bodyFrom(path) {
+  const stream = await open(path);
+  try {
+    const pieces = [];
+    let size = 0;
+    for await (const chunk of stream.createReadStream({ autoClose: false })) {
+      size += chunk.length;
+      if (size > 65_536) throw new Error("Request file exceeds 64 KiB.");
+      pieces.push(chunk);
+    }
+    return JSON.stringify(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(pieces))));
+  } finally { await stream.close(); }
+}
+try {
+  if (!method || method === "--help") process.stdout.write(help + "\n");
+  else {
+    if (!["GET", "POST"].includes(method) || !/^\/v1\/(courses|certificates|admin|status)(?:[/?]|$)/u.test(path ?? "")) {
+      throw new Error(help);
+    }
+    const token = path === "/v1/status" ? process.env.LEARNING_STATUS_BEARER : process.env.CMS_SESSION_TOKEN;
+    const publicRead = method === "GET" && path === "/v1/courses";
+    if (!token && !publicRead) throw new Error("A scoped CMS session or status bearer is required.");
+    const base = origin(process.env.LEARNING_URL ?? "http://127.0.0.1:4333");
+    const url = new URL(path, base);
+    const body = file ? await bodyFrom(file) : undefined;
+    const reply = await fetchJson(url, { method, body, maxBytes: 4 * 1024 * 1024, headers: { ...(token && !publicRead ? { authorization: "Bearer " + token } : {}),
+      ...(file ? { "content-type": "application/json" } : {}) } });
+    if (reply.status < 200 || reply.status >= 300) throw new Error("Learning Management HTTP " + reply.status + ".");
+    process.stdout.write(JSON.stringify(reply.data, null, 2) + "\n");
+  }
+} catch (error) {
+  process.stderr.write(error.message + "\n");
+  process.exitCode = 1;
+}

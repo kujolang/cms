@@ -1,0 +1,82 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "learning_management",
+  "name": "Learning Management",
+  "version": "1.0.0",
+  "description": "Manage private lessons, graded quizzes, course progress and completion certificates.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "learning.enroll",
+    "learning.progress",
+    "learning.quiz",
+    "learning.certificates",
+    "learning.manage"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "learning-management",
+      "label": "Learning Management",
+      "purpose": "Run private course enrollment, lesson and completion workflows.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "learning.status",
+      "description": "Read aggregate enrollment and issued certificate counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enrollments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "certificates": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "enrollments",
+          "certificates"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

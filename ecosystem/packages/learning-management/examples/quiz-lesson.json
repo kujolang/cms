@@ -1,0 +1,17 @@
+{
+  "expected_version": 0,
+  "body": "This private lesson introduces the workshop layout and shared equipment.",
+  "quiz": {
+    "passing_percent": 100,
+    "questions": [
+      {
+        "prompt": "Where does shared equipment go after use?",
+        "choices": [
+          "Back in its assigned place",
+          "Beside the door"
+        ],
+        "answer": 0
+      }
+    ]
+  }
+}
