@@ -203,7 +203,7 @@
     "Install and activate the declared release versions in a disposable site.",
     "Set the theme site title and supply integration credentials through local environment configuration.",
     "Preview the import, then publish the fictional fixture entries when the preview is clear.",
-    "Send /newsletter/subscribe to the newsletter connector's /subscribe route. Route its /confirm and /unsubscribe paths on the same public site."
+    "Run the bundled magazine gateway with the Editorial theme, Search and Newsletter connector origins. Route archive keyword searches, signup, confirmation and unsubscribe on the same public site."
   ],
   "validation": [
     "Open the first issue and verify issue navigation, article search, newsletter signup and editorial review."

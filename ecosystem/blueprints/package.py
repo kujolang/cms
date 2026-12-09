@@ -32,6 +32,9 @@ for manifest_path in packages:
         files["runtime/forms-lead-bridge.mjs"] = root / "forms-lead-bridge.mjs"
     if manifest["id"] in {"B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09"}:
         files["runtime/site-gateway.mjs"] = root / "site-gateway.mjs"
+    if manifest["id"] == "B01":
+        files["runtime/magazine-site.mjs"] = root / "magazine-site.mjs"
+        files["magazine-site.example.json"] = folder / "magazine-site.example.json"
     if manifest["id"] in {"B03", "B04"}:
         files["runtime/member-site.mjs"] = root / "member-site.mjs"
     if manifest["id"] == "B03":

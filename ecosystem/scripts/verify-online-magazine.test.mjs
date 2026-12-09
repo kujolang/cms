@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { applyBlueprint, planBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createSiteGateway } from "../blueprints/site-gateway.mjs";
+import { createMagazineSite } from "../blueprints/magazine-site.mjs";
 import { theme } from "../packages/editorial-theme/app/theme.mjs";
 import { kit } from "../packages/editorial-theme/kit.mjs";
 import { auditSite } from "../packages/seo-toolkit/src/index.mjs";
@@ -33,7 +34,9 @@ test("B01 imports and serves the complete publication with its versioned extensi
     CMS_PLUGIN_EDITORIAL_WORKFLOW_BEARER: editorialSecret,
     CMS_PLUGIN_NEWSLETTER_BEARER: newsletterSecret,
   });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/online-magazine/blueprint.json"));
+  const packed = process.env.B01_BLUEPRINT_ARCHIVE_DIR;
+  const input = await loadBlueprint(join(packed ?? join(repository, "ecosystem/blueprints/online-magazine"), "blueprint.json"));
+  const makeSite = packed ? (await import(pathToFileURL(join(packed, "runtime/magazine-site.mjs")))).createMagazineSite : createMagazineSite;
   const early = (await planBlueprint(input, request, env)).summary;
   assert.equal(early.blocked, true);
 
@@ -79,12 +82,9 @@ test("B01 imports and serves the complete publication with its versioned extensi
   const frontend = await listen(t, kit.createThemeServer({
     root: new URL("../packages/editorial-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: publisher,
   }));
-  const gateway = await listen(t, createSiteGateway({
-    siteOrigin: publisher, theme: frontend, routes: [
-      { path: "/newsletter/subscribe", targetPath: "/subscribe", service: connectors.newsletter, methods: ["GET","POST"] },
-      { path: "/confirm", targetPath: "/confirm", service: connectors.newsletter, methods: ["GET","POST"] },
-      { path: "/unsubscribe", targetPath: "/unsubscribe", service: connectors.newsletter, methods: ["GET","POST"] },
-    ],
+  const searchBase = await listen(t, search);
+  const gateway = await listen(t, makeSite({
+    siteOrigin: publisher, theme: frontend, search: searchBase, newsletter: connectors.newsletter,
   }));
   const home = await fetch(gateway);
   assert.equal(home.status, 200);
@@ -104,7 +104,6 @@ test("B01 imports and serves the complete publication with its versioned extensi
   assert.match(jsonLdScript(metadata.structured_data, publisher), /Plover Point/u);
   assert.ok((await auditSite({ cmsOrigin: base, siteOrigin: publisher })).pages.some(row => row.path === "/article/third-watch"));
 
-  const searchBase = await listen(t, search);
   const searchPlugin = records.find(item => item.plugin_key === "search");
   await patch(base, env, "/v1/plugins/" + searchPlugin.id, {
     config: { ...JSON.parse(searchPlugin.config_json), settings: { service_url: searchBase } },
@@ -117,9 +116,17 @@ test("B01 imports and serves the complete publication with its versioned extensi
     await delay(100);
   }
   assert.equal(healthy, true);
-  const searched = await fetch(searchBase + "/v1/search?" + new URLSearchParams({ q: "plover point" }));
+  const searched = await fetch(gateway + "/v1/search?" + new URLSearchParams({ q: "plover point" }));
   assert.equal(searched.status, 200);
   assert.ok((await searched.json()).results.some(item => item.id === "article:third-watch"));
+  const articleSearch = await fetch(gateway + "/archive?q=plover+point");
+  assert.equal(articleSearch.status, 200);
+  assert.match(await articleSearch.text(), /Search the magazine[\s\S]*?href="\/article\/third-watch"/u);
+  await patch(base, env, "/v1/plugins/" + searchPlugin.id, { status: "inactive" });
+  const fallbackArchive = await fetch(gateway + "/archive?q=plover+point");
+  assert.equal(fallbackArchive.status, 200);
+  assert.match(await fallbackArchive.text(), /Search articles[\s\S]*?The third watch at Plover Point/u);
+  await patch(base, env, "/v1/plugins/" + searchPlugin.id, { status: "active" });
 
   const workflow = await request("/v1/abilities/plugin-editorial_workflow/editorial-status/run", { payload: { input: {} } });
   assert.equal(workflow.receipt.status, "succeeded");
