@@ -1,0 +1,116 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "team_member",
+      "label": "Team members",
+      "singular_label": "Team member"
+    },
+    {
+      "type_key": "review",
+      "label": "Reviews",
+      "singular_label": "Review"
+    },
+    {
+      "type_key": "faq",
+      "label": "FAQs",
+      "singular_label": "FAQ"
+    },
+    {
+      "type_key": "location",
+      "label": "Locations",
+      "singular_label": "Location"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "foundation-home",
+      "title": "Good furniture deserves another life.",
+      "excerpt": "Ashline Works repairs and restores furniture with careful attention to material and history.",
+      "body": "Ashline Works is a fictional furniture workshop created to illustrate the Foundation theme.",
+      "meta": {
+        "cover_image": "/assets/restore-shop.webp",
+        "cover_alt": "Furniture restoration workbench inside a small woodworking studio"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "foundation-contact",
+      "title": "Contact Ashline Works",
+      "excerpt": "Tell us about the piece you would like us to look at.",
+      "body": "Give the workshop a short description of the piece and any visible damage. Keep personal or sensitive details out of an initial inquiry.",
+      "meta": {
+        "contact_email": "workshop@example.com"
+      }
+    },
+    {
+      "content_type_key": "service",
+      "slug": "chair-repair",
+      "title": "Chair and table repair",
+      "excerpt": "Make an unstable favourite ready to use again.",
+      "body": "Bring a short description of the joint or fixings in question. We inspect the wood before estimating what can be preserved.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "surface-restoration",
+      "title": "Surface restoration",
+      "excerpt": "Refresh worn wood finishes without losing their character.",
+      "body": "We look at the coating and use history first, then explain which parts of the finish can be retained.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "small-custom-work",
+      "title": "Small custom work",
+      "excerpt": "Add a replacement part after reviewing the original.",
+      "body": "The workshop can make small matching pieces for furniture when the original is missing or too damaged to repair.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "team_member",
+      "slug": "celia-ellis",
+      "title": "Celia Ellis",
+      "excerpt": "Furniture conservator and customer contact.",
+      "body": "Celia is a fictional restorer who specializes in wear patterns and finishes.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "review",
+      "slug": "careful-and-clear",
+      "title": "Careful and clear",
+      "excerpt": "They examined the joints, showed me what needed replacing, and used the wood that was already there.",
+      "body": "Fictional customer testimonial.",
+      "meta": {
+        "reviewer_name": "Robin (fictional)"
+      }
+    },
+    {
+      "content_type_key": "location",
+      "slug": "northbank-workshop",
+      "title": "Northbank workshop",
+      "excerpt": "The public workshop and drop-off desk.",
+      "body": "Drop-offs are by appointment. Use the side entrance for larger items.",
+      "meta": {
+        "address": "16 Ash Lane, fictional Northbank",
+        "hours": "Monday\u2013Thursday, 9 a.m.\u20134 p.m."
+      }
+    },
+    {
+      "content_type_key": "faq",
+      "slug": "do-you-collect",
+      "title": "Can you collect larger furniture?",
+      "excerpt": "Ask about collection when requesting an estimate.",
+      "body": "The fictional workshop can arrange collection within its service area. Measurements and access details help the team confirm whether it can collect your item.",
+      "meta": {}
+    }
+  ]
+}

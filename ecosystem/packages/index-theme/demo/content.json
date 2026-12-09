@@ -1,0 +1,105 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "document",
+      "label": "Documents",
+      "singular_label": "Document"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "index-home",
+      "title": "Keel documentation",
+      "excerpt": "A guide to starting, organizing and exporting a small publication.",
+      "body": "Keel is a fictional local publishing utility. Examples demonstrate shell formatting and versioned documentation rather than installed tooling.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "document",
+      "slug": "getting-started-v1",
+      "title": "Getting started",
+      "excerpt": "Lay out a small publication directory.",
+      "body": "The examples use a fictional Keel program. Use the publishing tool installed in your own environment for production.",
+      "meta": {
+        "version": "1.0",
+        "order": 1,
+        "related_slugs": [
+          "organizing-content-v1"
+        ],
+        "sections": [
+          {
+            "heading": "Create a starter directory",
+            "body": "Create a small design workspace before importing any source materials.",
+            "code": "mkdir -p keel-demo/posts\ncd keel-demo"
+          },
+          {
+            "heading": "Preview locally",
+            "body": "A local preview helps authors check how their content is arranged before publishing.",
+            "code": "keel preview --listen 127.0.0.1:4100"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "document",
+      "slug": "organizing-content-v1",
+      "title": "Organizing content",
+      "excerpt": "Keep articles and static pages easy to find.",
+      "body": "Name your source folders according to the role they play in a publication.",
+      "meta": {
+        "version": "1.0",
+        "parent_slug": "getting-started-v1",
+        "order": 2,
+        "related_slugs": [
+          "exporting-content-v1"
+        ],
+        "sections": [
+          {
+            "heading": "Separate source documents",
+            "body": "Give each article a stable slug, an informative title and descriptive excerpt.",
+            "code": "posts/first-story.md\npages/about.md"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "document",
+      "slug": "exporting-content-v1",
+      "title": "Exporting content",
+      "excerpt": "Prepare a portable local output directory.",
+      "body": "Export contents before migrating or archiving a publication.",
+      "meta": {
+        "version": "1.0",
+        "parent_slug": "getting-started-v1",
+        "order": 3,
+        "sections": [
+          {
+            "heading": "Write a clean output tree",
+            "code": "keel export --out ./build"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "document",
+      "slug": "getting-started-v0",
+      "title": "Getting started with 0.9",
+      "excerpt": "Historical instructions from the fictional preview release.",
+      "body": "The previous guide used a single content directory. Update to the latest version for separate content areas.",
+      "meta": {
+        "version": "0.9",
+        "order": 1,
+        "sections": [
+          {
+            "heading": "Legacy layout",
+            "code": "mkdir content"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "index",
+  "name": "Index",
+  "version": "1.0.0",
+  "description": "A documentation site with version navigation, searchable guides, heading indexes and source examples.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": []
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "docs_version": {
+        "type": "string",
+        "maxLength": 32
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Keel Documentation",
+    "site_description": "Practical guides for the fictional Keel publishing utility.",
+    "page_size": 12,
+    "docs_version": "1.0"
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "document",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

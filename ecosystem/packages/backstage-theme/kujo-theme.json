@@ -1,0 +1,90 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "backstage",
+  "name": "Backstage",
+  "version": "1.0.0",
+  "description": "A musician and record label site with releases, audio, tour listings, merch and press.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": [
+      "public/stage.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "newsletter_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "merch_url": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Milepost Records",
+    "site_description": "Independent releases and shows from the lakeshore.",
+    "page_size": 12,
+    "newsletter_url": "",
+    "merch_url": "/merch"
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "artist",
+    "album",
+    "track",
+    "event",
+    "product",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

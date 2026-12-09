@@ -1,0 +1,117 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "artist",
+      "label": "Artists",
+      "singular_label": "Artist"
+    },
+    {
+      "type_key": "album",
+      "label": "Albums",
+      "singular_label": "Album"
+    },
+    {
+      "type_key": "track",
+      "label": "Tracks",
+      "singular_label": "Track"
+    },
+    {
+      "type_key": "event",
+      "label": "Events",
+      "singular_label": "Event"
+    },
+    {
+      "type_key": "product",
+      "label": "Products",
+      "singular_label": "Product"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "backstage-home",
+      "title": "Mothline Ensemble",
+      "excerpt": "Quiet records for loud rooms.",
+      "body": "Mothline Ensemble are fictional musicians from the Northbank shore.",
+      "meta": {
+        "cover_image": "/assets/stage.webp",
+        "cover_alt": "Guitarist at the edge of a low-lit stage"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "press-kit",
+      "title": "Press kit",
+      "excerpt": "Release notes, artist biographies, and image usage information.",
+      "body": "The fictional Milepost Records and Mothline Ensemble material is provided for preview. Add an approved download URL to connect a published press archive.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "artist",
+      "slug": "mothline-ensemble",
+      "title": "Mothline Ensemble",
+      "excerpt": "Four people making sparse, warm instrumental music.",
+      "body": "Mothline Ensemble is a fictional Northbank band working with guitar, vibraphone and field recordings. Its small ensemble arrangements leave room for a venue to be heard.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "album",
+      "slug": "dark-water-sessions",
+      "title": "Dark Water Sessions",
+      "excerpt": "A record of slow movement, close harmonies and unhurried rooms.",
+      "body": "The fictional Dark Water Sessions album builds on simple four-note motifs and an interest in how a room changes the sound of an instrument.",
+      "meta": {
+        "artist_slug": "mothline-ensemble",
+        "featured": true,
+        "cover_image": "/assets/stage.webp",
+        "cover_alt": "Warm-lit guitarist before a performance"
+      }
+    },
+    {
+      "content_type_key": "track",
+      "slug": "harbor-lights",
+      "title": "Harbor Lights",
+      "excerpt": "An original twelve-second electronic audio preview.",
+      "body": "This original motif was synthesized for the public preview. It gives the player a substantial, self-contained file and contains no third-party recordings.",
+      "meta": {
+        "album_slug": "dark-water-sessions",
+        "track_number": 1,
+        "duration_label": "0:12",
+        "audio_url": "/audio/harbor-lights.mp3"
+      }
+    },
+    {
+      "content_type_key": "track",
+      "slug": "blue-room",
+      "title": "Blue Room",
+      "excerpt": "A live arrangement with a single repeating guitar figure.",
+      "body": "A fictional track listing. The audio is not part of this demonstration.",
+      "meta": {
+        "album_slug": "dark-water-sessions",
+        "track_number": 2
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "signal-house-session",
+      "title": "Signal House listening room",
+      "excerpt": "An intimate acoustic performance with a short listening session.",
+      "body": "The fictional room has step-free access through the courtyard, with doors open thirty minutes before the performance.",
+      "meta": {
+        "event_start": "2027-02-26T19:30:00Z",
+        "venue": "Signal House \u00b7 Northbank"
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "milepost-liner-notes",
+      "title": "Milepost liner notes",
+      "excerpt": "A small printed booklet of photos and notes from the fictional record.",
+      "body": "The merch listing is a demonstration. Add an approved purchase link after the commerce integration is configured.",
+      "meta": {}
+    }
+  ]
+}

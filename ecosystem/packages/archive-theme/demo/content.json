@@ -1,0 +1,98 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "photo_collection",
+      "label": "Photo collections",
+      "singular_label": "Photo collection"
+    },
+    {
+      "type_key": "photograph",
+      "label": "Photographs",
+      "singular_label": "Photograph"
+    },
+    {
+      "type_key": "project",
+      "label": "Projects",
+      "singular_label": "Project"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "archive-home",
+      "title": "North Window Archive",
+      "excerpt": "Photographs made where water, sand and weather meet.",
+      "body": "Original fictional photographic portfolio for the Archive theme.",
+      "meta": {
+        "cover_image": "/assets/black-sand.webp",
+        "cover_alt": "An aerial view of a silver tidal channel through folds of dark sand"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "about-archive",
+      "title": "About the archive",
+      "excerpt": "A note on the making of this portfolio.",
+      "body": "North Window Archive is a fictional collection. The images are original generated illustrations, not evidence of named real sites.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "photo_collection",
+      "slug": "water-marks",
+      "title": "Water Marks",
+      "excerpt": "A short series looking at marks left behind after the tide goes out.",
+      "body": "These two images consider a tide line from above and from the ground. Their different scales tell the same story of what water leaves behind.",
+      "meta": {
+        "cover_image": "/assets/black-sand.webp",
+        "cover_alt": "An aerial view of a silver tidal channel through folds of dark sand"
+      }
+    },
+    {
+      "content_type_key": "project",
+      "slug": "dark-beach-notes",
+      "title": "Notes from a dark beach",
+      "excerpt": "A journal of photographing shoreline forms.",
+      "body": "Work began with a set of aerial shapes. The close photograph of a driftwood branch follows the same line at a different scale.",
+      "meta": {
+        "cover_image": "/assets/driftline.webp",
+        "cover_alt": "A pale driftwood branch lying on a dark beach"
+      }
+    },
+    {
+      "content_type_key": "photograph",
+      "slug": "ebb",
+      "title": "Ebb",
+      "excerpt": "Silver water through dark sand.",
+      "body": "The channel catches what remains of the light near the end of the day.",
+      "meta": {
+        "cover_image": "/assets/black-sand.webp",
+        "cover_alt": "An aerial view of a silver tidal channel through folds of dark sand",
+        "collection_slug": "water-marks",
+        "project_slug": "dark-beach-notes",
+        "display_order": 1,
+        "location": "Fictional North Window coast",
+        "capture_notes": "Aerial study",
+        "full_image": "/assets/black-sand.webp"
+      }
+    },
+    {
+      "content_type_key": "photograph",
+      "slug": "driftline",
+      "title": "Driftline",
+      "excerpt": "Weathered wood on a dark, open shore.",
+      "body": "The curve of a branch is enough to suggest the direction of the water.",
+      "meta": {
+        "cover_image": "/assets/driftline.webp",
+        "cover_alt": "A pale driftwood branch lying on a dark beach",
+        "collection_slug": "water-marks",
+        "project_slug": "dark-beach-notes",
+        "display_order": 2,
+        "capture_notes": "Close shoreline study",
+        "full_image": "/assets/driftline.webp"
+      }
+    }
+  ]
+}
