@@ -44,6 +44,36 @@ function metadata(row) {
   if (typeof row.meta_json !== "string" || row.meta_json.length > 128 * 1024) return {};
   try { return JSON.parse(row.meta_json) ?? {}; } catch { return {}; }
 }
+
+function translationSettings(row, meta, options) {
+  const settings = meta.localization;
+  return settings?.schema === schema && options.definitions.has(settings.locale) &&
+    typeof settings.group === "string" && keyPattern.test(settings.group) &&
+    typeof row.content_type_key === "string" && keyPattern.test(row.content_type_key) &&
+    typeof row.slug === "string" && slugPattern.test(row.slug) &&
+    typeof row.title === "string" && row.title.trim() ? settings : null;
+}
+
+export function editorialCandidates(rows, group, options) {
+  const candidates = new Map();
+  for (const row of rows) {
+    const link = translationSettings(row, metadata(row), options);
+    if (link?.group !== group) continue;
+    const entries = candidates.get(link.locale) ?? [];
+    entries.push(row);
+    candidates.set(link.locale, entries);
+  }
+  return candidates;
+}
+
+export function editorialState(row, assignment) {
+  if (row?.status === "published") return "published";
+  if (row?.status !== "draft") return "unavailable";
+  if (assignment?.entry_id !== row.id || !row.updated_at || assignment.cms_version !== String(row.updated_at)) return "draft";
+  if (assignment.stage === "review_requested") return "in_review";
+  if (assignment.stage === "approved") return "approved";
+  return "draft";
+}
 const groupKey = (type, group) => type + "/" + group;
 const routeKey = (locale, type, slug) => locale + "/" + type + "/" + slug;
 const routePath = (locale, type, slug) => "/lang/" + routeKey(locale, type, slug);
@@ -55,13 +85,9 @@ export function buildProjection(rows, options, site) {
   for (const row of rows) {
     if (row.status !== "published") continue;
     const meta = metadata(row);
-    const settings = meta.localization;
-    if (settings === undefined) continue;
-    if (settings?.schema !== schema || !options.definitions.has(settings.locale) ||
-        typeof settings.group !== "string" || !keyPattern.test(settings.group) ||
-        typeof row.content_type_key !== "string" || !keyPattern.test(row.content_type_key) ||
-        typeof row.slug !== "string" || !slugPattern.test(row.slug) ||
-        typeof row.title !== "string" || !row.title.trim()) { rejected += 1; continue; }
+    if (meta.localization === undefined) continue;
+    const settings = translationSettings(row, meta, options);
+    if (!settings) { rejected += 1; continue; }
     const type = row.content_type_key;
     const path = routePath(settings.locale, type, row.slug);
     const item = { locale: settings.locale, group: settings.group, type, slug: row.slug,

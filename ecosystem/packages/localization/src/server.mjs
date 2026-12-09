@@ -4,12 +4,16 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
-import { buildProjection, describe, escapeXml, localesFrom, LocalizationError, navigation, sitemap } from "./locales.mjs";
+import { buildProjection, describe, editorialCandidates, editorialState, escapeXml, localesFrom, LocalizationError, navigation, sitemap } from "./locales.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 const pathPattern = /^([a-z][a-z0-9-]{0,23})\/([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9-]{0,159})$/u;
 const groupPattern = /^([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9_-]{0,79})$/u;
 const maxEntries = 1000;
+const sessionPattern = /^Bearer ([A-Za-z0-9._~-]{18,1024})$/u;
+const permits = (permissions, needed) => permissions.some((permission) =>
+  typeof permission === "string" && (permission === "*" || permission === needed ||
+    (permission.endsWith(".*") && needed.startsWith(permission.slice(0, -1)))));
 
 function send(response, status, content, type = "application/json; charset=utf-8", extra = {}) {
   const body = type.startsWith("application/json") ? JSON.stringify(content) : content;
@@ -31,17 +35,20 @@ function article(result, record, locale) {
     '<nav><ul>' + switcher + '</ul></nav><main><article><h1>' + esc(record.title) + '</h1>' + paragraphs + '</article></main></body></html>';
 }
 
-export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, configuration }) {
+export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, configuration, editorialOrigin }) {
   const base = origin(cmsOrigin);
   const site = origin(siteOrigin ?? cmsOrigin);
+  const editorial = editorialOrigin ? origin(editorialOrigin) : null;
   const options = localesFrom(configuration);
   if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set a dedicated Localization status bearer.");
   const admin = digest("Bearer " + statusBearer);
   let running;
   let waiting = 0;
 
-  async function cms(path, signal, maxBytes = 4 * 1024 * 1024) {
-    const reply = await fetchJson(base + path, { signal, maxBytes, cache: "no-store" });
+  async function cms(path, signal, session) {
+    const headers = session ? { "x-cms-session": session } : {};
+    const reply = await fetchJson(base + path, { signal, headers, maxBytes: 4 * 1024 * 1024, cache: "no-store" });
+    if (session && [401, 403].includes(reply.status)) throw new LocalizationError(reply.status, "CMS denied the editorial request.");
     if (reply.status === 404) throw new LocalizationError(404, "CMS record was not found.");
     if (reply.status !== 200 || reply.data?.ok !== true) throw new LocalizationError(503, "CMS localization source is unavailable.");
     return reply.data.data;
@@ -52,19 +59,18 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     if (!catalog.plugins?.some((plugin) => plugin.status === "active" && plugin.manifest?.key === "localization")) {
       throw new LocalizationError(404, "Localization is inactive.");
     }
+    return catalog;
   }
 
-  async function project() {
-    const signal = AbortSignal.timeout(8000);
-    await enforceActive(signal);
+  async function entries(query, signal, session) {
     const rows = [];
     let cursor = null;
     do {
-      const page = await cms("/v1/entries?status=published&limit=50&pagination=cursor&sort_by=id&sort_dir=desc" +
-        "&fields=id,content_type_key,slug,title,status,meta_json" + (cursor ? "&cursor=" + cursor : ""), signal);
+      const page = await cms("/v1/entries?limit=50&pagination=cursor&sort_by=id&sort_dir=desc" +
+        "&fields=id,content_type_key,slug,title,status,meta_json,updated_at" + query + (cursor ? "&cursor=" + cursor : ""), signal, session);
       if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total > maxEntries ||
           rows.length + page.items.length > maxEntries) {
-        throw new LocalizationError(503, "Published entry limit exceeded or the CMS page is invalid.");
+        throw new LocalizationError(503, "Entry limit exceeded or the CMS page is invalid.");
       }
       rows.push(...page.items);
       const next = page.next_cursor ?? page.pagination?.next_cursor ?? null;
@@ -74,9 +80,15 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
         throw new LocalizationError(503, "CMS cursor is invalid.");
       }
       cursor = nextCursor;
-      if (cursor === null && rows.length < page.total) throw new LocalizationError(503, "Published CMS projection could not finish.");
+      if (cursor === null && rows.length < page.total) throw new LocalizationError(503, "CMS projection could not finish.");
     } while (cursor !== null);
-    return buildProjection(rows, options, site);
+    return rows;
+  }
+
+  async function project() {
+    const signal = AbortSignal.timeout(8000);
+    await enforceActive(signal);
+    return buildProjection(await entries("&status=published", signal), options, site);
   }
   function projection() {
     running ??= project().finally(() => { running = undefined; });
@@ -96,6 +108,39 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     return describe(current.groups.get(source.type + "/" + source.group), switchTo ?? locale, options);
   }
 
+  async function editorialStatus(type, group, session) {
+    const signal = AbortSignal.timeout(8000);
+    const identity = await cms("/v1/auth/me", signal, session);
+    if (identity.authenticated !== true || !Number.isSafeInteger(identity.user?.id) || identity.user.status !== "active") {
+      throw new LocalizationError(401, "An active CMS user session is required.");
+    }
+    const permissions = Array.isArray(identity.user.permissions) ? identity.user.permissions : [];
+    if (!permits(permissions, "cms.write") && !(permits(permissions, "entries.edit") && permits(permissions, "entries.publish"))) {
+      throw new LocalizationError(403, "CMS editing and publishing access is required.");
+    }
+    const catalog = await enforceActive(signal);
+    const workflowActive = editorial && catalog.plugins.some((plugin) =>
+      plugin.status === "active" && plugin.manifest?.key === "editorial_workflow");
+    const candidates = editorialCandidates(await entries("&content_type=" + type, signal, session), group, options);
+    if (!candidates.size) throw new LocalizationError(404, "Translation group was not found.");
+    const states = await Promise.all([...options.definitions.keys()].map(async (locale) => {
+      const records = candidates.get(locale);
+      const visible = records?.filter((row) => row.status === "published" || row.status === "draft") ?? [];
+      const published = visible.filter((row) => row.status === "published");
+      const row = published.length === 1 ? published[0] : (visible.length === 1 ? visible[0] : null);
+      let assignment;
+      if (workflowActive && row?.status === "draft" && Number.isSafeInteger(row.id) && row.id > 0) {
+        const reply = await fetchJson(editorial + "/v1/workflows/" + row.id, {
+          signal, headers: { authorization: "Bearer " + session }, cache: "no-store",
+        });
+        if (reply.status === 200) assignment = reply.data;
+        else if (![403, 404].includes(reply.status)) throw new LocalizationError(503, "Editorial Workflow is unavailable.");
+      }
+      return { locale, state: editorialState(row, assignment) };
+    }));
+    return { type, group, status: states };
+  }
+
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     if (!["GET", "HEAD"].includes(request.method) || !request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1024) {
       return send(response, 404, { error: "Unknown localization route." });
@@ -112,13 +157,19 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     const seo = pathname === "/v1/seo/variants";
     const resolveRoute = pathname.startsWith("/v1/resolve/") && pathPattern.exec(pathname.slice("/v1/resolve/".length));
     const group = pathname.startsWith("/v1/groups/") && groupPattern.exec(pathname.slice("/v1/groups/".length));
+    const editorialGroup = pathname.startsWith("/v1/editorial/groups/") && groupPattern.exec(pathname.slice("/v1/editorial/groups/".length));
     const menu = /^\/v1\/navigation\/([a-z][a-z0-9-]{0,23})$/u.exec(pathname);
-    if (!html && !resolveRoute && !group && !menu && !status && !seo && pathname !== "/sitemap.xml") {
+    if (!html && !resolveRoute && !group && !editorialGroup && !menu && !status && !seo && pathname !== "/sitemap.xml") {
       return send(response, 404, { error: "Unknown localization route." });
     }
     if (waiting >= 16) return send(response, 429, { error: "Localization is busy." }, undefined, { "retry-after": "2" });
     waiting += 1;
     try {
+      if (editorialGroup) {
+        const session = sessionPattern.exec(request.headers.authorization ?? "")?.[1];
+        if (!session || request.headers.origin) throw new LocalizationError(401, "A CMS user session is required.");
+        return send(response, 200, await editorialStatus(editorialGroup[1], editorialGroup[2], session));
+      }
       if (menu) {
         await enforceActive(AbortSignal.timeout(4000));
         return send(response, 200, navigation(menu[1], options));
@@ -157,6 +208,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const server = createLocalizationServer({
     cmsOrigin: process.env.LOCALIZATION_CMS_ORIGIN ?? "http://127.0.0.1:4200", siteOrigin: process.env.LOCALIZATION_SITE_ORIGIN,
     statusBearer: process.env.LOCALIZATION_STATUS_BEARER, configuration,
+    editorialOrigin: process.env.LOCALIZATION_EDITORIAL_ORIGIN,
   });
   const host = process.env.LOCALIZATION_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.LOCALIZATION_PORT ?? 4336), host, () => console.log("Localization listening on " + host + ":" + server.address().port));

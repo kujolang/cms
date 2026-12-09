@@ -22,7 +22,26 @@ Set `meta.localization` on each CMS entry. Each translation of the same content 
 }
 ```
 
-Use the normal CMS publishing workflow for every variant. Only published records are loaded, without a CMS session or API credential. A variant absent from the published set appears as `unavailable` regardless of its draft state. More than one published entry for the same content type, group and locale makes that locale ambiguous. Ambiguous variants are excluded and counted in the protected status operation. To omit a variant from hreflang and the localized sitemap while keeping its route, set `meta.seo.noindex` to `true`.
+Use the normal CMS publishing workflow for every variant. Public routes load only published records, without a CMS session or API credential. A variant absent from the published set appears as `unavailable`. More than one published entry for the same content type, group and locale makes that locale ambiguous. Ambiguous variants are excluded and counted in the protected aggregate status operation. To omit a variant from hreflang and the localized sitemap while keeping its route, set `meta.seo.noindex` to `true`.
+
+Operators can query a group's editorial status with a current CMS user
+session as the bearer. The caller needs `cms.write`, or both
+`entries.edit` and `entries.publish`. The response includes only the
+requested group and each locale's state. Keep the editorial operation on
+trusted operator ingress. Use the dedicated service bearer for aggregate
+status only.
+
+Optionally configure `LOCALIZATION_EDITORIAL_ORIGIN` with the trusted
+Editorial Workflow connector origin for this same CMS. Localization
+forwards the user's session there only to read the assignment for a
+matching draft, and the connector applies its own assignment permissions.
+A current review request or approval appears as `in_review` or `approved`
+while its CMS update timestamp matches the reviewed draft. A changed
+draft or an assignment the caller cannot access appears as `draft`.
+Archived and scheduled variants appear as `unavailable`. The editorial
+operation can inspect up to 1,000 entries of the requested content type.
+Publish or change stages through CMS and Editorial Workflow. The
+localization endpoint performs no writes.
 
 ## Routes
 
@@ -31,6 +50,7 @@ Use the normal CMS publishing workflow for every variant. Only published records
 | `GET /lang/fr/article/balade-cotiere` | Render the published variant with HTML language, canonical URL and alternate links. If the same slug is found in an explicit fallback locale, resolve its group and redirect to the selected variant's canonical path. |
 | `GET /v1/resolve/fr/article/balade-cotiere?switch_to=en` | Resolve a route or switch to the linked variant with a different slug. Returns canonical, alternates, switches and locale availability. |
 | `GET /v1/groups/article/coastal-walk?locale=fr-ca` | Resolve a known group with fallback. The canonical points to the actual published translation. |
+| `GET /v1/editorial/groups/article/coastal-walk` | Return protected `unavailable`, `draft`, `in_review`, `approved`, or `published` states using the caller's CMS session. |
 | `GET /v1/navigation/fr-ca` | Return the configured CMS menu key and effective locale, following the configured menu fallback. The theme owns menu rendering. |
 | `GET /v1/seo/variants` | Return published, indexable CMS content keys and their canonical localized routes for SEO Toolkit. |
 | `GET /sitemap.xml` | Return localized canonical URLs and alternate references, including `x-default` when an indexable default translation exists. |

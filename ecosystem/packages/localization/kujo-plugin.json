@@ -3,7 +3,7 @@
   "key": "localization",
   "name": "Localization",
   "version": "1.0.0",
-  "description": "Resolve, switch and discover published language variants for CMS entries.",
+  "description": "Resolve and discover published language variants and inspect private editorial status for CMS entries.",
   "license": "MIT",
   "author": {
     "name": "Kujo"
@@ -17,7 +17,8 @@
     "localization.routes",
     "localization.switch",
     "localization.hreflang",
-    "localization.sitemap"
+    "localization.sitemap",
+    "localization.editorial_status"
   ],
   "events": [],
   "connectors": [
