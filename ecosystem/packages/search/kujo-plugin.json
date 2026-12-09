@@ -1,0 +1,184 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "search",
+  "name": "Search",
+  "version": "1.0.0",
+  "description": "Rank published CMS content using a locally indexed public projection with filters and aggregate search analytics.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "search.index",
+    "search.query",
+    "search.metrics"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "search",
+      "label": "Search",
+      "purpose": "Index public content and provide ranked search and aggregate reports.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "search.status",
+      "description": "Read the last search index status.",
+      "method": "GET",
+      "path": "/v1/index",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "indexed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "last_refresh": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "degraded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "indexed",
+          "truncated",
+          "last_refresh",
+          "degraded"
+        ]
+      }
+    },
+    {
+      "name": "search.metrics",
+      "description": "Read daily aggregate search counts.",
+      "method": "GET",
+      "path": "/v1/metrics",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "queries": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "empty": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "date",
+                "queries",
+                "empty"
+              ]
+            }
+          }
+        },
+        "required": [
+          "days"
+        ]
+      }
+    },
+    {
+      "name": "search.refresh",
+      "description": "Rebuild the index from the current anonymous CMS public projection.",
+      "method": "POST",
+      "path": "/v1/index/refresh",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "indexed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2000
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "last_refresh": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "degraded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ready",
+          "indexed",
+          "truncated",
+          "last_refresh",
+          "degraded"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

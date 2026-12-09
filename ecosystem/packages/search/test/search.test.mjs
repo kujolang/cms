@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test from "node:test";
+import { createSearchClient } from "../src/frontend.mjs";
+import { createSearchServer } from "../src/server.mjs";
+
+const publicOrigin = "https://search.example";
+const row = (slug, overrides = {}) => ({
+  id: "article:" + slug, entry_id: slug.length, slug, type: "article",
+  url: publicOrigin + "/article/" + slug, title: "A field note", summary: "",
+  description: "From the public journal", language: "en", searchable: true, taxonomies: {},
+  ...overrides,
+});
+
+async function run(server, t) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise((resolve) => server.close(resolve));
+  });
+  return "http://127.0.0.1:" + server.address().port;
+}
+
+async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {}) {
+  const index = [
+    row("best", { title: "Café walking paths" }),
+    row("good", { summary: "Café walking paths", language: "fr-CA", taxonomies: { category: ["Outdoor Trips"] } }),
+    row("suppressed", { title: "Café walking paths", searchable: false }),
+  ];
+  const published = new Map(index.map((record) => [record.id, record]));
+  let active = true;
+  let failure = "";
+  const cms = createServer((request, response) => {
+    assert.equal(request.headers.authorization, undefined);
+    const url = new URL(request.url, "http://cms");
+    const payload = (status, body) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    if (url.pathname === "/v1/extensions/catalog") return payload(200, { data: { plugins: active ? [
+      { status: "active", manifest: { key: "search", version: "1.0.0" } },
+    ] : [] } });
+    if (url.pathname === "/.well-known/kujo-site-index.json") {
+      if (failure === "index") return payload(500, { error: "Unavailable" });
+      const offset = Number(url.searchParams.get("offset"));
+      const finish = offset + Number(url.searchParams.get("limit"));
+      const hasMore = finish < index.length;
+      return payload(200, {
+        schema: "kujo-cms-site-index/v1", items: index.slice(offset, finish),
+        pagination: { offset, has_more: hasMore, next_offset: hasMore ? finish : null },
+      });
+    }
+    if (url.pathname === "/v1/webmcp/record") {
+      if (failure === "record") return payload(500, { error: "Unavailable" });
+      const current = published.get(url.searchParams.get("id"));
+      return current ? payload(200, { ok: true, data: current }) : payload(404, { error: "Missing" });
+    }
+    return payload(404, {});
+  });
+  const cmsOrigin = await run(cms, t);
+  const bearer = randomBytes(32).toString("hex");
+  const service = createSearchServer({ cmsOrigin, siteOrigin: publicOrigin, adminBearer: bearer, maxDocuments,
+    requestsPerMinute, weights, metricsPath: ":memory:" });
+  const serviceOrigin = await run(service, t);
+  const operate = (path, method = "GET", headers = {}) => fetch(serviceOrigin + path, {
+    method, headers: { authorization: "Bearer " + bearer, ...headers },
+  });
+  assert.equal((await operate("/v1/index/refresh", "POST")).status, 200);
+  return {
+    origin: serviceOrigin, index, published, operate, query: createSearchClient(serviceOrigin),
+    activate(on) { active = on; }, fail(operation) { failure = operation; },
+  };
+}
+
+test("indexes only public eligible records; ranks text and applies filters", async (t) => {
+  const { query, origin } = await fixture(t);
+  const result = await query("cafe walking");
+  assert.deepEqual(result.results.map((item) => item.id), ["article:best", "article:good"]);
+  assert.deepEqual(Object.keys(result.results[0]), ["id", "type", "url", "title", "description", "language"]);
+  assert.equal(result.results[0].url, publicOrigin + "/article/best");
+  const filtered = await query("café", { type: "article", lang: "fr-ca", taxonomy: "category", term: "OUTDOOR TRIPS" });
+  assert.deepEqual(filtered.results.map((item) => item.id), ["article:good"]);
+  assert.deepEqual((await query("missing", { type: "page" })).results, []);
+  for (const query of ["?q=x&q=y", "?q=%00", "?q=x&limit=50", "?q=x&taxonomy=category", "?q=x&unknown=y"]) {
+    assert.equal((await fetch(origin + "/v1/search" + query)).status, 400);
+  }
+  assert.deepEqual((await query('" cafe OR INSERT ')).results, []);
+});
+
+test("weight configuration and bounded candidate coverage affect results", async (t) => {
+  const { query } = await fixture(t, { maxDocuments: 2, weights: [0.1, 1, 20, 1] });
+  const result = await query("walking");
+  assert.equal(result.results[0].id, "article:good");
+  assert.equal(result.truncated, true);
+});
+
+test("CMS draft and exclusion changes suppress stale hits before rebuilding", async (t) => {
+  const app = await fixture(t);
+  app.published.delete("article:best");
+  const exclusion = { ...app.published.get("article:good"), searchable: false };
+  app.published.set(exclusion.id, exclusion);
+  assert.deepEqual((await app.query("cafe")).results, []);
+
+  const updated = row("good", { title: "Different text" });
+  app.index[1] = updated;
+  app.published.set(updated.id, updated);
+  assert.deepEqual((await app.query("cafe")).results, []);
+  assert.equal((await app.operate("/v1/index/refresh", "POST")).status, 200);
+  assert.equal((await app.query("different")).results[0].id, updated.id);
+});
+
+test("operator guard, degraded refresh, fail-closed source, activation, and aggregate analytics", async (t) => {
+  const app = await fixture(t);
+  const initial = await app.query("walking");
+  assert.equal(initial.results.length, 2);
+  assert.equal((await app.query("unknown")).results.length, 0);
+  assert.equal((await fetch(app.origin + "/v1/metrics")).status, 401);
+  assert.equal((await app.operate("/v1/metrics", "GET", { origin: publicOrigin })).status, 401);
+  const metrics = await (await app.operate("/v1/metrics")).json();
+  assert.equal(metrics.days.length, 1);
+  assert.equal(metrics.days[0].queries, 2);
+  assert.equal(metrics.days[0].empty, 1);
+
+  app.fail("index");
+  assert.equal((await app.operate("/v1/index/refresh", "POST")).status, 503);
+  assert.equal((await (await app.operate("/v1/index")).json()).degraded, true);
+  assert.equal((await app.query("walking")).results.length, 2);
+  app.fail("record");
+  await assert.rejects(app.query("walking"), /503/u);
+  app.activate(false);
+  await assert.rejects(app.query("walking"), /404/u);
+});
+
+test("rejects excess search requests without recording additional query metrics", async (t) => {
+  const app = await fixture(t, { requestsPerMinute: 1 });
+  await app.query("walking");
+  await assert.rejects(app.query("walking"), /429/u);
+  const successful = await (await app.operate("/v1/metrics")).json();
+  assert.equal(successful.days[0].queries, 1);
+});

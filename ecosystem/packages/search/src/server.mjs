@@ -1,0 +1,152 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { InvalidSearch, openIndex, searchInput } from "./index.mjs";
+
+const MINUTE = 60_000;
+const digest = (text) => createHash("sha256").update(text).digest();
+
+function send(response, status, data, headers = {}) {
+  const body = JSON.stringify(data);
+  response.writeHead(status, {
+    "cache-control": "no-store", "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body), "x-content-type-options": "nosniff", ...headers,
+  });
+  response.end(body);
+}
+
+function metricsStore(path, now) {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const db = new DatabaseSync(path);
+  db.exec(`PRAGMA busy_timeout=1000;
+    CREATE TABLE IF NOT EXISTS query_days (day INTEGER PRIMARY KEY, queries INTEGER NOT NULL, empty INTEGER NOT NULL) STRICT;
+  `);
+  const date = () => Math.floor(now() / 86_400_000);
+  const prune = db.prepare("DELETE FROM query_days WHERE day < ?");
+  const write = db.prepare(`
+    INSERT INTO query_days VALUES (?, 1, ?)
+    ON CONFLICT(day) DO UPDATE SET queries = queries + 1, empty = empty + excluded.empty
+  `);
+  const read = db.prepare("SELECT day, queries, empty FROM query_days ORDER BY day DESC LIMIT 30");
+  prune.run(date() - 29);
+  return {
+    add(empty) {
+      const today = date();
+      prune.run(today - 29);
+      write.run(today, Number(empty));
+    },
+    read() {
+      prune.run(date() - 29);
+      return { days: read.all().map(({ day, queries, empty }) => ({
+        date: new Date(day * 86_400_000).toISOString().slice(0, 10), queries, empty,
+      })) };
+    },
+    close() { db.close(); },
+  };
+}
+
+export function createSearchServer({
+  cmsOrigin, siteOrigin, adminBearer, refreshSeconds = 300, metricsPath = ".data/search.sqlite",
+  weights, maxDocuments, requestsPerMinute = 12, now = Date.now,
+} = {}) {
+  if (typeof adminBearer !== "string" || adminBearer.length < 32) throw new Error("Set SEARCH_ADMIN_BEARER to at least 32 characters.");
+  if (!Number.isInteger(refreshSeconds) || refreshSeconds < 60 || refreshSeconds > 3600) {
+    throw new Error("SEARCH_REFRESH_SECONDS must be 60 to 3,600.");
+  }
+  if (!Number.isInteger(requestsPerMinute) || requestsPerMinute < 1 || requestsPerMinute > 300) {
+    throw new Error("SEARCH_REQUESTS_PER_MINUTE must be 1 to 300.");
+  }
+  const admin = digest("Bearer " + adminBearer);
+  const index = openIndex({ cmsOrigin, siteOrigin, weights, maxDocuments });
+  const metrics = metricsStore(metricsPath, now);
+  let minute = -1;
+  let issued = 0;
+  let pending = 0;
+
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 2048) {
+        return send(response, 400, { error: "Invalid request URL." });
+      }
+      const url = new URL(request.url, "http://127.0.0.1");
+      if (request.method === "GET" && url.pathname === "/health") {
+        const { ready } = index.status();
+        return send(response, ready ? 200 : 503, { ready });
+      }
+      if (request.method === "GET" && url.pathname === "/v1/search") {
+        const input = searchInput(url.searchParams);
+        const current = Math.floor(now() / MINUTE);
+        if (current !== minute) { minute = current; issued = 0; }
+        if (issued >= requestsPerMinute || pending >= 3) {
+          return send(response, 429, { error: "Search is busy." }, { "retry-after": "60" });
+        }
+        if (!index.status().ready) return send(response, 503, { error: "Search index is preparing." });
+        issued += 1;
+        pending += 1;
+        try {
+          const signal = AbortSignal.timeout(5_000);
+          if (!await index.active(signal)) return send(response, 404, { error: "Search is inactive." });
+          const result = await index.query(input, signal);
+          metrics.add(result.results.length === 0);
+          return send(response, 200, result);
+        } finally {
+          pending -= 1;
+        }
+      }
+
+      if (request.headers.origin || !timingSafeEqual(digest(request.headers.authorization ?? ""), admin)) {
+        return send(response, 401, { error: "An operator bearer is required." });
+      }
+      if (request.method === "GET" && url.pathname === "/v1/index") {
+        const state = index.status();
+        return send(response, 200, { ...state, last_refresh: state.last_refresh ?? "" });
+      }
+      if (request.method === "GET" && url.pathname === "/v1/metrics") {
+        return send(response, 200, metrics.read());
+      }
+      if (request.method === "POST" && url.pathname === "/v1/index/refresh") {
+        let size = 0;
+        for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+          size += chunk.length;
+          if (size > 1024) return send(response, 413, { error: "Request body is too large." }, { connection: "close" });
+        }
+        return send(response, 200, await index.refresh());
+      }
+      return send(response, 404, { error: "Unknown operation." });
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof InvalidSearch) return send(response, 400, { error: error.message });
+      return send(response, 503, { error: "The public CMS source or search index is unavailable." });
+    }
+  });
+  server.maxConnections = 64;
+
+  const refresh = () => index.refresh().catch(() => {});
+  server.once("listening", refresh);
+  const timer = setInterval(refresh, refreshSeconds * 1000).unref();
+  server.once("close", () => {
+    clearInterval(timer);
+    metrics.close();
+    void index.close();
+  });
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const server = createSearchServer({
+    cmsOrigin: process.env.SEARCH_CMS_ORIGIN ?? "http://127.0.0.1:4200",
+    siteOrigin: process.env.SEARCH_SITE_ORIGIN,
+    adminBearer: process.env.SEARCH_ADMIN_BEARER,
+    metricsPath: process.env.SEARCH_METRICS_PATH,
+    weights: process.env.SEARCH_WEIGHTS?.split(",").map(Number),
+    maxDocuments: Number(process.env.SEARCH_MAX_DOCUMENTS ?? 2000),
+    refreshSeconds: Number(process.env.SEARCH_REFRESH_SECONDS ?? 300),
+    requestsPerMinute: Number(process.env.SEARCH_REQUESTS_PER_MINUTE ?? 12),
+  });
+  const host = process.env.SEARCH_HOST ?? "127.0.0.1";
+  server.listen(Number(process.env.SEARCH_PORT ?? 4319), host, () => console.log("Search listening on " + host + ":" + server.address().port));
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());
+}
