@@ -1,0 +1,41 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "activity_log",
+  "name": "Activity Log",
+  "version": "1.0.0",
+  "description": "Read-only CMS audit history, actor filters, cursor pagination and private exports.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "activity.read",
+    "activity.export"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "activity_log",
+      "label": "Activity Log",
+      "purpose": "Check readiness of the protected audit workspace.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}
