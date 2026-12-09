@@ -1,4 +1,7 @@
-# CMS expansion verification
+# CMS expansion starting baseline
+
+This file records the initial audit and first checkpoint. See the
+[current verification report](verification-2026-12-09.md) for later results.
 
 ## Released and local baselines
 

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "performance",
+  "version": "1.0.0",
+  "artifact": "performance-1.0.0.zip",
+  "sha256": "d0f98b4bdc0311a4dedf66caf0467f917abbdd5d5b826757554812f7e936498c",
+  "size_bytes": 10320,
+  "file_count": 11,
+  "expanded_bytes": 21904
+}

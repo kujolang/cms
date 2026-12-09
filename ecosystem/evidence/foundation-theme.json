@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "foundation",
+  "version": "1.0.0",
+  "artifact": "cms-foundation-theme-1.0.0.zip",
+  "sha256": "a69aba161765fbdf21a6a4499b7a1402ca7f454d0034999c24f28d2634a31022",
+  "size_bytes": 242342,
+  "file_count": 25,
+  "expanded_bytes": 273518
+}

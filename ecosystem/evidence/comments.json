@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "comments",
+  "version": "1.0.0",
+  "artifact": "comments-1.0.0.zip",
+  "sha256": "f1148419109123245206495bdcf51e2e73fef31af74f35199aa125f276a287ad",
+  "size_bytes": 10408,
+  "file_count": 10,
+  "expanded_bytes": 22785
+}

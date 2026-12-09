@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "schema_builder",
+  "version": "1.0.0",
+  "artifact": "schema-builder-1.0.0.zip",
+  "sha256": "814c9d21136bc6485588350b5bae1c351ae30abe1d6425aba97e20c52035b952",
+  "size_bytes": 7658,
+  "file_count": 10,
+  "expanded_bytes": 15059
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "campaign_manager",
+  "version": "1.0.0",
+  "artifact": "campaign-manager-1.0.0.zip",
+  "sha256": "b9b6fe945f987d6c270c1beb3fde10698e706699e45caeb5f204f92f102a63a1",
+  "size_bytes": 7414,
+  "file_count": 10,
+  "expanded_bytes": 14328
+}

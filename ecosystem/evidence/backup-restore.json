@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "backup_restore",
+  "version": "1.0.0",
+  "artifact": "backup-restore-1.0.0.zip",
+  "sha256": "10ca20ce0f4aa3065ba72aa812d9808aac653c0eab4e03a1147564fe2e745f07",
+  "size_bytes": 7035,
+  "file_count": 8,
+  "expanded_bytes": 14204
+}

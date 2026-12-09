@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B09",
+  "version": "1.0.0",
+  "artifact": "nonprofit-organization-1.0.0.zip",
+  "sha256": "ba031d0c9b1e43893282d482b9b32e9935dffc3cfc31ad2b01be0fae51b96f3e",
+  "size_bytes": 26542,
+  "file_count": 6
+}

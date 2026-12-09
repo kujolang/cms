@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "activity_log",
+  "version": "1.0.0",
+  "artifact": "activity-log-1.0.0.zip",
+  "sha256": "bd9b0d4fa3426eb689ab5000010cf2e7a95b0173353b4d092727d4cafbd66952",
+  "size_bytes": 8907,
+  "file_count": 10,
+  "expanded_bytes": 16848
+}

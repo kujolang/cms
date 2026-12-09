@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "cause",
+  "version": "1.0.0",
+  "artifact": "cms-cause-theme-1.0.0.zip",
+  "sha256": "a220ddf84731be3987e2868ea9d15723b6c510a890c102ccd2e9bad3d75163d7",
+  "size_bytes": 306484,
+  "file_count": 25,
+  "expanded_bytes": 340656
+}

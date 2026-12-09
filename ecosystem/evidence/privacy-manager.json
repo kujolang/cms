@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "privacy_manager",
+  "version": "1.0.0",
+  "artifact": "privacy-manager-1.0.0.zip",
+  "sha256": "318b0ff8b9f71bc57f3f10bba5e27af586490cb60da747a38535a7be8310b37e",
+  "size_bytes": 20143,
+  "file_count": 14,
+  "expanded_bytes": 54139
+}

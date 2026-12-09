@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B07",
+  "version": "1.0.0",
+  "artifact": "software-company-1.0.0.zip",
+  "sha256": "394718985519ed66e8f453d315cb2b619f217d1587cd916ee21883612555b0db",
+  "size_bytes": 28383,
+  "file_count": 7
+}

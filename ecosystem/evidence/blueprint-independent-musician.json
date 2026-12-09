@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B05",
+  "version": "1.0.0",
+  "artifact": "independent-musician-1.0.0.zip",
+  "sha256": "7974bc3de58efdc928ea17a1adb36502887594bd578d4879065cf4fa0063c0ad",
+  "size_bytes": 35381,
+  "file_count": 9
+}

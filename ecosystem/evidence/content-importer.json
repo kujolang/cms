@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "content_importer",
+  "version": "1.0.0",
+  "artifact": "content-importer-1.0.0.zip",
+  "sha256": "edfe3918af32767e265a779c58f3d2136780cdfe812c5b28ba0a64eacfc824d5",
+  "size_bytes": 11540,
+  "file_count": 11,
+  "expanded_bytes": 24191
+}

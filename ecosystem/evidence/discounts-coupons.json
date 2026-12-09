@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "discounts_coupons",
+  "version": "1.0.0",
+  "artifact": "discounts-coupons-1.0.0.zip",
+  "sha256": "33e35074185b0c8d3d28cf6dd2403b0f8795c521caee483ff2707c95a884c17f",
+  "size_bytes": 19404,
+  "file_count": 15,
+  "expanded_bytes": 46664
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "content_templates",
+  "version": "1.0.0",
+  "artifact": "content-templates-1.0.0.zip",
+  "sha256": "b030471c136a9d2e157307e1dbab8ab66ec45178324f72ebbd9159617e5d2001",
+  "size_bytes": 17644,
+  "file_count": 16,
+  "expanded_bytes": 39903
+}

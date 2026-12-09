@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "merchant",
+  "version": "1.0.0",
+  "artifact": "cms-merchant-theme-1.0.0.zip",
+  "sha256": "ce7ff05f914615373d23b21e718a20da6cbdf4469dd434352d272f4b5ec6f21d",
+  "size_bytes": 97574,
+  "file_count": 26,
+  "expanded_bytes": 133606
+}

@@ -1,7 +1,9 @@
 {
   "archive": "dist/lead-manager-1.0.0.zip",
   "category": "Business operations",
-  "dependencies": ["crm"],
-  "verification": "unverified",
+  "dependencies": [
+    "crm"
+  ],
+  "verification": "verified",
   "updated_at": "2026-12-09"
 }

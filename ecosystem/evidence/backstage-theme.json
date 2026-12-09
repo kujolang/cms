@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "backstage",
+  "version": "1.0.0",
+  "artifact": "cms-backstage-theme-1.0.0.zip",
+  "sha256": "d738eba039578654ee65404a46006147cae2b60c5bad854dae73b747be9ad120",
+  "size_bytes": 220759,
+  "file_count": 26,
+  "expanded_bytes": 255529
+}

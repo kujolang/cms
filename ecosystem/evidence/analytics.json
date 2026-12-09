@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "analytics",
+  "version": "1.0.0",
+  "artifact": "analytics-1.0.0.zip",
+  "sha256": "c5bdfa5bbb0b6935447789105befc930043727ba863845b95cb2f3d5bfdfe7b3",
+  "size_bytes": 10151,
+  "file_count": 10,
+  "expanded_bytes": 22083
+}

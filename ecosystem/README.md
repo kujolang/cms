@@ -1,6 +1,6 @@
 # Kujo CMS extension ecosystem
 
-[Mission inventory](mission.json) · [Architecture decisions](specs/architecture.md) · [Verification evidence](evidence/baseline.md)
+[Mission inventory](mission.json) · [Architecture decisions](specs/architecture.md) · [Verification evidence](evidence/verification-2026-12-09.md) · [Original baseline](evidence/baseline.md)
 
 ## Browse the catalog locally
 
@@ -54,12 +54,47 @@ same key while retaining its settings and activation record. Back up the
 database and keep the previous versioned archive before a replacement.
 See [extensions](../docs/extensions.md) for the runtime boundary.
 
+## Start an extension
+
+Generate a local theme or connector plugin, then build, test and package it
+from the new directory.
+
+```sh
+node ecosystem/scripts/new-extension.mjs theme sample_site ./sample-site "Sample site"
+node ecosystem/scripts/new-extension.mjs plugin sample_connector ./sample-connector "Sample connector"
+cd sample-site
+npm run build
+npm test
+npm run package
+```
+
+Run `npm run dev` for a loopback preview. Add files explicitly to the starter's
+`package.json` list, and use the CMS extension commands to validate, install
+and upgrade the digest-pinned ZIP in a disposable database. Use the package
+READMEs to configure a runtime and seed its demo content.
+
+| Reference | Working source |
+| --- | --- |
+| Editorial theme | [Dispatch](packages/dispatch-theme/README.md) |
+| Commerce theme | [Thread](packages/thread-theme/README.md) |
+| Browser plugin | [Content Blocks](packages/content-blocks/README.md) |
+| Connector | [Search](packages/search/README.md) |
+| Webhook receiver | [Automation](packages/automation/README.md) |
+| Hybrid plugin | [Forms Builder](packages/forms-builder/README.md) |
+| Agent-enabled plugin | [Agent Control Center](packages/agent-control-center/README.md) |
+
 ## Release scope
 
 The inventory lists implementation, verification and review separately.
 Only a completed end-to-end acceptance record qualifies a package as release
 ready. Artifact publication, repository creation, deployment and merges require
 separate authorization.
+
+To verify built candidate digests and evaluate the whole acceptance graph, run
+`node ecosystem/scripts/certify.mjs --summary`. Review the full JSON report by
+omitting `--summary`. A nonzero exit means at least one mission has open release
+acceptance or missing evidence. Use `--artifact-check` in build verification to
+check candidate archive bytes independently of release approval.
 
 ## Try the expansion packages together
 
@@ -92,6 +127,13 @@ the package identity and digest and passes both pins to CMS. A verified
 catalog entry means its archive and local installation were checked. See the
 mission ledger for runtime, compatibility and review coverage.
 
+Retain the previously approved plugin ZIP and its detached receipt when
+upgrading. A pinned reinstall of the earlier ZIP restores the version and
+archive digest while retaining the plugin's identity, activation and settings.
+Back up and restore separately managed connector data using that package's
+documented procedure. Studio's **Check runtime** action probes only connectors
+registered to the selected active plugin.
+
 Follow [Journal's package guide](packages/journal-theme/README.md) to seed demo
 content, preview it and activate the theme configuration. Edit a demo article
 in Studio and refresh Journal. The live Journal check covers switching
@@ -116,6 +158,5 @@ node ecosystem/scripts/check-live-catalog.mjs \
   journal redirect_manager content_blocks search
 ```
 
-The [checkpoint](evidence/baseline.md) links packages, compatibility evidence
-and known limits. Consult it before attempting a rollout or a package
-replacement.
+The [verification report](evidence/verification-2026-12-09.md) links package,
+compatibility and release evidence from the current work.

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "thread",
+  "version": "1.0.0",
+  "artifact": "cms-thread-theme-1.0.0.zip",
+  "sha256": "0a73b5b67ed1e0b0dd0db44099e65ff3ab26a02150bcc6e928a03ab3ce130aad",
+  "size_bytes": 205340,
+  "file_count": 26,
+  "expanded_bytes": 242110
+}

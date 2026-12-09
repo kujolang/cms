@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "security_center",
+  "version": "1.0.0",
+  "artifact": "security-center-1.0.0.zip",
+  "sha256": "39f88e788e1eff10156a7c8e84f6036c52e78854491e556e89a02727d7c3c09e",
+  "size_bytes": 8601,
+  "file_count": 11,
+  "expanded_bytes": 15851
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "popup-builder",
+  "version": "1.0.0",
+  "artifact": "popup-builder-1.0.0.zip",
+  "sha256": "b0b4779b494510fc678078c4376d0ba9beab31dbd55e271e59f6ec38afcff1c7",
+  "size_bytes": 15474,
+  "file_count": 15,
+  "expanded_bytes": 33709
+}

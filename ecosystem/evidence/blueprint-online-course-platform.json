@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B04",
+  "version": "1.0.0",
+  "artifact": "online-course-platform-1.0.0.zip",
+  "sha256": "38b3b82acfa15d056dfba5875bf01972d2b3335a9871d96a26a810669e247f3c",
+  "size_bytes": 27242,
+  "file_count": 6
+}

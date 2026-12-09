@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "commerce",
+  "version": "1.0.0",
+  "artifact": "commerce-1.0.0.zip",
+  "sha256": "dc482a4277005cc9e380b762a58755b21fd4543da33d497de4dfd5b425dd3c50",
+  "size_bytes": 19043,
+  "file_count": 12,
+  "expanded_bytes": 53224
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "memberships",
+  "version": "1.0.0",
+  "artifact": "memberships-1.0.0.zip",
+  "sha256": "915f45ffae02b9dd8791943e60c889419b58c3b8e47cb3ba16378cb86f338cb4",
+  "size_bytes": 22877,
+  "file_count": 15,
+  "expanded_bytes": 62831
+}

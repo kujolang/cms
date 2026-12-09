@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "signal",
+  "version": "1.0.0",
+  "artifact": "cms-signal-theme-1.0.0.zip",
+  "sha256": "fffcf72b792d444bbb52641479c6fe6b25696d24cdf8050f1d291b9544277cc4",
+  "size_bytes": 90869,
+  "file_count": 24,
+  "expanded_bytes": 119408
+}

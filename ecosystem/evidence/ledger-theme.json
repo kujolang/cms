@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "ledger",
+  "version": "1.0.0",
+  "artifact": "cms-ledger-theme-1.0.0.zip",
+  "sha256": "db358c29d93e9bb48043b5402f3c48f27cc690afc479f70239472f068f7f6a67",
+  "size_bytes": 115009,
+  "file_count": 25,
+  "expanded_bytes": 147500
+}

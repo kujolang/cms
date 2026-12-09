@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "market",
+  "version": "1.0.0",
+  "artifact": "cms-market-theme-1.0.0.zip",
+  "sha256": "0e53ebcf939cf7a995266b27fb4df0c404093b657a65ce5889a6412db41b5597",
+  "size_bytes": 97696,
+  "file_count": 25,
+  "expanded_bytes": 130665
+}

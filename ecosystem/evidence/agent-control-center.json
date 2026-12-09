@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "agent_control_center",
+  "version": "1.0.0",
+  "artifact": "agent-control-center-1.0.0.zip",
+  "sha256": "cea595d6c1ad8d5786bba20f88cfed06f199922ac13660cda76622d998ec9f51",
+  "size_bytes": 25823,
+  "file_count": 18,
+  "expanded_bytes": 65211
+}

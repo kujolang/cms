@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "content_models",
+  "version": "1.0.0",
+  "artifact": "content-models-1.0.0.zip",
+  "sha256": "05ba28dd0841dccb7bc0e48deccd4f0ae1273755a3bbc337840ccd05c1d40b71",
+  "size_bytes": 15527,
+  "file_count": 13,
+  "expanded_bytes": 36657
+}

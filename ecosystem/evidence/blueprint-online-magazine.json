@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B01",
+  "version": "1.0.0",
+  "artifact": "online-magazine-1.0.0.zip",
+  "sha256": "11fda642ca05ccbd5f9769b2b3b1411206a588bc05e20fba44baaf637aa170d9",
+  "size_bytes": 27830,
+  "file_count": 7
+}

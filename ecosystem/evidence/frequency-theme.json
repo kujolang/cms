@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "frequency",
+  "version": "1.0.0",
+  "artifact": "cms-frequency-theme-1.0.0.zip",
+  "sha256": "46ea1b85962d0e81d13543cd6f24d0dba76f2e9644e356e3e9b1e72559a2577a",
+  "size_bytes": 176741,
+  "file_count": 26,
+  "expanded_bytes": 219014
+}

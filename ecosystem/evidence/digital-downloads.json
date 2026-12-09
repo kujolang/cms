@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "digital_downloads",
+  "version": "1.0.0",
+  "artifact": "digital-downloads-1.0.0.zip",
+  "sha256": "d945834c77078c52829e7f5410141145bcdb3318d0844118d26d97a010e7edb7",
+  "size_bytes": 13930,
+  "file_count": 12,
+  "expanded_bytes": 34357
+}

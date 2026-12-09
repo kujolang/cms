@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B08",
+  "version": "1.0.0",
+  "artifact": "real-estate-agency-1.0.0.zip",
+  "sha256": "6b2443f55618d2ada44953b6f020b291b3a3ab11fec0c64b59098333c46239ff",
+  "size_bytes": 28179,
+  "file_count": 8
+}

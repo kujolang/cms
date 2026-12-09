@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "index",
+  "version": "1.0.0",
+  "artifact": "cms-index-theme-1.0.0.zip",
+  "sha256": "c59fe3051a9a44d9cedebcd6791e0dc6fa1a707411a36ec64091e8b26febe279",
+  "size_bytes": 116342,
+  "file_count": 26,
+  "expanded_bytes": 149690
+}

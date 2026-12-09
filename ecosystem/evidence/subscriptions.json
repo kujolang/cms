@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "subscriptions",
+  "version": "1.0.0",
+  "artifact": "subscriptions-1.0.0.zip",
+  "sha256": "af59dcaab4920325f7bc2ce69168310b7d04cdb375f304a6c770cba4a1aec985",
+  "size_bytes": 28608,
+  "file_count": 18,
+  "expanded_bytes": 76429
+}

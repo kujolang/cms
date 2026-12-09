@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "table",
+  "version": "1.0.0",
+  "artifact": "cms-table-theme-1.0.0.zip",
+  "sha256": "687b93059040c6526feaff1611c145b56c9dbd96fca616b337f3784bb0b3cd67",
+  "size_bytes": 101806,
+  "file_count": 25,
+  "expanded_bytes": 134202
+}

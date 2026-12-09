@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "lead_manager",
+  "version": "1.0.0",
+  "artifact": "lead-manager-1.0.0.zip",
+  "sha256": "aa9c9e2229dcc6f1ad0af9a4f6d52cd34c468eaa28c0f84166a3bab339656f05",
+  "size_bytes": 19134,
+  "file_count": 13,
+  "expanded_bytes": 45892
+}

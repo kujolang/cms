@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "academy",
+  "version": "1.0.0",
+  "artifact": "cms-academy-theme-1.0.0.zip",
+  "sha256": "b202297ed8d4a5b81270bfb4e81c8f659bda69bba4ab3ae416aa40f25a897f10",
+  "size_bytes": 254020,
+  "file_count": 26,
+  "expanded_bytes": 286840
+}

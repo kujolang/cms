@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "byline",
+  "version": "1.0.0",
+  "artifact": "cms-byline-theme-1.0.0.zip",
+  "sha256": "20777ab67718a64ddebd54d5be004716b8616e15544df0c59a48aee80b7e69a7",
+  "size_bytes": 97507,
+  "file_count": 25,
+  "expanded_bytes": 128176
+}

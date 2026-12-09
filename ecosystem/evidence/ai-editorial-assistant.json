@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "ai_editorial_assistant",
+  "version": "1.0.0",
+  "artifact": "ai-editorial-assistant-1.0.0.zip",
+  "sha256": "15901920c2870d6f9068bf7777d32a11c5048e4a0499c879bf22c2a0d351dd60",
+  "size_bytes": 9238,
+  "file_count": 10,
+  "expanded_bytes": 18845
+}

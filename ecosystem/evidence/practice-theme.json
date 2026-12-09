@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "practice",
+  "version": "1.0.0",
+  "artifact": "cms-practice-theme-1.0.0.zip",
+  "sha256": "81c1cda4ddf070a6ca668ecf200b566bfb6c0112b0f8b59054930cf6a1d32cb2",
+  "size_bytes": 109799,
+  "file_count": 25,
+  "expanded_bytes": 142523
+}

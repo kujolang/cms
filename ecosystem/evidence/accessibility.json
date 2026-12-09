@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "accessibility",
+  "version": "1.0.0",
+  "artifact": "accessibility-1.0.0.zip",
+  "sha256": "ac575df34992f12950cff2eed06bc9fc4466cf9336a61cf2f905df9a4528d261",
+  "size_bytes": 10429,
+  "file_count": 12,
+  "expanded_bytes": 20780
+}

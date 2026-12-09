@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "localization",
+  "version": "1.0.0",
+  "artifact": "localization-1.0.0.zip",
+  "sha256": "af61c4219a9606bd2677a24c242486c77ccaa511d507d161b9a180fb8de1bb78",
+  "size_bytes": 16753,
+  "file_count": 13,
+  "expanded_bytes": 41354
+}

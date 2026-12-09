@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B03",
+  "version": "1.0.0",
+  "artifact": "paid-membership-community-1.0.0.zip",
+  "sha256": "4a2f7947fe312f1c6e9329dd6ff9d1b39e00cf0d2d17cc20fa2c84151468ee77",
+  "size_bytes": 34989,
+  "file_count": 9
+}

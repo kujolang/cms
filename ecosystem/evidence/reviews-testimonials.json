@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "reviews_testimonials",
+  "version": "1.0.0",
+  "artifact": "reviews-testimonials-1.0.0.zip",
+  "sha256": "b8f2aae74035ddd797493e75eb423960c57f1550c16a2ef75ef894b5e6003dd7",
+  "size_bytes": 24269,
+  "file_count": 14,
+  "expanded_bytes": 62276
+}

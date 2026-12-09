@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "automation",
+  "version": "1.0.0",
+  "artifact": "automation-1.0.0.zip",
+  "sha256": "65ab7ef4efa48405961ec5604e679bac697276a7127377a4814b52463bc79980",
+  "size_bytes": 25646,
+  "file_count": 18,
+  "expanded_bytes": 63120
+}

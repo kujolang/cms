@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "job_board",
+  "version": "1.0.0",
+  "artifact": "job-board-1.0.0.zip",
+  "sha256": "742260aae2f0443aa99d48c032b75d0a9f6a78e794aa6e25e2941c867e76576c",
+  "size_bytes": 22004,
+  "file_count": 14,
+  "expanded_bytes": 58770
+}

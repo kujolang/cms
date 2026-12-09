@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "community",
+  "version": "1.0.0",
+  "artifact": "community-1.0.0.zip",
+  "sha256": "02afc5db876c2ea995fa5e59cd01932b8ba3a2faea618fcbffb73322d0acdc39",
+  "size_bytes": 19244,
+  "file_count": 14,
+  "expanded_bytes": 50559
+}

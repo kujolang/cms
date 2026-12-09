@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "launchpad",
+  "version": "1.0.0",
+  "artifact": "cms-launchpad-theme-1.0.0.zip",
+  "sha256": "69463d33365eea343e3eab25c44928eaa9e20669aae4feb5e38b63ce466bba85",
+  "size_bytes": 184689,
+  "file_count": 25,
+  "expanded_bytes": 220254
+}

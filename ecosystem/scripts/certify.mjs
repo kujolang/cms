@@ -1,0 +1,112 @@
+import { createHash } from "node:crypto";
+import { open, readFile, realpath } from "node:fs/promises";
+import { resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ecosystem = fileURLToPath(new URL("../", import.meta.url));
+const ledger = JSON.parse(await readFile(resolve(ecosystem, "mission.json"), "utf8"));
+const missions = new Map(ledger.missions.map(item => [item.id, item]));
+const targets = { theme: 30, plugin: 50, blueprint: 10, infrastructure: 9 };
+const validCounts = Object.entries(targets).every(([kind, count]) =>
+  ledger.missions.filter(item => item.kind === kind).length === count);
+if (ledger.schema !== "kujo.cms.expansion.mission/v1" || missions.size !== ledger.missions.length ||
+    missions.size !== Object.values(targets).reduce((total, count) => total + count, 0) || !validCounts) {
+  throw new Error("Invalid or duplicate expansion mission records");
+}
+const sizeLimit = 16 * 1024 * 1024;
+
+function inside(path) {
+  const normalized = resolve(ecosystem, path);
+  if (!normalized.startsWith(ecosystem.endsWith(sep) ? ecosystem : ecosystem + sep)) {
+    throw new Error("Candidate artifact must be inside the ecosystem directory");
+  }
+  return normalized;
+}
+
+async function verifyCandidate(item) {
+  if (!item.release) throw new Error("Detached artifact evidence is missing");
+  const receipt = JSON.parse(await readFile(inside(item.release.receipt), "utf8"));
+  const blueprint = item.kind === "blueprint";
+  const scheme = blueprint ? "kujo.cms.blueprint-release/v1" : "kujo.cms.extension-release/v1";
+  const identity = blueprint ? receipt.id === item.id : receipt.kind === item.kind && receipt.key === item.release.key;
+  const digest = receipt.sha256;
+  if (receipt.schema !== scheme || !identity || receipt.version !== item.release.version ||
+      !/^[a-z0-9_-][a-z0-9_.-]{1,169}\.zip$/u.test(receipt.artifact ?? "") ||
+      !/^[a-f0-9]{64}$/u.test(digest ?? "") || !Number.isSafeInteger(receipt.size_bytes) ||
+      receipt.size_bytes < 1 || receipt.size_bytes > sizeLimit) throw new Error("Malformed detached artifact receipt");
+  const artifact = inside(item.release.directory + "/" + receipt.artifact);
+  const physical = await realpath(artifact);
+  if (physical !== artifact) throw new Error("Candidate archive must be a regular file in the configured release directory");
+  const file = await open(artifact, "r");
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size !== receipt.size_bytes) throw new Error("Artifact size differs from the receipt");
+    const sum = createHash("sha256");
+    for await (const chunk of file.createReadStream({ autoClose: false, end: info.size - 1 })) sum.update(chunk);
+    if (sum.digest("hex") !== digest) throw new Error("Artifact digest differs from the receipt");
+  } finally { await file.close(); }
+  return { version: receipt.version, artifact: receipt.artifact, sha256: digest };
+}
+
+function coverage(item) {
+  if (item.status !== "release_ready") return ["Release acceptance still open"];
+  const missing = [];
+  if (!item.independent_review) missing.push("Independent review is missing");
+  if (!item.checks?.length) missing.push("Acceptance evidence is missing");
+  if (item.blockers?.length) missing.push("Release blockers remain open");
+  return missing;
+}
+
+const localRequirements = new Map();
+const candidateArtifacts = [];
+const invalidArtifacts = [];
+for (const item of ledger.missions) {
+  const missing = coverage(item);
+  if (item.kind !== "infrastructure") {
+    try {
+      candidateArtifacts.push({ id: item.id, ...await verifyCandidate(item) });
+    } catch (error) {
+      missing.push(error.message);
+      invalidArtifacts.push({ id: item.id, reason: error.message });
+    }
+  }
+  localRequirements.set(item.id, missing);
+}
+
+const eligible = new Set([...localRequirements].filter(([, reasons]) => reasons.length === 0).map(([id]) => id));
+const proven = new Set();
+let changed = true;
+while (changed) {
+  changed = false;
+  for (const id of eligible) {
+    if ((missions.get(id).requires ?? []).every(dependency => proven.has(dependency))) {
+      proven.add(id);
+      eligible.delete(id);
+      changed = true;
+    }
+  }
+}
+const certified = [...proven];
+const pending = ledger.missions.filter(item => !proven.has(item.id)).map(item => ({
+  id: item.id, name: item.name, status: item.status,
+  reasons: [
+    ...localRequirements.get(item.id),
+    ...(item.requires ?? []).filter(id => !proven.has(id)).map(id => "Uncertified dependency " + id),
+  ],
+  blockers: item.blockers ?? [],
+}));
+
+const summary = { target: ledger.missions.length, certified, pending, candidateArtifacts, invalidArtifacts };
+if (process.argv.includes("--summary")) {
+  process.stdout.write(JSON.stringify({
+    certified: certified.length, pending: pending.length, candidateArtifacts: candidateArtifacts.length, invalidArtifacts,
+    byKind: Object.fromEntries(Object.entries(targets).map(([kind, target]) => [kind, {
+      target,
+      certified: certified.filter(id => missions.get(id).kind === kind).length,
+      verified_artifacts: candidateArtifacts.filter(item => missions.get(item.id).kind === kind).length,
+    }])),
+  }, null, 2) + "\n");
+} else {
+  process.stdout.write(JSON.stringify(summary, null, 2) + "\n");
+}
+if (invalidArtifacts.length || (pending.length && !process.argv.includes("--artifact-check"))) process.exitCode = 1;

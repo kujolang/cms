@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "dispatch",
+  "version": "1.0.0",
+  "artifact": "cms-dispatch-theme-1.0.0.zip",
+  "sha256": "1dd9278ba985c72ff671c896eec709e14b5eef4e9f4593b8997b13ab3db59ad1",
+  "size_bytes": 420792,
+  "file_count": 25,
+  "expanded_bytes": 455313
+}

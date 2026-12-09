@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "agency",
+  "version": "1.0.0",
+  "artifact": "cms-agency-theme-1.0.0.zip",
+  "sha256": "a97e0eb50e687a2b719c79b0efc4af827b2cf81d00c4a4dbe3802b2af57547fd",
+  "size_bytes": 180949,
+  "file_count": 25,
+  "expanded_bytes": 210473
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "digital-goods",
+  "version": "1.0.0",
+  "artifact": "cms-digital-goods-theme-1.0.0.zip",
+  "sha256": "fbfc6797052851bb1185245f7fa74d1c3f91a76f1f35ab4dc5baf6b4b54cd3b5",
+  "size_bytes": 96778,
+  "file_count": 26,
+  "expanded_bytes": 133195
+}

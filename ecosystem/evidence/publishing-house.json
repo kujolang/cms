@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "publishing_house",
+  "version": "1.0.0",
+  "artifact": "publishing-house-1.0.0.zip",
+  "sha256": "9ece4faa1cfca816ab6cf7b8d896cad25804b6b5fb01d4c388a60af75cc23e3c",
+  "size_bytes": 13737,
+  "file_count": 11,
+  "expanded_bytes": 30259
+}

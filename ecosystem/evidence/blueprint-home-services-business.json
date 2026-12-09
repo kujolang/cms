@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B06",
+  "version": "1.0.0",
+  "artifact": "home-services-business-1.0.0.zip",
+  "sha256": "1dc3a1bcf9323f26fc9832ee84ed90117195432c127c1ee938a0cddaade437b7",
+  "size_bytes": 30575,
+  "file_count": 8
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "estate",
+  "version": "1.0.0",
+  "artifact": "cms-estate-theme-1.0.0.zip",
+  "sha256": "906e68a93f25875357d14f74ed4fa3b26c9350376319da2b5d396272334cabeb",
+  "size_bytes": 723353,
+  "file_count": 27,
+  "expanded_bytes": 759437
+}

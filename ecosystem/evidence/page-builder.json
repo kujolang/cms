@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "page_builder",
+  "version": "1.0.0",
+  "artifact": "page-builder-1.0.0.zip",
+  "sha256": "7a03af0f8cc437c9cd3919b3b80e12106fd3e1372376dd5ce38e259290602d3c",
+  "size_bytes": 15255,
+  "file_count": 15,
+  "expanded_bytes": 34287
+}

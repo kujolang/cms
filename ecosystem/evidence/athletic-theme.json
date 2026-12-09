@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "athletic",
+  "version": "1.0.0",
+  "artifact": "cms-athletic-theme-1.0.0.zip",
+  "sha256": "cc430280e5ed743432fd9490f2a420b8e93ebb4ea730fb808bf15cb6798dd53d",
+  "size_bytes": 106284,
+  "file_count": 25,
+  "expanded_bytes": 139753
+}

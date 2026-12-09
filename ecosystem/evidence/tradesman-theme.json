@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "tradesman",
+  "version": "1.0.0",
+  "artifact": "cms-tradesman-theme-1.0.0.zip",
+  "sha256": "6652e286e4b87a2c0fc8b9c1dcb08d3f437a24498d8c591441ed574a240acd52",
+  "size_bytes": 270015,
+  "file_count": 26,
+  "expanded_bytes": 303685
+}

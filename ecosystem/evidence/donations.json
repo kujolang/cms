@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "donations",
+  "version": "1.0.0",
+  "artifact": "donations-1.0.0.zip",
+  "sha256": "7441d87959ec4460c398af7b0dcc0943c2f5818a59453c435709abb98f779ac7",
+  "size_bytes": 28247,
+  "file_count": 18,
+  "expanded_bytes": 70447
+}

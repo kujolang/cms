@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "collective",
+  "version": "1.0.0",
+  "artifact": "cms-collective-theme-1.0.0.zip",
+  "sha256": "3581dd9fa3cff3862880163224347fb47199cb59440f93571de43a37164797a6",
+  "size_bytes": 238394,
+  "file_count": 25,
+  "expanded_bytes": 270594
+}

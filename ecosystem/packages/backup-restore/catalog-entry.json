@@ -2,6 +2,6 @@
   "archive": "dist/backup-restore-1.0.0.zip",
   "category": "Site operations",
   "dependencies": [],
-  "verification": "unverified",
+  "verification": "verified",
   "updated_at": "2026-12-09"
 }

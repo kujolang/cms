@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "bookings",
+  "version": "1.0.0",
+  "artifact": "bookings-1.0.0.zip",
+  "sha256": "cef59d53578e017186d31ec808c86cbeab94380741bf1d612284429710317284",
+  "size_bytes": 22674,
+  "file_count": 15,
+  "expanded_bytes": 54849
+}

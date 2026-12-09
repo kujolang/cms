@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "crm",
+  "version": "1.0.0",
+  "artifact": "crm-1.0.0.zip",
+  "sha256": "8236ad455f6f75bc2a58fa71dd93383a29ab0e373e2e1f414618d971e4df67dd",
+  "size_bytes": 18155,
+  "file_count": 13,
+  "expanded_bytes": 45096
+}

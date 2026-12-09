@@ -1,0 +1,9 @@
+{
+  "schema": "kujo.cms.blueprint-release/v1",
+  "id": "B10",
+  "version": "1.0.0",
+  "artifact": "agent-operated-publication-1.0.0.zip",
+  "sha256": "1fe778ff81122af823c8074dcd7f00658215d8296b6c002f35071aba7ad273e2",
+  "size_bytes": 28738,
+  "file_count": 6
+}

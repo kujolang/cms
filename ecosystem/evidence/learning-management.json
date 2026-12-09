@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "learning_management",
+  "version": "1.0.0",
+  "artifact": "learning-management-1.0.0.zip",
+  "sha256": "dc72b58346b160e4f8dca41ba7e0b9fa976ebfbbed33614ca84da6e4c35eeb1f",
+  "size_bytes": 21209,
+  "file_count": 15,
+  "expanded_bytes": 56730
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "seo_toolkit",
+  "version": "1.0.0",
+  "artifact": "seo-toolkit-1.0.0.zip",
+  "sha256": "e6da5c820ac51d9cdf66d295148260672694bebc43beef2bf198922c1bb5d49a",
+  "size_bytes": 9185,
+  "file_count": 10,
+  "expanded_bytes": 18654
+}

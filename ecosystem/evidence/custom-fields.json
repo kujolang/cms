@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "custom_fields",
+  "version": "1.0.0",
+  "artifact": "custom-fields-1.0.0.zip",
+  "sha256": "f0fba08752e80fc1ad77a7ff479247371f85d3abbdcdfa53a610c970dcad87eb",
+  "size_bytes": 18865,
+  "file_count": 16,
+  "expanded_bytes": 44374
+}

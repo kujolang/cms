@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "forms_builder",
+  "version": "1.0.0",
+  "artifact": "forms-builder-1.0.0.zip",
+  "sha256": "adc74404c45440670bc5aded5cf4260438a5e3c5af57e8dd562ad8fc5249123a",
+  "size_bytes": 27523,
+  "file_count": 16,
+  "expanded_bytes": 72287
+}

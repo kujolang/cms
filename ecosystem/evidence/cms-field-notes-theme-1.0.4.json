@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "field_notes",
+  "version": "1.0.4",
+  "artifact": "cms-field-notes-theme-1.0.4.zip",
+  "sha256": "c3eb981c79a52a4e2ee066cedd15696b5be636f4a8f91a1be1291daa5d07c005",
+  "size_bytes": 496026,
+  "file_count": 46,
+  "expanded_bytes": 785555
+}

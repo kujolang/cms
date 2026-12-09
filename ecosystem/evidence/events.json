@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "events",
+  "version": "1.0.0",
+  "artifact": "events-1.0.0.zip",
+  "sha256": "4add8e222368a84f8a263b15fb672a7ca3262232f7e6f2d985f7056127d7baca",
+  "size_bytes": 19258,
+  "file_count": 14,
+  "expanded_bytes": 46034
+}

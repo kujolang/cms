@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "taxes",
+  "version": "1.0.0",
+  "artifact": "taxes-1.0.0.zip",
+  "sha256": "efbc871a004fad7ad1c9470e73233ec1a47c3a1dd07d385a2abdbd62ab515d40",
+  "size_bytes": 10019,
+  "file_count": 12,
+  "expanded_bytes": 20039
+}

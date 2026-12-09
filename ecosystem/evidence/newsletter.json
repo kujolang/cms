@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "newsletter",
+  "version": "1.0.0",
+  "artifact": "newsletter-1.0.0.zip",
+  "sha256": "9330d43e18e2c29b220e6672a1f83d31de6601de47ac08f1481f29368ccbbb52",
+  "size_bytes": 22001,
+  "file_count": 14,
+  "expanded_bytes": 54940
+}

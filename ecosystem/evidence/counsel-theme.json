@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "theme",
+  "key": "counsel",
+  "version": "1.0.0",
+  "artifact": "cms-counsel-theme-1.0.0.zip",
+  "sha256": "bc5187c78f5428390319c0b60d85f92da0f3ed6887ecd0fb10709b234eb5f442",
+  "size_bytes": 112521,
+  "file_count": 25,
+  "expanded_bytes": 144531
+}
