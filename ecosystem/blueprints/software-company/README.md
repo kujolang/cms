@@ -10,7 +10,11 @@ node runtime/cli.mjs preview blueprint.json
 node runtime/cli.mjs apply blueprint.json --publish-demo
 ```
 
-Validate the demo inquiry form, campaign attribution, preview metadata and template-based release note creation.
+Visit the attributed landing URL and choose **Allow campaign measurement**
+before requesting a demo. The gateway records only a configured campaign
+event after that explicit choice, and it respects Global Privacy Control and
+Do Not Track. A normal landing visit or demo submission works without
+measurement. Validate the rendered metadata and template-based release notes.
 
 ## Serve demo requests and measure the campaign
 

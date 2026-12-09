@@ -29,6 +29,11 @@ async function limited(stream, max) {
   return Buffer.concat(chunks);
 }
 
+const consentPath = "/analytics/consent";
+const consentForm = '<aside class="width"><form action="' + consentPath + '" method="post">' +
+  '<p>Allow anonymous measurement of this campaign visit and any demo request you send.</p>' +
+  '<button type="submit" name="measurement" value="allow">Allow campaign measurement</button></form></aside>';
+
 export function createSoftwareCompanySite({ siteOrigin, theme, forms, analytics, campaign, attributionSecret }) {
   const site = origin(siteOrigin);
   const frontend = origin(theme);
@@ -79,9 +84,28 @@ export function createSoftwareCompanySite({ siteOrigin, theme, forms, analytics,
     const url = new URL(raw, site);
     const entry = req.method === "GET" && url.pathname === campaign.landing && url.searchParams.get("utm_campaign") === campaign.key;
     const conversion = req.method === "POST" && url.pathname === submission;
-    if (!entry && !conversion) return fallback(req, res);
+    const consent = req.method === "POST" && url.pathname === consentPath;
+    if (!entry && !conversion && !consent) return fallback(req, res);
     try {
       const optedOut = req.headers.dnt === "1" || req.headers["sec-gpc"] === "1";
+      if (consent) {
+        if (req.headers.origin !== site) return error(res, 403, "Submit from the configured site");
+        if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
+          return error(res, 415, "Unsupported consent encoding");
+        }
+        const rawConsent = await limited(req.iterator({ destroyOnReturn: false }), 256);
+        const choice = rawConsent && new URLSearchParams(rawConsent.toString("utf8"));
+        if (!choice || choice.size !== 1 || choice.get("measurement") !== "allow") {
+          return error(res, 400, "Select the campaign measurement option");
+        }
+        const approved = { "Cache-Control": "no-store", Location: campaign.landing };
+        if (!optedOut) {
+          const timestamp = now();
+          approved["Set-Cookie"] = cookie(timestamp + "." + mac(timestamp).toString("hex"), duration);
+          await track("page_view");
+        }
+        return res.writeHead(303, approved).end();
+      }
       let body;
       let contentType;
       let eligible = false;
@@ -104,17 +128,17 @@ export function createSoftwareCompanySite({ siteOrigin, theme, forms, analytics,
         await received.body?.cancel();
         return error(res, 502, "Upstream redirect is unavailable");
       }
-      const bytes = await limited(received.body ?? [], conversion ? 64 * 1024 : 5 * 1024 * 1024);
+      let bytes = await limited(received.body ?? [], conversion ? 64 * 1024 : 5 * 1024 * 1024);
       if (!bytes) return error(res, 502, "Site response exceeds the gateway limit");
       const outgoing = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
       for (const header of ["content-type", "content-security-policy", "referrer-policy", "x-frame-options", "permissions-policy", "content-language", "retry-after"]) {
         const value = received.headers.get(header);
         if (value) outgoing[header] = value;
       }
-      if (entry && !optedOut && received.status === 200) {
-        const timestamp = now();
-        outgoing["Set-Cookie"] = cookie(timestamp + "." + mac(timestamp).toString("hex"), duration);
-        await track("page_view");
+      if (entry && !optedOut && received.status === 200 && outgoing["content-type"]?.startsWith("text/html")) {
+        const markup = bytes.toString("utf8");
+        const end = markup.lastIndexOf("</body>");
+        if (end !== -1) bytes = Buffer.from(markup.slice(0, end) + consentForm + markup.slice(end));
       }
       if (eligible && received.status === 202) {
         outgoing["Set-Cookie"] = cookie("", 0);

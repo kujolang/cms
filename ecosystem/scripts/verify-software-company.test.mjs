@@ -112,9 +112,27 @@ test("B07 publishes software pages and exercises campaign attribution, analytics
   await anonymous.body.cancel();
   const visited = await fetch(landing);
   assert.equal(visited.status, 200);
-  const cookie = visited.headers.get("set-cookie");
+  assert.equal(visited.headers.get("set-cookie"), null);
+  assert.match(await visited.text(), /About Switchyard Metrics[\s\S]*?Allow campaign measurement/u);
+  const priorAnalytics = await request("/v1/abilities/plugin-analytics/analytics-report/run", { payload: { input: {} } });
+  assert.equal(campaignReport(campaign, priorAnalytics.result).landings, 0);
+  const optIn = (origin, tracking = {}) => fetch(gateway + "/analytics/consent", {
+    method: "POST", redirect: "manual", headers: { Origin: origin, ...tracking },
+    body: new URLSearchParams({ measurement: "allow" }),
+  });
+  const wrongOrigin = await optIn("https://elsewhere.example.test");
+  assert.equal(wrongOrigin.status, 403);
+  await wrongOrigin.body?.cancel();
+  const declinedByBrowser = await optIn(formsOrigin, { "Sec-GPC": "1" });
+  assert.equal(declinedByBrowser.status, 303);
+  assert.equal(declinedByBrowser.headers.get("set-cookie"), null);
+  await declinedByBrowser.body?.cancel();
+  const accepted = await optIn(formsOrigin);
+  assert.equal(accepted.status, 303);
+  assert.equal(accepted.headers.get("location"), campaign.landing);
+  const cookie = accepted.headers.get("set-cookie");
   assert.match(cookie, /Path=\/v1\/forms\/software-demo\/submissions; Max-Age=900; HttpOnly; SameSite=Lax; Secure/u);
-  assert.match(await visited.text(), /About Switchyard Metrics/u);
+  await accepted.body?.cancel();
   const attributed = cookie.split(";", 1)[0];
   const submit = (website, tracking = {}) => fetch(gateway + "/v1/forms/software-demo/submissions", {
     method: "POST", headers: { Origin: formsOrigin, "Content-Type": "application/json", Cookie: attributed, ...tracking },
