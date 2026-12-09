@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const [catalogPath, artifactDirectory, ...keys] = process.argv.slice(2);
+const [catalogPath, artifactDirectory, ...selectors] = process.argv.slice(2);
 const api = process.env.CMS_BASE_URL;
 const token = process.env.CMS_API_TOKEN;
-if (!catalogPath || !artifactDirectory || !keys.length || !api || !token) {
-  console.error("Usage: CMS_BASE_URL=... CMS_API_TOKEN=... node ecosystem/scripts/check-live-catalog.mjs CATALOG ARTIFACT_DIR KEY [...]");
+if (!catalogPath || !artifactDirectory || !selectors.length || !api || !token) {
+  console.error("Usage: CMS_BASE_URL=... CMS_API_TOKEN=... node ecosystem/scripts/check-live-catalog.mjs CATALOG ARTIFACT_DIR KEY[@VERSION] [...]");
   process.exit(2);
 }
 const base = new URL(api);
@@ -42,9 +42,11 @@ for (const [path, authenticated, expected] of discovery) {
   console.log(`GET ${path} ${expected} ${authenticated ? "operator" : "anonymous"}`);
 }
 
-for (const key of keys) {
-  const matches = catalog.packages.filter(item => item.key === key);
-  if (matches.length !== 1) throw new Error(`Supply a single catalog release for ${key}`);
+for (const selector of selectors) {
+  const [key, version, ...extra] = selector.split("@");
+  if (!key || version === "" || extra.length) throw new Error(`Invalid release selector ${selector}`);
+  const matches = catalog.packages.filter(item => item.key === key && (!version || item.version === version));
+  if (matches.length !== 1) throw new Error(`Select one catalog release for ${selector} using KEY@VERSION`);
   const entry = matches[0];
   if (!["theme", "plugin"].includes(entry.kind) || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
     throw new Error(`No digest-pinned extension archive for ${key}`);
