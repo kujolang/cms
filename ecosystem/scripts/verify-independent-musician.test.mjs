@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createSiteGateway } from "../blueprints/site-gateway.mjs";
+import { createCheckoutGateway } from "../blueprints/checkout-gateway.mjs";
+import { createPaymentsServer } from "../packages/payments/src/server.mjs";
+import { createDownloadsServer } from "../packages/digital-downloads/src/server.mjs";
+import downloadFiles from "../packages/digital-downloads/examples/files.json" with { type: "json" };
 import { createEventsServer } from "../packages/events/src/server.mjs";
 import { createNewsletterServer } from "../packages/newsletter/src/server.mjs";
 import { createCommerceServer } from "../packages/commerce/src/server.mjs";
@@ -33,6 +38,41 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
     })),
     commerce: await listen(t, createCommerceServer({ cmsOrigin: base, databasePath: join(scratch, "commerce.sqlite"), paymentsBearer })),
   };
+  const tmpFiles = join(scratch, "private-files");
+  await mkdir(tmpFiles, { mode: 0o700 });
+  const bookletBytes = await readFile(new URL("../packages/digital-downloads/examples/session-booklet.txt", import.meta.url));
+  await writeFile(join(tmpFiles, "session-booklet.txt"), bookletBytes, { mode: 0o600 });
+  services.digital_downloads = await listen(t, createDownloadsServer({
+    cmsOrigin: base, commerceOrigin: services.commerce, root: tmpFiles, files: downloadFiles,
+  }));
+  const paymentIntegration = randomBytes(32).toString("hex");
+  const stripeSigning = "whsec_music_fixture_only";
+  let paymentSession;
+  const payments = createPaymentsServer({
+    siteUrl: site, stripeKey: "sk_test_fixture_only", webhookSecret: stripeSigning,
+    commerceOrigin: services.commerce, commerceBearer: paymentsBearer, integrationBearer: paymentIntegration,
+    adminBearer: randomBytes(32).toString("hex"), databasePath: join(scratch, "payments.sqlite"),
+    stripeFetch: async (url, options) => {
+      const path = new URL(url);
+      assert.equal(path.origin, "https://api.stripe.com");
+      if (path.pathname === "/v1/checkout/sessions" && options.method === "POST") {
+        const id = "cs_test_booklet_checkout";
+        const attempt = options.body.get("client_reference_id");
+        assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), "1200");
+        paymentSession = { object: "checkout.session", livemode: false, id, mode: "payment", status: "open",
+          payment_status: "unpaid", payment_intent: null, amount_total: 1200, currency: "usd", client_reference_id: attempt,
+          url: "https://checkout.stripe.com/c/pay/" + id, metadata: {
+            checkout_attempt: attempt, order_id: options.body.get("metadata[order_id]"),
+          },
+        };
+        return Response.json(paymentSession);
+      }
+      if (options.method === "GET" && path.pathname.endsWith("/" + paymentSession?.id)) return Response.json(paymentSession);
+      throw new Error("Stripe is a local protocol fixture");
+    },
+  });
+  services.payments = await listen(t, payments.server);
+  t.after(() => payments.close());
   const keys = input.value.plugins.filter(plugin => plugin.required);
   await Promise.all(keys.map(plugin => install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
   const records = (await request("/v1/plugins")).items;
@@ -49,7 +89,23 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
   const front = await listen(t, kit.createThemeServer({
     root: new URL("../packages/backstage-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
   }));
-  const gateway = await listen(t, createSiteGateway({ siteOrigin: site, theme: front, routes: [
+  async function actor(username, role_key) {
+    const user = await request("/v1/users", { payload: { username, role_key, display_name: username,
+      email: username + "@example.test", status: "active", password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
+    } });
+    return (await request("/v1/auth/sessions", { payload: { user_id: user.id } })).session.token;
+  }
+  const admin = await actor("ensemble-operator", "super_admin");
+  const buyer = await actor("ensemble-customer", "subscriber");
+  const unrelated = await actor("ensemble-unrelated", "subscriber");
+  const buyerCookie = randomBytes(16).toString("hex");
+  const otherCookie = randomBytes(16).toString("hex");
+  const gateway = await listen(t, createCheckoutGateway({ siteOrigin: site, theme: front, commerce: services.commerce,
+    pricingMode: "simple", payments: services.payments, paymentsBearer: paymentIntegration, downloads: services.digital_downloads,
+    authenticate: req => req.headers.cookie === "site_session=" + buyerCookie ? buyer
+      : req.headers.cookie === "site_session=" + otherCookie ? unrelated : null,
+    routes: [
+    { path: "/checkout/return", targetPath: "/checkout/return", service: services.payments, methods: ["GET"] },
     { path: "/events/signal-house-session", targetPath: "/events/signal-house-session", service: services.events, methods: ["GET"] },
     { path: "/newsletter/subscribe", targetPath: "/subscribe", service: services.newsletter, methods: ["GET", "POST"] },
   ] }));
@@ -63,6 +119,8 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
   await page("/tour", /href="\/events\/signal-house-session"/u);
   await page("/events/signal-house-session", /Signal House listening session/u);
   await page("/merch", /Smokestack session booklet/u);
+  await page("/product/smokestack-booklet", /href="\/checkout\?product=smokestack-booklet&amp;sku=smokestack-booklet"/u);
+  await page("/checkout?product=smokestack-booklet&sku=smokestack-booklet", /data-checkout-mode="simple"/u);
   await page("/newsletter/subscribe", /Send confirmation/u);
   const products = await fetch(services.commerce + "/v1/products");
   assert.equal(products.status, 200);
@@ -75,4 +133,43 @@ test("B05 serves its discography, routed concert schedule, merchandise and newsl
   });
   assert.equal(signedUp.status, 202);
   await signedUp.body.cancel();
+  const stock = await fetch(services.commerce + "/v1/admin/stock", {
+    method: "POST", headers: { Authorization: "Bearer " + admin, "Content-Type": "application/json" },
+    body: JSON.stringify({ sku: "smokestack-booklet", available: 2, version: 0 }),
+  });
+  assert.equal(stock.status, 200, await stock.text());
+  const cart = { request_id: randomUUID(), items: [{ product: "smokestack-booklet", sku: "smokestack-booklet", quantity: 1 }] };
+  async function checkout(path, document) {
+    const response = await fetch(gateway + path, { method: "POST", body: JSON.stringify(document),
+      headers: { Origin: site, Cookie: "site_session=" + buyerCookie, "Content-Type": "application/json" },
+    });
+    const value = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(value));
+    return value;
+  }
+  const quote = await checkout("/checkout/quote", cart);
+  const opened = await checkout("/checkout/order", { ...cart, quote: quote.quote });
+  assert.equal(opened.order_id, cart.request_id);
+  const downloadPath = "/downloads/" + cart.request_id + "/session-booklet";
+  const download = cookie => fetch(gateway + downloadPath, { headers: { Cookie: "site_session=" + cookie } });
+  const held = await download(buyerCookie);
+  assert.equal(held.status, 404);
+  await held.body.cancel();
+  Object.assign(paymentSession, { status: "complete", payment_status: "paid", payment_intent: "pi_fixture_music", url: null });
+  const event = JSON.stringify({ id: "evt_music_fixture_signed", livemode: false, type: "checkout.session.completed",
+    data: { object: { ...paymentSession } },
+  });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", stripeSigning).update(timestamp + "." + event).digest("hex");
+  const delivered = await fetch(services.payments + "/webhooks/stripe", { method: "POST",
+    headers: { "Content-Type": "application/json", "stripe-signature": "t=" + timestamp + ",v1=" + signature }, body: event,
+  });
+  assert.equal(delivered.status, 200, await delivered.text());
+  const forbidden = await download(otherCookie);
+  assert.equal(forbidden.status, 404);
+  await forbidden.body.cancel();
+  const allowed = await download(buyerCookie);
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(Buffer.from(await allowed.arrayBuffer()), bookletBytes);
 });

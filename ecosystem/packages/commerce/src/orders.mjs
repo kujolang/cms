@@ -6,7 +6,9 @@ import { CheckoutError } from "./catalog.mjs";
 
 const fingerprint = data => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
-const cartHash = cart => fingerprint(cart.checkout ? [cart.items, cart.checkout] : cart.items);
+const cartHash = cart => fingerprint(cart.checkout
+  ? [cart.items, cart.checkout]
+  : cart.quote ? [cart.items, cart.quote] : cart.items);
 
 export function ordersStore(path, now = Date.now) {
   if (path !== ":memory:") {

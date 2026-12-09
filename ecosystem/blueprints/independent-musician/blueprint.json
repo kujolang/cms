@@ -162,7 +162,8 @@
         "category/live-sessions"
       ],
       "meta": {
-        "featured": true
+        "featured": true,
+        "purchase_url": "/checkout?product=smokestack-booklet&sku=smokestack-booklet"
       },
       "cover": "hero"
     },
@@ -203,7 +204,8 @@
               "price_minor": 1200
             }
           ]
-        }
+        },
+        "purchase_url": "/checkout?product=smokestack-booklet&sku=smokestack-booklet"
       },
       "cover": "hero"
     }

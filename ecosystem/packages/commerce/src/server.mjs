@@ -97,6 +97,13 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
     const { currency, subtotal_minor, discount_minor, shipment, tax_minor, total_minor } = plan;
     return { currency, subtotal_minor, discount_minor, shipment, tax_minor, total_minor, quote: digest(JSON.stringify(plan)).toString("hex") };
   }
+  function simpleQuote(items) {
+    const currency = items[0].currency;
+    if (items.some(item => item.currency !== currency)) throw new CheckoutError(400, "Use one currency per order");
+    const total = items.reduce((sum, item) => sum + item.price_minor * item.quantity, 0);
+    return { currency, subtotal_minor: total, discount_minor: 0, shipment: null, tax_minor: 0,
+      total_minor: total, quote: digest(JSON.stringify(items)).toString("hex") };
+  }
   async function confirm(order) {
     if (order.state !== "pricing_pending") return order;
     if (!pricing) throw new CheckoutError(503, "This order needs its original checkout services");
@@ -193,14 +200,15 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         const cart = orderRequest(await readJson(request, 16_384));
         if (Boolean(cart.checkout) !== Boolean(pricing)) throw new CheckoutError(400, "Checkout inputs must match the store configuration");
         if (pathname === "/v1/orders/quote") {
-          if (!pricing) throw new CheckoutError(404, "Advanced pricing is inactive");
-          return reply(response, 200, publicQuote(await pricing.plan(cart, await selections(cart))));
+          const items = await selections(cart);
+          return reply(response, 200, pricing ? publicQuote(await pricing.plan(cart, items)) : simpleQuote(items));
         }
         const previous = store.replay(cart, actor.id);
         if (previous) return reply(response, 200, { ...await confirm(previous), reused: true });
         const items = await selections(cart);
         const plan = pricing && await pricing.plan(cart, items);
-        if (plan && publicQuote(plan).quote !== cart.checkout.quote) throw new CheckoutError(409, "Review the current order quote");
+        if ((plan && publicQuote(plan).quote !== cart.checkout.quote) ||
+            (!plan && cart.quote && simpleQuote(items).quote !== cart.quote)) throw new CheckoutError(409, "Review the current order quote");
         const result = store.create(cart, actor.id, items, plan);
         return reply(response, result.reused ? 200 : 201, { ...await confirm(result), reused: result.reused });
       }

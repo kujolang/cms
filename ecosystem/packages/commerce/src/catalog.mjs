@@ -33,7 +33,7 @@ export function parseProduct(row) {
   return { slug: row.slug, title: row.title.slice(0, 200), kind: meta.kind, currency: meta.currency, variants };
 }
 export function orderRequest(body) {
-  fields(body, ["request_id", "items", "checkout"]);
+  fields(body, ["request_id", "items", "checkout", "quote"]);
   if (typeof body.request_id !== "string" || !uuid.test(body.request_id) ||
       !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 25) {
     throw new CheckoutError(400, "Invalid cart or request ID");
@@ -47,7 +47,11 @@ export function orderRequest(body) {
     return { product: value.product, sku: value.sku, quantity: value.quantity };
   }).sort((a,b) => a.sku.localeCompare(b.sku));
   if (new Set(items.map(item => item.sku)).size !== items.length) throw new CheckoutError(400, "Duplicate SKU");
-  if (body.checkout === undefined) return { request_id: body.request_id, items };
+  if (body.quote !== undefined && (typeof body.quote !== "string" || !/^[a-f0-9]{64}$/u.test(body.quote))) {
+    throw new CheckoutError(400, "Invalid simple quote fingerprint");
+  }
+  if (body.checkout === undefined) return { request_id: body.request_id, items, ...(body.quote && { quote: body.quote }) };
+  if (body.quote !== undefined) throw new CheckoutError(400, "Bind the fingerprint to the matching checkout configuration");
   const checkout = body.checkout;
   fields(checkout, ["country", "region", "method", "coupon", "quote"]);
   if (typeof checkout.country !== "string" || !/^[A-Z]{2}$/u.test(checkout.country) ||
