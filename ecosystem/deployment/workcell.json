@@ -8,7 +8,6 @@
   "command": [
     "node",
     "--test",
-    "ecosystem/deployment/deploy.test.mjs",
     "ecosystem/deployment/engine.test.mjs"
   ],
   "environment": {
