@@ -61,21 +61,20 @@ install_payload() {
   jq -c --argjson active "${active}" '{manifest:.,activate:$active}' "${manifest}"
 }
 
-upload_zip() {
+upload_zip() (
   local archive_path="$1" active_value="${2:-false}" expected_kind="$3"
   local payload_file
-  payload_file="$(mktemp /tmp/cms-extension-upload.XXXXXX.json)"
+  payload_file="$(mktemp "${TMPDIR:-/tmp}/cms-extension-upload.XXXXXX")" || return
+  trap 'rm -f -- "$payload_file"' EXIT
   if ! node "${ROOT_DIR}/scripts/encode-upload.mjs" "${archive_path}" "${active_value}" "${expected_kind}" >"${payload_file}"; then
-    rm -f "${payload_file}"
     return 1
   fi
   local output status=0
   output="$(request POST '/v1/extensions/packages/upload' "${payload_file}")" || status=$?
-  rm -f "${payload_file}"
   if [[ ${status} -ne 0 ]]; then printf '%s\n' "${output}" >&2; return "${status}"; fi
   if [[ "$(jq -r '.data.kind // empty' <<<"${output}")" != "${expected_kind}" ]]; then printf '%s\n' "CMS verified a different package kind than ${expected_kind}." >&2; return 1; fi
   printf '%s\n' "${output}"
-}
+)
 
 command="${1:-help}"
 case "${command}" in

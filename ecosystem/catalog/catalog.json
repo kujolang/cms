@@ -6,15 +6,13 @@
       "key": "field_notes",
       "name": "Field Notes",
       "version": "1.0.3",
-      "description": "A responsive editorial publication theme for Kujo CMS.",
+      "description": "A responsive editorial publication theme. The v1.0.3 download is withheld from the catalog after its dependency audit failed.",
       "category": "Publishing",
       "cms_compatibility": ">=1.0.0",
       "dependencies": [],
       "documentation_url": "https://github.com/kujolang/cms-field-notes-theme/tree/v1.0.3#readme",
       "source_url": "https://github.com/kujolang/cms-field-notes-theme/tree/v1.0.3",
-      "artifact_url": "https://github.com/kujolang/cms-field-notes-theme/releases/download/v1.0.3/cms-field-notes-theme.zip",
-      "sha256": "f0f686997ef93dfa1388522dec84d061d05815fce1e8f30930e72944da1cd6f6",
-      "verification": "verified",
+      "verification": "unverified",
       "updated_at": "2026-10-22"
     },
     {
