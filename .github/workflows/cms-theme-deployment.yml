@@ -1,0 +1,51 @@
+name: CMS theme deployment qualification
+
+on:
+  push:
+    branches:
+      - codex/cms-extension-ecosystem
+    paths:
+      - '.github/workflows/cms-theme-deployment.yml'
+      - 'ecosystem/deployment/**'
+      - 'ecosystem/packages/_theme-kit/**'
+      - 'ecosystem/packages/dispatch-theme/**'
+      - 'ecosystem/packages/journal-theme/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22.23.4'
+      - name: Set up pinned Kujo
+        id: kujo
+        uses: kujolang/kujo/.github/actions/setup-kujo@22582e7f0111a1005002579b44f5d03cd2ed1c9c
+        with:
+          version: v1.2.2
+      - name: Install CMS dependencies
+        env:
+          KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
+        run: |
+          set -euo pipefail
+          kennel_dir="$RUNNER_TEMP/kennel"
+          git clone --filter=blob:none https://github.com/kujolang/kennel.git "$kennel_dir"
+          git -C "$kennel_dir" checkout --detach b5e0cf290aa2af7a90b637a7c3bdb4324ea4f66d
+          "$KUJO_BIN" run "$kennel_dir/kennel.kujo" --interpreter -- install --project-dir "$GITHUB_WORKSPACE"
+      - name: Build both ZIPs
+        run: |
+          npm --prefix ecosystem/packages/journal-theme run package
+          npm --prefix ecosystem/packages/dispatch-theme run package
+      - name: Run deployment checks
+        env:
+          KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
+        run: |
+          set -euo pipefail
+          docker pull 'docker.io/library/node@sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292'
+          node --test ecosystem/deployment/*.test.mjs ecosystem/deployment/verify-linux.mjs
