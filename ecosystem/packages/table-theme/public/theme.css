@@ -55,6 +55,7 @@ figcaption { padding-block: .3rem; font-size: .78rem; }
 .printed-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(.85rem,3.8vw,3.1rem); border-top:3px double var(--line); padding-block:.88rem; }
 .printed-menu ol { list-style:none; padding:0; margin:.65rem 0 0; }
 .printed-menu li { display:flex; justify-content:space-between; align-items:baseline; gap:.5rem; border-top:1px solid var(--line); padding-block:.56rem; }
+.printed-menu li strong { flex:none; white-space:nowrap; }
 .printed-menu li p { color:var(--muted); font-size:.88rem; margin-block:.26rem; }
 .printed-menu h4 { margin:0; font:680 1.12rem var(--display); }
 .visit-panel { background:#eadeca; }
