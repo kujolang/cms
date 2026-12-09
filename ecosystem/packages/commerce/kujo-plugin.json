@@ -1,0 +1,42 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "commerce",
+  "name": "Commerce",
+  "version": "1.0.0",
+  "description": "CMS product variants, stock reservations and private order history with separate payment settlement.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "commerce.catalog",
+    "commerce.reserve",
+    "commerce.orders"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "commerce",
+      "label": "Commerce",
+      "purpose": "Check stock and order runtime readiness.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

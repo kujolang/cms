@@ -1,0 +1,8 @@
+{
+  "session-booklet": {
+    "sku": "smokestack-booklet",
+    "file": "session-booklet.txt",
+    "sha256": "9ec69bc87bce27ba52974cd6b6b1aa4b5c8d0229b3b76843736ea1983a778ca0",
+    "product": "smokestack-booklet"
+  }
+}

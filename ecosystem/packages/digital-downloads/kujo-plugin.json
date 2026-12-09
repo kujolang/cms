@@ -1,0 +1,41 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "digital_downloads",
+  "name": "Digital Downloads",
+  "version": "1.0.0",
+  "description": "Private archive delivery for an authenticated owner of a settled order.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "downloads.entitlements",
+    "downloads.deliver"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "digital_downloads",
+      "label": "Digital Downloads",
+      "purpose": "Check the private download service health.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

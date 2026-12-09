@@ -1,0 +1,187 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
+import { CheckoutError, fields, key, orderRequest, parseProduct, uuid } from "./catalog.mjs";
+import { ordersStore } from "./orders.mjs";
+
+function origin(value) {
+  const url = new URL(value);
+  const loopback = url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (value !== url.origin || (url.protocol !== "https:" && !loopback)) throw new Error("Configure a trusted CMS origin");
+  return url.origin;
+}
+
+async function readJson(message, limit) {
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  for await (const chunk of message) {
+    size += chunk.length;
+    if (size > limit) throw new CheckoutError(413, "Commerce payload is too large");
+    text += decoder.decode(chunk, { stream: true });
+  }
+  try { return JSON.parse(text + decoder.decode()); }
+  catch { throw new CheckoutError(400, "Expected JSON"); }
+}
+
+function reply(response, status, value) {
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  }).end(JSON.stringify(value));
+}
+
+const digest = value => createHash("sha256").update(value).digest();
+
+export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, now }) {
+  const cmsBase = origin(cmsOrigin);
+  if (!/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a separate payments bearer");
+  const paymentCredential = digest("Bearer " + paymentsBearer);
+  const store = ordersStore(databasePath, now);
+  const cms = async (path, session) => {
+    try {
+      const response = await fetch(cmsBase + path, {
+        headers: session ? { "x-cms-session": session } : undefined,
+        credentials: "omit", redirect: "error", signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        if ([401, 403, 404].includes(response.status)) throw new CheckoutError(response.status, "CMS record is unavailable");
+        throw new Error("CMS request failed");
+      }
+      const result = await readJson(response.body, 2 * 1024 * 1024);
+      if (result.ok === true) return result.data;
+    } catch (error) {
+      if (error instanceof CheckoutError && [401, 403, 404].includes(error.status)) throw error;
+    }
+    throw new CheckoutError(503, "CMS is temporarily unavailable");
+  };
+  async function active() {
+    const catalog = await cms("/v1/extensions/catalog");
+    if (!catalog.plugins?.some(plugin => plugin.status === "active" && plugin.manifest?.key === "commerce")) {
+      throw new CheckoutError(404, "Commerce is inactive");
+    }
+  }
+  async function product(slug) {
+    const value = parseProduct(await cms("/v1/entries/by-slug/product/" + slug));
+    if (!value) throw new CheckoutError(404, "Product is unavailable");
+    return value;
+  }
+  function orderResult(order) {
+    return { order_id: order.id, status: order.state, total_minor: order.total_minor, currency: order.currency };
+  }
+
+  const server = createServer({ requestTimeout: 12_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1000) {
+        throw new CheckoutError(400, "Invalid request URL");
+      }
+      const { pathname, searchParams } = new URL(request.url, cmsBase);
+      const method = request.method;
+      if (method === "GET" && pathname === "/health") return reply(response, 200, { ready: true });
+      if (method === "GET" && pathname === "/v1/products") {
+        await active();
+        const offset = searchParams.get("offset") ?? "0";
+        if (!/^\d{1,4}$/u.test(offset)) throw new CheckoutError(400, "Invalid catalog offset");
+        const page = await cms("/v1/entries?status=published&content_type=product&limit=30&offset=" + offset);
+        if (!Array.isArray(page.items) || page.items.length > 30) throw new CheckoutError(503, "Invalid CMS product page");
+        return reply(response, 200, { products: page.items.map(parseProduct).filter(Boolean), offset: Number(offset), total: page.total });
+      }
+      const slug = pathname.match(/^\/v1\/products\/([^/]+)$/u)?.[1];
+      if (method === "GET" && slug && key.test(slug)) {
+        await active();
+        return reply(response, 200, await product(slug));
+      }
+      if (request.headers.origin) throw new CheckoutError(403, "Use a trusted server or CLI");
+      const credential = request.headers.authorization ?? "";
+      if (pathname.startsWith("/v1/integrations/")) {
+        if (!timingSafeEqual(digest(credential), paymentCredential)) throw new CheckoutError(401, "A payments bearer is required");
+        const id = pathname.match(/^\/v1\/integrations\/orders\/([^/]+)$/u)?.[1];
+        if (method === "GET" && id && uuid.test(id)) return reply(response, 200, orderResult(store.order(id)));
+        if (method === "POST" && pathname === "/v1/integrations/payments") {
+          const value = await readJson(request, 8192);
+          fields(value, ["event_id", "order_id", "amount_minor", "currency", "status"]);
+          if (typeof value.event_id !== "string" || !/^[A-Za-z0-9_-]{6,160}$/u.test(value.event_id) ||
+              typeof value.order_id !== "string" || !uuid.test(value.order_id) ||
+              !Number.isSafeInteger(value.amount_minor) || value.amount_minor < 1 ||
+              typeof value.currency !== "string" || !/^[A-Z]{3}$/u.test(value.currency) || value.status !== "paid") {
+            throw new CheckoutError(400, "Invalid payment receipt");
+          }
+          const { event_id, order_id, amount_minor, currency, status } = value;
+          return reply(response, 200, orderResult(store.settle({ event_id, order_id, amount_minor, currency, status })));
+        }
+        throw new CheckoutError(404, "Unknown payment operation");
+      }
+      const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(credential)?.[1];
+      if (!session) throw new CheckoutError(401, "A CMS user session is required");
+      const identity = await cms("/v1/auth/me", session);
+      const actor = identity.user;
+      if (identity.authenticated !== true || actor?.status !== "active" || !Number.isSafeInteger(actor.id)) {
+        throw new CheckoutError(401, "CMS session is inactive");
+      }
+      if (method === "POST" && pathname === "/v1/admin/stock") {
+        await active();
+        if (!actor.permissions?.some(permission => ["*", "admin.*", "admin.settings"].includes(permission))) {
+          throw new CheckoutError(403, "Stock management permission is required");
+        }
+        const value = await readJson(request, 8192);
+        fields(value, ["sku", "available", "version"]);
+        if (typeof value.sku !== "string" || !key.test(value.sku) || !Number.isSafeInteger(value.available) ||
+            value.available < 0 || value.available > 10_000_000 || !Number.isSafeInteger(value.version) || value.version < 0) {
+          throw new CheckoutError(400, "Invalid inventory edit");
+        }
+        return reply(response, 200, store.setStock(value.sku, value.available, value.version));
+      }
+      if (pathname === "/v1/orders" && method === "POST") {
+        await active();
+        const cart = orderRequest(await readJson(request, 16_384));
+        const previous = store.replay(cart, actor.id);
+        if (previous) return reply(response, 200, { ...previous, reused: true });
+        const products = new Map();
+        for (const item of cart.items) {
+          if (!products.has(item.product)) products.set(item.product, await product(item.product));
+        }
+        const selections = cart.items.map(item => {
+          const current = products.get(item.product);
+          const variant = current.variants.find(value => value.sku === item.sku);
+          if (!variant) throw new CheckoutError(404, "Product variant is unavailable");
+          return { ...item, ...variant, currency: current.currency };
+        });
+        const result = store.create(cart, actor.id, selections);
+        return reply(response, result.reused ? 200 : 201, result);
+      }
+      if (pathname === "/v1/orders" && method === "GET") {
+        const offset = searchParams.get("offset") ?? "0";
+        if (!/^\d{1,4}$/u.test(offset)) throw new CheckoutError(400, "Invalid history offset");
+        store.expire();
+        return reply(response, 200, { orders: store.history(actor.id, Number(offset)) });
+      }
+      const order = pathname.match(/^\/v1\/orders\/([^/]+)(\/cancel)?$/u);
+      if (order && uuid.test(order[1])) {
+        if (method === "GET" && !order[2]) return reply(response, 200, store.order(order[1], actor.id));
+        if (method === "POST" && order[2]) return reply(response, 200, store.cancel(order[1], actor.id));
+      }
+      throw new CheckoutError(404, "Unknown commerce operation");
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof CheckoutError) return reply(response, error.status, { error: error.message });
+      reply(response, 503, { error: "Commerce is temporarily unavailable" });
+    }
+  });
+  const expiry = setInterval(() => {
+    try { store.expire(); } catch { process.stderr.write("Commerce expiry will retry\n"); }
+  }, 30000).unref();
+  server.on("close", () => { clearInterval(expiry); store.close(); });
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const port = Number(process.env.COMMERCE_PORT ?? 4291);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid COMMERCE_PORT");
+  createCommerceServer({
+    cmsOrigin: process.env.CMS_ORIGIN,
+    databasePath: process.env.COMMERCE_DB ?? "./private/commerce.sqlite",
+    paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER,
+  }).listen(port, "127.0.0.1");
+}

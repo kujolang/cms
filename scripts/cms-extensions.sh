@@ -72,7 +72,7 @@ upload_zip() (
   local output status=0
   output="$(request POST '/v1/extensions/packages/upload' "${payload_file}")" || status=$?
   if [[ ${status} -ne 0 ]]; then printf '%s\n' "${output}" >&2; return "${status}"; fi
-  if [[ "$(jq -r '.data.kind // empty' <<<"${output}")" != "${expected_kind}" ]]; then printf '%s\n' "CMS verified a different package kind than ${expected_kind}." >&2; return 1; fi
+  if [[ "$(printf '%s' "${output}" | jq -r '.data.kind // empty')" != "${expected_kind}" ]]; then printf '%s\n' "CMS verified a different package kind than ${expected_kind}." >&2; return 1; fi
   printf '%s\n' "${output}"
 )
 

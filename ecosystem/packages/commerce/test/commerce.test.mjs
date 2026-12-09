@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { test } from "node:test";
+import { createCommerceServer } from "../src/server.mjs";
+
+const bearer = "separate-local-payments-fixture-bearer";
+const admin = "cms_session_" + "a".repeat(64);
+const buyer = "cms_session_" + "b".repeat(64);
+const other = "cms_session_" + "c".repeat(64);
+const product = {
+  status: "published", content_type_key: "product", slug: "moss-shirt", title: "Moss Shirt",
+  meta_json: JSON.stringify({
+    commerce: {
+      schema: "kujo.cms.commerce.product/v1", currency: "USD", kind: "physical",
+      variants: [{ sku: "moss-m", label: "Medium", price_minor: 9200 }, { sku: "moss-l", label: "Large", price_minor: 9500 }],
+    },
+  }),
+};
+
+async function bind(t, server) {
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  return "http://127.0.0.1:" + server.address().port;
+}
+
+async function fixture(t) {
+  let clock = Date.now();
+  let active = true;
+  const cmsOrigin = await bind(t, createServer((req, res) => {
+    const users = new Map([[admin, 1], [buyer, 2], [other, 3]]);
+    const id = users.get(req.headers["x-cms-session"]);
+    let data;
+    if (req.url === "/v1/extensions/catalog") data = { plugins: [{ status: active ? "active" : "inactive", manifest: { key: "commerce" } }] };
+    if (req.url === "/v1/entries/by-slug/product/moss-shirt") data = product;
+    if (req.url?.startsWith("/v1/entries?")) data = { total: 2, items: [product, { ...product, status: "draft" }] };
+    if (req.url === "/v1/auth/me" && id) data = { authenticated: true, user: { id, status: "active", permissions: id === 1 ? ["admin.settings"] : [] } };
+    res.writeHead(data ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: !!data, data }));
+  }));
+  const base = await bind(t, createCommerceServer({ cmsOrigin, databasePath: ":memory:", paymentsBearer: bearer, now: () => clock }));
+  async function call(path, credential, payload, expected = 200) {
+    const headers = credential ? { Authorization: "Bearer " + credential } : {};
+    if (payload) headers["Content-Type"] = "application/json";
+    const response = await fetch(base + path, { headers, method: payload ? "POST" : "GET", body: JSON.stringify(payload) });
+    const result = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(result));
+    return result;
+  }
+  return { call, advance: () => { clock += 31 * 60 * 1000; }, deactivate: () => { active = false; } };
+}
+const cart = (...skus) => ({ request_id: randomUUID(), items: skus.map(sku => ({ product: "moss-shirt", sku, quantity: 1 })) });
+const stock = (sku, available, version = 0) => ({ sku, available, version });
+const receipt = order_id => ({ event_id: "sandbox_event_1", order_id, amount_minor: 9200, currency: "USD", status: "paid" });
+
+test("published variants and exact server price survive checkout replays", async t => {
+  const { call } = await fixture(t);
+  assert.equal((await call("/v1/products")).products.length, 1);
+  await call("/v1/admin/stock", buyer, stock("moss-m", 1), 403);
+  await call("/v1/admin/stock", admin, stock("moss-m", 1));
+  const request = cart("moss-m");
+  const order = await call("/v1/orders", buyer, request, 201);
+  assert.equal(order.total_minor, 9200);
+  assert.equal((await call("/v1/orders", buyer, request)).reused, true);
+  await call("/v1/orders", buyer, { ...request, items: [{ ...request.items[0], price_minor: 1 }] }, 400);
+  await call("/v1/orders/" + order.id, other, undefined, 404);
+  assert.equal((await call("/v1/orders", other)).orders.length, 0);
+  await call("/v1/integrations/orders/" + order.id, buyer, undefined, 401);
+  assert.equal((await call("/v1/integrations/orders/" + order.id, bearer)).status, "held");
+  await call("/v1/integrations/payments", bearer, { ...receipt(order.id), amount_minor: 1 }, 409);
+  assert.equal((await call("/v1/integrations/payments", bearer, receipt(order.id))).status, "paid");
+  assert.equal((await call("/v1/integrations/payments", bearer, receipt(order.id))).status, "paid");
+  await call("/v1/integrations/payments", bearer, { ...receipt(order.id), currency: "GBP" }, 409);
+  await call("/v1/orders/" + order.id + "/cancel", buyer, {}, 409);
+});
+
+test("reservation is atomic when stock is insufficient and on simultaneous checkouts", async t => {
+  const { call } = await fixture(t);
+  await call("/v1/admin/stock", admin, stock("moss-l", 1));
+  await call("/v1/admin/stock", admin, stock("moss-l", 1), 409);
+  await call("/v1/orders", buyer, cart("moss-l", "moss-m"), 409);
+  const race = await Promise.allSettled([
+    call("/v1/orders", buyer, cart("moss-l"), 201),
+    call("/v1/orders", other, cart("moss-l"), 201),
+  ]);
+  assert.equal(race.filter(item => item.status === "fulfilled").length, 1);
+  assert.match(race.find(item => item.status === "rejected").reason.message, /Requested stock is unavailable/u);
+});
+
+test("expired reservations release stock and settled funds still reach review after deactivation", async t => {
+  const { call, advance, deactivate } = await fixture(t);
+  await call("/v1/admin/stock", admin, stock("moss-m", 1));
+  const order = await call("/v1/orders", buyer, cart("moss-m"), 201);
+  advance();
+  assert.equal((await call("/v1/orders/" + order.id, buyer)).state, "cancelled");
+  await call("/v1/orders", other, cart("moss-m"), 201);
+  deactivate();
+  await call("/v1/orders", buyer, cart("moss-m"), 404);
+  assert.equal((await call("/v1/integrations/payments", bearer, receipt(order.id))).status, "payment_review");
+});

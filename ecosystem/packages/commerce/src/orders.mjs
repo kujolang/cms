@@ -1,0 +1,141 @@
+import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { CheckoutError } from "./catalog.mjs";
+
+const fingerprint = data => createHash("sha256").update(JSON.stringify(data)).digest("hex");
+
+export function ordersStore(path, now = Date.now) {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
+    try { closeSync(openSync(path, "ax", 0o600)); }
+    catch (error) { if (error.code !== "EEXIST") throw error; }
+    const file = lstatSync(path);
+    if (!file.isFile() || file.uid !== process.getuid() || (file.mode & 0o077)) throw new Error("Commerce requires a private owned database");
+  }
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA foreign_keys=ON;
+    CREATE TABLE IF NOT EXISTS stock (sku TEXT PRIMARY KEY, available INTEGER NOT NULL CHECK(available>=0), version INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY, owner INTEGER NOT NULL, request_hash TEXT NOT NULL,
+      state TEXT NOT NULL CHECK(state IN ('held','paid','cancelled','payment_review')),
+      currency TEXT NOT NULL, total_minor INTEGER NOT NULL, placed INTEGER NOT NULL, expires INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS lines (
+      order_id TEXT REFERENCES orders(id), sku TEXT REFERENCES stock(sku), product TEXT NOT NULL, label TEXT NOT NULL,
+      price_minor INTEGER NOT NULL, quantity INTEGER NOT NULL, PRIMARY KEY(order_id,sku)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS order_history ON orders(owner,placed DESC,id);
+    CREATE INDEX IF NOT EXISTS order_expiry ON orders(state,expires);
+    CREATE TABLE IF NOT EXISTS payment_receipts (event_id TEXT PRIMARY KEY, order_id TEXT REFERENCES orders(id), event_hash TEXT NOT NULL);
+  `);
+  const sql = Object.fromEntries(Object.entries({
+    stock: "SELECT sku,available,version FROM stock WHERE sku=?",
+    replaceStock: `INSERT INTO stock(sku,available,version) SELECT ?,?,1 WHERE ?=0 OR EXISTS(SELECT 1 FROM stock WHERE sku=?)
+      ON CONFLICT(sku) DO UPDATE SET available=excluded.available,version=version+1 WHERE version=?`,
+    reserve: "UPDATE stock SET available=available-?,version=version+1 WHERE sku=? AND available>=?",
+    release: "UPDATE stock SET available=available+?,version=version+1 WHERE sku=?",
+    order: "SELECT * FROM orders WHERE id=?",
+    lines: "SELECT sku,product,label,price_minor,quantity FROM lines WHERE order_id=? ORDER BY sku",
+    history: "SELECT id,state,currency,total_minor,placed,expires FROM orders WHERE owner=? ORDER BY placed DESC,id LIMIT 50 OFFSET ?",
+    holds: "SELECT COUNT(*) AS total FROM orders WHERE owner=? AND state='held' AND expires>?",
+    expired: "SELECT id FROM orders WHERE state='held' AND expires<=? ORDER BY expires LIMIT 100",
+    addOrder: "INSERT INTO orders VALUES(?,?,?,'held',?,?,?,?)",
+    addLine: "INSERT INTO lines VALUES(?,?,?,?,?,?)",
+    change: "UPDATE orders SET state=? WHERE id=?",
+    getPayment: "SELECT event_hash,order_id FROM payment_receipts WHERE event_id=?",
+    addPayment: "INSERT INTO payment_receipts VALUES(?,?,?)",
+  }).map(([name, query]) => [name, db.prepare(query)]));
+  function transaction(apply) {
+    db.exec("BEGIN IMMEDIATE");
+    try { const result = apply(); db.exec("COMMIT"); return result; }
+    catch (error) { db.exec("ROLLBACK"); throw error; }
+  }
+  function summary(row) {
+    const { id, state, currency, total_minor, placed, expires } = row;
+    return { id, state, currency, total_minor, placed, expires, lines: sql.lines.all(id) };
+  }
+  function cancel(row) {
+    for (const item of sql.lines.all(row.id)) sql.release.run(item.quantity, item.sku);
+    sql.change.run("cancelled", row.id);
+  }
+  function expireOrder(row) {
+    if (row?.state === "held" && row.expires <= now()) { cancel(row); return sql.order.get(row.id); }
+    return row;
+  }
+  return {
+    close: () => db.close(),
+    stock(sku) { return sql.stock.get(sku); },
+    setStock(sku, available, expectedVersion) {
+      if (!sql.replaceStock.run(sku, available, expectedVersion, sku, expectedVersion).changes) {
+        throw new CheckoutError(409, "Stock changed; reload before editing");
+      }
+      return sql.stock.get(sku);
+    },
+    expire() {
+      return transaction(() => {
+        const rows = sql.expired.all(now());
+        for (const row of rows) cancel(row);
+        return rows.length;
+      });
+    },
+    replay(cart, user) {
+      const row = sql.order.get(cart.request_id);
+      if (!row) return null;
+      if (row.owner !== user || row.request_hash !== fingerprint(cart.items)) throw new CheckoutError(409, "Checkout request was already used");
+      return transaction(() => summary(expireOrder(sql.order.get(row.id))));
+    },
+    create(cart, user, selections) {
+      const currency = selections[0].currency;
+      if (selections.some(item => item.currency !== currency)) throw new CheckoutError(400, "Use one currency per order");
+      const total = selections.reduce((sum, item) => sum + item.price_minor * item.quantity, 0);
+      return transaction(() => {
+        const prior = sql.order.get(cart.request_id);
+        if (prior) {
+          if (prior.owner !== user || prior.request_hash !== fingerprint(cart.items)) throw new CheckoutError(409, "Checkout request was already used");
+          return { reused: true, ...summary(expireOrder(prior)) };
+        }
+        const placed = now();
+        if (sql.holds.get(user, placed).total >= 5) throw new CheckoutError(429, "Too many open reservations");
+        for (const item of selections) {
+          if (!sql.reserve.run(item.quantity, item.sku, item.quantity).changes) throw new CheckoutError(409, "Requested stock is unavailable");
+        }
+        sql.addOrder.run(cart.request_id, user, fingerprint(cart.items), currency, total, placed, placed + 1_800_000);
+        for (const item of selections) sql.addLine.run(cart.request_id, item.sku, item.product, item.label, item.price_minor, item.quantity);
+        return { reused: false, ...summary(sql.order.get(cart.request_id)) };
+      });
+    },
+    history(user, offset) { return sql.history.all(user, offset); },
+    order(id, user) {
+      const record = sql.order.get(id);
+      if (!record || (user !== undefined && record.owner !== user)) throw new CheckoutError(404, "Order not found");
+      return transaction(() => summary(expireOrder(sql.order.get(record.id))));
+    },
+    cancel(id, user) {
+      return transaction(() => {
+        const row = sql.order.get(id);
+        if (!row || row.owner !== user) throw new CheckoutError(404, "Order not found");
+        if (row.state === "held") cancel(row);
+        else if (row.state !== "cancelled") throw new CheckoutError(409, "Only unpaid reservations can be cancelled");
+        return summary(sql.order.get(id));
+      });
+    },
+    settle(event) {
+      return transaction(() => {
+        const existing = sql.getPayment.get(event.event_id);
+        const signature = fingerprint(event);
+        if (existing?.event_hash === signature) return summary(sql.order.get(existing.order_id));
+        if (existing) throw new CheckoutError(409, "Payment receipt differs from its original event");
+        const row = expireOrder(sql.order.get(event.order_id));
+        if (!row) throw new CheckoutError(404, "Order not found");
+        if (row.currency !== event.currency || row.total_minor !== event.amount_minor) throw new CheckoutError(409, "Verified payment does not match the order");
+        if (row.state === "held") sql.change.run("paid", row.id);
+        if (row.state === "cancelled") sql.change.run("payment_review", row.id);
+        sql.addPayment.run(event.event_id, row.id, signature);
+        return summary(sql.order.get(row.id));
+      });
+    },
+  };
+}

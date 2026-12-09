@@ -1,0 +1,17 @@
+{
+  "schema": "kujo.cms.commerce.product/v1",
+  "currency": "USD",
+  "kind": "physical",
+  "variants": [
+    {
+      "sku": "twill-moss-medium",
+      "label": "Moss / Medium",
+      "price_minor": 9200
+    },
+    {
+      "sku": "twill-ink-medium",
+      "label": "Ink / Medium",
+      "price_minor": 9200
+    }
+  ]
+}
