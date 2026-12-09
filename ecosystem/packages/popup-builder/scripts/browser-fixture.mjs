@@ -18,10 +18,9 @@ const config = [base, {
   ...base, id: "delayed", title: "Delayed preview",
   routes: [{ path: "/events", match: "exact" }], trigger: { type: "delay", milliseconds: 1500 },
 }];
-const service = await createPopupServer({
-  cmsOrigin: "https://cms.example", config,
-  fetcher: async () => Response.json({ ok: true, data: { plugins: [{ status: "active", manifest: { key: "popup-builder" } }] } }),
-});
+const cmsOrigin = process.env.POPUP_CMS_ORIGIN;
+const fixtureCatalog = () => Response.json({ ok: true, data: { plugins: [{ status: "active", manifest: { key: "popup-builder" } }] } });
+const service = await createPopupServer({ cmsOrigin: cmsOrigin || "https://cms.example", config, fetcher: cmsOrigin ? fetch : fixtureCatalog });
 service.listen(0, "127.0.0.1");
 await once(service, "listening");
 const client = await readFile(new URL("browser-fixture-client.mjs", import.meta.url));

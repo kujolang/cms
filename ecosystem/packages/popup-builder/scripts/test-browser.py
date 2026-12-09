@@ -2,18 +2,22 @@
 import os
 from pathlib import Path
 import subprocess
+from urllib.request import Request, urlopen
 from playwright.sync_api import expect, sync_playwright
 
 root = Path(__file__).resolve().parents[1]
+fixture_env = os.environ.copy()
+test_token = fixture_env.pop("POPUP_CMS_TEST_TOKEN", None)
+test_plugin = fixture_env.pop("POPUP_CMS_TEST_PLUGIN", None)
 fixture = subprocess.Popen(
     ["node", str(root / "scripts/browser-fixture.mjs")],
-    stdout=subprocess.PIPE, text=True,
+    stdout=subprocess.PIPE, text=True, env=fixture_env,
 )
 try:
     origin = fixture.stdout.readline().strip()
     assert origin.startswith("http://127.0.0.1:"), origin
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=os.environ.get("POPUP_CHROMIUM"), env=os.environ, timeout=120_000)
+        browser = playwright.chromium.launch(executable_path=os.environ.get("POPUP_CHROMIUM"), env=fixture_env, timeout=120_000)
         page = browser.new_page(viewport={"width": 390, "height": 844})
         page.set_default_timeout(30_000)
 
@@ -57,7 +61,9 @@ try:
         expect(offer).to_be_focused()
         navigate("/offers")
         page.evaluate("setPermission(true)")
-        offer.click()
+        with page.expect_response("**/popup/v1/promotions"):
+            offer.click()
+        page.wait_for_function("window.storageReads === 1")
         expect(dialog).to_have_count(0)
         assert page.evaluate("[storageReads, storageWrites]") == [1, 0]
 
@@ -66,6 +72,16 @@ try:
         dismiss.click()
         expect(dialog).to_have_count(0)
         assert page.evaluate("[storageReads, storageWrites]") == [0, 0]
+        if test_plugin and test_token and os.environ.get("POPUP_CMS_ORIGIN"):
+            navigate("/shop/item")
+            request = Request(os.environ["POPUP_CMS_ORIGIN"] + test_plugin, b'{"status":"inactive"}',
+                              {"Authorization": "Bearer " + test_token, "Content-Type": "application/json"}, method="PATCH")
+            with urlopen(request, timeout=5) as response:
+                assert response.status == 200
+            with page.expect_response("**/popup/v1/promotions") as result:
+                preview.click()
+            assert result.value.json() == []
+            expect(dialog).to_have_count(0)
         browser.close()
         print("Popup Builder native focus, Escape, targeting, delay, campaign and consent tests passed")
 finally:

@@ -84,12 +84,24 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
       return false;
     }
   }
-  function open(promotion, initiator) {
-    const timestamp = Date.now();
-    if (signal.aborted || document.visibilityState !== "visible" || document.querySelector("dialog[open]") ||
-        shown.has(promotion.id) || !targets(promotion, window.location.pathname, timestamp) || !allowed(promotion)) return;
+  function canOpen(promotion, initiator) {
+    return !signal.aborted && document.visibilityState === "visible" && !document.querySelector("dialog[open]") &&
+      !shown.has(promotion.id) && (!initiator || (initiator.isConnected && !initiator.disabled)) &&
+      targets(promotion, window.location.pathname) && allowed(promotion);
+  }
+  async function open(candidate, initiator) {
+    if (!canOpen(candidate, initiator)) return;
+    let available;
+    try {
+      available = await promotions(AbortSignal.any([signal, AbortSignal.timeout(4500)]));
+    } catch {
+      return;
+    }
+    const promotion = available.find(item => item.id === candidate.id && item.trigger.type === candidate.trigger.type &&
+      item.trigger.milliseconds === candidate.trigger.milliseconds);
+    if (!promotion || !canOpen(promotion, initiator)) return;
     const dialog = document.createElement("dialog");
-    if (typeof dialog.showModal !== "function" || !admit(promotion, timestamp)) return;
+    if (typeof dialog.showModal !== "function" || !admit(promotion, Date.now())) return;
     const id = "kujo-promotion-" + ++sequence;
     const title = document.createElement("h2");
     title.id = id + "-title";

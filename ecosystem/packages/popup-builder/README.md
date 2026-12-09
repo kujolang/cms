@@ -8,7 +8,7 @@ Run accessible, first-party promotional dialogs from an operator-managed configu
 2. Set `CMS_ORIGIN` and optional `POPUP_CONFIG` to the path of your reviewed JSON file. Run `npm start`. The service listens on `127.0.0.1:4316` by default. Route the four `/popup/` endpoints to it under your existing site's origin. A missing config displays no promotions.
 3. Add `<link rel="stylesheet" href="/popup/style.css">`. In an existing first-party module, import `mountPromotions` from `/popup/client.mjs` and await it after the document is ready. Use the returned cleanup function when a client-side router replaces the page. Mount again after a client-side navigation if routing uses `pushState`.
 
-A button-triggered promotion uses a native `<button type="button" data-promotion-open="your-promotion-id">`. Add the button only where its configured campaign and route apply. A delay trigger runs after 1.5–60 seconds while the page is visible. The browser checks the current route, schedule and consent immediately before display. Exact and segment-prefix route matching use the pathname only.
+A button-triggered promotion uses a native `<button type="button" data-promotion-open="your-promotion-id">`. Add the button only where its configured campaign and route apply. A delay trigger runs after 1.5–60 seconds while the page is visible. Before displaying a dialog, the browser checks activation again and enforces the current route, schedule and consent. Exact and segment-prefix route matching use the pathname only.
 
 ## Campaigns and consent
 
