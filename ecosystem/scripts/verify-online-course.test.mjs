@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -23,6 +24,12 @@ const secret = () => randomBytes(32).toString("hex");
 test("B04 takes a learner through sandbox acquisition, enrollment, private quiz, progress and certification", { timeout: 60_000 }, async t => {
   const { base, env, request, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
   const archive = process.env.B04_BLUEPRINT_ARCHIVE_DIR;
+  const packageArchives = process.env.B04_PACKAGE_ARCHIVES;
+  const connector = name => packageArchives ? import(pathToFileURL(join(packageArchives, name, "src/server.mjs")).href) :
+    import("../packages/" + name + "/src/server.mjs");
+  const [{ createCommerceServer }, { createPaymentsServer }, { createDownloadsServer }] = await Promise.all([
+    connector("commerce"), connector("payments"), connector("digital-downloads"),
+  ]);
   const packageArchive = process.env.B03_SUBSCRIPTIONS_ARCHIVE_DIR;
   const { createSubscriptionsServer } = packageArchive
     ? await import(pathToFileURL(join(packageArchive, "src/server.mjs")).href) : await import("../packages/subscriptions/src/server.mjs");
@@ -46,8 +53,12 @@ test("B04 takes a learner through sandbox acquisition, enrollment, private quiz,
   const student = await actor("school-learner", "subscriber");
   const visitor = await actor("school-visitor", "subscriber");
 
-  const original = await loadBlueprint(archive ? join(archive, "blueprint.json") :
-    join(repository, "ecosystem/blueprints/online-course-platform/blueprint.json"));
+  const source = archive ?? join(repository, "ecosystem/blueprints/online-course-platform");
+  const original = await loadBlueprint(join(source, "blueprint.json"));
+  const settings = JSON.parse(await readFile(join(source, "course-site.example.json"), "utf8"));
+  const files = JSON.parse(await readFile(join(source, "download-files.example.json"), "utf8"));
+  const workbook = settings.materials.workbook;
+  const workbookBytes = await readFile(join(source, files[workbook.key].file));
   const academy = await install(env, "academy", "academy-theme", "theme");
   await patch(base, env, "/v1/themes/" + academy.extension.id, {
     status: "active", config: { package_manifest: academy.manifest, package: academy.package,
@@ -83,6 +94,47 @@ test("B04 takes a learner through sandbox acquisition, enrollment, private quiz,
   });
   services.subscriptions = await listen(t, subscriptions.server);
   t.after(() => subscriptions.close());
+  const settlementBearer = secret();
+  const checkoutBearer = secret();
+  const paymentsAdmin = secret();
+  const stripeSigning = "whsec_workbook_fixture_only";
+  services.commerce = await listen(t, createCommerceServer({ cmsOrigin: base, databasePath: join(scratch, "commerce.sqlite"),
+    paymentsBearer: settlementBearer }));
+  const privateFiles = join(scratch, "course-private");
+  await mkdir(privateFiles, { mode: 0o700 });
+  await writeFile(join(privateFiles, files[workbook.key].file), workbookBytes, { mode: 0o600 });
+  services.digital_downloads = await listen(t, createDownloadsServer({ cmsOrigin: base, commerceOrigin: services.commerce,
+    root: privateFiles, files: { ...files, "wrong-workbook": { ...files[workbook.key], sku: "different-workbook" } } }));
+  let paymentSession;
+  let providerCalls = 0;
+  const payments = createPaymentsServer({ siteUrl: publicSite, stripeKey, webhookSecret: stripeSigning,
+    commerceOrigin: services.commerce, commerceBearer: settlementBearer, integrationBearer: checkoutBearer,
+    adminBearer: paymentsAdmin, databasePath: join(scratch, "payments.sqlite"), stripeFetch: async (url, options) => {
+      providerCalls++;
+      const target = new URL(url);
+      assert.equal(target.origin, "https://api.stripe.com");
+      if (target.pathname === "/v1/checkout/sessions" && options.method === "POST") {
+        const id = "cs_test_course_workbook";
+        const attempt = options.body.get("client_reference_id");
+        assert.equal(options.body.get("line_items[0][price_data][unit_amount]"), "500");
+        assert.equal(options.body.get("mode"), "payment");
+        assert.equal(options.body.get("success_url"), publicSite + "/checkout/return");
+        paymentSession = { id, object: "checkout.session", livemode: false, mode: "payment", status: "open", payment_status: "unpaid",
+          amount_total: 500, currency: "usd", client_reference_id: attempt, payment_intent: null, url: "https://checkout.stripe.com/c/pay/" + id,
+          metadata: { checkout_attempt: attempt, order_id: options.body.get("metadata[order_id]") } };
+        return Response.json(paymentSession);
+      }
+      if (target.pathname === "/v1/checkout/sessions/" + paymentSession?.id && options.method === "GET") return Response.json(paymentSession);
+      if (target.pathname === "/v1/refunds" && options.method === "POST") {
+        assert.equal(options.body.get("payment_intent"), paymentSession.payment_intent);
+        assert.equal(options.body.get("amount"), "500");
+        return Response.json({ id: "re_course_workbook", object: "refund", livemode: false, status: "succeeded", amount: 500,
+          currency: "usd", payment_intent: paymentSession.payment_intent, metadata: { payment_refund: options.body.get("metadata[payment_refund]") } });
+      }
+      assert.fail("Unexpected Stripe fixture request: " + url);
+    } });
+  services.payments = await listen(t, payments.server);
+  t.after(() => payments.close());
 
   const dependencies = original.value.plugins.filter(item => item.required);
   await Promise.all(dependencies.map(plugin => install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
@@ -103,6 +155,8 @@ test("B04 takes a learner through sandbox acquisition, enrollment, private quiz,
   const gateway = createCourseSite({ siteOrigin: publicSite, cmsOrigin: base, theme: front, memberships: services.memberships,
     learningOrigin: services.learning_management, subscriptions: services.subscriptions, subscriptionBearer: operator,
     referenceSecret, course, plan: plan.key, tier: plan.tier, planLabel: "Field Audio Fundamentals · $10 monthly in test checkout",
+    paymentsBearer: checkoutBearer,
+    materials: { workbook, commerce: services.commerce, payments: services.payments, downloads: services.digital_downloads },
   });
   gateway.listen(port, "127.0.0.1");
   await once(gateway, "listening");
@@ -211,7 +265,62 @@ test("B04 takes a learner through sandbox acquisition, enrollment, private quiz,
   await browser(certificate, { cookie: visitorCookie, expected: 404 });
   await browser(certificate, { expected: 401 });
 
+  const workspace = await browser("/learn", { cookie: studentCookie });
+  const workbookCheckout = /href="(\/checkout\?[^"]+)">Buy the course workbook/u.exec(workspace.body)?.[1]?.replaceAll("&amp;", "&");
+  assert.equal(workbookCheckout, "/checkout?product=" + workbook.product + "&sku=" + workbook.sku);
+  assert.match((await browser(workbookCheckout, { cookie: studentCookie })).body, /Review total/u);
+  assert.equal((await browser("/cart", { cookie: studentCookie, expected: 303 })).headers.get("location"), "/learn");
+  await native("commerce", "/v1/admin/stock", { token: manager.session, body: { sku: workbook.sku, available: 2, version: 0 } });
+  const cart = { request_id: randomUUID(), items: [{ product: workbook.product, sku: workbook.sku, quantity: 1 }] };
+  async function order(path, input, { cookie, origin = publicSite, expected = 200 } = {}) {
+    const response = await fetch(publicSite + path, { method: "POST", body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json", Origin: origin, ...(cookie && { Cookie: cookie }) } });
+    const output = await response.text();
+    assert.equal(response.status, expected, output);
+    return response.headers.get("content-type")?.includes("application/json") ? JSON.parse(output) : output;
+  }
+  const quote = await order("/checkout/quote", cart, { cookie: studentCookie });
+  assert.equal(quote.total_minor, 500);
+  await order("/checkout/order", { ...cart, quote: quote.quote }, { expected: 401 });
+  await order("/checkout/order", { ...cart, quote: quote.quote }, { cookie: studentCookie, origin: "https://untrusted.example.test", expected: 403 });
+  assert.equal(providerCalls, 0);
+  const opened = await order("/checkout/order", { ...cart, quote: quote.quote }, { cookie: studentCookie });
+  assert.equal(opened.checkout_url, paymentSession.url);
+  const returned = await browser("/checkout/return?paid=1", { cookie: studentCookie });
+  assert.match(returned.body, /href="\/checkout\/orders">View course materials orders/u);
+  const history = await browser("/checkout/orders", { cookie: studentCookie });
+  const receipt = /href="(\/checkout\/orders\/[a-f0-9-]{36})"/u.exec(history.body)?.[1];
+  assert.ok(receipt);
+  assert.match((await browser(receipt, { cookie: studentCookie })).body, /Awaiting confirmed payment/u);
+  assert.doesNotMatch((await browser(receipt, { cookie: studentCookie })).body, /href="\/downloads\//u);
+  const workbookPath = "/downloads/" + cart.request_id + "/" + workbook.key;
+  await browser(workbookPath, { cookie: studentCookie, expected: 404 });
+  await browser(receipt, { cookie: visitorCookie, expected: 404 });
+  Object.assign(paymentSession, { status: "complete", payment_status: "paid", payment_intent: "pi_course_workbook", url: null });
+  const settled = JSON.stringify({ id: "evt_course_workbook", livemode: false, type: "checkout.session.completed",
+    data: { object: { ...paymentSession } } });
+  const stamp = Math.floor(Date.now() / 1000);
+  const signature = createHmac("sha256", stripeSigning).update(stamp + "." + settled).digest("hex");
+  await native("payments", "/webhooks/stripe", { body: settled, expected: 401 });
+  await native("payments", "/webhooks/stripe", { body: settled, headers: { "stripe-signature": "t=" + stamp + ",v1=" + signature } });
+  const receiptPage = await browser(receipt, { cookie: studentCookie });
+  assert.equal(/href="(\/downloads\/[^"]+)"/u.exec(receiptPage.body)?.[1], workbookPath);
+  await browser("/downloads/" + cart.request_id + "/wrong-workbook", { cookie: studentCookie, expected: 404 });
+  await browser(workbookPath, { cookie: visitorCookie, expected: 404 });
+  await browser(workbookPath, { expected: 401 });
+
   time = (stripe.item.current_period_end + 1) * 1000;
   await browser(lessonPath, { cookie: studentCookie, expected: 403 });
   assert.match((await browser(certificate, { cookie: studentCookie })).body, /Course completion certificate/u);
+  const download = await browser(workbookPath, { cookie: studentCookie });
+  assert.equal(download.headers.get("cache-control"), "private, no-store");
+  assert.equal(download.headers.get("content-disposition"), 'attachment; filename="' + files[workbook.key].file + '"');
+  assert.deepEqual(Buffer.from(download.body), workbookBytes);
+  const refund = await native("payments", "/v1/admin/refunds", { token: paymentsAdmin,
+    body: { order_id: cart.request_id, request_id: randomUUID(), amount_minor: 500 } });
+  assert.equal(refund.commerce_delivery, "delivered");
+  const refunded = await browser(receipt, { cookie: studentCookie });
+  assert.match(refunded.body, /Fully refunded/u);
+  assert.doesNotMatch(refunded.body, /href="\/downloads\//u);
+  await browser(workbookPath, { cookie: studentCookie, expected: 404 });
 });

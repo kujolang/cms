@@ -41,7 +41,10 @@ for manifest_path in packages:
         files["member-site.example.json"] = folder / "member-site.example.json"
     if manifest["id"] == "B04":
         files["runtime/course-site.mjs"] = root / "course-site.mjs"
-        files["course-site.example.json"] = folder / "course-site.example.json"
+        for fixture in ("course-site.example.json", "download-files.example.json", "field-audio-workbook.txt"):
+            files[fixture] = folder / fixture
+        for runtime in ("checkout-gateway.mjs", "checkout-browser.mjs"):
+            files["runtime/" + runtime] = root / runtime
     if manifest["id"] in {"B02", "B05"}:
         for runtime in ("checkout-gateway.mjs", "checkout-browser.mjs"):
             files["runtime/" + runtime] = root / runtime

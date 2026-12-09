@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createMemberSite, escape, form, origin, send, SiteError, upstream } from "./member-site.mjs";
+import { createCheckoutGateway } from "./checkout-gateway.mjs";
 
 const key = /^[a-z][a-z0-9_-]{0,63}$/u;
 const lessonRoute = /^\/learn\/lesson\/([a-z][a-z0-9_-]{0,63})(?:\/(complete|quiz))?$/u;
@@ -47,10 +48,27 @@ function lessonPage(lesson, path) {
     action(path + "/quiz", "Submit quiz", version + questions);
 }
 
-export function createCourseSite({ learningOrigin, course, ...configuration }) {
+export function createCourseSite({ learningOrigin, course, materials, paymentsBearer, ...configuration }) {
   if (!key.test(course ?? "")) throw new Error("Configure one published course slug");
   const learningOriginUrl = origin(learningOrigin);
   const nativeCourse = "/v1/courses/" + course;
+  const workbook = materials?.workbook;
+  let materialsLink = "";
+  let checkout;
+  if (materials !== undefined) {
+    if (![workbook?.product, workbook?.sku, workbook?.key].every(value => key.test(value ?? "")) ||
+        typeof workbook.label !== "string" || paymentsBearer === configuration.subscriptionBearer ||
+        !/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a fixed course workbook and its separate Payments credential");
+    const query = new URLSearchParams({ product: workbook.product, sku: workbook.sku });
+    materialsLink = '<p><a href="/checkout?' + escape(query.toString()) + '">Buy the course workbook</a></p>';
+    checkout = authenticate => {
+      const gateway = createCheckoutGateway({ siteOrigin: configuration.siteOrigin, theme: configuration.theme,
+        commerce: materials.commerce, payments: materials.payments, downloads: materials.downloads,
+        paymentsBearer, authenticate, pricingMode: "simple", downloadLinks: [workbook] }).listeners("request")[0];
+      return (request, response) => request.method === "GET" && request.url === "/cart" ?
+        send(response, 303, "", { Location: "/learn" }) : gateway(request, response);
+    };
+  }
 
   async function learning({ request, response, path, token, entitled, render }) {
     const method = request.method;
@@ -71,7 +89,7 @@ export function createCourseSite({ learningOrigin, course, ...configuration }) {
       const counts = "<p>" + escape(progress.completed) + " of " + escape(progress.total) + " lessons complete.</p>";
       const certificate = progress.completed === progress.total && progress.total > 0
         ? action("/learn/certificate", "View completion certificate") : "";
-      return send(response, 200, render(outline.title, counts + outlineOf(outline, progress) + certificate));
+      return send(response, 200, render(outline.title, counts + outlineOf(outline, progress) + materialsLink + certificate));
     }
     const certificate = certificatePath.exec(path);
     if (method === "GET" && certificate) {
@@ -126,7 +144,7 @@ export function createCourseSite({ learningOrigin, course, ...configuration }) {
       "<p>Score " + escape(result.score) + '%.</p><p><a href="' + pathToLesson + '">Return to lesson</a></p>'));
   }
 
-  return createMemberSite({ ...configuration, learning });
+  return createMemberSite({ ...configuration, learning, checkout });
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
@@ -134,7 +152,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const port = Number(config.port ?? 4384);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid course site port");
   const server = createCourseSite({ ...config, subscriptionBearer: process.env.B04_SUBSCRIPTION_BEARER,
-    referenceSecret: process.env.B04_REFERENCE_SECRET });
+    referenceSecret: process.env.B04_REFERENCE_SECRET, paymentsBearer: process.env.B04_PAYMENTS_BEARER });
   server.listen(port, "127.0.0.1", () => console.log("Course site listening on loopback port " + port));
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => server.close());
 }

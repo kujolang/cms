@@ -36,8 +36,24 @@ The same learner can start a new checkout after the previous subscription
 ends and its revocation is recorded. Use the matching Subscriptions package
 with this archive.
 
+The course workspace links to the optional Field Audio Fundamentals
+workbook. This is a separate one-time sandbox purchase. Configure the
+`materials` origins in `course-site.example.json` and set
+`B04_PAYMENTS_BEARER` to the dedicated Payments integration credential.
+Run Commerce in simple pricing mode, configure the workbook SKU's stock,
+and point Payments at that Commerce instance. Use the same public origin
+for hosted return links. Install the included fictional workbook in
+Digital Downloads' private file directory and configure
+`download-files.example.json` as its file map. Keep the directory and files
+private. Use the package's direct order delivery mode for this assembly.
+
+The return page links to private order history. A payment verified by
+Payments enables the buyer's receipt link, with the exact product and SKU
+checked again by Digital Downloads. Course membership expiry does not
+affect a separate workbook purchase. A confirmed full refund revokes the
+download.
+
 Store complete lessons and quiz answers in Learning Management. The
 public CMS entries contain course outlines and safe lesson previews. The
-acceptance fixture uses a local Stripe protocol simulation. Production
-identity provisioning and digital-download fulfillment need their own
-configuration.
+acceptance fixture uses only a local Stripe protocol simulation.
+Production identity provisioning remains deployment configuration.

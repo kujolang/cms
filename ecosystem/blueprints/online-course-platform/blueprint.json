@@ -88,6 +88,13 @@
       "singular_label": "Course",
       "description": "Published course outlines.",
       "fields": {}
+    },
+    {
+      "key": "product",
+      "label": "Products",
+      "singular_label": "Product",
+      "description": "Published store products.",
+      "fields": {}
     }
   ],
   "taxonomies": [
@@ -217,6 +224,29 @@
           ]
         }
       }
+    },
+    {
+      "type": "product",
+      "slug": "field-audio-workbook",
+      "title": "Field Audio Fundamentals workbook",
+      "excerpt": "A downloadable worksheet for planning and comparing two recording takes.",
+      "body": "An optional fictional workbook for Field Audio Fundamentals. It is a separate one-time sandbox purchase.",
+      "author": "avery-ramos",
+      "terms": ["category/field-audio"],
+      "meta": {
+        "commerce": {
+          "schema": "kujo.cms.commerce.product/v1",
+          "currency": "USD",
+          "kind": "digital",
+          "variants": [
+            {
+              "sku": "field-audio-workbook",
+              "label": "Field Audio workbook",
+              "price_minor": 500
+            }
+          ]
+        }
+      }
     }
   ],
   "media": [
@@ -230,10 +260,12 @@
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
     "Set the Academy theme settings and start the bundled course site with the matching sandbox subscription plan and membership tier.",
-    "Preview the import, then publish the fictional fixture entries when the preview is clear."
+    "Preview the import, then publish the fictional fixture entries when the preview is clear.",
+    "Configure a private Commerce, Payments and Digital Downloads service for the optional workbook and set its available stock."
   ],
   "validation": [
-    "Acquire course access through sandbox checkout, enroll, complete the lessons and quiz, and verify an owner-only certificate."
+    "Acquire course access through sandbox checkout, enroll, complete the lessons and quiz, and verify an owner-only certificate.",
+    "Buy the optional workbook in a separate sandbox checkout. Follow the buyer's receipt, download the exact file, and verify that a full refund revokes the link."
   ],
   "recovery": [
     "Existing keys and content are preserved. Resolve conflicts against the preview before retrying.",

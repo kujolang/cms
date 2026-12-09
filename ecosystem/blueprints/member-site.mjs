@@ -17,6 +17,7 @@ const html = "text/html; charset=utf-8";
 const closed = new Set(["canceled", "incomplete_expired", "checkout_expired"]);
 const staticRoutes = new Set(["/member/join", "/member/sign-in", "/member/account", "/member/discussion",
   "/member/start", "/member/cancel", "/member/sign-out", "/checkout/return"]);
+const purchaseRoutes = new Set(["/cart", "/checkout", "/checkout/quote", "/checkout/order", "/checkout/orders", "/assets/checkout-browser.mjs"]);
 export const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
   .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
@@ -113,7 +114,7 @@ function hostedCheckout(value) {
 }
 
 export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, community, subscriptions,
-  subscriptionBearer, referenceSecret, plan, tier, group, planLabel, learning }) {
+  subscriptionBearer, referenceSecret, plan, tier, group, planLabel, learning, checkout }) {
   const site = origin(siteOrigin);
   const cms = origin(cmsOrigin);
   const membership = origin(memberships);
@@ -121,7 +122,8 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
   const billing = origin(subscriptions);
   if (!secret.test(subscriptionBearer ?? "") || !secret.test(referenceSecret ?? "") || subscriptionBearer === referenceSecret ||
       !key.test(plan ?? "") || !key.test(tier ?? "") || (learning ? typeof learning !== "function" : !key.test(group ?? "")) ||
-      typeof planLabel !== "string" || !planLabel.trim() || planLabel.length > 120) {
+      typeof planLabel !== "string" || !planLabel.trim() || planLabel.length > 120 ||
+      (checkout !== undefined && (!learning || typeof checkout !== "function"))) {
     throw new Error("Configure a fixed plan and tier with distinct private credentials and a supported member area");
   }
   const host = new URL(site).host;
@@ -158,6 +160,13 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
     }
     return { token: session.token, user: await cmsIdentity(session.token) };
   }
+  const purchase = checkout && checkout(async request => {
+    try { return (await signedIn(request)).token; }
+    catch (error) {
+      if (error instanceof SiteError && error.status === 401) return null;
+      throw error;
+    }
+  });
   async function activeBilling() {
     const registry = await upstream(cms, "/v1/extensions/catalog");
     if (!registry?.data?.plugins?.some(item => item.status === "active" && item.manifest?.key === "subscriptions")) {
@@ -195,9 +204,12 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       const path = target.pathname;
       const thread = path.startsWith("/member/discussion/") ? path.slice("/member/discussion/".length) : null;
       const learningRoute = learning && (path === "/learn" || path.startsWith("/learn/"));
-      if (!staticRoutes.has(path) && !thread && !learningRoute) return await fallback(request, response);
+      const purchaseRoute = purchase && (purchaseRoutes.has(path) ||
+        /^\/checkout\/orders\/[a-f0-9-]{36}$/u.test(path) || /^\/downloads\/[a-f0-9-]{36}\/[a-z0-9_-]{2,64}$/u.test(path));
+      if (!staticRoutes.has(path) && !thread && !learningRoute && !purchaseRoute) return await fallback(request, response);
       if (headers.host !== host) throw new SiteError(421, "Use the configured member site.");
       if (method === "POST" && headers.origin !== site) throw new SiteError(403, "Submit from the configured member site.");
+      if (purchaseRoute) return await purchase(request, response);
       if (learningRoute) {
         const { token } = await signedIn(request);
         const entitled = async () => (await account(token)).tiers.some(item => item.key === tier);
@@ -205,7 +217,8 @@ export function createMemberSite({ siteOrigin, cmsOrigin, theme, memberships, co
       }
       if (learning && (thread || path === "/member/discussion")) throw new SiteError(404, "Discussion was not found.");
       if (method === "GET" && path === "/checkout/return") {
-        return send(response, 200, render("Checkout returned", '<p>Membership updates after verified test payment.</p><a href="/member/account">Open member account</a>'));
+        return send(response, 200, render("Checkout returned", '<p>Membership updates after verified test payment.</p><a href="/member/account">Open member account</a>' +
+          (purchase ? '<p><a href="/checkout/orders">View course materials orders</a></p>' : "")));
       }
       if (method === "GET" && path === "/member/sign-in") return send(response, 200, render("Continue to member account", signIn(name)));
       if (method === "POST" && path === "/member/sign-in") {

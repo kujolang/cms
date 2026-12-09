@@ -9,5 +9,16 @@
   "course": "field-audio",
   "plan": "silver-monthly",
   "tier": "silver",
-  "planLabel": "Field Audio Fundamentals · $10 monthly in test checkout"
+  "planLabel": "Field Audio Fundamentals · $10 monthly in test checkout",
+  "materials": {
+    "commerce": "http://127.0.0.1:4337",
+    "payments": "http://127.0.0.1:4336",
+    "downloads": "http://127.0.0.1:4295",
+    "workbook": {
+      "product": "field-audio-workbook",
+      "sku": "field-audio-workbook",
+      "key": "field-audio-workbook",
+      "label": "Download the Field Audio Fundamentals workbook"
+    }
+  }
 }

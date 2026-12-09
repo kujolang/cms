@@ -1,0 +1,9 @@
+Signal School
+Field Audio Fundamentals workbook
+
+Record two takes at the same gain and distance. Write down the wind
+direction, microphone position and protective material for each take.
+Listen with the screen off. Compare noise in the quietest five seconds
+before deciding which material performed better.
+
+This fictional workbook is included for the sandbox checkout exercise.
