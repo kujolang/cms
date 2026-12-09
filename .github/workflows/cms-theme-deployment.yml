@@ -16,6 +16,37 @@ permissions:
   contents: read
 
 jobs:
+  rootless-workcell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up pinned Kujo for Workcell
+        id: workcell-kujo
+        uses: kujolang/kujo/.github/actions/setup-kujo@22582e7f0111a1005002579b44f5d03cd2ed1c9c
+        with:
+          version: v1.6.0
+      - name: Verify deployment contracts in a rootless Workcell
+        env:
+          KUJO: ${{ steps.workcell-kujo.outputs.kujo-path }}
+        run: |
+          set -euo pipefail
+          workcell="$RUNNER_TEMP/workcell"
+          git clone --filter=blob:none https://github.com/kujolang/workcell.git "$workcell"
+          git -C "$workcell" checkout --detach bc3f47afe54977fe4b4f8a00fd499c138f20779b
+          if ! command -v podman; then
+            sudo apt-get update
+            sudo apt-get install --yes podman
+          fi
+          podman info --format '{{.Host.Security.Rootless}}' | grep -Fx true
+          "$workcell/bin/workcell" doctor --backend podman --json
+          image="$(jq -r '.runtime.image' ecosystem/deployment/workcell.json)"
+          podman pull "$image"
+          "$workcell/bin/workcell" run --file ecosystem/deployment/workcell.json --repo . --no-pull --json > "$RUNNER_TEMP/workcell-run.json"
+          receipt="$(jq -er '.receipt_path' "$RUNNER_TEMP/workcell-run.json")"
+          jq '{run_id,verdict,receipt_path}' "$RUNNER_TEMP/workcell-run.json"
+          "$workcell/bin/workcell" verify --run "$(dirname "$receipt")" --json | tee "$RUNNER_TEMP/workcell-verified.json"
+          jq -e '.ok == true' "$RUNNER_TEMP/workcell-verified.json"
   linux-runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 15
