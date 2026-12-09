@@ -136,7 +136,7 @@
       "name": "Isolated theme deployment",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -148,22 +148,24 @@
         "deployment/README.md",
         "deployment/verify-linux.mjs",
         "../.github/workflows/cms-theme-deployment.yml",
-        "deployment/workcell.json"
+        "deployment/workcell.json",
+        "evidence/theme-deployment-2026-12-09.json"
       ],
       "checks": [
         "Eight adapter fixtures passed.",
-        "Hosted Ubuntu Docker passed two real offline builds, isolated runtime checks, preview, promotion and rollback with a live CMS (run 48342907147)."
+        "Hosted Ubuntu Docker passed two real offline builds, isolated runtime checks, preview, promotion and rollback with a live CMS (run 48342907147).",
+        "All 30 tracked theme archives ran in isolated Linux containers. The 29 candidates previewed, promoted and rolled back to the pinned Journal baseline, with draft exclusion and unchanged CMS content."
       ],
-      "independent_review": "Hosted Docker deployed both pinned packages, and a separate rootless Podman Workcell verified the offline controller contract.",
+      "independent_review": "Separate review matched all 29 candidate digests and pinned Journal baseline against tracked release records and verified the rootless Workcell contract receipt.",
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "https://github.com/kujolang/cms/actions/runs/48358600563",
         "wc-fe6fda2c06be4416a59bb233768a39d3",
-        "https://github.com/kujolang/cms/actions/runs/48367728480"
+        "https://github.com/kujolang/cms/actions/runs/48367728480",
+        "https://github.com/kujolang/cms/actions/runs/48369743488",
+        "wc-a16f32f9f008434c972b004a0b28e29c"
       ],
-      "blockers": [
-        "Only Journal and Dispatch completed isolated live serving and rollback. Other theme releases passed profile, package and direct CMS/browser checks."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -182,17 +184,20 @@
       "artifacts": [
         "blueprints/README.md",
         "blueprints/installer.mjs",
-        "blueprints/installer.test.mjs"
+        "blueprints/installer.test.mjs",
+        "../backend/routes/content_migrations.kujo",
+        "scripts/verify-content-migrations.test.mjs"
       ],
       "checks": [
-        "Disposable CMS validates and applies portable manifests, retains published editor content, reuses media and resumes interrupted applies."
+        "Disposable CMS validates and applies portable manifests, retains published editor content, reuses media and resumes interrupted applies.",
+        "Native portable field renames validate an exact preview of the model and values. Tests cover active locks, concurrent content changes, injected database failure, replay, type preservation, and reverse recovery."
       ],
       "independent_review": "A separate reviewer reproduced a lost committed-media upload response and verified idempotent recovery with real CMS.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Full Studio blueprint authoring and standalone migration of existing schemas remain open."
+        "Full blueprint authoring in Studio remains open."
       ],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
@@ -234,7 +239,7 @@
       "name": "Developer tooling",
       "kind": "infrastructure",
       "phase": 0,
-      "status": "partial",
+      "status": "release_ready",
       "workstream": "Architecture and integration",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -249,20 +254,22 @@
         "deployment/deploy.mjs",
         "scripts/new-extension.mjs",
         "scripts/starter-package.py",
-        "scripts/verify-starters.test.mjs"
+        "scripts/verify-starters.test.mjs",
+        "scripts/dev-extension.mjs",
+        "scripts/starter-templates/theme.mjs",
+        "scripts/starter-templates/plugin.mjs"
       ],
       "checks": [
         "Portable ZIPs, collision-safe intake, blueprint CLI and pinned metadata verified.",
-        "The theme and connector starters build, test, package, validate and install inactive in native CMS. The connector upgrades and rolls back with settings and activation preserved."
+        "The theme and connector starters build, test, package, validate and install inactive in native CMS. The connector upgrades and rolls back with settings and activation preserved.",
+        "All eight starter profiles independently build, run a feature fixture, package and install inactive. The foreground developer command starts a disposable CMS, seeds real content, previews output, and invokes an authorized native Ability with cleanup."
       ],
-      "independent_review": null,
+      "independent_review": "A separate integration reviewer reran the full four-case native starter suite, checked the generated packages, and verified process and environment isolation.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "A single isolated development command and six specialized starter variants remain open; existing production package sources are linked as references."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-infrastructure.spec.json"
     },
     {
@@ -380,7 +387,9 @@
       ],
       "checks": [
         "Strict artifact and dependency gate detects missing receipts, changed archive bytes and open acceptance.",
-        "All 90 local artifacts have matching detached SHA-256 digests."
+        "All 90 local artifacts have matching detached SHA-256 digests.",
+        "Independent native reviews verified Localization with SEO Toolkit and Forms Builder with Newsletter from exact package releases.",
+        "Receipt-pinned Events and Payments passed stock Kujo 1.2.2 and local Kujo 1.10.0 composition tests."
       ],
       "independent_review": null,
       "receipts": [
@@ -1909,18 +1918,20 @@
         "packages/localization/kujo-plugin.json",
         "packages/localization/README.md",
         "packages/localization/catalog-entry.json",
-        "evidence/localization.json"
+        "evidence/localization.json",
+        "scripts/verify-localization-seo.test.mjs"
       ],
       "checks": [
         "Independent language routes, fallbacks, published-only alternates and localization sitemap.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact native ZIP integration proves localized canonical routing and fallback, hreflang topology, draft exclusion and withdrawal."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewer tested exact installed archives against native CMS and examined the supported locale lifecycle.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Release-wide compatibility and acceptance remain open."
+        "Editorial translation draft, review, and approval status remain open."
       ],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
@@ -1983,18 +1994,20 @@
         "packages/seo-toolkit/kujo-plugin.json",
         "packages/seo-toolkit/README.md",
         "packages/seo-toolkit/catalog-entry.json",
-        "evidence/seo-toolkit.json"
+        "evidence/seo-toolkit.json",
+        "scripts/verify-localization-seo.test.mjs"
       ],
       "checks": [
         "Published-only audit, deterministic metadata and CMS installation.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact native ZIP integration audits explicitly configured localized canonical URLs using bounded HEAD requests."
       ],
-      "independent_review": "Independent source boundary review and fixture tests passed.",
+      "independent_review": "Separate reviewer tested paired archives against genuine CMS and inspected analysis coverage and bounds.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Release-wide compatibility and acceptance remain open."
+        "Analysis covers a bounded CMS content inventory and link budget. Broad site crawling and navigation analysis remain open."
       ],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
@@ -2096,18 +2109,20 @@
         "packages/newsletter/kujo-plugin.json",
         "packages/newsletter/README.md",
         "packages/newsletter/catalog-entry.json",
-        "evidence/newsletter.json"
+        "evidence/newsletter.json",
+        "scripts/verify-forms-newsletter.test.mjs"
       ],
       "checks": [
         "Live CMS integration, opt-in, protected worker, sandbox delivery and unsubscribe.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Verified signed Forms Builder consent, double opt-in, delivery sandbox, and unsubscribe-safe deterministic replay."
       ],
-      "independent_review": null,
+      "independent_review": "Separate reviewer passed exact-archive component and cross-package suites and inspected delivery reporting.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Release-wide compatibility and acceptance remain open."
+        "Live delivery provider qualification and delivery, bounce, or open event ingestion remain open."
       ],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
@@ -2122,7 +2137,7 @@
       "name": "Forms Builder",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2134,19 +2149,19 @@
         "packages/forms-builder/kujo-plugin.json",
         "packages/forms-builder/README.md",
         "packages/forms-builder/catalog-entry.json",
-        "evidence/forms-builder.json"
+        "evidence/forms-builder.json",
+        "scripts/verify-forms-newsletter.test.mjs"
       ],
       "checks": [
         "Typed conditional forms, admission controls, signed notifications and scoped lead projection.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Exact archive independently passed the Chromium configure, conditional field, submit and moderate flow. The consent-scoped Newsletter bridge passed on both supported Kujo versions."
       ],
-      "independent_review": "Independent browser, moderator and live CMS verification passed; scoped lead projection was subsequently verified separately.",
+      "independent_review": "Separate Chromium reviewer exercised visual configuration and public moderation flow from exact installed source, independently verified the cross-package consent path and confirmed the original Contact Form remains intact.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/forms-builder.json",
@@ -2400,11 +2415,13 @@
         "packages/payments/kujo-plugin.json",
         "packages/payments/README.md",
         "packages/payments/catalog-entry.json",
-        "evidence/payments.json"
+        "evidence/payments.json",
+        "scripts/verify-events-payments.test.mjs"
       ],
       "checks": [
         "Live CMS connector and real Commerce with a mock Stripe protocol, signature and replay.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native sandbox settlement supplies a signed durable outbox for Events, with full refunds and replay handling."
       ],
       "independent_review": null,
       "receipts": [
@@ -2778,18 +2795,20 @@
         "packages/events/kujo-plugin.json",
         "packages/events/README.md",
         "packages/events/catalog-entry.json",
-        "evidence/events.json"
+        "evidence/events.json",
+        "scripts/verify-events-payments.test.mjs"
       ],
       "checks": [
         "Live CMS event publishing, attendee enrollment and operator-controlled attendance.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Native Events and Payments prove signed settlement, expiry, withdrawal, deactivation, capacity reduction, full refund and replay handling on both tested runtimes."
       ],
-      "independent_review": null,
+      "independent_review": "A separate reviewer confirmed basic workflow and independently reproduced the outstanding withdrawn-event case against exact ZIPs. A receipt-pinned regression now covers that case and new capacity contention on both runtimes.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
       "blockers": [
-        "Release-wide compatibility and acceptance remain open."
+        "Live payment provider qualification and independent review of the corrected settlement archive remain open."
       ],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
@@ -3939,8 +3958,8 @@
       "infrastructure": {
         "target": 9,
         "candidate_archives": 0,
-        "integration_verified": 5,
-        "release_ready": 2
+        "integration_verified": 6,
+        "release_ready": 4
       },
       "theme": {
         "target": 30,
@@ -3952,7 +3971,7 @@
         "target": 50,
         "candidate_archives": 50,
         "integration_verified": 50,
-        "release_ready": 9
+        "release_ready": 10
       },
       "blueprint": {
         "target": 10,

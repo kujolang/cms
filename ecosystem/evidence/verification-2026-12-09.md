@@ -19,7 +19,7 @@ and Kujo Spec criteria for all 99 missions.
 | --- | --- |
 | [CMS](https://github.com/kujolang/cms/tree/codex/cms-extension-ecosystem) | CMS SQLite schema 13 and Kujo 1.10.0 passed the release gate, including 40 contracts, authorization, native integrations, startup and restart, migrations, jobs, backup and restore, and performance budgets. Pinned upgrades and rollback retain installed identity, activation and settings. |
 | [Studio](https://github.com/kujolang/cms-example/tree/codex/cms-expansion-studio) | Node 26.13.1 passed the check suite, including 41 tests, lint, type checking, production build and dependency audit. A genuine Chromium session saved a scalar setting through Studio into native CMS. The Studio adapter protects private catalog intake, verifies the expected archive digest displays plugin runtime health separately from activation, and protects scalar settings with native role checks and exact revisions. |
-| [Linux theme deployment](https://github.com/kujolang/cms/actions/runs/48367728480) | The controller built and previewed Journal and Dispatch in isolated Docker runtimes targeting one CMS, atomically promoted the frontend and rolled it back. A separate rootless Podman Workcell verified four network, identity and engine contract tests. Workcell receipt `wc-fe6fda2c06be4416a59bb233768a39d3` passed offline integrity verification. |
+| [Linux theme deployment](https://github.com/kujolang/cms/actions/runs/48369743488) | All 30 exact archives booted in isolated Docker runtimes. Twenty-nine candidates previewed real published content, promoted through the gateway, excluded drafts and rolled back to the pinned Journal baseline with unchanged CMS content. A rootless Podman Workcell independently passed four network, identity and engine tests. [Exact archive and Workcell receipts](theme-deployment-2026-12-09.json). |
 | [Field Notes](https://github.com/kujolang/cms-field-notes-theme/tree/codex/cms-field-notes-1.0.4) | The 1.0.3 package installs, but two critical locked-dependency advisories block its archive link. The [1.0.4 candidate](cms-field-notes-theme-1.0.4.json) passed the dependency audit, pinned intake, production build and local Cloudflare Worker delivery with anonymous draft exclusion. [GitHub advisory](https://github.com/advisories/GHSA-xqc2-xf4c-x3h3). |
 | [Contact Form](https://github.com/kujolang/cms-contact-form/tree/codex/cms-contact-form-package-checks) | The [published 1.0.1 ZIP](cms-contact-form.json) passed exact intake, public widget and submission, operator listing and anonymous admin denial. Its health endpoint reports 1.0.0. The packaging repair branch obtains health version from package metadata, includes the verification script and passes all 11 tests from source and the rebuilt archive. |
 
@@ -46,7 +46,13 @@ adapter, and retains other route results after a transport failure.
 | B09 Nonprofit | Cause delivery, one-time donation configuration, signed fixture settlement and guarded receipt. Recurring donations remain open. |
 | B10 Agent-operated Publication | Retained Publishing House artifact verification, draft-only intake, editorial role separation, provider-consented proposal, approval and anonymous publication in the disposable fixture. |
 
-The local composition and deployment suite passed 44/44 with the Chromium and retained Factory fixtures enabled. Strict Kujo Spec verification passed all nine files.
+The local composition and deployment suite passed 44/44 with the Chromium and retained Factory fixtures enabled. Strict Kujo Spec verification passed all nine files. Follow-up checks covered all eight executable starter profiles, transactional content field migration with reverse recovery, and three named cross-package cases.
+
+| Integration | Native verification |
+| --- | --- |
+| Localization and SEO Toolkit | Canonical localized paths, hreflang, published fallback, withdrawal and draft exclusion. |
+| Forms Builder and Newsletter | Exact archived builder UI, scoped consent projection, signed double opt-in and unsubscribe-safe replay. |
+| Events and Payments | Signed sandbox settlement and refund, late payment review, withdrawal and deactivation, and capacity-preserving concurrent settlement. |
 
 Each blueprint includes source, a validated manifest, fixture media and a
 reproducible ZIP. B10 uses the retained Publishing House run
@@ -83,9 +89,9 @@ node ecosystem/scripts/certify.mjs --artifact-check --summary
 node ecosystem/scripts/certify.mjs --summary
 ```
 
-The first gate requires and verifies all 90 archive records. It passed with zero invalid artifacts. The release gate certified 12 missions and reported 87 with open criteria or uncertified dependencies. It exits nonzero until the complete dependency graph passes release acceptance. The [inventory](../mission.json)
+The first gate requires and verifies all 90 archive records. It passed with zero invalid artifacts. The release gate certified 14 missions and reported 85 with open criteria or uncertified dependencies. It exits nonzero until the complete dependency graph passes release acceptance. The [inventory](../mission.json)
 records package-specific qualifications. Remaining cross-cutting work includes
 provider account qualification, operator-specific Studio workspaces, broader
-independent reviews and runtime qualification across the deployment matrix.
+independent reviews and service-specific lifecycle qualification.
 No production deployments, release asset uploads or live financial operations
 took place.

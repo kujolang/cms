@@ -125,8 +125,9 @@ checked and affected entries and returns a `plan_sha256`. Supply that hash in
 `expected_plan` to apply the same change, or use the terminal commands:
 
 ```sh
-bash scripts/cms-content.sh type:field-migration <type-id> <old-key> <new-key>
-bash scripts/cms-content.sh type:field-migration <type-id> <old-key> <new-key> <plan-sha256>
+bash scripts/cms-content.sh field:migrate 12 '{"from":"old_key","to":"new_key"}'
+bash scripts/cms-content.sh field:migrate 12 \
+  "$(jq -cn --arg hash "$PLAN_SHA256" '{from:"old_key",to:"new_key",expected_plan:$hash}')"
 ```
 
 The migration preserves the field definition, typed values and all unrelated

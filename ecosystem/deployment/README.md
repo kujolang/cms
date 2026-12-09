@@ -133,3 +133,9 @@ preparation, preview, promotion and rollback procedure with two distinct
 approved theme artifacts and the same seeded CMS. Record each preview URL,
 published marker, build receipt, and stable gateway response. Live Docker
 isolation and network connectivity require that host verification.
+
+The [Linux qualification workflow](../../.github/workflows/cms-theme-deployment.yml)
+partitions all 29 candidates across six groups against the pinned Journal
+baseline. The [qualification receipt](../evidence/theme-deployment-2026-12-09.json)
+records exact archive digests, local builder image identities, published CMS
+preview, explicit promotion, draft exclusion and rollback to unchanged content.
