@@ -1,0 +1,16 @@
+{
+  "content_type_key": "employer_profile",
+  "slug": "north-shore-studio",
+  "title": "North Shore Studio",
+  "status": "published",
+  "excerpt": "A fictitious design studio.",
+  "meta": {
+    "employer": {
+      "schema": "kujo.cms.employer/v1",
+      "industry": "Design",
+      "location": "Detroit",
+      "website": "https://north-shore.example.test"
+    }
+  },
+  "body": "An independent studio specializing in editorial design and accessible publications."
+}

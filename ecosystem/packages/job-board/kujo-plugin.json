@@ -1,0 +1,77 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "job_board",
+  "name": "Job Board",
+  "version": "1.0.0",
+  "description": "Publish structured openings and review consented applications in Kujo CMS.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "jobs.listings",
+    "jobs.applications",
+    "jobs.review",
+    "jobs.retention"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "job-board",
+      "label": "Job Board",
+      "purpose": "Serve published job listings and consented applicant workflows.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "jobs.status",
+      "description": "Read the applicant retention configuration.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "retention_days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        },
+        "required": [
+          "retention_days"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

@@ -1,0 +1,95 @@
+import { DeliveryError } from "./provider.mjs";
+import { draft, revision, shape, SocialError, uuid } from "./contracts.mjs";
+
+const retryDelays = [60_000, 5 * 60_000, 15 * 60_000];
+const fields = ["text", "warning", "visibility", "deliver_at"];
+
+export function socialService({ store, provider, now, enabled }) {
+  let active;
+  function read(id, actor) {
+    const row = store.get(id);
+    if (!row || !actor.approve && row.author !== actor.id) throw new SocialError(404, "Social post not found.");
+    return row;
+  }
+  function view(row) {
+    return {
+      id: row.id, state: row.state, revision: row.revision, author: row.author, approver: row.approver,
+      preview: { text: row.text, warning: row.warning, visibility: row.visibility, deliver_at: new Date(row.deliver_at).toISOString(),
+        destination: row.destination === provider.digest ? provider.destination : null },
+      attempts: row.attempts,
+      receipt: row.provider_id ? { id: row.provider_id, url: row.provider_url, created_at: new Date(row.provider_at).toISOString() } : null,
+    };
+  }
+  function assertApprover(actor) {
+    if (!actor.approve) throw new SocialError(403, "CMS social.approve permission is required.");
+  }
+  function assertEditor(actor) {
+    if (!actor.edit) throw new SocialError(403, "CMS social.edit permission is required.");
+  }
+  async function next() {
+    const row = store.claim();
+    if (!row) return null;
+    if (row.destination !== provider.digest) return view(store.finish(row, "failed", { reason: "destination_changed" }));
+    try {
+      const receipt = await provider.deliver(row);
+      return view(store.finish(row, "delivered", { reason: "provider_receipt_verified", receipt }));
+    } catch (error) {
+      const disposition = error instanceof DeliveryError ? error.disposition : "needs_review";
+      const reason = error instanceof DeliveryError ? error.reason : "provider_outcome_unknown";
+      if (disposition === "retry" && row.attempts <= retryDelays.length) {
+        return view(store.finish(row, "retry", { reason, retryAt: now() + retryDelays[row.attempts - 1] }));
+      }
+      return view(store.finish(row, disposition === "retry" ? "failed" : disposition, { reason }));
+    }
+  }
+
+  return {
+    get: (id, actor) => ({ ...view(read(id, actor)), history: store.history(id) }),
+    list: (actor, offset) => store.list(actor, offset).map((row) => ({
+      ...row, deliver_at: new Date(row.deliver_at).toISOString(),
+    })),
+    create(value, actor) {
+      assertEditor(actor);
+      shape(value, [...fields, "request_id"]);
+      if (typeof value.request_id !== "string" || !uuid.test(value.request_id)) throw new SocialError(400, "Supply a draft request UUID.");
+      const { row, reused } = store.create(value.request_id, draft(value, now()), actor, provider.digest);
+      return { post: view(row), reused };
+    },
+    edit(id, value, actor) {
+      assertEditor(actor);
+      const row = read(id, actor);
+      if (row.author !== actor.id) throw new SocialError(403, "Only the original author can edit a draft.");
+      shape(value, [...fields, "expected_revision"]);
+      return view(store.edit(id, revision(value.expected_revision), draft(value, now()), actor, provider.digest));
+    },
+    approve(id, value, actor) {
+      assertApprover(actor);
+      shape(value, ["expected_revision", "decision"]);
+      if (value.decision !== "approve") throw new SocialError(400, "Send an explicit approval decision.");
+      read(id, actor);
+      return view(store.approve(id, revision(value.expected_revision), actor, provider.digest));
+    },
+    cancel(id, value, actor) {
+      const row = read(id, actor);
+      if (!actor.approve && row.author !== actor.id) throw new SocialError(403, "The author or an approver may cancel an unsent post.");
+      shape(value, ["expected_revision"]);
+      return view(store.cancel(id, revision(value.expected_revision), actor));
+    },
+    async reconcile(id, value, actor) {
+      assertApprover(actor);
+      shape(value, ["expected_revision", "status_id"]);
+      const row = read(id, actor);
+      if (row.state !== "needs_review" || row.revision !== revision(value.expected_revision) ||
+          row.destination !== provider.digest) throw new SocialError(409, "The requested post does not currently allow receipt reconciliation.");
+      const receipt = await provider.reconcile(row, value.status_id);
+      return view(store.reconcile(id, row.revision, actor, receipt));
+    },
+    async process() {
+      if (!enabled) return null;
+      if (active) return active;
+      active = next().finally(() => { active = undefined; });
+      return active;
+    },
+    pending: () => active,
+  };
+}

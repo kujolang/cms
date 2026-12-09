@@ -1,0 +1,18 @@
+{
+  "content_type_key": "job_listing",
+  "slug": "studio-designer",
+  "title": "Studio designer",
+  "status": "published",
+  "excerpt": "Design published materials for an independent studio.",
+  "body": "Work alongside the editorial team.",
+  "meta": {
+    "job_board": {
+      "schema": "kujo.cms.job-board/v1",
+      "employment": "full-time",
+      "workplace": "remote",
+      "employer_slug": "north-shore-studio",
+      "location": "Detroit",
+      "closes_at": "2027-12-01T17:00:00Z"
+    }
+  }
+}

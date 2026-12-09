@@ -1,0 +1,82 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "social_publisher",
+  "name": "Social Publisher",
+  "version": "1.0.0",
+  "description": "Schedule scoped Mastodon drafts after independent CMS approval and track delivery or reconciliation.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "social.drafts",
+    "social.approvals",
+    "social.delivery"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "social-publisher",
+      "label": "Social Publisher",
+      "purpose": "Inspect aggregate scheduling and delivery state.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "social.summary",
+      "description": "Read social queue and delivery counts without draft text or provider credentials.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "drafts": {
+            "type": "integer"
+          },
+          "scheduled": {
+            "type": "integer"
+          },
+          "delivered": {
+            "type": "integer"
+          },
+          "needs_review": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drafts",
+          "scheduled",
+          "delivered",
+          "needs_review"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    }
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

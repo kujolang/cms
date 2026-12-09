@@ -1,0 +1,16 @@
+{
+  "name": "@kujolang/cms-job-board",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "license": "MIT"
+}
