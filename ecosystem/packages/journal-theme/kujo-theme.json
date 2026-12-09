@@ -1,0 +1,31 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "journal",
+  "name": "Journal",
+  "version": "1.0.0",
+  "description": "A measured, typographic personal journal with chronological essays, author profiles, categories and tags.",
+  "license": "MIT",
+  "author": { "name": "Kujo", "url": "https://kujo.dev" },
+  "compatibility": { "cms": ">=1.0.0", "webmcp": "kujo-cms-webmcp/v1" },
+  "entrypoints": { "web": "server.mjs", "preview": "server.mjs" },
+  "templates": { "home": "app/templates.mjs", "archive": "app/templates.mjs", "single": "app/templates.mjs", "page": "app/templates.mjs" },
+  "assets": { "styles": ["public/journal.css"], "scripts": [], "images": ["public/low-tide.webp"] },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": { "type": "string", "maxLength": 120 },
+      "site_description": { "type": "string", "maxLength": 240 },
+      "articles_per_page": { "type": "integer", "minimum": 2, "maximum": 24 }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Journal",
+    "site_description": "An independent record of ordinary days.",
+    "articles_per_page": 8
+  },
+  "supports": ["menus", "seo", "social_sharing", "webmcp"],
+  "content_types": ["article", "page"],
+  "menu_locations": ["header", "footer"],
+  "distribution": { "repository": "https://github.com/kujolang/cms" }
+}

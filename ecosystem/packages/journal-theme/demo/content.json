@@ -1,0 +1,66 @@
+{
+  "terms": {
+    "category": [
+      { "name": "Places", "slug": "journal-places" },
+      { "name": "Daily Life", "slug": "journal-daily-life" }
+    ],
+    "tag": [
+      { "name": "Walking", "slug": "journal-walking" },
+      { "name": "Making", "slug": "journal-making" },
+      { "name": "Spring", "slug": "journal-spring" }
+    ]
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "title": "About this journal",
+      "slug": "journal-about",
+      "body": "This is an independent journal about small places and overlooked routines. It began in a blue notebook on the last bus home and grew into a reason to take the long way back.\n\nI write from a fictional coastal town and publish when I have something worth keeping.",
+      "terms": []
+    },
+    {
+      "content_type_key": "page",
+      "title": "Mara Ellison",
+      "slug": "author-mara-ellison",
+      "body": "Mara Ellison is a fictional essayist and amateur bookbinder who writes about places close to home. She keeps a pocket notebook, a soft pencil, and a perpetually overdue library book.",
+      "terms": []
+    },
+    {
+      "content_type_key": "article",
+      "title": "The good kind of repair",
+      "slug": "journal-the-good-kind-of-repair",
+      "excerpt": "An old book, a strip of linen tape, and a Saturday given over to something that could have been replaced.",
+      "body": "The cover came away while I was looking for the index. It lay flat beside the rest of the book, and in the space between the two I could see the stitching from the first repair. Whoever made it had used green thread.\n\nI took the book to the kitchen and cleared the table. The mend took almost the whole morning. There is a small ridge where my new paper meets the old, and when I run my thumb over it, I can tell where our efforts touch.",
+      "author_id": "mara-ellison",
+      "meta": { "author_name": "Mara Ellison" },
+      "terms": ["journal-daily-life", "journal-making"],
+      "days_ago": 19
+    },
+    {
+      "content_type_key": "article",
+      "title": "A bench at the end of the line",
+      "slug": "journal-a-bench-at-the-end-of-the-line",
+      "excerpt": "I rode the bus all the way to the terminus and found a place to sit with no particular view.",
+      "body": "I had never stayed on after the library stop. Beyond it the roads narrowed, and the bus pulled in to let a bread truck pass. The last passenger thanked the driver at a turn I had always assumed led nowhere.\n\nAt the terminus there was a bench facing a hedge. I ate an apple and watched a woman on the other side of the road shake out a rug. On the way home I booked the last hour of the afternoon for nothing in particular.",
+      "author_id": "mara-ellison",
+      "meta": { "author_name": "Mara Ellison" },
+      "terms": ["journal-places", "journal-walking"],
+      "days_ago": 8
+    },
+    {
+      "content_type_key": "article",
+      "title": "When the tide goes out",
+      "slug": "journal-when-the-tide-goes-out",
+      "excerpt": "A walk along the inlet before the town wakes, and what the water leaves behind.",
+      "body": "At six the inlet was quiet enough to hear the boards move under my feet. A loose rope knocked the side of the jetty, and there was a long dark mark where the tide had reached the night before.\n\nBelow it I found the remains of a mussel shell. One side caught the light in a way that reminded me of the inside of a button. I left it in the sand and took the path back before the bakery opened. For the rest of the morning I kept thinking of how many things the water sets down and picks up without anyone noticing.",
+      "author_id": "mara-ellison",
+      "meta": {
+        "author_name": "Mara Ellison",
+        "cover_image": "/assets/low-tide.webp",
+        "cover_alt": "A wooden jetty over a tidal flat with forested hills in mist"
+      },
+      "terms": ["journal-places", "journal-walking", "journal-spring"],
+      "days_ago": 0
+    }
+  ]
+}

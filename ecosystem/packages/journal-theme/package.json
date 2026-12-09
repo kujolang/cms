@@ -1,0 +1,19 @@
+{
+  "name": "cms-journal-theme",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch server.mjs",
+    "start": "node server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "seed": "node scripts/seed.mjs",
+    "package": "npm run build && python3 scripts/package.py",
+    "test:cms": "bash scripts/verify-cms.sh"
+  },
+  "license": "MIT"
+}
