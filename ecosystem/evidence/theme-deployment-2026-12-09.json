@@ -1,17 +1,17 @@
 {
   "schema": "kujo.cms.theme-deployment-matrix/v1",
-  "source_commit": "1f5e67334c472c0d04852562c8bd898c452c4665",
-  "run": "https://github.com/kujolang/cms/actions/runs/48375871755",
+  "source_commit": "a8f983b7b036910ad78c8587ae51bdc9b6657d94",
+  "run": "https://github.com/kujolang/cms/actions/runs/48383935037",
   "baseline": {
     "key": "journal",
     "archive_sha256": "204a35d2e2cdcd551ba8af2387058bdac50ddb3b57bdccaade59c8efd1fcc4ac"
   },
-  "workcell_receipt": "wc-db5b8ed103b04a4e8227fdd1bca6d29d",
+  "workcell_receipt": "wc-d544492ae0584892807a26833e99e213",
   "candidates": [
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "academy",
-      "archive_sha256": "a987824c596fb19279f1eb2f0f8c8db07cc1aefdd7947a67ba1495e06b39a8a2",
+      "archive_sha256": "9f836e2a0674beb5fe3030b38a6c4b70b44f8ffe65ca7a981a93eb013ff2d7d2",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "204a35d2e2cdcd551ba8af2387058bdac50ddb3b57bdccaade59c8efd1fcc4ac",
       "verified": [
@@ -386,7 +386,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "table",
-      "archive_sha256": "e1daaccf03d357cd6b3ae01bed95e800947d11213ec48a313959bee4be23c88b",
+      "archive_sha256": "1f2f7c37b1bc1d78146c56a392f15eea07ed22bd9eb1c855b796c15d35604073",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "204a35d2e2cdcd551ba8af2387058bdac50ddb3b57bdccaade59c8efd1fcc4ac",
       "verified": [
@@ -431,7 +431,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "venue",
-      "archive_sha256": "b7b83ef02b13a912e96d0fefc32d8f22bcf565e57e6b95e362cf09b87658046c",
+      "archive_sha256": "97fde6b61d91850059b20a35d5400eb92755011516db465f8540924547d7acf3",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "204a35d2e2cdcd551ba8af2387058bdac50ddb3b57bdccaade59c8efd1fcc4ac",
       "verified": [
