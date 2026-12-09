@@ -34,6 +34,15 @@ test("P48 preserves authorized source citations and never writes a CMS entry", {
     password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
   } });
   const token = (await request("/v1/auth/sessions", { payload: { user_id: author.id } })).session.token;
+  await request("/v1/auth/roles", { payload: {
+    role_key: "fixture_assistant", name: "Fixture Assistant", permissions: ["editorial.assist"],
+  } });
+  const other = await request("/v1/users", { payload: {
+    username: "scoped-assistant", display_name: "Scoped Assistant", role_key: "fixture_assistant",
+    status: "active", email: "scoped-assistant@example.test",
+    password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
+  } });
+  const scopedToken = (await request("/v1/auth/sessions", { payload: { user_id: other.id } })).session.token;
   const data = { mode: "outline", sources: [source.id], brief: "Prepare an evidence-based article outline.", allow_provider: true };
   async function call(auth, input, status) {
     const response = await fetch(service + "/v1/proposals", {
@@ -46,6 +55,7 @@ test("P48 preserves authorized source citations and never writes a CMS entry", {
   }
   await call(null, data, 401);
   await call(token, { ...data, allow_provider: false }, 400);
+  await call(scopedToken, data, 404);
   assert.equal(calls, 0);
   const proposal = await call(token, data, 200);
   assert.equal(proposal.citations[0].quote, evidence);

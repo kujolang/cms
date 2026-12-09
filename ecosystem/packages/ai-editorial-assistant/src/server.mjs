@@ -84,9 +84,16 @@ export function createEditorialAssistant({ cmsOrigin, provider }) {
         throw new EditorialError(404, "The Editorial Assistant is inactive");
       }
       const input = await payload(request);
+      async function readSource(id) {
+        const row = await get("/v1/entries/" + id);
+        if (row?.status !== "draft") return row;
+        const canReadDraft = row.author_id === user.id ||
+          user.permissions.some(permission => ["*", "editorial.*", "editorial.assist_drafts"].includes(permission));
+        return canReadDraft ? row : null;
+      }
       if (pending >= 2) throw new EditorialError(429, "Wait for ongoing suggestions to finish");
       pending++;
-      try { return response(res, 200, await propose(input, { read: id => get("/v1/entries/" + id), provider })); }
+      try { return response(res, 200, await propose(input, { read: readSource, provider })); }
       finally { pending--; }
     } catch (error) {
       if (!res.destroyed) return response(res, error instanceof EditorialError ? error.status : 503,

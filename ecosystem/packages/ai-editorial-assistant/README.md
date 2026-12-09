@@ -16,6 +16,8 @@ The model receives source excerpts and the brief with no tools.
 
 From a trusted server call `POST /v1/proposals` with the current CMS
 session authorized for `editorial.assist` and access to the source entries.
+An assistant may send its own drafts. Sending another author's draft requires
+`editorial.assist_drafts` or broader editorial administration permissions.
 Use `mode`, `sources`, `brief` and explicit `allow_provider: true`.
 Output includes source IDs, excerpt digests, quotations, open questions
 and a human-review flag. The endpoint only returns a proposal.
