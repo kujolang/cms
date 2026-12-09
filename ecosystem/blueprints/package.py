@@ -42,6 +42,8 @@ for manifest_path in packages:
     if manifest["id"] in {"B02", "B05"}:
         for runtime in ("checkout-gateway.mjs", "checkout-browser.mjs"):
             files["runtime/" + runtime] = root / runtime
+    if manifest["id"] == "B05":
+        files["download-links.example.json"] = folder / "download-links.example.json"
     release_version = manifest["version"]
     filename = f"{folder.name}-{release_version}.zip"
     with TemporaryDirectory(dir=dist) as scratch:

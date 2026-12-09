@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
-import { createCheckoutGateway } from "../blueprints/checkout-gateway.mjs";
 import { createCommerceServer } from "../packages/commerce/src/server.mjs";
 import { createDiscountServer } from "../packages/discounts-coupons/src/server.mjs";
 import { createShippingServer } from "../packages/shipping/src/server.mjs";
@@ -27,7 +27,11 @@ const grossMinor = 8789;
 
 test("B02 uses a confirmed quote and one verified sandbox payment for the Thread storefront", { timeout: 90000 }, async t => {
   const { base, env, request, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/clothing-store/blueprint.json"));
+  const archive = process.env.B02_BLUEPRINT_ARCHIVE_DIR;
+  const { createCheckoutGateway } = archive
+    ? await import(pathToFileURL(join(archive, "runtime/checkout-gateway.mjs")).href) : await import("../blueprints/checkout-gateway.mjs");
+  const input = await loadBlueprint(archive ? join(archive, "blueprint.json") :
+    join(repository, "ecosystem/blueprints/clothing-store/blueprint.json"));
   const selected = await install(env, "thread", "thread-theme", "theme");
   await patch(base, env, "/v1/themes/" + selected.extension.id, {
     status: "active", config: { package_manifest: selected.manifest, package: selected.package,
@@ -127,7 +131,9 @@ test("B02 uses a confirmed quote and one verified sandbox payment for the Thread
   const bag = await fetch(gateway + "/cart");
   assert.match(await bag.text(), /href="\/checkout"/u);
   const checkoutPage = await fetch(gateway + "/checkout");
-  assert.match(await checkoutPage.text(), /Continue to test payment/u);
+  const checkoutHtml = await checkoutPage.text();
+  assert.match(checkoutHtml, /Continue to test payment/u);
+  assert.ok(!checkoutHtml.includes("/checkout/orders"));
   const checkout = { country: "US", region: "MI", method: "ground", coupon: couponCode };
   const cart = { request_id: randomUUID(), items: [{ product: "dockside-overshirt", sku, quantity: 1 }], checkout };
   const headers = { Origin: site, Cookie: "site_session=" + customerCookie };
@@ -141,6 +147,10 @@ test("B02 uses a confirmed quote and one verified sandbox payment for the Thread
   assert.equal(hosted.order_id, cart.request_id);
   assert.equal(new URL(hosted.checkout_url).origin, "https://checkout.stripe.com");
   assert.deepEqual(await call(gateway, "/checkout/order", { body: order, headers }), hosted);
+  assert.equal((await call(shop, "/v1/orders/" + cart.request_id, { bearer: customer })).state, "held");
+  const returned = await fetch(gateway + "/checkout/return?status=paid", { headers });
+  assert.equal(returned.status, 200);
+  assert.match(await returned.text(), /Checkout closed/u);
   assert.equal((await call(shop, "/v1/orders/" + cart.request_id, { bearer: customer })).state, "held");
   const session = paymentFixtures.get("cs_test_stillloom");
   Object.assign(session, { status: "complete", payment_status: "paid", payment_intent: "pi_fixture_stillloom", url: null });

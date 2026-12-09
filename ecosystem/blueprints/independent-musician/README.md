@@ -10,4 +10,23 @@ node runtime/cli.mjs preview blueprint.json
 node runtime/cli.mjs apply blueprint.json --publish-demo
 ```
 
-Preview the concert listing, try sandbox ticket and download flows, and exercise newsletter signup.
+Run `createCheckoutGateway` from `runtime/checkout-gateway.mjs` with
+`pricingMode: "simple"`, the Commerce, Payments and Digital Downloads
+origins, and the private Payments integration bearer. The host account
+service supplies `authenticate(request)` to resolve its current site
+session to a CMS user session on the server. Set `downloadLinks` from
+`download-links.example.json`. Each entry identifies a Commerce product
+and SKU and the matching file key in Digital Downloads. File paths and
+storage credentials stay in Digital Downloads.
+
+Configure both hosted checkout return URLs to this site's
+`/checkout/return`. Buyers open an order from their signed-in Commerce
+history and use its download link after verified payment. The return
+page stays neutral on cancellations or unlabeled returns. It reads
+status from Commerce and does not treat provider query parameters as
+payment confirmation. Buyers can also revisit `/checkout/orders`
+directly. The receipt hides downloads after a full refund. Digital
+Downloads checks access again on each request.
+
+Preview the concert listing, exercise newsletter signup, and try the
+sandbox booklet purchase, receipt, download and refund flow.
