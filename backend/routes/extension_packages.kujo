@@ -79,7 +79,7 @@ func prior_package_root(ctx, kind, extension_key) {
 }
 
 func replace_verified_plugin(ctx, candidate, archive_receipt, candidate_storage, replacement) {
-	current_result := db_query_safe(ctx["db"], "SELECT id, name, version, status, capabilities_json, config_json FROM plugins WHERE plugin_key = ?", [candidate["key"]])
+	current_result := db_query_safe(ctx["db"], "SELECT id, name, version, status, capabilities_json, config_json FROM plugins WHERE plugin_key = ? AND id = ?", [candidate["key"], replacement["expected_id"]])
 	if current_result["ok"] == false { return {"ok": false, "status": 500, "code": "plugin_read_failed", "message": "Could not load the installed plugin"} }
 	if len(current_result["rows"]) != 1 { return {"ok": false, "status": 404, "code": "plugin_not_installed", "message": "Install the plugin before replacing it"} }
 	current_plugin := current_result["rows"][0]
@@ -91,6 +91,9 @@ func replace_verified_plugin(ctx, candidate, archive_receipt, candidate_storage,
 	try { previous_config = parse_json(raw_plugin_config) } except e { previous_config = null }
 	old_package := dict_get_or(previous_config, "package", {})
 	previous_digest := dict_get_or(old_package, "sha256", "")
+	if previous_digest != replacement["expected_current_sha256"] {
+		return {"ok": false, "status": 409, "code": "plugin_replacement_changed", "message": "The installed archive changed. Review the current package before replacing it."}
+	}
 	old_storage := dict_get_or(previous_config, "storage", {})
 	if previous_digest == "" || previous_digest == archive_receipt["sha256"] || dict_get_or(old_storage, "digest", "") != previous_digest ||
 		prior_package_root(ctx, "plugin", candidate["key"]) == "" {
@@ -173,13 +176,18 @@ export ingest_extension_archive := func(ctx, filename_value, activate, allowed_k
 			return {"ok": false, "status": 400, "code": "invalid_plugin_replacement", "message": "Specify the pinned plugin archive and preserve activation for a replacement"}
 		}
 		for option in keys(replacement) {
-			if contains(["expected_revision", "expected_status", "settings"], option) == false {
+			if contains(["expected_id", "expected_revision", "expected_current_sha256", "expected_status", "settings"], option) == false {
 				return {"ok": false, "status": 400, "code": "invalid_plugin_replacement", "message": "Unsupported replacement option"}
 			}
 		}
 		expected_revision := dict_get_or(replacement, "expected_revision", "")
-		if type(expected_revision) != "string" || len(expected_revision) != 64 || regex_replace(expected_revision, "[a-f0-9]", "") != "" || contains(["active", "inactive", "blocked"], dict_get_or(replacement, "expected_status", "")) == false {
-			return {"ok": false, "status": 400, "code": "invalid_plugin_replacement", "message": "Set the current plugin settings revision and activation status"}
+		expected_id := dict_get_or(replacement, "expected_id", 0)
+		expected_current_digest := dict_get_or(replacement, "expected_current_sha256", "")
+		if type(expected_current_digest) != "string" || len(expected_current_digest) != 64 || regex_replace(expected_current_digest, "[a-f0-9]", "") != "" {
+			return {"ok": false, "status": 400, "code": "invalid_plugin_replacement", "message": "Set the exact installed archive digest"}
+		}
+		if type(expected_id) != "int" || expected_id <= 0 || type(expected_revision) != "string" || len(expected_revision) != 64 || regex_replace(expected_revision, "[a-f0-9]", "") != "" || contains(["active", "inactive", "blocked"], dict_get_or(replacement, "expected_status", "")) == false {
+			return {"ok": false, "status": 400, "code": "invalid_plugin_replacement", "message": "Set the plugin ID, settings revision and activation status"}
 		}
 	}
 	inbox_root := trim(to_string(dict_get_or(ctx["cfg"], "extension_inbox_dir", ".data/extensions/inbox")))

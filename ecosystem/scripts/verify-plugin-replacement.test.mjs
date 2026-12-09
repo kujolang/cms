@@ -80,14 +80,18 @@ test("plugin replacement verifies a candidate before atomically migrating settin
   const activeConfig = { ...JSON.parse((await plugin()).config_json), settings: { service_url: oldUrl, headline: "Existing headline" } };
   await patch(base, env, "/v1/plugins/" + id, { status: "active", config: activeConfig });
   const baseline = await request(settingsRoute);
-  const replacement = { expected_revision: baseline.revision, expected_status: "active" };
+  const replacement = { expected_id: id, expected_revision: baseline.revision,
+    expected_status: "active", expected_current_sha256: oldArchive.sha256 };
+
   const translatedSettings = { service_url: newUrl, title: "Existing headline" };
   const candidate = { ...replacement, settings: translatedSettings };
 
   // A migration is required before the new schema accepts these settings.
   await deploy(newArchive, 422, replacement);
   assert.equal(probes, 0);
+  await deploy(newArchive, 404, { ...candidate, expected_id: id + 1 });
   await deploy(newArchive, 409, { ...candidate, expected_status: "inactive" });
+  await deploy(newArchive, 409, { ...candidate, expected_current_sha256: newArchive.sha256 });
   await deploy(newArchive, 422, { ...candidate, settings: { ...translatedSettings, service_url: newUrl + "?token=no" } });
   assert.equal(probes, 0);
   await deploy(newArchive, 502, candidate);
@@ -122,7 +126,8 @@ test("plugin replacement verifies a candidate before atomically migrating settin
 
   const rollbackOptions = join(scratch, "rollback.json");
   await writeFile(rollbackOptions, JSON.stringify({
-    expected_revision: newSettings.revision, expected_status: "active", settings: activeConfig.settings,
+    expected_id: id, expected_revision: newSettings.revision, expected_status: "active",
+    expected_current_sha256: newArchive.sha256, settings: activeConfig.settings,
   }));
   const rollback = await exec("bash", ["scripts/cms-extensions.sh", "plugin:replace-zip", oldArchive.path, rollbackOptions], {
     cwd: repository, env: { ...process.env, ...env, CMS_EXTENSION_EXPECTED_SHA256: oldArchive.sha256 },

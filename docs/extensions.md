@@ -154,8 +154,10 @@ it starts from the verified extracted archive.
 
 Read the installed plugin's current status and the `revision` from
 `GET /v1/extensions/settings/plugin/:id`. Prepare a local options file with
-`expected_status`, `expected_revision`, and, when moving runtimes or changing
-the settings schema, a complete replacement `settings` object. Include the
+`expected_id`, `expected_status`, `expected_revision`, and
+`expected_current_sha256` from the installed package receipt. When moving
+runtimes or changing the settings schema, also provide a complete `settings`
+object. Include the
 new `service_url` in that object when switching endpoints. Keep credentials
 in protected operational configuration. Then run:
 
