@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Kujo CMS Extensions</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./catalog.mjs"></script>
+</head>
+<body>
+  <main>
+    <header><p class="identity">Kujo CMS</p><h1>Extensions</h1></header>
+    <form aria-label="Filter extensions">
+      <label>Search <input name="search" type="search" placeholder="Package, feature, or keyword"></label>
+      <label>Type <select name="kind"><option value="">All types</option><option value="theme">Themes</option><option value="plugin">Plugins</option><option value="blueprint">Blueprints</option></select></label>
+      <label>Category <select name="category"><option value="">All categories</option></select></label>
+    </form>
+    <p id="status" role="status">Loading extensions…</p>
+    <ul id="packages" aria-label="Matching extensions"></ul>
+    <noscript><p>Enable JavaScript to filter extensions, or open the <a href="./catalog.json">catalog data</a>.</p></noscript>
+  </main>
+</body>
+</html>

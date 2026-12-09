@@ -1,0 +1,11 @@
+{
+  "schema": "kujo.cms.extension-release/v1",
+  "kind": "plugin",
+  "key": "contact_form",
+  "version": "1.0.1",
+  "artifact": "cms-contact-form.zip",
+  "sha256": "f0555e7933ad195e8688d565a8a288f1974d5bb914c8dadab98e7879cc6f5306",
+  "size_bytes": 15279,
+  "file_count": 13,
+  "expanded_bytes": 32994
+}

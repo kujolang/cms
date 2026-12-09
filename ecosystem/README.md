@@ -1,0 +1,62 @@
+# Kujo CMS extension ecosystem
+
+[Mission inventory](mission.json) · [Architecture decisions](specs/architecture.md) · [Verification evidence](evidence/baseline.md)
+
+## Browse the catalog locally
+
+From the CMS checkout:
+
+```sh
+python3 -m http.server --bind 127.0.0.1 --directory ecosystem/catalog 4376
+```
+
+Open `http://127.0.0.1:4376/` to filter available releases. The same deployment
+serves `/catalog.json` for Studio. Set `CMS_EXTENSION_CATALOG_URL` on the Studio
+server to the catalog JSON URL. Use an operator-controlled HTTPS catalog for a
+remote deployment. Field Notes and Contact Form are independently maintained
+and keep their existing installation and runtime instructions.
+
+The catalog schema is `kujo.cms.catalog/v1`. Each item has a kind, key, version,
+name, description, category, CMS compatibility, dependencies, verification
+status and an update date. Optional URLs point to documentation, source,
+screenshots, demos and version-specific archives. An archive requires a
+detached lowercase SHA-256 hex digest. A relative asset URL resolves against
+the catalog URL. See the local [catalog fixture](catalog/catalog.json).
+
+## Prepare and verify release metadata
+
+Build and test a package with its own tooling. Use the CMS validation API for
+the manifest and the CMS ZIP routes for installation. The release helper
+inspects an existing ZIP with the same bounded local reader as the extension
+tooling. Its metadata describes the archive. CMS remains the installation
+authority for extraction and validation.
+
+```sh
+node ecosystem/scripts/package-release.mjs record ./my-extension-1.0.0.zip > release.json
+node ecosystem/scripts/package-release.mjs verify ./my-extension-1.0.0.zip release.json
+node --test ecosystem/scripts/catalog.test.mjs
+```
+
+Store the detached release JSON alongside the archive in a protected or signed
+release location. Pin the operator-approved digest during installation:
+
+```sh
+export CMS_BASE_URL=http://127.0.0.1:4200
+export CMS_EXTENSION_EXPECTED_SHA256="$(jq -r .sha256 release.json)"
+bash scripts/cms-extensions.sh theme:install-zip ./my-extension-1.0.0.zip
+```
+
+Provide the normal CMS administration bearer through `CMS_API_TOKEN`. Use
+`plugin:install-zip` for plugins. An optional final argument `active` explicitly
+activates the installed package. The CMS validates the digest and expected
+kind before registration. The same ZIP command can replace a package with the
+same key while retaining its settings and activation record. Back up the
+database and keep the previous versioned archive before a replacement.
+See [extensions](../docs/extensions.md) for the runtime boundary.
+
+## Release scope
+
+The inventory lists implementation, verification and review separately.
+Only a completed end-to-end acceptance record qualifies a package as release
+ready. Artifact publication, repository creation, deployment and merges require
+separate authorization.

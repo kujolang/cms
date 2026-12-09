@@ -1,0 +1,37 @@
+{
+  "schema": "kujo.cms.catalog/v1",
+  "packages": [
+    {
+      "kind": "theme",
+      "key": "field_notes",
+      "name": "Field Notes",
+      "version": "1.0.3",
+      "description": "A responsive editorial publication theme for Kujo CMS.",
+      "category": "Publishing",
+      "cms_compatibility": ">=1.0.0",
+      "dependencies": [],
+      "documentation_url": "https://github.com/kujolang/cms-field-notes-theme/tree/v1.0.3#readme",
+      "source_url": "https://github.com/kujolang/cms-field-notes-theme/tree/v1.0.3",
+      "artifact_url": "https://github.com/kujolang/cms-field-notes-theme/releases/download/v1.0.3/cms-field-notes-theme.zip",
+      "sha256": "f0f686997ef93dfa1388522dec84d061d05815fce1e8f30930e72944da1cd6f6",
+      "verification": "unverified",
+      "updated_at": "2026-10-22"
+    },
+    {
+      "kind": "plugin",
+      "key": "contact_form",
+      "name": "Kujo Contact Form",
+      "version": "1.0.1",
+      "description": "Accessible browser forms, durable submissions, moderation, notifications, REST operations, and CLI.",
+      "category": "Forms",
+      "cms_compatibility": ">=1.0.0",
+      "dependencies": [],
+      "documentation_url": "https://github.com/kujolang/cms-contact-form/tree/v1.0.1#readme",
+      "source_url": "https://github.com/kujolang/cms-contact-form/tree/v1.0.1",
+      "artifact_url": "https://github.com/kujolang/cms-contact-form/releases/download/v1.0.1/cms-contact-form.zip",
+      "sha256": "f0555e7933ad195e8688d565a8a288f1974d5bb914c8dadab98e7879cc6f5306",
+      "verification": "unverified",
+      "updated_at": "2026-10-22"
+    }
+  ]
+}
