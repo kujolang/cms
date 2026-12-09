@@ -1,0 +1,16 @@
+{
+  "name": "@kujolang/cms-reviews-testimonials",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Moderated customer reviews and testimonial collections with optional proof verification.",
+  "engines": { "node": ">=24.22.3 <25 || >=26.13.1" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "test:browser": "node scripts/verify-browser.mjs",
+    "package": "node scripts/package.mjs",
+    "test:cms": "node scripts/verify-cms.mjs"
+  },
+  "license": "MIT"
+}

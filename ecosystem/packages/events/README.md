@@ -1,0 +1,41 @@
+# Events
+
+Publish event schedules, venues, speakers and sessions through Kujo CMS. Attendees use their CMS identity sessions to reserve spaces. A protected SQLite store handles capacity, cancellations and attendance. Events with an external ticket link use that external registration flow.
+
+## Install and connect
+
+Run `npm test` and `npm run package`. Verify the versioned ZIP and detached receipt with `node ecosystem/scripts/package-release.mjs verify <archive> <release.json>` from the CMS repository. Upload the ZIP using Studio or `scripts/cms-extensions.sh plugin:install-zip`. Configure `EVENTS_CMS_ORIGIN` and set a dedicated `EVENTS_STATUS_BEARER` of at least 32 characters. Run `npm start` to start the loopback connector on port 4329.
+
+Set the installed plugin's `settings.service_url` to the connector origin and supply `CMS_PLUGIN_EVENTS_BEARER` to CMS with the matching status secret. Activate the plugin after checking readiness. The status credential only authorizes aggregate registration counts. CMS exposes that count as `plugin-events/events-status` with `admin.settings`. Host production traffic over TLS with private operator routes and appropriate ingress limits. Keep the database and connector tied to one CMS instance.
+
+## Publish a schedule
+
+Create the CMS content type `event` if the site does not already have it. Use [the event fixture](examples/event.json) with the regular CMS entry API. It begins as a draft. Edit and publish it using the CMS editorial workflow. The connector reads the CMS anonymously for event projections and exposes only whitelisted published metadata.
+
+Store schedule information in `meta.event`. Use start/end timestamps with a time zone, a venue name and address, a positive capacity up to 10,000, optional speakers with stable IDs, and optional agenda sessions within the event. Include an HTTPS `ticket_url` for an external provider. Browse the built-in public catalog at `/events` or the JSON data under `/v1/events`. The free registration API is unavailable for events configured with a ticket URL. The connector does not collect payments or assert that an external ticket purchase grants access.
+
+## Registration and attendance
+
+```sh
+npm run --silent cli -- GET /v1/events
+npm run --silent cli -- POST /v1/events/harbor-woodworking/registrations
+npm run --silent cli -- GET /v1/me/registrations
+npm run --silent cli -- POST /v1/registrations/<id>/cancel
+```
+
+Set `EVENTS_URL` if hosting somewhere other than loopback port 4329. Registration and cancellation require `CMS_SESSION_TOKEN` for the current attendee. A repeat registration returns the same active reservation, and capacity is checked in the same SQLite transaction as the new registration. A manager with `events.manage` can read the roster and record attendance with `{"present":true}` at `POST /v1/registrations/:id/attendance`. To undo attendance set `present:false`. Public responses do not reveal attendee IDs. The web catalog shows the schedule and ticket links; free registration uses the protected API or a trusted frontend adapter.
+
+| Method and route | Operation |
+| --- | --- |
+| GET `/v1/events?from=...&until=...` | List published events in a bounded window |
+| GET `/v1/events/:slug` | Read one event, venue, speakers, agenda and availability |
+| POST `/v1/events/:slug/registrations` | Reserve one place using the authenticated CMS identity |
+| GET `/v1/me/registrations` | Read the user's registrations |
+| POST `/v1/registrations/:id/cancel` | Cancel the user's registration or perform a manager cancellation |
+| POST `/v1/registrations/:id/attendance` | Record or undo attendance as an events manager |
+| GET `/v1/admin/events/:entry_id/registrations?offset=0` | Read the protected roster |
+| GET `/health`, GET `/v1/status` | Read service readiness or protected aggregate status |
+
+The schedule lists up to 50 matching events from a bounded CMS scan and marks truncated results. Deactivation or unpublishing stops new registration; existing sessions can still view and cancel their own records. Existing registrations survive CMS content edits and package updates. Back up the private SQLite database using SQLite's backup operation. Keep the previous package and data snapshot together for rollback. Issuing tickets, notifying attendees and a Studio events workspace are outside this release.
+
+Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS fixture.

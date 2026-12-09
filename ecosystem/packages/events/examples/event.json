@@ -1,0 +1,17 @@
+{
+  "content_type_key":"event",
+  "slug":"harbor-woodworking",
+  "title":"Harbor Woodworking Open House",
+  "excerpt":"Meet local makers and see how a workshop runs.",
+  "body":"An afternoon of short demonstrations and open conversations.",
+  "status":"draft",
+  "meta":{"event":{
+    "starts_at":"2027-03-21T13:00:00-04:00",
+    "ends_at":"2027-03-21T17:00:00-04:00",
+    "venue":{"name":"Harbor Workshop","address":"101 Fixture Lane, Harbor Point"},
+    "capacity":24,
+    "speakers":[{"id":"mara","name":"Mara Ellison","bio":"Mara leads the woodworking workshop."}],
+    "agenda":[{"title":"Shop floor demonstration","starts_at":"2027-03-21T14:00:00-04:00",
+      "ends_at":"2027-03-21T14:30:00-04:00","speaker":"mara"}]
+  }}
+}

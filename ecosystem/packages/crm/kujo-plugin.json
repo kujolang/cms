@@ -1,0 +1,81 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "crm",
+  "name": "CRM",
+  "version": "1.0.0",
+  "description": "Manage private CRM contacts, organizations, tags and communication history with scoped CMS identities.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "crm.read",
+    "crm.write",
+    "crm.manage",
+    "crm.intake"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "crm",
+      "label": "CRM",
+      "purpose": "Keep permission-scoped contact records and communication history separate from public content.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "crm.status",
+      "description": "Read aggregate CRM contact and organization counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "contacts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "organizations": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "contacts",
+          "organizations"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

@@ -1,0 +1,187 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { EventsError, openEvents, publicEvent, validSlug } from "./events.mjs";
+import { fetchJson, origin } from "./http.mjs";
+const digest = (value) => createHash("sha256").update(value).digest();
+const json = "application/json; charset=utf-8";
+const html = "text/html; charset=utf-8";
+
+function send(response, status, data, type = json) {
+  const body = type === json ? JSON.stringify(data) : data;
+  response.writeHead(status, { "cache-control": "no-store", "content-type": type, "content-length": Buffer.byteLength(body),
+    "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    ...(status === 413 ? { connection: "close" } : {}) });
+  response.end(body);
+}
+
+async function read(request, fields, allowForm = false) {
+  const mime = request.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+  const form = allowForm && mime === "application/x-www-form-urlencoded";
+  if (!form && mime !== "application/json") throw new EventsError(415, "Unsupported request body.");
+  if (Number(request.headers["content-length"]) > 16_384) throw new EventsError(413, "Request exceeds 16 KiB.");
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 16_384) throw new EventsError(413, "Request exceeds 16 KiB.");
+    chunks.push(chunk);
+  }
+  let data;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+    if (form) {
+      const params = new URLSearchParams(text);
+      if (new Set(params.keys()).size !== params.size) throw new Error("Duplicate form field.");
+      data = Object.fromEntries(params);
+      if (data.consent === "true") data.consent = true;
+    } else data = JSON.parse(text);
+  } catch { throw new EventsError(400, "Malformed request body."); }
+  if (!data || typeof data !== "object" || Array.isArray(data) || Object.keys(data).some((key) => !fields.includes(key))) {
+    throw new EventsError(400, "Unknown event fields.");
+  }
+  return { data, form };
+}
+
+function htmlPage(title, body) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
+    title + "</title></head><body><main><h1>" + title + "</h1>" + body + "</main></body></html>";
+}
+
+const escape = (value) => String(value).replace(/[&<>"']/gu, (part) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[part]);
+
+export function createEventsServer({
+  cmsOrigin, statusBearer, databasePath = ".data/events.sqlite", now = Date.now,
+} = {}) {
+  const base = origin(cmsOrigin);
+  if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set EVENTS_STATUS_BEARER to at least 32 characters.");
+  const aggregate = digest("Bearer " + statusBearer);
+  const store = openEvents({ path: databasePath, now });
+  let minute = -1;
+  let requests = 0;
+
+  async function cms(path, session) {
+    const reply = await fetchJson(base + path, { maxBytes: 3 * 1024 * 1024,
+      headers: session ? { "x-cms-session": session } : undefined });
+    if (reply.status !== 200 || reply.data?.ok !== true) throw new EventsError(reply.status === 200 ? 503 : reply.status, "CMS access failed.");
+    return reply.data.data;
+  }
+
+  async function active() {
+    const catalog = await cms("/v1/extensions/catalog");
+    if (!catalog.plugins?.some((plugin) => plugin.status === "active" && plugin.manifest?.key === "events")) {
+      throw new EventsError(404, "Events is inactive.");
+    }
+  }
+
+  async function visible(slug) {
+    if (!validSlug(slug)) throw new EventsError(404, "Published event was not found.");
+    const row = await cms("/v1/entries/by-slug/event/" + encodeURIComponent(slug));
+    const event = publicEvent(row);
+    return { ...event, places_remaining: event.ticket_url ? null : store.places(event) };
+  }
+
+  async function schedule(params) {
+    const from = params.has("from") ? Date.parse(params.get("from")) : now();
+    const until = params.has("until") ? Date.parse(params.get("until")) : from + 180 * 86_400_000;
+    if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until || until - from > 366 * 86_400_000) {
+      throw new EventsError(400, "Provide a date range within one year.");
+    }
+    const payload = await cms("/v1/entries?content_type=event&status=published&limit=200" +
+      "&fields=id,content_type_key,title,slug,status,excerpt,meta_json");
+    const result = [];
+    for (const row of payload.items ?? []) {
+      try {
+        const item = publicEvent(row);
+        if (Date.parse(item.ends_at) >= from && Date.parse(item.starts_at) < until) result.push(item);
+      } catch (error) {
+        if (!(error instanceof EventsError)) throw error;
+      }
+    }
+    result.sort((left, right) => left.starts_at.localeCompare(right.starts_at));
+    return { events: result.slice(0, 50), truncated: payload.total > payload.items.length || result.length > 50 };
+  }
+
+  function renderEvent(event) {
+    const agenda = event.agenda.map((item) => "<li>" + escape(item.starts_at) + " · " + escape(item.title) + "</li>").join("");
+    const speakers = event.speakers.map((speaker) => "<li><strong>" + escape(speaker.name) + "</strong> " + escape(speaker.bio) + "</li>").join("");
+    const tickets = event.ticket_url ? '<p><a href="' + escape(event.ticket_url) + '">External tickets</a></p>' :
+      "<p>" + event.places_remaining + " spaces available for CMS account holders.</p>";
+    return htmlPage(escape(event.title), "<p>" + escape(event.description) + "</p><p>" + escape(event.starts_at) +
+      " · " + escape(event.venue.name) + " · " + escape(event.venue.address) + "</p>" + tickets +
+      (agenda ? "<h2>Agenda</h2><ul>" + agenda + "</ul>" : "") + (speakers ? "<h2>Speakers</h2><ul>" + speakers + "</ul>" : ""));
+  }
+
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 1200) throw new EventsError(400, "Invalid request URL.");
+      const { pathname, searchParams } = new URL(request.url, "http://127.0.0.1");
+      const method = request.method;
+      if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+      const eventRoute = /^\/(v1\/)?events(?:\/([a-z][a-z0-9_-]{0,63}))?$/u.exec(pathname);
+      if (eventRoute && method === "GET") {
+        const current = Math.floor(now() / 60_000);
+        if (current !== minute) { minute = current; requests = 0; }
+        if (++requests > 100) throw new EventsError(429, "Please try again later.");
+        await active();
+        if (eventRoute[2]) {
+          const event = await visible(eventRoute[2]);
+          return eventRoute[1] ? send(response, 200, event) : send(response, 200, renderEvent(event), html);
+        }
+        const list = await schedule(searchParams);
+        if (eventRoute[1]) return send(response, 200, list);
+        const links = list.events.map((event) => '<li><a href="/events/' + event.slug + '">' + escape(event.title) +
+          "</a> · " + escape(event.starts_at) + "</li>").join("");
+        return send(response, 200, htmlPage("Upcoming events", links ? "<ul>" + links + "</ul>" : "<p>No upcoming events.</p>"), html);
+      }
+
+      const authorization = request.headers.authorization ?? "";
+      if (request.headers.origin) throw new EventsError(401, "Use a trusted server or CLI.");
+      if (method === "GET" && pathname === "/v1/status") {
+        if (!timingSafeEqual(digest(authorization), aggregate)) throw new EventsError(401, "A connector bearer is required.");
+        return send(response, 200, store.stats());
+      }
+      const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(authorization)?.[1];
+      if (!session) throw new EventsError(401, "A CMS user session is required.");
+      const identity = await cms("/v1/auth/me", session);
+      const actor = identity.user;
+      if (!identity.authenticated || !Number.isSafeInteger(actor?.id) || actor.status !== "active") throw new EventsError(401, "The CMS identity is inactive.");
+
+      const register = /^\/v1\/events\/([a-z][a-z0-9_-]{0,63})\/registrations$/u.exec(pathname);
+      if (method === "POST" && register) {
+        await active();
+        const event = await visible(register[1]);
+        const result = store.register(actor, event);
+        return send(response, result.reused ? 200 : 201, result);
+      }
+      if (method === "GET" && pathname === "/v1/me/registrations") return send(response, 200, { registrations: store.mine(actor) });
+      const registration = /^\/v1\/registrations\/([a-f0-9-]{36})\/(cancel|attendance)$/u.exec(pathname);
+      if (method === "POST" && registration?.[2] === "cancel") return send(response, 200, store.cancel(actor, registration[1]));
+      if (method === "POST" && registration?.[2] === "attendance") {
+        return send(response, 200, store.attendance(actor, registration[1], (await read(request, ["present"])).data.present));
+      }
+      const roster = /^\/v1\/admin\/events\/([1-9][0-9]{0,14})\/registrations$/u.exec(pathname);
+      if (method === "GET" && roster) return send(response, 200, {
+        registrations: store.roster(actor, Number(roster[1]), Number(searchParams.get("offset") ?? 0)),
+      });
+      return send(response, 404, { error: "Unknown event operation." });
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof EventsError) return send(response, error.status, { error: error.message });
+      return send(response, 503, { error: "Events could not complete the request." });
+    }
+  });
+  server.maxConnections = 64;
+  server.once("close", () => store.close());
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const server = createEventsServer({ cmsOrigin: process.env.EVENTS_CMS_ORIGIN ?? "http://127.0.0.1:4200",
+    statusBearer: process.env.EVENTS_STATUS_BEARER, databasePath: process.env.EVENTS_DATABASE_PATH });
+  const host = process.env.EVENTS_HOST ?? "127.0.0.1";
+  server.listen(Number(process.env.EVENTS_PORT ?? 4329), host, () => console.log("Events listening on " + host + ":" + server.address().port));
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());
+}

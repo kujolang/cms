@@ -1,0 +1,76 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "bookings",
+  "name": "Bookings",
+  "version": "1.0.0",
+  "description": "Offer time-zone-aware staff appointments, conflict-safe reservations and protected cancellations.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "bookings.availability",
+    "bookings.reserve",
+    "bookings.cancel",
+    "bookings.manage"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "bookings",
+      "label": "Bookings",
+      "purpose": "Provide staff appointment availability and durable reservations.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "bookings.status",
+      "description": "Read the total number of upcoming confirmed appointments.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "upcoming": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "upcoming"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

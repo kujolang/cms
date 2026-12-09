@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { openLeads } from "../src/leads.mjs";
+
+const manager = { id: 1, permissions: ["leads.manage"] };
+const writer = { id: 2, permissions: ["leads.write"] };
+const other = { id: 3, permissions: ["leads.read"] };
+
+function fixture(t) {
+  let fail = false;
+  let calls = 0;
+  const store = openLeads({ path: ":memory:", receiptSecret: "fixture-secret", now: () => Date.UTC(2026, 11, 9),
+    crm: async () => { calls += 1; if (fail) throw new Error("CRM temporarily unavailable"); return { contact_id: 4 }; } });
+  t.after(() => store.close());
+  return { store, fail(value) { fail = value; }, calls: () => calls };
+}
+function submission(overrides = {}) {
+  return { request_id: randomUUID(), email: "customer@example.test", name: "Customer",
+    consent: true, consent_version: "fixture_v1", source: "website", message: "Can I request a visit?", ...overrides };
+}
+
+test("preserves a pending receipt and links to CRM once a retry succeeds", async (t) => {
+  const app = fixture(t);
+  const input = submission();
+  app.fail(true);
+  await assert.rejects(app.store.intake(input), /CRM temporarily unavailable/u);
+  const pending = app.store.list(manager, { state: "receiving" }).at(0);
+  assert.equal(pending.contact_id, null);
+  assert.equal(app.store.stats().leads, 0);
+  app.fail(false);
+  const linked = await app.store.intake(input);
+  assert.equal(linked.lead_id, pending.id);
+  assert.equal(linked.contact_id, 4);
+  assert.equal((await app.store.intake(input)).reused, true);
+  assert.equal(app.calls(), 2);
+  await assert.rejects(app.store.intake({ ...input, message: "Different inquiry" }), { status: 409 });
+  await assert.rejects(app.store.intake(submission({ consent: false })), { status: 400 });
+});
+
+test("owner visibility, qualification, notes, due dates and concurrency checks", async (t) => {
+  const { store } = fixture(t);
+  const received = await store.intake(submission());
+  assert.throws(() => store.get(writer, received.lead_id), { status: 404 });
+  const linked = store.get(manager, received.lead_id).lead;
+  assert.equal(Object.hasOwn(linked, "fingerprint"), false);
+  assert.equal(Object.hasOwn(linked, "email"), false);
+  const assigned = store.update(manager, linked.id, { expected_version: linked.version, owner_id: writer.id });
+  assert.throws(() => store.update(writer, linked.id, { expected_version: linked.version, note: "Conflicting" }), { status: 409 });
+  assert.throws(() => store.update(writer, linked.id, { expected_version: assigned.version, state: "won" }), { status: 409 });
+  const qualified = store.update(writer, linked.id, { expected_version: assigned.version, state: "qualified",
+    follow_up: "2026-12-08T00:00:00Z", note: "The owner requests a callback." });
+  assert.throws(() => store.get(other, linked.id), { status: 404 });
+  assert.equal(store.list(writer, { due: true }).at(0).state, "qualified");
+  assert.equal(store.get(writer, linked.id).history.at(0).note, "The owner requests a callback.");
+  store.update(writer, linked.id, { expected_version: qualified.version, state: "lost" });
+  assert.deepEqual(store.list(writer, { due: true }), []);
+});

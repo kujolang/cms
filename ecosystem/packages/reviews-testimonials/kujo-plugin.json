@@ -1,0 +1,37 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "reviews_testimonials",
+  "name": "Reviews & Testimonials",
+  "version": "1.0.0",
+  "description": "Collect and moderate real customer reviews, verify evidence when supported, and display consented testimonials.",
+  "license": "MIT",
+  "author": { "name": "Kujo" },
+  "compatibility": { "cms": ">=1.2.1 <2.0.0", "node": ">=24.22.3 <25 || >=26.13.1" },
+  "runtime": "hybrid",
+  "capabilities": ["reviews.submit", "reviews.moderate", "reviews.verify", "testimonials.render"],
+  "events": [],
+  "connectors": [{
+    "key": "reviews-testimonials", "label": "Reviews & Testimonials", "mode": "plugin_runtime",
+    "purpose": "Moderated reviews and consented testimonial collections.", "approval_required": false
+  }],
+  "abilities": [{
+    "name": "reviews.summary", "description": "Read aggregate review moderation totals without accessing submitted text or evidence.",
+    "method": "GET", "path": "/v1/admin/summary", "permission": "admin.plugins",
+    "input_schema": { "type": "object", "additionalProperties": false },
+    "output_schema": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "collections": { "type": "integer" }, "pending": { "type": "integer" },
+        "public_reviews": { "type": "integer" }
+      },
+      "required": ["collections", "pending", "public_reviews"]
+    }
+  }],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": { "service_url": { "type": "string", "format": "uri" } }
+  },
+  "defaults": {},
+  "distribution": { "repository": "https://github.com/kujolang/cms" }
+}

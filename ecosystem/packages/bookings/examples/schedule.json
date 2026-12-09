@@ -1,0 +1,15 @@
+{
+  "schema":"kujo.cms.bookings/v1",
+  "advance_minutes":30,
+  "horizon_days":60,
+  "services":[
+    {"id":"home-consultation","name":"Home service consultation","duration_minutes":45,"step_minutes":15},
+    {"id":"site-visit","name":"Project site visit","duration_minutes":60,"step_minutes":30}
+  ],
+  "staff":[
+    {"id":"harper","name":"Harper","time_zone":"America/Detroit","services":["home-consultation","site-visit"],
+      "hours":{"mon":[["09:00","17:00"]],"tue":[["09:00","17:00"]],"wed":[["09:00","17:00"]],"thu":[["09:00","17:00"]],"fri":[["09:00","16:00"]]}},
+    {"id":"jamie","name":"Jamie","time_zone":"America/Detroit","services":["home-consultation"],
+      "hours":{"mon":[["12:00","17:00"]],"wed":[["12:00","17:00"]],"sat":[["09:00","12:00"]]}}
+  ]
+}
