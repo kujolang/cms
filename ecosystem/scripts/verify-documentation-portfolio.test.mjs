@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import { fixtureCms, listen, repository } from "../blueprints/fixture.mjs";
+
+const exec = promisify(execFile);
+
+async function startPublishedTheme(t, key) {
+  const { base, env, request } = await fixtureCms(t);
+  const folder = key + "-theme";
+  const release = JSON.parse(await readFile(join(repository, "ecosystem/evidence", folder + ".json")));
+  const archive = await readFile(join(repository, "ecosystem/packages", folder, "dist", release.artifact));
+  const installed = await request("/v1/extensions/packages/upload", { payload: {
+    expected_sha256: release.sha256, expected_kind: "theme", data_base64: archive.toString("base64"),
+  } });
+  assert.equal(installed.manifest.key, key);
+  assert.equal(installed.extension.status, "inactive");
+  assert.equal(installed.package.sha256, release.sha256);
+
+  const directory = installed.storage.install_root;
+  await exec(process.execPath, ["seed.mjs", "--apply"], { cwd: directory, env: { ...process.env, ...env } });
+  await request("/v1/themes/" + installed.extension.id + "/activate", { payload: {} });
+  const root = pathToFileURL(directory + "/");
+  const [{ createThemeServer }, { theme }] = await Promise.all([
+    import(new URL("_theme-kit/server.mjs", root)), import(new URL("app/theme.mjs", root)),
+  ]);
+  const site = await listen(t, createThemeServer({ root, theme, cmsOrigin: base, siteOrigin: "https://documentation.example" }));
+  return {
+    request,
+    async page(path, status = 200) {
+      const response = await fetch(site + path, { signal: AbortSignal.timeout(6000) });
+      assert.equal(response.status, status, path);
+      return response.text();
+    },
+  };
+}
+
+test("Index serves actual versioned CMS guides, heading links, related guides and author code", { timeout: 25000 }, async t => {
+  const { page, request } = await startPublishedTheme(t, "index");
+  const home = await page("/");
+  assert.match(home, /Keel documentation/);
+  const current = await page("/docs");
+  assert.match(current, /Documentation · 1\.0/);
+  assert.match(current, /getting-started-v1"[\s\S]*?<ul><li><a href="\/document\/organizing-content-v1"/);
+  const legacy = await page("/docs?version=0.9");
+  assert.match(legacy, /getting-started-v0/);
+  assert.doesNotMatch(legacy, /organizing-content-v1/);
+  const results = await page("/docs?version=1.0&q=export");
+  const resultsSection = results.slice(results.indexOf("<h2>Documentation"));
+  assert.match(resultsSection, /exporting-content-v1/);
+  assert.doesNotMatch(resultsSection, /getting-started-v1/);
+  const guide = await page("/document/getting-started-v1");
+  assert.match(guide, /href="#section-1"[\s\S]*?id="section-1"/);
+  assert.match(guide, /<code>mkdir -p keel-demo\/posts/);
+  assert.match(guide, /Related guides[\s\S]*?organizing-content-v1/);
+  await request("/v1/entries", { payload: {
+    content_type_key: "document", title: "Private upgrade plan", slug: "private-upgrade-plan",
+    status: "draft", body: "Private upgrade plans", meta: { version: "1.0" },
+  } });
+  await page("/document/private-upgrade-plan", 404);
+  assert.doesNotMatch(await page("/docs?q=private"), /private-upgrade-plan/);
+});
+
+test("Studio exposes project narrative, gallery, experience, services, testimonial and contact from CMS", { timeout: 25000 }, async t => {
+  const { page } = await startPublishedTheme(t, "studio");
+  assert.match(await page("/"), /Notes on design, reading and making/);
+  assert.match(await page("/work"), /Print Room Notes/);
+  const project = await page("/project/print-room-notes");
+  assert.match(project, /Project images[\s\S]*?Edition on the worktop/);
+  assert.match(project, /alt="Opened handmade publication with nearby prints"/);
+  assert.match(await page("/services"), /Publication design/);
+  assert.match(await page("/experience"), /2021–present/);
+  assert.match(await page("/testimonials"), /Avery \(fictional\)/);
+  assert.match(await page("/page/studio-contact"), /href="mailto:tess@example\.com"/);
+});
