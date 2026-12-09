@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { test } from "node:test";
 import { buildProjection, describe, localesFrom, navigation, sitemap } from "../src/locales.mjs";
+import { createLocalizationServer } from "../src/server.mjs";
 
 const definitions = [
   { prefix: "en", tag: "en", label: "English", menu_key: "main" },
@@ -39,4 +42,62 @@ test("excludes conflicts, unknown locales and noindex URLs from SEO output", () 
   assert.equal(result.resolved_locale, "en");
   assert.deepEqual(result.alternates, []);
   assert.ok(!sitemap(projection, options).includes("/lang/"));
+});
+
+test("cold aggregate returns without waiting for CMS and never supplies a cached public projection", { timeout: 8000 }, async (t) => {
+  const token = "fixture-localization-aggregate-token";
+  const headers = { authorization: "Bearer " + token };
+  let rows = [item("en", "shore")];
+  const firstRead = Promise.withResolvers();
+  const unblock = Promise.withResolvers();
+  let reads = 0;
+  const upstream = createServer(async (request, response) => {
+    const path = new URL(request.url, "http://fixture.test").pathname;
+    let data;
+    if (path === "/v1/extensions/catalog") {
+      data = { plugins: [{ status: "active", manifest: { key: "localization" } }] };
+    } else if (path === "/v1/entries") {
+      reads += 1;
+      firstRead.resolve();
+      await unblock.promise;
+      data = { items: rows, total: rows.length };
+    }
+    response.writeHead(data ? 200 : 404, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: Boolean(data), data }));
+  });
+  upstream.listen(0, "127.0.0.1");
+  await once(upstream, "listening");
+  const connector = createLocalizationServer({ cmsOrigin: "http://127.0.0.1:" + upstream.address().port,
+    siteOrigin: site, configuration: { default: "en", locales: definitions }, statusBearer: token });
+  connector.listen(0, "127.0.0.1");
+  await once(connector, "listening");
+  t.after(async () => {
+    unblock.resolve();
+    await Promise.all([connector, upstream].map(server => new Promise(resolve => server.close(resolve))));
+  });
+  const base = "http://127.0.0.1:" + connector.address().port;
+  const request = (path, auth = {}) => fetch(base + path, { headers: auth, signal: AbortSignal.timeout(2000) });
+  const unauthorized = await request("/v1/status");
+  assert.equal(unauthorized.status, 401);
+  assert.equal(reads, 0);
+
+  const cold = await request("/v1/status", headers);
+  assert.equal(cold.status, 503);
+  assert.equal(cold.headers.get("retry-after"), "2");
+  await firstRead.promise;
+  assert.equal((await request("/v1/status", headers)).status, 503);
+  unblock.resolve();
+
+  const available = await request("/v1/groups/article/coast");
+  assert.equal(available.status, 200);
+  assert.equal((await available.json()).translation.slug, "shore");
+  const completed = await request("/v1/status", headers);
+  assert.equal(completed.status, 200);
+  const before = reads;
+  assert.deepEqual(await completed.json(), { groups: 1, translations: 1, rejected: 0 });
+  assert.equal(reads, before);
+
+  rows = [];
+  assert.equal((await request("/v1/groups/article/coast")).status, 404);
+  assert.deepEqual(await (await request("/v1/status", headers)).json(), { groups: 0, translations: 0, rejected: 0 });
 });

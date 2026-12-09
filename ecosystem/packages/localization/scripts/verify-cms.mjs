@@ -65,7 +65,7 @@ async function call(path, { method = "GET", body, token = bootstrapBearer, heade
     headers: { ...headers, ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(5_000),
-  });
+  }).catch(error => { throw new Error(method + " " + path + " did not return", { cause: error }); });
   return { status: response.status, body: await response.json() };
 }
 function check(response, status) {
@@ -170,8 +170,12 @@ try {
   const next = await publicRequest("/v1/groups/article/coast?locale=fr-ca");
   assert.equal(next.data.resolved_locale, "en");
   assert.ok(!JSON.stringify(next.data).includes("La côte"));
+  const refreshed = check(await call("/v1/abilities/plugin-localization/localization-status/run",
+    { method: "POST", body: { input: {} } }), 200);
+  assert.deepEqual(refreshed.result, { groups: 1, translations: 1, rejected: 0 });
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   assert.equal((await publicRequest("/sitemap.xml")).status, 404);
+  assert.equal((await publicRequest("/v1/status", { token: adminBearer })).status, 503);
   console.log("Pinned CMS ZIP, paged variants, escaped HTML, localized routes and switches, draft exclusion, live withdrawal, sitemap and deactivation verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {

@@ -54,9 +54,14 @@ localization endpoint performs no writes.
 | `GET /v1/navigation/fr-ca` | Return the configured CMS menu key and effective locale, following the configured menu fallback. The theme owns menu rendering. |
 | `GET /v1/seo/variants` | Return published, indexable CMS content keys and their canonical localized routes for SEO Toolkit. |
 | `GET /sitemap.xml` | Return localized canonical URLs and alternate references, including `x-default` when an indexable default translation exists. |
-| `GET /v1/status` | Return aggregate group, variant and rejected counts with the dedicated service bearer. |
+| `GET /v1/status` | Return aggregate group, variant and rejected counts from a completed projection no older than 15 seconds, using the dedicated service bearer. |
 
 The included HTML escapes the CMS body and renders it as paragraphs. Use the JSON projection from a theme when rich CMS body formatting is needed. Public routes refresh from CMS for each request, sharing only in-flight work. This connector supports up to 1,000 published entries and returns an unavailable response if it cannot finish the projection within that limit.
+
+The private aggregate returns HTTP 503 with `Retry-After: 2` while its
+first snapshot or an expired snapshot refreshes. This lets the native CMS
+return from the connector call before handling the refresh. The aggregate
+stores only counts. Public routes never use the stored aggregate.
 
 Forward `HEAD` in addition to `GET` on the public `/lang/*` route if SEO
 Toolkit will check localized links. The audit reads the SEO variants endpoint

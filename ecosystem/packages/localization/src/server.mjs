@@ -10,6 +10,7 @@ const digest = (value) => createHash("sha256").update(value).digest();
 const pathPattern = /^([a-z][a-z0-9-]{0,23})\/([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9-]{0,159})$/u;
 const groupPattern = /^([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9_-]{0,79})$/u;
 const maxEntries = 1000;
+const summaryLifetime = 15_000;
 const sessionPattern = /^Bearer ([A-Za-z0-9._~-]{18,1024})$/u;
 const permits = (permissions, needed) => permissions.some((permission) =>
   typeof permission === "string" && (permission === "*" || permission === needed ||
@@ -43,6 +44,7 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
   if (typeof statusBearer !== "string" || statusBearer.length < 32) throw new Error("Set a dedicated Localization status bearer.");
   const admin = digest("Bearer " + statusBearer);
   let running;
+  let summary;
   let waiting = 0;
 
   async function cms(path, signal, session) {
@@ -57,6 +59,7 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
   async function enforceActive(signal) {
     const catalog = await cms("/v1/extensions/catalog", signal);
     if (!catalog.plugins?.some((plugin) => plugin.status === "active" && plugin.manifest?.key === "localization")) {
+      summary = undefined;
       throw new LocalizationError(404, "Localization is inactive.");
     }
     return catalog;
@@ -91,8 +94,23 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     return buildProjection(await entries("&status=published", signal), options, site);
   }
   function projection() {
-    running ??= project().finally(() => { running = undefined; });
+    running ??= project().then((current) => {
+      summary = { expires: Date.now() + summaryLifetime,
+        counts: { groups: current.groups.size, translations: current.routes.size, rejected: current.rejected } };
+      return current;
+    }, (error) => {
+      summary = undefined;
+      throw error;
+    }).finally(() => { running = undefined; });
     return running;
+  }
+
+  function aggregate(response) {
+    if (summary && Date.now() < summary.expires) return send(response, 200, summary.counts);
+    // Older native CMS versions wait synchronously for the connector's Ability response.
+    // Start the refresh asynchronously so CMS can answer our catalog and entry reads.
+    setImmediate(() => void projection().catch(() => {}));
+    return send(response, 503, { error: "Localization status is refreshing." }, undefined, { "retry-after": "2" });
   }
 
   function resultForRoute(current, route, switchTo) {
@@ -154,12 +172,13 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     if (status && (request.headers.origin || !timingSafeEqual(digest(request.headers.authorization ?? ""), admin))) {
       return send(response, 401, { error: "The Localization status bearer is required." });
     }
+    if (status) return aggregate(response);
     const seo = pathname === "/v1/seo/variants";
     const resolveRoute = pathname.startsWith("/v1/resolve/") && pathPattern.exec(pathname.slice("/v1/resolve/".length));
     const group = pathname.startsWith("/v1/groups/") && groupPattern.exec(pathname.slice("/v1/groups/".length));
     const editorialGroup = pathname.startsWith("/v1/editorial/groups/") && groupPattern.exec(pathname.slice("/v1/editorial/groups/".length));
     const menu = /^\/v1\/navigation\/([a-z][a-z0-9-]{0,23})$/u.exec(pathname);
-    if (!html && !resolveRoute && !group && !editorialGroup && !menu && !status && !seo && pathname !== "/sitemap.xml") {
+    if (!html && !resolveRoute && !group && !editorialGroup && !menu && !seo && pathname !== "/sitemap.xml") {
       return send(response, 404, { error: "Unknown localization route." });
     }
     if (waiting >= 16) return send(response, 429, { error: "Localization is busy." }, undefined, { "retry-after": "2" });
@@ -175,7 +194,6 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
         return send(response, 200, navigation(menu[1], options));
       }
       const current = await projection();
-      if (status) return send(response, 200, { groups: current.groups.size, translations: current.routes.size, rejected: current.rejected });
       if (seo) {
         const variants = [...current.routes.values()].filter(item => item.indexable).map(({ type, slug, path, url }) =>
           ({ type, slug, path, canonical: url }));
