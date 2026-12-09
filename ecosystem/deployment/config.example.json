@@ -1,0 +1,10 @@
+{
+  "site": "journal-local",
+  "state_dir": ".journal-deployment",
+  "network": "journal-delivery",
+  "image": "sha256:replace-with-the-reviewed-local-image-id",
+  "cms_url": "http://cms-delivery:4200",
+  "site_url": "http://127.0.0.1:4381",
+  "port": 4381,
+  "preflight_text": "When the tide goes out"
+}
