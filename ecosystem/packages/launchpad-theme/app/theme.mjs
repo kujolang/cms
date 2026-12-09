@@ -56,11 +56,14 @@ function faqs(entries) {
 
 async function home(context) {
   const { cms, settings } = context;
-  const [features, useCases, integrations, plans, updates, questions, intro] = await Promise.all([
-    cms.list("feature", { count: 5 }), cms.list("use_case", { count: 3 }), cms.list("integration", { count: 6 }),
-    cms.list("plan", { count: 3 }), cms.list("article", { count: 4 }),
-    cms.list("faq", { count: 5, fields: "id,content_type_key,title,slug,status,excerpt,body" }),
-    cms.entry("page", "launchpad-home"),
+  const [features, useCases, intro] = await Promise.all([
+    cms.list("feature", { count: 5 }), cms.list("use_case", { count: 3 }), cms.entry("page", "launchpad-home"),
+  ]);
+  const [integrations, plans] = await Promise.all([
+    cms.list("integration", { count: 6 }), cms.list("plan", { count: 3 }),
+  ]);
+  const [updates, questions] = await Promise.all([
+    cms.list("article", { count: 4 }), cms.list("faq", { count: 5, fields: "id,content_type_key,title,slug,status,excerpt,body" }),
   ]);
   return { body: `<section class="hero"><div class="hero-inner width">
       <div><h1>${h(intro?.title || settings.site_title)}</h1><p>${h(intro?.excerpt || settings.site_description)}</p>
