@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { fixtureCms, install, patch } from "../blueprints/fixture.mjs";
 
@@ -55,4 +56,27 @@ test("extension settings project only supported scalars and merge with an exact 
   const padded = await request(path);
   assert.equal((await update({ site_title: "x".repeat(120) }, padded.revision)).status, 400);
   assert.equal((await request(path)).revision, padded.revision);
+  const listResponse = await fetch(base + "/v1/themes");
+  assert.equal(listResponse.status, 200, listResponse.ok ? undefined : "Theme list: " + await listResponse.text());
+  const list = await listResponse.json();
+  const delivery = JSON.parse(list.data.items.find(item => item.id === id).config_json);
+  assert.equal(delivery.settings.site_title, accepted.data.values.site_title);
+  assert.equal(delivery.settings.admin_token, undefined);
+  assert.equal(delivery.storage, undefined);
+  async function token(role_key, permissions) {
+    await request("/v1/auth/roles", { payload: { role_key, name: role_key, permissions } });
+    const secret = () => randomBytes(32).toString("hex");
+    const actor = await request("/v1/users", { payload: { role_key, username: role_key, display_name: role_key,
+      email: role_key + "@example.test", status: "active", password_hash: secret(), password_salt: secret() } });
+    return (await request("/v1/auth/sessions", { payload: { user_id: actor.id } })).session.token;
+  }
+  function activate(credential) {
+    return fetch(base + "/v1/themes/" + id + "/activate", { method: "POST", headers: { "X-CMS-Session": credential } });
+  }
+  assert.equal((await activate(await token("settings_writer", ["cms.read", "cms.write"]))).status, 403);
+  assert.equal((await activate(await token("settings_manager", ["cms.read", "admin.settings"]))).status, 200);
+  const activeResponse = await fetch(base + "/v1/themes/active");
+  assert.equal(activeResponse.status, 200, activeResponse.ok ? undefined : "Active theme: " + await activeResponse.text());
+  const publicActive = await activeResponse.json();
+  assert.equal(JSON.parse(publicActive.data.config_json).settings.admin_token, undefined);
 });

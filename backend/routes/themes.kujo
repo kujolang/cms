@@ -1,5 +1,35 @@
 from backend.core.utils import dict_get_or, parse_list_query
 from backend.core.http import fail, guard_request
+from backend.modules.auth import permissions_allow
+
+func public_theme_scalars(source) {
+	public_values := {}
+	if type(source) != "dict" { return public_values }
+	for field in keys(source) {
+		name := to_lower(field)
+		if !contains(["storage", "install_root", "package_path", "inbox"], name) &&
+			regex_replace(name, "(^|_)(api_key|private_key|token|secret|password|credential|authorization|dsn|bearer)($|_)", "") == name {
+			value := source[field]
+			value_type := type(value)
+			normalized := to_lower(to_string(value))
+			if contains(["bool", "int", "float"], value_type) ||
+				(value_type == "string" && regex_replace(normalized, "^https?://[^/?#]*@", "") == normalized) {
+				public_values[field] := value
+			}
+		}
+	}
+	return public_values
+}
+
+func public_theme_record(row, auth) {
+	if permissions_allow(dict_get_or(auth, "permissions", []), "admin.settings") { return row }
+	config := {}
+	try { config = parse_json(to_string(row["config_json"])) } except e { config = {} }
+	public_config := public_theme_scalars(config)
+	if type(dict_get_or(config, "settings", null)) == "dict" { public_config["settings"] := public_theme_scalars(config["settings"]) }
+	row["config_json"] := to_json(public_config)
+	return row
+}
 
 export register_theme_routes := func(server, ctx) {
 	server = server.route("GET", "/v1/themes", func(req) {
@@ -69,11 +99,13 @@ export register_theme_routes := func(server, ctx) {
 			total = count_rows[0]["total"]
 		}
 
-		return json_response(200, {"ok": true, "data": {"items": rows, "count": len(rows), "total": total, "limit": limit, "offset": offset, "sort_by": sort_field, "sort_dir": to_lower(sort_dir_sql)}})
+		auth := dict_get_or(guard, "auth", {})
+		items := []; for row in rows { items = push(items, public_theme_record(row, auth)) }
+		return json_response(200, {"ok": true, "data": {"items": items, "count": len(items), "total": total, "limit": limit, "offset": offset, "sort_by": sort_field, "sort_dir": to_lower(sort_dir_sql)}})
 	})
 
 	server = server.route("POST", "/v1/themes", func(req) {
-		guard := guard_request(req, ctx, true)
+		guard := guard_request(req, ctx, "admin.settings")
 		if guard["ok"] == false {
 			return guard["response"]
 		}
@@ -177,7 +209,7 @@ export register_theme_routes := func(server, ctx) {
 	})
 
 	server = server.route("PATCH", "/v1/themes/:id", func(req) {
-		guard := guard_request(req, ctx, true)
+		guard := guard_request(req, ctx, "admin.settings")
 		if guard["ok"] == false {
 			return guard["response"]
 		}
@@ -297,7 +329,7 @@ export register_theme_routes := func(server, ctx) {
 	})
 
 	server = server.route("POST", "/v1/themes/:id/activate", func(req) {
-		guard := guard_request(req, ctx, true)
+		guard := guard_request(req, ctx, "admin.settings")
 		if guard["ok"] == false {
 			return guard["response"]
 		}
@@ -392,7 +424,7 @@ export register_theme_routes := func(server, ctx) {
 			return fail(cfg, 404, "not_found", "No active theme", {})
 		}
 
-		return json_response(200, {"ok": true, "data": rows[0]})
+		return json_response(200, {"ok": true, "data": public_theme_record(rows[0], dict_get_or(guard, "auth", {}))})
 	})
 
 	return server
