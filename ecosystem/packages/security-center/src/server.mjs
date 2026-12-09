@@ -3,14 +3,16 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { parseReview, review } from "./review.mjs";
+import { activityAlerts, securityActivity } from "./activity.mjs";
 
 function send(response, status, value) {
   return response.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(value));
 }
 
-export function createSecurityCenter({ cmsOrigin, configuration, now }) {
+export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration, now }) {
   const base = origin(cmsOrigin);
+  const activityBase = activityOrigin ? origin(activityOrigin) : null;
   const config = parseReview(configuration);
   async function anonymous(path) {
     const response = await fetch(base + path, { signal: AbortSignal.timeout(3500), redirect: "manual", credentials: "omit" });
@@ -21,28 +23,41 @@ export function createSecurityCenter({ cmsOrigin, configuration, now }) {
   return createServer({ requestTimeout: 9000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
       if (request.method === "GET" && request.url === "/health") return send(response, 200, { ready: true });
-      if (request.method !== "GET" || request.url !== "/v1/review") return send(response, 404, { error: "Unknown review operation" });
+      const alertsOnly = request.url === "/v1/alerts";
+      if (request.method !== "GET" || (!alertsOnly && request.url !== "/v1/review")) {
+        return send(response, 404, { error: "Unknown review operation" });
+      }
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(request.headers.authorization ?? "")?.[1];
       if (request.headers.origin || !token) return send(response, 401, { error: "A trusted CMS reviewer session is required" });
       const headers = { "x-cms-session": token };
       const profile = await fetchJson(base + "/v1/auth/me", { headers });
       const user = profile.data?.data?.user;
-      if (profile.data?.data?.authenticated !== true || user?.status !== "active" ||
-          !user.permissions?.some(permission => ["*", "security.*", "security.review"].includes(permission))) {
-        return send(response, 403, { error: "Security review permission is required" });
+      const permission = alertsOnly ? "security.alerts" : "security.review";
+      if (profile.status !== 200 || profile.data?.data?.authenticated !== true || user?.status !== "active" ||
+          !Array.isArray(user.permissions) ||
+          !user.permissions.some(value => ["*", "security.*", permission].includes(value))) {
+        return send(response, 403, { error: "The CMS role lacks permission for this security operation" });
       }
       const catalog = await fetchJson(base + "/v1/extensions/catalog", { maxBytes: 2 * 1024 * 1024 });
       if (!catalog.data?.data?.plugins?.some(item => item.status === "active" && item.manifest?.key === "security_center")) {
         return send(response, 404, { error: "Security Center is inactive" });
       }
-      const [management, contact, policy] = await Promise.all([
+      const [management, contact, policy, activity] = await Promise.all([
         anonymous("/v1/extensions/manage"), anonymous("/.well-known/security.txt"),
-        fetchJson(base + "/v1/auth/roles?limit=100", { headers, maxBytes: 1024 * 1024 }),
+        alertsOnly ? null : fetchJson(base + "/v1/auth/roles?limit=100", { headers, maxBytes: 1024 * 1024 }),
+        securityActivity(activityBase, token),
       ]);
-      return send(response, 200, review(config, {
+      const report = review(config, {
         https: base.startsWith("https:"), management_status: management, security_txt: contact,
-        roles: policy.data?.data?.items ?? [], role_readable: policy.status === 200,
-      }, now));
+        roles: policy?.data?.data?.items ?? [], role_readable: policy === null || policy.status === 200,
+      }, now);
+      const notices = activityAlerts(activity);
+      if (alertsOnly) {
+        return send(response, 200, { schema: "kujo.cms.security-alerts/v1",
+          activity_status: activity.status, more_activity_available: activity.more_available,
+          alerts: [...report.alerts, ...notices] });
+      }
+      return send(response, 200, { ...report, activity });
     } catch {
       if (!response.destroyed) return send(response, 503, { error: "CMS security evidence is temporarily unavailable" });
     }
@@ -52,7 +67,7 @@ export function createSecurityCenter({ cmsOrigin, configuration, now }) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.SECURITY_CENTER_PORT ?? 4335);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid SECURITY_CENTER_PORT");
-  createSecurityCenter({ cmsOrigin: process.env.CMS_ORIGIN,
+  createSecurityCenter({ cmsOrigin: process.env.CMS_ORIGIN, activityOrigin: process.env.SECURITY_CENTER_ACTIVITY_URL,
     configuration: JSON.parse(await readFile(process.env.SECURITY_CENTER_REVIEW, "utf8")),
   }).listen(port, "127.0.0.1");
 }
