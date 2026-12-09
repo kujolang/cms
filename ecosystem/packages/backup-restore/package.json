@@ -1,0 +1,14 @@
+{
+  "name": "@kujolang/cms-backup-restore",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "test": "node --test",
+    "cli": "node src/cli.mjs",
+    "package": "python3 scripts/package.py"
+  }
+}

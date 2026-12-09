@@ -1,0 +1,31 @@
+# Backup & Restore
+
+Operate Kujo CMS's native SQLite backup and restore tools from a private local
+workspace. Registration is compatible with CMS extension management. The
+backup process runs on the host filesystem and requires the authorized local
+operator's OS permissions, Bash, SQLite and the CMS checkout.
+
+```sh
+export CMS_REPO=/absolute/path/to/cms
+npm run cli -- backup /absolute/private/backups /absolute/runtime/cms.db
+npm run cli -- list /absolute/private/backups
+npm run cli -- verify /absolute/private/backups cms.db.TIMESTAMP.PID.bak
+npm run cli -- preview /absolute/private/backups cms.db.TIMESTAMP.PID.bak
+npm run cli -- recover /absolute/private/backups cms.db.TIMESTAMP.PID.bak /absolute/recovery/checked.db SHA256
+```
+
+Recovery requires the exact verified receipt digest and a new destination,
+leaving the current data file available. Review the staged database and
+authorization configuration before switching the server to it. Follow the
+CMS recovery guide for production cutover. Keep media and installed extension
+files protected and back them up separately. A SQLite snapshot covers the
+database only.
+
+Run `npm run cli -- watch PRIVATE_DIRECTORY SOURCE_DB 60` under a supervisor
+for scheduled snapshots every hour. The process exits cleanly on a stop
+signal. It makes one backup at a time and leaves snapshot rotation under
+operator control. Treat database files, receipts and logs as private.
+
+Run `npm test` with `CMS_REPO` set and `npm run package` to validate and build the
+portable ZIP. Deactivation in CMS leaves existing files and schedules owned
+by the operator. Stop the supervised process separately to end scheduling.

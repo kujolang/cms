@@ -1,0 +1,28 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "backup_restore",
+  "name": "Backup & Restore",
+  "version": "1.0.0",
+  "description": "Operator-scheduled SQLite snapshots, integrity verification and explicit staged recovery.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "backups.create",
+    "backups.inspect",
+    "backups.restore"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

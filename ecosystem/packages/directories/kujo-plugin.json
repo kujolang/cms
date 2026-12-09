@@ -1,0 +1,28 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "directories",
+  "name": "Directories",
+  "version": "1.0.0",
+  "description": "Typed directory listings, draft submissions and published taxonomy and field filtering.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "directories.search",
+    "directories.submit",
+    "directories.configure"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}

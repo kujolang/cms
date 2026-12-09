@@ -1,0 +1,9 @@
+{
+  "archive": "dist/directories-1.0.0.zip",
+  "category": "Business",
+  "dependencies": [
+    "custom_fields"
+  ],
+  "verification": "unverified",
+  "updated_at": "2026-12-09"
+}

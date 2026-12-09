@@ -1,0 +1,126 @@
+import { constants, createReadStream } from "node:fs";
+import { link, lstat, mkdir, mkdtemp, open, readdir, realpath, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+const fileName = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,149}\.bak$/u;
+function operatorPath(value) {
+  if (typeof value !== "string" || !isAbsolute(value) || /['\r\n\u0000]/u.test(value)) throw new Error("Supply absolute operator paths");
+  return resolve(value);
+}
+function privateOwner(info) {
+  return info.uid === process.getuid() && !(info.mode & 0o077);
+}
+async function rootDirectory(value) {
+  const root = operatorPath(value);
+  await mkdir(root, { mode: 0o700, recursive: true });
+  const info = await lstat(root);
+  if (!info.isDirectory() || !privateOwner(info)) throw new Error("Backup directory must be private and owned by the operator");
+  return realpath(root);
+}
+async function native(command, args, env = process.env) {
+  const result = await run(command, args, { env, timeout: 120000, maxBuffer: 256 * 1024 });
+  return result.stdout;
+}
+
+async function verify(root, name) {
+  if (typeof name !== "string" || !fileName.test(name)) throw new Error("Provide a plain backup filename");
+  const snapshot = join(root, name);
+  const metadata = await open(snapshot + ".manifest.txt", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let info;
+  try {
+    if (!(await metadata.stat()).isFile()) throw new Error("A regular receipt is required");
+    const bytes = Buffer.alloc(16_385);
+    const read = await metadata.read({ buffer: bytes });
+    if (read.bytesRead === bytes.length) throw new Error("Backup receipt exceeds 16 KiB");
+    info = Object.fromEntries(bytes.subarray(0, read.bytesRead).toString("utf8").split("\n")
+      .filter(line => line.includes("=")).map(line => {
+        const split = line.indexOf("=");
+        return [line.slice(0, split), line.slice(split + 1)];
+      }));
+  } finally { await metadata.close(); }
+  const expected = info.sha256;
+  if (!/^[a-f0-9]{64}$/u.test(expected ?? "") || info.integrity_check !== "ok") throw new Error("Backup integrity receipt is missing");
+  const data = await open(snapshot, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const properties = await data.stat();
+    if (!properties.isFile() || !privateOwner(properties)) throw new Error("Snapshot must be private and operator-owned");
+    const sum = createHash("sha256");
+    for await (const buffer of data.createReadStream({ autoClose: false })) sum.update(buffer);
+    if (sum.digest("hex") !== expected) throw new Error("Snapshot does not match its receipt");
+    const result = await native("sqlite3", ["-readonly", snapshot, "PRAGMA quick_check;"]);
+    if (result.trim() !== "ok") throw new Error("SQLite quick check did not pass");
+    return { name, sha256: expected, bytes: properties.size, recorded_at: info.created_at_utc ?? null };
+  } finally { await data.close(); }
+}
+
+async function snapshot(root, repository, source) {
+  const path = operatorPath(source);
+  if (!(await lstat(path)).isFile() || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,75}$/u.test(basename(path))) {
+    throw new Error("Select a regular source database with a portable basename");
+  }
+  const stdout = await native("bash", [join(operatorPath(repository), "scripts/backup-db.sh"), path], {
+    ...process.env, CMS_BACKUP_DIR: root,
+  });
+  const record = stdout.split("\n").find(line => line.startsWith("Backup completed: "));
+  if (!record) throw new Error("Native backup did not report a snapshot");
+  return verify(root, basename(record.slice("Backup completed: ".length)));
+}
+
+const [command, folder, first, second, ...remaining] = process.argv.slice(2);
+try {
+  process.umask(0o077);
+  if (!folder || remaining.length > 1) throw new Error("Usage: npm run cli -- list|verify|preview|backup|watch|recover BACKUP_DIRECTORY [arguments]");
+  const root = await rootDirectory(folder);
+  let result;
+  if (command === "list" && !first) {
+    result = { names: (await readdir(root)).filter(name => fileName.test(name)).sort().reverse() };
+  } else if (command === "backup" && first && !second) {
+    result = await snapshot(root, process.env.CMS_REPO, first);
+  } else if (command === "verify" && first && !second) {
+    result = await verify(root, first);
+  } else if (command === "preview" && first && !second) {
+    const verified = await verify(root, first);
+    const tables = await native("sqlite3", ["-readonly", join(root, first),
+      "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('entries','themes','plugins','users') ORDER BY name;"]);
+    result = { ...verified, cms_tables: tables.trim().split("\n").filter(Boolean) };
+  } else if (command === "recover" && first && second && remaining[0]) {
+    const verified = await verify(root, first);
+    if (verified.sha256 !== remaining[0]) throw new Error("Confirm recovery with the exact verified SHA-256");
+    const target = operatorPath(second);
+    if (target === root || target.startsWith(root + "/")) throw new Error("Select a new file outside the backup directory");
+    const targetExists = await lstat(target).then(() => true, error => {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    });
+    if (targetExists) throw new Error("Recovery target must be a new database file");
+    const recovery = await mkdtemp(join(dirname(target), ".recover-"));
+    try {
+      const staged = join(recovery, "verified.sqlite");
+      await native("bash", [join(operatorPath(process.env.CMS_REPO), "scripts/restore-db.sh"), join(root, first), staged]);
+      await link(staged, target);
+    } finally {
+      await rm(recovery, { recursive: true, force: true });
+    }
+    result = { recovered: target, sha256: verified.sha256 };
+  } else if (command === "watch" && first && /^[1-9]\d{0,4}$/u.test(second ?? "")) {
+    const minutes = Number(second);
+    if (minutes < 15 || minutes > 10080) throw new Error("Backup interval must be 15 to 10080 minutes");
+    const stop = new AbortController();
+    for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => stop.abort());
+    while (!stop.signal.aborted) {
+      console.log(JSON.stringify(await snapshot(root, process.env.CMS_REPO, first)));
+      await pause(minutes * 60_000, undefined, { signal: stop.signal }).catch(error => {
+        if (error.name !== "AbortError") throw error;
+      });
+    }
+  } else throw new Error("Invalid backup operation or arguments");
+  if (result) console.log(JSON.stringify(result, null, 2));
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

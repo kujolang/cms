@@ -1,0 +1,27 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "accessibility",
+  "name": "Accessibility",
+  "version": "1.0.0",
+  "description": "Track missing alternative text, heading structure, form names and supported contrast findings.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "browser",
+  "capabilities": [
+    "accessibility.audit",
+    "accessibility.remediate"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "distribution": {}
+}
