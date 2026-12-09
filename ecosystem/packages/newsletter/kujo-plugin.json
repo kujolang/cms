@@ -1,0 +1,81 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "newsletter",
+  "name": "Newsletter",
+  "version": "1.0.0",
+  "description": "Run permission-based newsletter lists, segmented campaigns, and durable provider dispatch.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "newsletter.confirm",
+    "newsletter.segment",
+    "newsletter.campaign",
+    "newsletter.report"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "newsletter",
+      "label": "Newsletter",
+      "purpose": "Manage consent-based lists and operator-scheduled email campaigns.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "newsletter.status",
+      "description": "Read aggregate active subscriber and pending dispatch counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "active",
+          "queued"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

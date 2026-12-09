@@ -1,0 +1,184 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { fetchJson, origin } from "./http.mjs";
+import { resendSender, sandboxSender } from "./provider.mjs";
+import { createNewsletterStore, NewsletterError } from "./store.mjs";
+
+const digest = (value) => createHash("sha256").update(value).digest();
+const html = "text/html; charset=utf-8";
+const json = "application/json; charset=utf-8";
+
+function send(response, status, data, type = json) {
+  const body = type === json ? JSON.stringify(data) : data;
+  response.writeHead(status, { "cache-control": "no-store", "content-type": type, "content-length": Buffer.byteLength(body),
+    "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    ...(status === 413 ? { connection: "close" } : {}) });
+  response.end(body);
+}
+
+function page(title, content) {
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
+    title + "</title></head><body><main><h1>" + title + "</h1>" + content + "</main></body></html>";
+}
+
+async function parse(request, keys, allowForm = false) {
+  const mime = request.headers["content-type"]?.split(";")[0].trim().toLowerCase();
+  const form = allowForm && mime === "application/x-www-form-urlencoded";
+  if (!form && mime !== "application/json") throw new NewsletterError(415, "Unsupported request content type.");
+  if (Number(request.headers["content-length"]) > 32_768) throw new NewsletterError(413, "Request exceeds 32 KiB.");
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 32_768) throw new NewsletterError(413, "Request exceeds 32 KiB.");
+    chunks.push(chunk);
+  }
+  let value;
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
+    if (form) {
+      const fields = new URLSearchParams(text);
+      if (new Set(fields.keys()).size !== fields.size) throw new Error("duplicate");
+      value = Object.fromEntries(fields);
+      if (value.consent === "true") value.consent = true;
+    } else value = JSON.parse(text);
+  } catch { throw new NewsletterError(400, "Malformed request body."); }
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some((key) => !keys.includes(key))) {
+    throw new NewsletterError(400, "Unknown request fields.");
+  }
+  return { value, form };
+}
+
+export function createNewsletterServer({
+  cmsOrigin, publicOrigin, adminBearer, linkSecret, consentVersion = "v1", segments = ["general"],
+  databasePath = ".data/newsletter.sqlite", deliver, workerSeconds = 30, now = Date.now,
+} = {}) {
+  const cms = origin(cmsOrigin);
+  const publicSite = origin(publicOrigin);
+  if (typeof adminBearer !== "string" || adminBearer.length < 32 || adminBearer === linkSecret) {
+    throw new Error("Use distinct operational secrets for admin bearer and link signing.");
+  }
+  if (typeof consentVersion !== "string" || !/^[a-z0-9._-]{1,64}$/iu.test(consentVersion) || typeof deliver !== "function") {
+    throw new Error("Configure a consent version and delivery provider.");
+  }
+  if (!Number.isSafeInteger(workerSeconds) || workerSeconds < 0 || workerSeconds > 3600) throw new Error("Invalid worker interval.");
+  const admin = digest("Bearer " + adminBearer);
+  const store = createNewsletterStore({ databasePath, secret: linkSecret, segments, publicOrigin: publicSite, send: deliver, now });
+  let signupMinute = -1;
+  let signups = 0;
+  let timer;
+  let running;
+
+  async function active() {
+    const response = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 4 * 1024 * 1024 });
+    if (!Array.isArray(response.data?.data?.plugins)) throw new NewsletterError(503, "CMS extension state is unavailable.");
+    return response.data.data.plugins.some((item) => item.status === "active" && item.manifest?.key === "newsletter");
+  }
+
+  async function processQueue() {
+    if (!await active()) throw new NewsletterError(409, "Newsletter is inactive.");
+    return store.work();
+  }
+
+  const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      if (!request.url?.startsWith("/") || request.url.startsWith("//") || request.url.length > 2048) {
+        throw new NewsletterError(400, "Invalid request URL.");
+      }
+      const { pathname, searchParams } = new URL(request.url, publicSite);
+      const method = request.method;
+      if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+
+      const submit = pathname === "/subscribe" || pathname === "/confirm" || pathname === "/unsubscribe";
+      if (submit && request.headers.origin && request.headers.origin !== publicSite) {
+        throw new NewsletterError(403, "Use the newsletter site's own form.");
+      }
+      if (pathname === "/subscribe" && method === "GET") {
+        if (!await active()) throw new NewsletterError(404, "Newsletter is inactive.");
+        const choices = segments.map((segment) => '<option value="' + segment + '">' + segment + "</option>").join("");
+        return send(response, 200, page("Subscribe to the newsletter", '<form method="post"><label>Email <input name="email" type="email" required></label>' +
+          '<label>List <select name="segment">' + choices + '</select></label><label><input type="checkbox" name="consent" value="true" required>' +
+          "I agree to receive the newsletter. I can unsubscribe at any time.</label><button>Send confirmation</button></form>"), html);
+      }
+      if (pathname === "/subscribe" && method === "POST") {
+        const current = Math.floor(now() / 60_000);
+        if (current !== signupMinute) { signupMinute = current; signups = 0; }
+        if (++signups > 30) throw new NewsletterError(429, "Please try again later.");
+        if (!await active()) throw new NewsletterError(404, "Newsletter is inactive.");
+        const { value, form } = await parse(request, ["email", "segment", "consent"], true);
+        const result = store.subscribe({ ...value, consentVersion });
+        if (form) return send(response, 202, page("Check your inbox", "<p>If confirmation is needed, you will receive a link.</p>"), html);
+        return send(response, 202, result);
+      }
+      if (["/confirm", "/unsubscribe"].includes(pathname) && method === "GET") {
+        const token = searchParams.get("token");
+        if (!/^[a-z0-9._-]{80}$/iu.test(token ?? "")) throw new NewsletterError(400, "Invalid link.");
+        const title = pathname === "/confirm" ? "Confirm your subscription" : "Unsubscribe from the newsletter";
+        return send(response, 200, page(title, '<form method="post" action="' + pathname + '"><input type="hidden" name="token" value="' +
+          token + '"><button>' + title + "</button></form>"), html);
+      }
+      if (["/confirm", "/unsubscribe"].includes(pathname) && method === "POST") {
+        const { value, form } = await parse(request, ["token"], true);
+        const result = pathname === "/confirm" ? store.confirm(value.token) : store.unsubscribe(value.token);
+        if (form) return send(response, 200, page(pathname === "/confirm" ? "Subscription confirmed" : "You are unsubscribed", ""), html);
+        return send(response, 200, result);
+      }
+
+      const supplied = digest(request.headers.authorization ?? "");
+      if (request.headers.origin || !timingSafeEqual(supplied, admin)) throw new NewsletterError(401, "The newsletter operator bearer is required.");
+      if (method === "GET" && pathname === "/v1/status") return send(response, 200, store.stats());
+      if (method === "GET" && pathname === "/v1/subscribers") return send(response, 200,
+        { subscribers: store.subscribers(searchParams.get("segment") ?? "all", Number(searchParams.get("offset") ?? 0)) });
+      if (method === "POST" && pathname === "/v1/campaigns") {
+        const { value } = await parse(request, ["subject", "body", "segment"]);
+        return send(response, 201, store.create(value));
+      }
+      const campaign = /^\/v1\/campaigns\/([a-f0-9-]{36})(\/schedule)?$/u.exec(pathname);
+      if (campaign && method === "GET" && !campaign[2]) return send(response, 200, store.report(campaign[1]));
+      if (campaign && method === "POST" && campaign[2]) {
+        const { value } = await parse(request, ["at"]);
+        return send(response, 200, store.schedule(campaign[1], value.at));
+      }
+      if (method === "POST" && pathname === "/v1/work") return send(response, 200, await processQueue());
+      return send(response, 404, { error: "Unknown operation." });
+    } catch (error) {
+      if (response.destroyed) return;
+      if (error instanceof NewsletterError) return send(response, error.status, { error: error.message });
+      return send(response, 503, { error: "Newsletter is temporarily unavailable." });
+    }
+  });
+  server.maxConnections = 64;
+  if (workerSeconds > 0) server.once("listening", () => {
+    timer = setInterval(() => {
+      running ??= processQueue().catch(() => {}).finally(() => { running = undefined; });
+    }, workerSeconds * 1000).unref();
+  });
+  server.once("close", () => {
+    clearInterval(timer);
+    if (running) void running.finally(() => store.close());
+    else store.close();
+  });
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const mode = process.env.NEWSLETTER_PROVIDER;
+  if (!["resend", "sandbox"].includes(mode)) throw new Error("Select NEWSLETTER_PROVIDER=resend or sandbox.");
+  const deliver = mode === "resend" ? resendSender({ apiKey: process.env.NEWSLETTER_RESEND_API_KEY,
+    from: process.env.NEWSLETTER_FROM, postalAddress: process.env.NEWSLETTER_POSTAL_ADDRESS })
+    : sandboxSender(process.env.NEWSLETTER_SANDBOX_DIR ?? ".data/newsletter-mail");
+  const server = createNewsletterServer({
+    cmsOrigin: process.env.NEWSLETTER_CMS_ORIGIN ?? "http://127.0.0.1:4200",
+    publicOrigin: process.env.NEWSLETTER_PUBLIC_ORIGIN ?? "http://127.0.0.1:4325",
+    adminBearer: process.env.NEWSLETTER_ADMIN_BEARER, linkSecret: process.env.NEWSLETTER_LINK_SECRET,
+    consentVersion: process.env.NEWSLETTER_CONSENT_VERSION, segments: process.env.NEWSLETTER_SEGMENTS?.split(","),
+    databasePath: process.env.NEWSLETTER_DATABASE_PATH, workerSeconds: Number(process.env.NEWSLETTER_WORK_SECONDS ?? 30), deliver,
+  });
+  const host = process.env.NEWSLETTER_HOST ?? "127.0.0.1";
+  server.listen(Number(process.env.NEWSLETTER_PORT ?? 4325), host,
+    () => console.log("Newsletter (" + mode + ") listening on " + host + ":" + server.address().port));
+  for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close());
+}

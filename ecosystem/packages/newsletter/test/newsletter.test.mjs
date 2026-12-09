@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+import { resendSender } from "../src/provider.mjs";
+import { createNewsletterStore } from "../src/store.mjs";
+
+const day = 86_400_000;
+function fixture(t) {
+  const sent = [];
+  let date = Date.UTC(2026, 11, 9);
+  let fail = false;
+  const store = createNewsletterStore({ databasePath: ":memory:", secret: randomBytes(32).toString("hex"),
+    publicOrigin: "https://newsletter.example", segments: ["general", "editors"], now: () => date,
+    send: async (mail) => {
+      sent.push(mail);
+      if (fail) throw new Error("Temporary outage");
+      return "sandbox_" + mail.id;
+    },
+  });
+  t.after(() => store.close());
+  const signup = (email, segment = "general") => store.subscribe({ email, segment, consent: true, consentVersion: "test-v1" });
+  const getToken = (mail) => new URL(mail.text.match(/https:[^\s]+/u)[0]).searchParams.get("token");
+  const schedule = (segment = "general", at = date) => {
+    const item = store.create({ segment, subject: "Our first campaign", body: "A fixture issue." });
+    store.schedule(item.id, new Date(at).toISOString());
+    return item.id;
+  };
+  return { store, sent, signup, getToken, schedule, now: () => date, advance: (ms) => { date += ms; },
+    fail: (value) => { fail = value; } };
+}
+
+test("double opt-in, segmentation, scheduling, reports, and unsubscribe", async (t) => {
+  const app = fixture(t);
+  const { store, signup, sent, getToken, schedule } = app;
+  assert.throws(() => store.subscribe({ email: "a@example.test", segment: "general", consent: false }), { status: 400 });
+  signup("reader@example.test");
+  signup("READER@example.test");
+  signup("editor@example.test", "editors");
+  assert.equal(store.stats().active, 0);
+  assert.equal((await store.work()).processed, 2);
+  assert.equal(sent.length, 2);
+  for (const mail of sent) assert.equal(store.confirm(getToken(mail)).subscribed, true);
+  assert.equal(store.subscribers("general")[0].consent_version, "test-v1");
+  const id = schedule("general", app.now() + 3000);
+  assert.equal((await store.work()).processed, 0);
+  app.advance(3000);
+  assert.equal((await store.work()).processed, 1);
+  const mail = sent.at(-1);
+  assert.equal(mail.to, "reader@example.test");
+  assert.deepEqual(store.report(id).deliveries, { accepted: 1 });
+  assert.equal(store.report(id).state, "completed");
+  assert.deepEqual(store.unsubscribe(getToken(mail)), { unsubscribed: true });
+  assert.deepEqual(store.unsubscribe(getToken(mail)), { unsubscribed: true });
+  assert.throws(() => schedule(), { status: 409 });
+});
+
+test("invalid, expired and superseded confirmation links do not confer consent", async (t) => {
+  const app = fixture(t);
+  app.signup("reader@example.test");
+  await app.store.work();
+  const old = app.getToken(app.sent.at(-1));
+  assert.throws(() => app.store.confirm(old.slice(0, -1)), { status: 400 });
+  app.advance(day);
+  assert.throws(() => app.store.confirm(old), { status: 400 });
+  app.signup("reader@example.test");
+  await app.store.work();
+  assert.throws(() => app.store.confirm(old), { status: 400 });
+  assert.deepEqual(app.store.confirm(app.getToken(app.sent.at(-1))), { subscribed: true });
+});
+
+test("provider retries preserve message identity and never schedule additional deliveries", async (t) => {
+  const app = fixture(t);
+  app.signup("reader@example.test");
+  app.fail(true);
+  await app.store.work();
+  assert.equal(app.store.stats().queued, 1);
+  app.fail(false);
+  app.advance(60_000);
+  await app.store.work();
+  assert.equal(app.sent.length, 2);
+  assert.deepEqual(app.sent[0], app.sent[1]);
+  assert.equal(app.store.stats().queued, 0);
+});
+
+test("unsubscribe suppresses already queued but unsent campaign messages", async (t) => {
+  const app = fixture(t);
+  app.signup("reader@example.test");
+  await app.store.work();
+  app.store.confirm(app.getToken(app.sent.at(-1)));
+  const first = app.schedule();
+  await app.store.work();
+  assert.equal(app.store.report(first).state, "completed");
+  const future = app.schedule("general", app.now() + 1000);
+  app.store.unsubscribe(app.getToken(app.sent.at(-1)));
+  app.advance(1000);
+  await app.store.work();
+  assert.equal(app.sent.length, 2);
+  assert.deepEqual(app.store.report(future).deliveries, { skipped: 1 });
+});
+
+test("Resend adapter uses the fixed endpoint and stable idempotency key", async () => {
+  const send = resendSender({ apiKey: "fixture-key", from: "News <news@example.test>", postalAddress: "1 Fixture Road",
+    fetcher: async (url, request) => {
+      assert.equal(url, "https://api.resend.com/emails");
+      assert.equal(request.redirect, "error");
+      assert.equal(request.headers["idempotency-key"], "kujo-newsletter/job-1");
+      const body = JSON.parse(request.body);
+      assert.deepEqual(body.to, ["reader@example.test"]);
+      assert.equal(body.headers["List-Unsubscribe"], "<https://newsletter.example/unsubscribe>");
+      assert.match(body.text, /1 Fixture Road/u);
+      return Response.json({ id: "receipt-1" });
+    },
+  });
+  const id = await send({ id: "job-1", to: "reader@example.test", subject: "Fixture", text: "Test", unsubscribe: "https://newsletter.example/unsubscribe" });
+  assert.equal(id, "receipt-1");
+});

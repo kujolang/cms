@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
+
+const packageRoot = resolve(import.meta.dirname, "..");
+const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
+import { createEditorialServer } from "../src/server.mjs";
+const dir = await mkdtemp(join(tmpdir(), "kujo-p05-live-"));
+const secret = () => randomBytes(32).toString("hex");
+const bootstrapBearer = "Fixture_A1-" + secret();
+const adminBearer = secret();
+const probe = createServer().listen(0, "127.0.0.1");
+await once(probe, "listening");
+const port = probe.address().port;
+await new Promise((done) => probe.close(done));
+const origin = "http://127.0.0.1:" + port;
+const connector = createEditorialServer({ cmsOrigin: origin, serviceBearer: adminBearer, databasePath: join(dir, "editorial.sqlite") });
+connector.listen(0, "127.0.0.1");
+await once(connector, "listening");
+const connectorOrigin = "http://127.0.0.1:" + connector.address().port;
+const cms = spawn(process.env.KUJO_BIN ?? "kujo", ["run", "--interpreter", "backend/runtime/main.kujo"], {
+  cwd: root,
+  env: {
+    ...process.env,
+    CMS_API_HOST: "127.0.0.1",
+    CMS_API_PORT: String(port),
+    CMS_SITE_URL: origin,
+    CMS_DB_PATH: join(dir, "cms.sqlite"),
+    CMS_MEDIA_STORE_DIR: join(dir, "media"),
+    CMS_EXTENSION_INBOX_DIR: join(dir, "inbox"),
+    CMS_EXTENSION_STORE_DIR: join(dir, "store"),
+    CMS_API_TOKEN: bootstrapBearer,
+    CMS_ENV: "development",
+    CMS_ALLOW_BOOTSTRAP_TOKEN: "true",
+    CMS_PLUGIN_RUNTIME_ALLOW_PRIVATE: "true",
+    CMS_PLUGIN_HOOK_ALLOW_HTTP: "true",
+    CMS_PLUGIN_HOOK_URL_ALLOWLIST: "127.0.0.1",
+    CMS_PLUGIN_HOOK_URL_DENYLIST: "localhost,10.*,192.168.*,169.254.*,0.0.0.0,::1,*.local",
+    CMS_PLUGIN_EDITORIAL_WORKFLOW_BEARER: adminBearer,
+  },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let spawnError;
+cms.once("error", (error) => { spawnError = error; });
+let output = "";
+for (const stream of [cms.stderr, cms.stdout]) stream.on("data", (chunk) => {
+  output = (output + chunk.toString()).slice(-4_000);
+});
+
+async function call(path, { method = "GET", body, token = bootstrapBearer, headers = {} } = {}) {
+  const response = await fetch(origin + path, {
+    method,
+    headers: { ...headers, ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(5_000),
+  });
+  return { status: response.status, body: await response.json() };
+}
+function check(response, status) {
+  assert.equal(response.status, status, response.body?.error?.code);
+  return response.body.data;
+}
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 160; attempt += 1) {
+    if (spawnError) throw spawnError;
+    if (cms.exitCode !== null) break;
+    try {
+      ready = (await fetch(origin + "/health", { signal: AbortSignal.timeout(500) })).ok;
+    } catch {}
+    if (ready) break;
+    await setTimeout(250);
+  }
+  assert.ok(ready, output);
+  const manifest = JSON.parse(await readFile(join(packageRoot, "kujo-plugin.json"), "utf8"));
+  check(await call("/v1/plugins/validate", { method: "POST", body: manifest }), 200);
+  console.log("CMS manifest validated");
+  const release = JSON.parse(await readFile(join(packageRoot, "dist/release.json"), "utf8"));
+  assert.equal(release.version, manifest.version);
+  const zip = await readFile(join(packageRoot, "dist", release.artifact));
+  assert.equal(createHash("sha256").update(zip).digest("hex"), release.sha256);
+  assert.equal(zip.length, release.size_bytes);
+  const installed = check(await call("/v1/extensions/packages/upload", { method: "POST", body: { data_base64: zip.toString("base64") } }), 200);
+  assert.equal(installed.kind, "plugin");
+  assert.equal(installed.package.sha256, release.sha256);
+  console.log("CMS uploaded ZIP and verified its detached SHA-256");
+  const plugin = check(await call("/v1/plugins"), 200).items.find((item) => item.plugin_key === manifest.key);
+  assert.equal(plugin.status, "inactive");
+  let catalog = check(await call("/v1/extensions/catalog", { token: null }), 200);
+  assert.ok(!catalog.plugins.some((item) => item.manifest.key === manifest.key));
+  const config = JSON.parse(plugin.config_json);
+  await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { config: { ...config, settings: { ...config.settings, service_url: connectorOrigin } }, status: "active" } }).then((response) => check(response, 200));
+  catalog = check(await call("/v1/extensions/catalog", { token: null }), 200);
+  assert.ok(catalog.plugins.some((item) => item.manifest.key === manifest.key));
+  const connectors = check(await call("/v1/ai/connectors"), 200);
+  const connectorKey = connectors.items.find((item) => item.source_key === manifest.key).key;
+  check(await call("/v1/ai/connectors/" + connectorKey + "/health", { method: "POST", body: {} }), 200);
+  console.log("CMS configuration, activation and connector health verified");
+  const abilities = check(await call("/v1/abilities/definitions"), 200);
+  assert.equal(abilities.items.filter((ability) => ability.id.startsWith("kujo.plugin.editorial_workflow.")).length, 1);
+  async function user(name, role) {
+    const account = check(await call("/v1/users", { method: "POST", body: {
+      email: name + "@example.test", display_name: name, username: name, role_key: role, status: "active",
+      password_hash: secret(), password_salt: secret(),
+    } }), 201);
+    const identity = check(await call("/v1/auth/sessions", { method: "POST", body: { user_id: account.id } }), 201);
+    return { id: account.id, token: identity.session.token };
+  }
+  const owner = await user("fixture-owner", "super_admin");
+  const author = await user("fixture-author", "author");
+  const editor = await user("fixture-editor", "editor");
+  const outsider = await user("fixture-outsider", "editor");
+  const draft = check(await call("/v1/entries", { method: "POST", body: {
+    content_type_key: "article", slug: "reviewed-fixture", title: "Reviewed draft", body: "Editorial fixture body", status: "draft",
+  } }), 201);
+
+  async function workflow(actor, path, body, status = 200) {
+    const headers = { authorization: "Bearer " + actor.token, ...(body ? { "content-type": "application/json" } : {}) };
+    const response = await fetch(connectorOrigin + path, {
+      method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = await response.json();
+    assert.equal(response.status, status, data.error);
+    return data;
+  }
+  const person = { entry_id: draft.id, assignee_id: author.id, reviewer_id: editor.id };
+  await workflow(author, "/v1/workflows", person, 403);
+  await workflow({ token: adminBearer }, "/v1/workflows", person, 403).catch(async (error) => {
+    if (error.actual !== 401) throw error;
+  });
+  const assignment = await workflow(owner, "/v1/workflows", person, 201);
+  const item = "/v1/workflows/" + draft.id;
+  await workflow(outsider, item, null, 404);
+  const review = await workflow(author, item + "/actions", { action: "request_review", expected_version: assignment.version });
+  await workflow(author, item + "/actions", { action: "approve", expected_version: review.version }, 403);
+  const approved = await workflow(editor, item + "/actions", { action: "approve", expected_version: review.version });
+  const instant = Date.now() + 3000;
+  const queued = await workflow(editor, item + "/actions", {
+    action: "schedule", expected_version: approved.version, at: new Date(instant).toISOString(),
+  });
+  assert.equal(queued.stage, "queued");
+  assert.equal(check(await call("/v1/entries/" + draft.id), 200).status, "scheduled");
+  check(await call("/v1/entries/" + draft.id, { token: null }), 404);
+  const calendarQuery = new URLSearchParams({ from: new Date(instant - 86_400_000).toISOString(),
+    until: new Date(instant + 86_400_000).toISOString() });
+  const calendar = await workflow(author, "/v1/calendar?" + calendarQuery);
+  assert.equal(calendar.assignments.at(0).entry_id, draft.id);
+  const inbox = await workflow(author, "/v1/inbox");
+  assert.ok(inbox.events.some((event) => event.action === "queued"));
+  const stats = check(await call("/v1/abilities/plugin-editorial_workflow/editorial-status/run",
+    { method: "POST", body: { input: {} } }), 200);
+  assert.deepEqual(stats.result, { assignments: 1, queued: 1 });
+  await setTimeout(Math.max(0, instant - Date.now()) + 200);
+  check(await call("/v1/entries/scheduler/run", { method: "POST", body: {} }), 200);
+  const live = check(await call("/v1/entries/" + draft.id, { token: null }), 200);
+  assert.equal(live.status, "published");
+  assert.doesNotMatch(live.meta_json, /reviewer|notes/u);
+  const synced = await workflow(editor, item + "/actions", { action: "sync", expected_version: queued.version });
+  assert.equal(synced.stage, "published");
+  console.log("Distinct CMS sessions, private approval, native revision and scheduling, calendar, inbox and publication verified");
+} finally {
+  if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
+    cms.kill("SIGTERM");
+    await once(cms, "exit");
+  }
+  await new Promise((done) => connector.close(done));
+  await rm(dir, { recursive: true, force: true });
+}

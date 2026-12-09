@@ -1,0 +1,81 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "editorial_workflow",
+  "name": "Editorial Workflow",
+  "version": "1.0.0",
+  "description": "Manage private draft assignments, separated reviews, a publication queue and editorial inboxes.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.1 <25 || >=26.12.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "editorial.assign",
+    "editorial.review",
+    "editorial.queue",
+    "editorial.notify"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "editorial-workflow",
+      "label": "Editorial Workflow",
+      "purpose": "Coordinate CMS draft review with separate writer and reviewer sessions.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "editorial.status",
+      "description": "Read aggregate assignment and pending publication counts.",
+      "method": "GET",
+      "path": "/v1/status",
+      "permission": "admin.settings",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "assignments",
+          "queued"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "service_url"
+    ]
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}
