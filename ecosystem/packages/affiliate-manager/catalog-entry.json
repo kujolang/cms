@@ -1,0 +1,9 @@
+{
+  "archive": "dist/affiliate-manager-1.0.0.zip",
+  "category": "Commerce",
+  "dependencies": [
+    "commerce"
+  ],
+  "verification": "verified",
+  "updated_at": "2026-12-09"
+}

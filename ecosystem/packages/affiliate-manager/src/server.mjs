@@ -1,0 +1,109 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { fetchJson, origin } from "./http.mjs";
+import { AffiliateError, code, commission, compilePrograms, openLedger, order, signer } from "./attribution.mjs";
+
+const hash = value => createHash("sha256").update(value).digest();
+const bearer = /^[A-Za-z0-9_-]{32,128}$/u;
+function send(response, status, value, extra={}) {
+  return response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store",
+    "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", ...extra }).end(JSON.stringify(value));
+}
+async function body(request) {
+  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new AffiliateError(415, "Expected JSON");
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 4096) throw new AffiliateError(413, "Referral request is too large");
+    chunks.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new AffiliateError(400, "Invalid referral request"); }
+}
+
+export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, commerceBearer,
+  integrationBearer, signingKey, databasePath, programs, now = Date.now }) {
+  const cms = origin(cmsOrigin);
+  const site = origin(siteOrigin);
+  const shop = origin(commerceOrigin);
+  if (![commerceBearer, integrationBearer, signingKey].every(item => typeof item === "string" && bearer.test(item)) ||
+      new Set([commerceBearer, integrationBearer, signingKey]).size !== 3) throw new Error("Configure three distinct affiliate secrets");
+  const api = hash("Bearer " + integrationBearer);
+  const policy = compilePrograms(programs);
+  const security = signer(signingKey, now);
+  const ledger = openLedger(databasePath);
+  async function active() {
+    const catalog = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 2 * 1024 * 1024 });
+    if (catalog.data?.ok !== true) throw new AffiliateError(503, "CMS cannot verify affiliate activation");
+    return catalog.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "affiliate_manager");
+  }
+  const server = createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      const { method, url, headers } = request;
+      if (!url?.startsWith("/") || url.startsWith("//") || url.length > 1500) throw new AffiliateError(404, "Unknown referral route");
+      const { pathname, searchParams } = new URL(url, site);
+      if (method === "GET" && pathname === "/health") return send(response, 200, { ready: true });
+      const referral = /^\/r\/([^/]+)$/u.exec(pathname)?.[1];
+      if (method === "GET" && referral && code.test(referral)) {
+        const program = policy.get(referral);
+        if (!program || !await active()) throw new AffiliateError(404, "Referral is unavailable");
+        const destination = new URL(program.destination, site);
+        destination.searchParams.set("referral", security.issue(program));
+        return send(response, 303, { destination: program.destination }, { Location: destination.href });
+      }
+      if (method === "POST" && pathname === "/v1/conversions") {
+        if (headers.origin || !timingSafeEqual(api, hash(headers.authorization ?? ""))) throw new AffiliateError(401, "Trusted sales caller required");
+        const input = await body(request);
+        if (!input || Object.keys(input).length !== 3 || typeof input.order_id !== "string" || !order.test(input.order_id) ||
+            input.consent !== true) throw new AffiliateError(400, "Verified order and attribution consent are required");
+        const ref = security.open(input.referral_token);
+        const prior = ledger.existing(input.order_id, ref.ref_hash);
+        if (prior) return send(response, 200, prior);
+        const program = policy.get(ref.name);
+        if (!program || program.revision !== ref.revision || !await active()) throw new AffiliateError(409, "Referral terms are no longer available");
+        const paid = await fetchJson(shop + "/v1/integrations/affiliates/" + input.order_id, {
+          headers: { Authorization: "Bearer " + commerceBearer },
+        });
+        if (paid.status !== 200 || paid.data?.order_id !== input.order_id) throw new AffiliateError(409, "Commerce could not verify the order");
+        const receipt = ledger.record(commission(program, paid.data, ref, now), ref.ref_hash, now());
+        return send(response, receipt.reused ? 200 : 201, receipt);
+      }
+      if (method === "GET" && pathname === "/v1/report") {
+        const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
+        if (!session || headers.origin) throw new AffiliateError(401, "A trusted CMS session is required");
+        const profile = await fetchJson(cms + "/v1/auth/me", { headers: { "x-cms-session": session } });
+        const user = profile.data?.data?.user;
+        if (user?.status !== "active" || !user.permissions?.some(permission => ["*", "affiliates.*", "affiliates.report"].includes(permission))) {
+          throw new AffiliateError(403, "Affiliate reporting permission is required");
+        }
+        const until = Date.parse(searchParams.get("until") ?? new Date(now() + 1).toISOString());
+        const from = searchParams.has("from") ? Date.parse(searchParams.get("from")) : until - 30 * 86400_000;
+        if (!Number.isFinite(until) || !Number.isFinite(from) || until <= from || until - from > 366 * 86400_000) {
+          throw new AffiliateError(400, "Use a valid report period of up to one year");
+        }
+        return send(response, 200, { from: new Date(from).toISOString(), until: new Date(until).toISOString(),
+          totals: ledger.report(from, until), disbursements: "not_enabled" });
+      }
+      throw new AffiliateError(404, "Unknown referral route");
+    } catch (error) {
+      if (!response.destroyed) return send(response, error instanceof AffiliateError ? error.status : 503,
+        { error: error instanceof AffiliateError ? error.message : "Affiliate service is temporarily unavailable" });
+    }
+  });
+  server.on("close", ledger.close);
+  return server;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const port = Number(process.env.AFFILIATES_PORT ?? 4342);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid AFFILIATES_PORT");
+  createAffiliateServer({ cmsOrigin: process.env.CMS_ORIGIN, siteOrigin: process.env.AFFILIATES_SITE_ORIGIN,
+    commerceOrigin: process.env.COMMERCE_ORIGIN, commerceBearer: process.env.COMMERCE_AFFILIATES_BEARER,
+    integrationBearer: process.env.AFFILIATES_INTEGRATION_BEARER, signingKey: process.env.AFFILIATES_SIGNING_KEY,
+    databasePath: process.env.AFFILIATES_DB ?? "./private/affiliates.sqlite",
+    programs: JSON.parse(await readFile(process.env.AFFILIATES_PROGRAMS, "utf8")),
+  }).listen(port, "127.0.0.1");
+}

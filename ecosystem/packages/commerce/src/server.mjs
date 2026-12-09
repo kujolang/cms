@@ -35,7 +35,7 @@ function reply(response, status, value) {
 
 const digest = value => createHash("sha256").update(value).digest();
 
-export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, pricing: pricingConfiguration, now }) {
+export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, affiliateBearer, pricing: pricingConfiguration, now }) {
   const cmsBase = origin(cmsOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a separate payments bearer");
   const paymentCredential = digest("Bearer " + paymentsBearer);
@@ -43,6 +43,9 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
     throw new Error("Configure an independent shipping order lookup bearer");
   }
   const shippingCredential = shippingBearer && digest("Bearer " + shippingBearer);
+  if (affiliateBearer !== undefined && (!/^[A-Za-z0-9_-]{32,128}$/u.test(affiliateBearer) ||
+      [paymentsBearer, shippingBearer].includes(affiliateBearer))) throw new Error("Configure an independent affiliate lookup bearer");
+  const affiliateCredential = affiliateBearer && digest("Bearer " + affiliateBearer);
   const store = ordersStore(databasePath, now);
   const pricing = pricingConfiguration && createPricing(pricingConfiguration);
   const cms = async (path, session) => {
@@ -137,6 +140,16 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         const order = store.order(fulfillment);
         return reply(response, 200, { order_id: order.id, status: order.state });
       }
+      const affiliate = pathname.match(/^\/v1\/integrations\/affiliates\/([^/]+)$/u)?.[1];
+      if (method === "GET" && affiliate && uuid.test(affiliate)) {
+        if (!affiliateCredential || !timingSafeEqual(digest(credential), affiliateCredential)) {
+          throw new CheckoutError(401, "An affiliate lookup bearer is required");
+        }
+        const order = store.order(affiliate);
+        const eligible = order.pricing ? order.pricing.subtotal_minor - order.pricing.discount_minor : order.total_minor;
+        return reply(response, 200, { order_id: order.id, status: order.state, currency: order.currency,
+          eligible_minor: eligible, placed: order.placed });
+      }
       if (pathname.startsWith("/v1/integrations/")) {
         if (!timingSafeEqual(digest(credential), paymentCredential)) throw new CheckoutError(401, "A payments bearer is required");
         const id = pathname.match(/^\/v1\/integrations\/orders\/([^/]+)$/u)?.[1];
@@ -223,6 +236,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     cmsOrigin: process.env.CMS_ORIGIN,
     databasePath: process.env.COMMERCE_DB ?? "./private/commerce.sqlite",
     paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER, shippingBearer: process.env.COMMERCE_SHIPPING_BEARER,
+    affiliateBearer: process.env.COMMERCE_AFFILIATES_BEARER,
     pricing: process.env.COMMERCE_ADVANCED_PRICING === "true" ? {
       shippingOrigin: process.env.SHIPPING_ORIGIN, taxesOrigin: process.env.TAX_ORIGIN,
       discountsOrigin: process.env.DISCOUNTS_ORIGIN, taxesBearer: process.env.TAX_BEARER,

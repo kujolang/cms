@@ -1,0 +1,14 @@
+{
+  "schema": "kujo.cms.affiliate-programs/v1",
+  "revision": 1,
+  "programs": [
+    {
+      "code": "workshop-partner",
+      "affiliate": "fixture-publication",
+      "destination": "/shop",
+      "basis_points": 800,
+      "currency": "USD",
+      "ttl_seconds": 86400
+    }
+  ]
+}

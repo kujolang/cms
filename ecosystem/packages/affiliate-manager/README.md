@@ -1,0 +1,29 @@
+# Affiliate Manager
+
+Create first-party referral links and report attributed commissions.
+Configure a versioned program file with a fixed destination path,
+currency, commission basis points and attribution time window. Use
+`examples/programs.json` as a starting point.
+
+Register the pinned plugin, activate it and run `npm start` with
+`CMS_ORIGIN`, `AFFILIATES_SITE_ORIGIN`, `COMMERCE_ORIGIN`,
+`AFFILIATES_PROGRAMS`, `AFFILIATES_SIGNING_KEY`,
+`AFFILIATES_INTEGRATION_BEARER` and `COMMERCE_AFFILIATES_BEARER`.
+Configure the same distinct Commerce lookup bearer on Commerce.
+Use a private SQLite file via `AFFILIATES_DB`.
+
+A public link `GET /r/PROGRAM_CODE` redirects only to its configured
+first-party path and passes an expiring signed referral. It sets no
+cookie. The site's trusted checkout adapter manages customer consent
+and should retain a token only when the customer approves attribution.
+After confirmed payment, that adapter calls `POST /v1/conversions` with
+`order_id`, `referral_token` and explicit `consent: true` using the
+affiliate integration bearer. Commerce confirms the paid order and the
+eligible items amount after discounts, excluding tax and shipping.
+Replays preserve the recorded conversion.
+
+An authorized CMS reviewer with `affiliates.report` can export grouped
+commission evidence from `GET /v1/report` using optional ISO timestamps
+`from` and `until`. Review refunds, fraud and payout obligations before
+making payments. This connector creates no disbursements or payout
+instructions. Run `npm test` and `npm run package` to verify the archive.

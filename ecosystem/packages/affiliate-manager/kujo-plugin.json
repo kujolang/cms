@@ -1,0 +1,42 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "affiliate_manager",
+  "name": "Affiliate Manager",
+  "version": "1.0.0",
+  "description": "Consent-aware referral links and private commissions for verified paid orders.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "affiliates.refer",
+    "affiliates.conversions",
+    "affiliates.reporting"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "affiliate_manager",
+      "label": "Affiliate Manager",
+      "purpose": "Check the referral commission connector.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}
