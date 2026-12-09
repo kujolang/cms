@@ -1,0 +1,19 @@
+:root { color-scheme: light; color: #182e25; background: #f2f5ee; font-family: system-ui, sans-serif; accent-color: #175f45; }
+body { margin: 0; }
+header, footer { display: flex; gap: 1.5rem; padding: 1rem max(1.25rem, calc(50% - 34rem)); background: #153a2b; color: white; }
+header { justify-content: space-between; }
+header a { color: inherit; }
+main { box-sizing: border-box; width: min(100%, 70rem); margin: auto; min-height: 70vh; padding: clamp(1.25rem, 6vw, 4rem) 1.25rem; }
+h1 { font: 500 clamp(2.2rem, 6vw, 5rem) Georgia, serif; margin: 0 0 1.25rem; }
+a { color: #0b5c3e; }
+.campaigns { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); }
+article, form, [data-receipt] { max-width: 34rem; padding: 1.25rem; background: white; border: 1px solid #b6c8bb; border-radius: 0.6rem; }
+form { margin-top: 1.5rem; display: grid; gap: 0.9rem; }
+label { display: grid; gap: .35rem; }
+button, input { box-sizing: border-box; font: inherit; padding: .65rem .8rem; border-radius: .3rem; border: 1px solid #557a6a; }
+button { background: #175f45; color: white; cursor: pointer; }
+button:disabled { opacity: .7; cursor: wait; }
+.amounts { display: flex; flex-wrap: wrap; gap: .5rem; }
+progress { width: min(100%, 34rem); }
+dd { margin: .1rem 0 .9rem; overflow-wrap: anywhere; }
+@media print { header, button, footer { display: none; } }

@@ -1,0 +1,42 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "content_models",
+  "name": "Content Models",
+  "version": "1.0.0",
+  "description": "Visual model editing, portable schema files and non-destructive migration previews.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "models.edit",
+    "models.portable",
+    "models.preview"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "content_models",
+      "label": "Content Models",
+      "purpose": "Check the content model editor service.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

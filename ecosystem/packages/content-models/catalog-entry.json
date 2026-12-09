@@ -1,0 +1,9 @@
+{
+  "archive": "dist/content-models-1.0.0.zip",
+  "category": "Content",
+  "dependencies": [
+    "custom_fields"
+  ],
+  "verification": "verified",
+  "updated_at": "2026-12-09"
+}

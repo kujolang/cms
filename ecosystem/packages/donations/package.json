@@ -1,0 +1,19 @@
+{
+  "name": "@kujolang/cms-donations",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contribution campaigns and private receipts for the Kujo CMS sandbox.",
+  "engines": {
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "package": "node scripts/package.mjs",
+    "test:cms": "node scripts/verify-cms.mjs",
+    "test:payments": "node scripts/verify-payments.mjs",
+    "test:browser": "node scripts/verify-browser.mjs"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "key": "community-garden",
+    "title": "Community garden supplies",
+    "purpose": "A fictional fixture campaign for raised beds, supplies and shared tools.",
+    "currency": "USD",
+    "minimum_minor": 100,
+    "maximum_minor": 50000,
+    "presets_minor": [
+      500,
+      1500,
+      3500
+    ],
+    "goal_minor": 250000,
+    "accepting": true
+  }
+]

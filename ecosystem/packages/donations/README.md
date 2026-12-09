@@ -1,0 +1,29 @@
+# Donations
+
+Donations is an independently installable Kujo CMS connector for sandbox fundraising. Configure campaigns with a purpose, target, currency, suggested amounts and exact minimum/maximum amounts. A donor can select or enter an amount and open a hosted Stripe test checkout through the separate Payments 1.0.0 plugin. Confirmed sandbox payments update public progress. A donor can view and print a private test acknowledgement in the same browser tab. The tab retains up to 20 private contribution references until it closes.
+
+The campaign amounts and progress are test figures. Keep real donor information and payment credentials out of test environments. This release supports one-time contributions. Recurring contributions require a verified subscription and recurring-settlement contract. Refunds and manual late-payment review use the isolated Payments operator workflow. Campaign progress reports gross verified contributions. Payments does not send refund adjustments to Donations. A late payment remains out of public campaign progress and cannot issue a confirmed acknowledgement. The acknowledgement carries no tax or charity status.
+
+## Run the connector
+
+Use a supported Node release with `node:sqlite`. Copy `.env.example` to `.env`, set independent randomly generated checkout, settlement and admin bearers, and run `node --env-file=.env src/server.mjs`. Keep the default loopback listener private during local development. The browser's secure-context cryptography requires HTTPS or a loopback origin. Use a private persistent SQLite directory and preserve its file permissions.
+
+Replace the example campaign file with a JSON array matching `fixtures/campaigns.json`. Amounts and targets use integer minor units. Supported two-decimal currencies are USD, EUR, GBP, CAD and AUD. Use a stable campaign key and currency for the life of its contributions. Changing a goal or closing a campaign preserves its existing history. A contribution keeps the purpose and amount captured at checkout.
+
+Run a dedicated Payments 1.0.0 instance for Donations with its own SQLite state, test Stripe API key and webhook secret. Configure the connectors as follows.
+
+| Donations | Payments | Value |
+| --- | --- | --- |
+| `DONATIONS_ORIGIN` | `PAYMENTS_SITE_URL` | The same public Donations HTTPS origin for checkout return |
+| `DONATIONS_PAYMENTS_ORIGIN` | | The private Payments service origin |
+| | `PAYMENTS_COMMERCE_ORIGIN` | The private Donations service origin for order lookup and settlement |
+| `DONATIONS_CHECKOUT_BEARER` | `PAYMENTS_INTEGRATION_BEARER` | A dedicated shared secret for checkout initiation |
+| `DONATIONS_SETTLEMENT_BEARER` | `PAYMENTS_COMMERCE_BEARER` | A different shared secret for trusted payment settlement |
+
+Keep Donations `/v1/integrations/*` and `/v1/admin/*` private at ingress. Payments receives only the opaque contribution reference and trusted amount. Its signed webhook verification and authoritative Checkout Session lookup determine payment state. The hosted return page merely reads current status. Donor names are optional, retained in private SQLite and present only in a valid donor receipt or authorized operator response.
+
+## Install and operate
+
+Run `npm run package` to generate the ZIP and detached SHA-256 manifest under `dist/`. Upload the ZIP through CMS Extensions, configure the connector `service_url` and set `CMS_PLUGIN_DONATIONS_BEARER` to `DONATIONS_ADMIN_BEARER` on the CMS runtime. Activate the plugin explicitly. Its permission-gated `plugin-donations/donations-summary` Ability returns campaign, confirmed and review counts. The standalone connector serves the donor workflow at `/campaigns`. The operator can inspect contribution status in `GET /v1/admin/contributions?offset=0` with the admin bearer and review payment delivery in Payments.
+
+Run `npm test` for local contract tests. Set `PAYMENTS_SOURCE` to the tested Payments `src/server.mjs` with its locked dependencies installed for `npm run test:payments`. That integration runs the real connectors with a local Stripe protocol fixture. After packaging, set `CMS_REPO` for `npm run test:cms` to verify manifest, digest-pinned upload, activation, health, secured Ability and deactivation. Set `CHROME_BIN` for `npm run test:browser` to verify the donor flow with an isolated Chromium profile and intercepted hosted checkout. The fixtures never contact Stripe. A provider-hosted test run requires separately configured Stripe test credentials.

@@ -1,0 +1,78 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "donations",
+  "name": "Donations",
+  "version": "1.0.0",
+  "description": "Publish sandbox contribution campaigns, reconcile verified payments and issue private contribution acknowledgements.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
+  "runtime": "hybrid",
+  "capabilities": [
+    "donations.campaigns",
+    "donations.checkout",
+    "donations.receipts"
+  ],
+  "events": [],
+  "connectors": [
+    {
+      "key": "donations",
+      "label": "Donations",
+      "purpose": "Campaign progress and private sandbox contribution records.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "abilities": [
+    {
+      "name": "donations.summary",
+      "description": "Read counts of sandbox fundraising campaigns and verified contributions without donor details.",
+      "method": "GET",
+      "path": "/v1/admin/summary",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaigns": {
+            "type": "integer"
+          },
+          "confirmed": {
+            "type": "integer"
+          },
+          "needs_review": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaigns",
+          "confirmed",
+          "needs_review"
+        ]
+      }
+    }
+  ],
+  "settings_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    }
+  },
+  "defaults": {},
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

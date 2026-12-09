@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Content Models</title>
+<script type="module" src="/editor.mjs"></script>
+<main>
+  <h1>Content Models</h1>
+  <p>Review existing entries before saving a field or taxonomy change.</p>
+  <label>CMS operator session <input id="session" type="password" autocomplete="off"></label>
+  <button id="load" type="button">Load custom models</button>
+  <label>Existing model <select id="models"><option value="">New model</option></select></label>
+  <form id="model">
+    <p><label>Model key <input name="type_key" required pattern="[a-z][a-z0-9_\-]{1,63}"></label></p>
+    <p><label>Plural label <input name="label" required></label>
+    <label>Singular label <input name="singular_label" required></label></p>
+    <p><label>Description <input name="description" maxlength="600"></label></p>
+    <p><label>Taxonomy keys, separated by commas <input name="taxonomies"></label></p>
+    <fieldset>
+      <legend>Fields</legend>
+      <div id="fields"></div>
+      <button id="add" type="button">Add field</button>
+    </fieldset>
+    <p><label>Import a portable model <input id="source" type="file" accept=".json,application/json"></label></p>
+    <p><button id="export" type="button">Export model</button>
+    <button type="submit">Preview changes</button>
+    <button id="apply" type="button" disabled>Apply preview</button></p>
+  </form>
+  <output id="status" aria-live="polite"></output>
+  <ol id="conflicts"></ol>
+</main>
+</html>
