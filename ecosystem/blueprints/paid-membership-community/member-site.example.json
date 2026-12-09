@@ -1,0 +1,13 @@
+{
+  "port": 4383,
+  "siteOrigin": "http://127.0.0.1:4383",
+  "cmsOrigin": "http://127.0.0.1:4200",
+  "theme": "http://127.0.0.1:4323",
+  "memberships": "http://127.0.0.1:4331",
+  "community": "http://127.0.0.1:4332",
+  "subscriptions": "http://127.0.0.1:4354",
+  "plan": "silver-monthly",
+  "tier": "silver",
+  "group": "open-bench",
+  "planLabel": "Workshop member · $10 monthly in test checkout"
+}

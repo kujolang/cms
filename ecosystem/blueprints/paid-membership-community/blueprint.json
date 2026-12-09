@@ -8,7 +8,9 @@
     "version": "1.0.0",
     "settings": {
       "site_title": "Commons Workshop",
-      "join_url": "/membership"
+      "join_url": "/member/join",
+      "account_url": "/member/account",
+      "community_url": "/member/discussion"
     }
   },
   "plugins": [
@@ -168,7 +170,7 @@
       "slug": "workshop-member",
       "title": "Workshop member",
       "excerpt": "Membership includes the weekly bench and private discussion.",
-      "body": "Ask the host to arrange a sandbox monthly membership. Current members can join the private open-bench discussion through their site account.",
+      "body": "Start a sandbox monthly membership from the join page. Current members can join the private open-bench discussion through their site account.",
       "author": "demo-editor",
       "terms": [
         "category/workshop-notes"
@@ -193,7 +195,7 @@
   ],
   "setup": [
     "Install and activate the declared release versions in a disposable site.",
-    "Set the theme site title and supply integration credentials through local environment configuration.",
+    "Set the theme site title and member route settings. Start the bundled member site with integration credentials supplied through its environment.",
     "Preview the import, then publish the fictional fixture entries when the preview is clear.",
     "Only import a public teaser for a member discussion. Store protected discussion in the authorized community runtime."
   ],

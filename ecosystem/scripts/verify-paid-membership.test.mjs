@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { applyBlueprint } from "../blueprints/installer.mjs";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
+import { billingReference, createMemberSite } from "../blueprints/member-site.mjs";
 import { createCommunityServer } from "../packages/community/src/server.mjs";
 import { createMembershipServer } from "../packages/memberships/src/server.mjs";
 import { createSubscriptionsServer } from "../packages/subscriptions/src/server.mjs";
@@ -16,60 +19,13 @@ const site = "https://commons-workshop.example";
 const secret = () => randomBytes(32).toString("hex");
 const privateBody = "The members-only notes describe checking the loose drive belt at the bench.";
 
-test("B03 keeps private discussions behind a verified recurring sandbox entitlement", { timeout: 60000 }, async t => {
+test("B03 joins from the site and keeps discussions behind a recurring sandbox entitlement", { timeout: 60_000 }, async t => {
   const { base, request, env, scratch } = await fixtureCms(t, { CMS_SITE_URL: site });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/paid-membership-community/blueprint.json"));
-  const collective = await install(env, "collective", "collective-theme", "theme");
-  await patch(base, env, "/v1/themes/" + collective.extension.id, {
-    status: "active", config: { package_manifest: collective.manifest, package: collective.package, storage: collective.storage,
-      settings: { ...collective.manifest.defaults, ...input.value.theme.settings } },
-  });
-  const bridge = secret();
-  const operator = secret();
-  const reference = randomUUID();
-  const stripe = stripeFixture(reference);
-  let clock = Date.now();
-  const services = {};
-  services.memberships = await listen(t, createMembershipServer({
-    cmsOrigin: base, statusBearer: secret(), subscriptionsBearer: bridge, subscriptionTiers: [plans[0].tier],
-    databasePath: join(scratch, "entitlements.sqlite"), now: () => clock,
-  }));
-  services.community = await listen(t, createCommunityServer({
-    cmsOrigin: base, membershipsOrigin: services.memberships, statusBearer: secret(),
-    databasePath: join(scratch, "discussions.sqlite"), now: () => clock,
-  }));
-  const subscriptions = createSubscriptionsServer({
-    siteUrl: stripe.origin, plans, stripeKey, webhookSecret, adminBearer: operator,
-    membershipsOrigin: services.memberships, membershipsBearer: bridge, databasePath: join(scratch, "billing.sqlite"),
-    stripeFetch: stripe.fetchImpl, now: () => clock,
-  });
-  services.subscriptions = await listen(t, subscriptions.server);
-  t.after(() => subscriptions.close());
-  const dependencies = input.value.plugins.filter(item => item.required);
-  await Promise.all(dependencies.map(plugin => install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
-  const records = (await request("/v1/plugins")).items;
-  for (const plugin of dependencies) {
-    const record = records.find(row => row.plugin_key === plugin.key);
-    await patch(base, env, "/v1/plugins/" + record.id, {
-      status: "active",
-      ...(services[plugin.key] && { config: { ...JSON.parse(record.config_json), settings: { service_url: services[plugin.key] } } }),
-    });
-  }
-  const result = await applyBlueprint(input, request, env);
-  assert.equal(result.blocked, false, JSON.stringify(result));
-  assert.deepEqual((await applyBlueprint(input, request, env)).applied, []);
-  const front = await listen(t, kit.createThemeServer({
-    root: new URL("../packages/collective-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
-  }));
-  const tier = await fetch(front + "/membership");
-  assert.equal(tier.status, 200);
-  assert.match(await tier.text(), /Workshop member/u);
-  const teaser = await fetch(front + "/discussion/open-bench");
-  assert.equal(teaser.status, 200);
-  const teaserText = await teaser.text();
-  assert.match(teaserText, /Continue with your membership/u);
-  assert.ok(!teaserText.includes(privateBody));
-
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const publicSite = "http://127.0.0.1:" + port;
   async function account(username, role_key) {
     const user = await request("/v1/users", { payload: { username, role_key, display_name: username,
       email: username + "@example.test", status: "active", password_hash: secret(), password_salt: secret(),
@@ -80,6 +36,87 @@ test("B03 keeps private discussions behind a verified recurring sandbox entitlem
   const manager = await account("workshop-manager", "super_admin");
   const member = await account("workshop-member", "subscriber");
   const outsider = await account("workshop-outsider", "subscriber");
+
+  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/paid-membership-community/blueprint.json"));
+  const collective = await install(env, "collective", "collective-theme", "theme");
+  await patch(base, env, "/v1/themes/" + collective.extension.id, {
+    status: "active", config: { package_manifest: collective.manifest, package: collective.package, storage: collective.storage,
+      settings: { ...collective.manifest.defaults, ...input.value.theme.settings } },
+  });
+  const bridge = secret();
+  const operator = secret();
+  const referenceSecret = secret();
+  const plan = plans[0];
+  const reference = billingReference(referenceSecret, member.id, plan.key);
+  const stripe = stripeFixture(reference);
+  let clock = Date.now();
+  const services = {};
+  services.memberships = await listen(t, createMembershipServer({
+    cmsOrigin: base, statusBearer: secret(), subscriptionsBearer: bridge, subscriptionTiers: [plan.tier],
+    databasePath: join(scratch, "entitlements.sqlite"), now: () => clock,
+  }));
+  services.community = await listen(t, createCommunityServer({
+    cmsOrigin: base, membershipsOrigin: services.memberships, statusBearer: secret(),
+    databasePath: join(scratch, "discussions.sqlite"), now: () => clock,
+  }));
+  const subscriptions = createSubscriptionsServer({
+    siteUrl: publicSite, plans, stripeKey, webhookSecret, adminBearer: operator,
+    membershipsOrigin: services.memberships, membershipsBearer: bridge, databasePath: join(scratch, "billing.sqlite"),
+    stripeFetch: (url, options) => {
+      if (options.method !== "POST" || new URL(url).pathname !== "/v1/checkout/sessions") return stripe.fetchImpl(url, options);
+      const body = new URLSearchParams(options.body);
+      for (const name of ["success_url", "cancel_url"]) {
+        assert.equal(body.get(name), publicSite + "/checkout/return");
+        body.set(name, stripe.origin + "/checkout/return");
+      }
+      return stripe.fetchImpl(url, { ...options, body });
+    },
+    now: () => clock,
+  });
+  services.subscriptions = await listen(t, subscriptions.server);
+  t.after(() => subscriptions.close());
+
+  const dependencies = input.value.plugins.filter(item => item.required);
+  await Promise.all(dependencies.map(plugin => install(env, plugin.key, plugin.key.replaceAll("_", "-"), "plugin")));
+  const records = (await request("/v1/plugins")).items;
+  for (const plugin of dependencies) {
+    const record = records.find(row => row.plugin_key === plugin.key);
+    await patch(base, env, "/v1/plugins/" + record.id, {
+      status: "active",
+      ...(services[plugin.key] && { config: { ...JSON.parse(record.config_json), settings: { service_url: services[plugin.key] } } }),
+    });
+  }
+  const installed = await applyBlueprint(input, request, env);
+  assert.equal(installed.blocked, false, JSON.stringify(installed));
+  assert.deepEqual((await applyBlueprint(input, request, env)).applied, []);
+  const front = await listen(t, kit.createThemeServer({
+    root: new URL("../packages/collective-theme/", import.meta.url), theme, cmsOrigin: base, siteOrigin: site,
+  }));
+  const gateway = createMemberSite({ siteOrigin: publicSite, cmsOrigin: base, theme: front, memberships: services.memberships,
+    community: services.community, subscriptions: services.subscriptions, subscriptionBearer: operator, referenceSecret,
+    plan: plan.key, tier: plan.tier, group: "open-bench", planLabel: "Workshop member · $10 monthly in test checkout",
+  });
+  gateway.listen(port, "127.0.0.1");
+  await once(gateway, "listening");
+  t.after(() => new Promise(resolve => gateway.close(resolve)));
+
+  async function browser(path, { cookie, form, origin = publicSite, expected = 200 } = {}) {
+    const response = await fetch(publicSite + path, { redirect: "manual", method: form ? "POST" : "GET",
+      headers: { ...(cookie && { Cookie: cookie }), ...(form && { Origin: origin }) },
+      ...(form && { body: new URLSearchParams(form) }),
+    });
+    const body = await response.text();
+    assert.equal(response.status, expected, body);
+    return { body, headers: response.headers };
+  }
+  async function signIn(person) {
+    const result = await browser("/member/sign-in", { form: { session: person.session }, expected: 303 });
+    assert.equal(result.headers.get("location"), "/member/account");
+    const cookie = result.headers.get("set-cookie");
+    assert.match(cookie, /HttpOnly; SameSite=Lax/u);
+    assert.ok(!cookie.includes(person.session));
+    return cookie.split(";", 1)[0];
+  }
   async function call(service, path, { headers = {}, bearer, body, expected = 200 } = {}) {
     const response = await fetch(services[service] + path, {
       method: body ? "POST" : "GET", body: body && (typeof body === "string" ? body : JSON.stringify(body)),
@@ -89,33 +126,76 @@ test("B03 keeps private discussions behind a verified recurring sandbox entitlem
     assert.equal(response.status, expected, JSON.stringify(data));
     return data;
   }
-  await call("memberships", "/v1/admin/tiers", { bearer: manager.session, body: {
-    key: plans[0].tier, name: "Workshop member", rank: 1, active: true, expected_version: 0,
-  } });
-  await call("community", "/v1/admin/groups", { bearer: manager.session, body: {
-    key: "open-bench", name: "Open bench", description: "Private repair discussion.", enabled: true,
-    tiers: [plans[0].tier], expected_version: 0,
-  } });
-  const discussions = "/v1/groups/open-bench/threads";
-  await call("community", discussions, { bearer: member.session, expected: 403 });
-  await call("subscriptions", "/v1/admin/checkout", { bearer: operator, body: {
-    subject: member.id, plan: plans[0].key, request_id: reference,
-  } });
-  stripe.complete();
-  stripe.invoice({ paid: true, first: true });
   async function webhook(type, object) {
     const event = stripe.signed(type, object);
     await call("subscriptions", "/webhooks/stripe", { headers: event.headers, body: event.raw });
   }
+
+  assert.match((await browser("/membership")).body, /href="\/member\/join"[^>]*>Join Workshop member/u);
+  const teaser = (await browser("/discussion/open-bench")).body;
+  assert.match(teaser, /href="\/member\/account"[^>]*>Open member account/u);
+  assert.ok(!teaser.includes(privateBody));
+  assert.match((await browser("/member/join")).body, /href="\/member\/sign-in"/u);
+  await browser("/member/account", { expected: 401 });
+  await browser("/member/sign-in", { form: { session: member.session }, origin: "https://untrusted.example.test", expected: 403 });
+  const memberCookie = await signIn(member);
+  const outsiderCookie = await signIn(outsider);
+
+  await call("memberships", "/v1/admin/tiers", { bearer: manager.session, body: {
+    key: plan.tier, name: "Workshop member", rank: 1, active: true, expected_version: 0,
+  } });
+  await call("community", "/v1/admin/groups", { bearer: manager.session, body: {
+    key: "open-bench", name: "Open bench", description: "Private repair discussion.", enabled: true,
+    tiers: [plan.tier], expected_version: 0,
+  } });
+  const discussions = "/v1/groups/open-bench/threads";
+  await call("community", discussions, { bearer: member.session, expected: 403 });
+  assert.match((await browser("/member/account", { cookie: memberCookie })).body, /No active membership access/u);
+  await browser("/member/start", { form: {}, expected: 401 });
+  await browser("/member/start", { cookie: outsiderCookie, form: { subject: String(member.id), plan: plan.key }, expected: 400 });
+  assert.equal(stripe.requests.length, 0);
+  const checkout = await browser("/member/start", { cookie: memberCookie, form: {}, expected: 303 });
+  assert.equal(checkout.headers.get("location"), stripe.checkout.url);
+  const retried = await browser("/member/start", { cookie: memberCookie, form: {}, expected: 303 });
+  assert.equal(retried.headers.get("location"), stripe.checkout.url);
+  assert.equal(stripe.requests.filter(([method, path]) => method === "POST" && path === "/v1/checkout/sessions").length, 1);
+  const billing = await call("subscriptions", "/v1/admin/subscriptions/" + reference, { bearer: operator });
+  assert.equal(billing.subject, member.id);
+  assert.equal(billing.plan, plan.key);
+  assert.match((await browser("/checkout/return")).body, /href="\/member\/account"/u);
+  await browser("/member/discussion", { cookie: memberCookie, expected: 403 });
+
+  stripe.complete();
+  stripe.invoice({ paid: true, first: true });
   await webhook("checkout.session.completed", stripe.checkout);
   const thread = await call("community", discussions, { bearer: member.session, expected: 201,
     body: { title: "Repair notes", body: privateBody },
   });
-  assert.ok(thread.id || thread.thread?.id);
-  assert.ok(JSON.stringify(await call("community", discussions, { bearer: member.session })).includes("Repair notes"));
-  await call("community", discussions, { bearer: outsider.session, expected: 403 });
+  assert.match((await browser("/member/account", { cookie: memberCookie })).body, /Membership access is active/u);
+  assert.match((await browser("/member/discussion", { cookie: memberCookie })).body, /Repair notes/u);
+  const threadPath = "/member/discussion/" + thread.id;
+  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+  assert.ok(!(await browser(threadPath, { expected: 401 })).body.includes(privateBody));
+  assert.ok(!(await browser(threadPath, { cookie: outsiderCookie, expected: 403 })).body.includes(privateBody));
+  await browser("/member/cancel", { cookie: outsiderCookie, form: {}, expected: 404 });
+  const cancellation = await browser("/member/cancel", { cookie: memberCookie, form: {}, expected: 303 });
+  assert.equal(cancellation.headers.get("location"), "/member/account");
+  assert.match((await browser("/member/account", { cookie: memberCookie })).body, /Cancellation is scheduled/u);
+  assert.ok((await browser(threadPath, { cookie: memberCookie })).body.includes(privateBody));
+
   clock = (stripe.item.current_period_end + 1) * 1000;
-  stripe.subscription.status = "past_due";
-  await webhook("invoice.payment_failed", stripe.invoice({ paid: false, advance: true }));
+  stripe.subscription.status = "canceled";
+  await webhook("customer.subscription.deleted", stripe.subscription);
   await call("community", discussions, { bearer: member.session, expected: 403 });
+  const canceledAccount = await browser("/member/account", { cookie: memberCookie });
+  assert.match(canceledAccount.body, /No active membership access/u);
+  assert.match(canceledAccount.body, /Contact the workshop to start a new membership/u);
+  await browser("/member/start", { cookie: memberCookie, form: {}, expected: 409 });
+  await browser(threadPath, { cookie: memberCookie, expected: 403 });
+  await browser("/member/sign-out", { cookie: memberCookie, form: {}, expected: 303 });
+  await browser("/member/account", { cookie: memberCookie, expected: 401 });
+  const revoke = await fetch(base + "/v1/auth/session", { method: "DELETE", headers: { "X-CMS-Session": outsider.session } });
+  assert.equal(revoke.status, 200);
+  await revoke.body.cancel();
+  await browser("/member/account", { cookie: outsiderCookie, expected: 401 });
 });
