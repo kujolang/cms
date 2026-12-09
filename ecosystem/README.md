@@ -56,32 +56,48 @@ See [extensions](../docs/extensions.md) for the runtime boundary.
 
 ## Start an extension
 
-Generate a local theme or connector plugin, then build, test and package it
-from the new directory.
+Generate a package with Node.js 22 or newer and choose one of the starter
+profiles below. Python 3 builds the distribution archive. Each generated
+package includes its own README, development server, tests, and build command.
 
 ```sh
-node ecosystem/scripts/new-extension.mjs theme sample_site ./sample-site "Sample site"
-node ecosystem/scripts/new-extension.mjs plugin sample_connector ./sample-connector "Sample connector"
-cd sample-site
-npm run build
-npm test
-npm run package
+node ecosystem/scripts/new-extension.mjs content-theme sample_site ./sample-site "Sample site"
+node ecosystem/scripts/dev-extension.mjs ./sample-site
 ```
 
-Run `npm run dev` for a loopback preview. Add files explicitly to the starter's
-`package.json` list, and use the CMS extension commands to validate, install
-and upgrade the digest-pinned ZIP in a disposable database. Use the package
-READMEs to configure a runtime and seed its demo content.
+The development command uses the local Kujo runtime (`KUJO_BIN` if supplied).
+It builds and tests the package, generates a deterministic ZIP with release
+metadata, validates it in a loopback CMS, and verifies the digest during
+installation. It seeds demo data and starts the preview on a second loopback
+port. Read the startup record for the URLs and private CMS token file. The
+temporary database, token, and CMS inbox and storage directories are removed
+when the command exits. Use `--check` to verify startup and clean up immediately.
+Connectors are configured and activated inside the disposable CMS so their
+health and read-only Abilities can be tested.
 
-| Reference | Working source |
+| Profile | Generated example |
 | --- | --- |
-| Editorial theme | [Dispatch](packages/dispatch-theme/README.md) |
-| Commerce theme | [Thread](packages/thread-theme/README.md) |
-| Browser plugin | [Content Blocks](packages/content-blocks/README.md) |
-| Connector | [Search](packages/search/README.md) |
-| Webhook receiver | [Automation](packages/automation/README.md) |
-| Hybrid plugin | [Forms Builder](packages/forms-builder/README.md) |
-| Agent-enabled plugin | [Agent Control Center](packages/agent-control-center/README.md) |
+| `theme` | Minimal page and health check |
+| `content-theme` | Article listing, search, and published detail pages |
+| `commerce-theme` | Product and variant pages using CMS Commerce metadata and minor-unit prices |
+| `browser-plugin` | Importable browser module and an accessible interaction preview |
+| `plugin` | Connector readiness endpoint and manifest declaration |
+| `webhook-plugin` | CMS-signed publish event receiver with bounded in-process deduplication |
+| `hybrid-plugin` | Browser module and a private connector status endpoint |
+| `agent-plugin` | Schema-validated read-only CMS Ability with a protected runtime endpoint |
+
+Run `npm run dev` in a generated package to start only its preview.
+Run `npm run build`, `npm test`, and `npm run package` there to validate source,
+exercise the example, and write the archive and `dist/release.json`.
+Keep the package file list explicit as source and assets are added. Use the
+extension CLI above to upgrade locally with a pinned archive.
+
+The commerce starter renders products using the published content contract.
+Checkout is a separate integration. The webhook starter includes a signed
+delivery fixture. A real sender still needs a hook URL permitted by the CMS
+webhook policy and a configured shared secret. The browser module is integrated
+by a consuming theme. Installed manifests register capabilities and runtime
+contributions with CMS.
 
 ## Release scope
 
