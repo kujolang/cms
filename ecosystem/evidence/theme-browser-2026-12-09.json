@@ -1,0 +1,781 @@
+{
+  "schema": "kujo.cms.theme-browser-verification/v1",
+  "release_commit": "56e78fd",
+  "viewports": [
+    "390x844",
+    "768x1024",
+    "1440x1050"
+  ],
+  "fixtures": "Extracted exact ZIPs, genuine theme processes and deterministic HTTP delivery data. Native CMS verification is recorded separately.",
+  "checks": [
+    "main and first heading",
+    "keyboard skip and focus",
+    "responsive width",
+    "stylesheet",
+    "published detail and canonical URL",
+    "primary navigation",
+    "draft and missing paths return 404"
+  ],
+  "themes": [
+    {
+      "home": "Front page",
+      "detail": "/article/dispatch-market-winter",
+      "schema": [
+        "NewsArticle"
+      ],
+      "nav": [
+        [
+          "/sections",
+          200
+        ],
+        [
+          "/archive",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T01",
+      "key": "dispatch",
+      "archive_sha256": "6e6fae9902ed95eedd21e35d6c6107292697e20565cc7af22d2fb254b6f53403",
+      "portable_tests": 2
+    },
+    {
+      "home": "Type & Form",
+      "detail": "/article/the-hours-we-give-away",
+      "schema": [
+        "Article"
+      ],
+      "nav": [
+        [
+          "/issues",
+          200
+        ],
+        [
+          "/archive",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T02",
+      "key": "editorial",
+      "archive_sha256": "899f0071de26dd662793f907a1a1c595f4d18333a1619f739417917c3c237fa6",
+      "portable_tests": 4
+    },
+    {
+      "home": "Journal",
+      "detail": "/article/journal-the-good-kind-of-repair",
+      "schema": [
+        "BlogPosting"
+      ],
+      "nav": [
+        [
+          "/archive",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T03",
+      "key": "journal",
+      "archive_sha256": "204a35d2e2cdcd551ba8af2387058bdac50ddb3b57bdccaade59c8efd1fcc4ac",
+      "portable_tests": 6
+    },
+    {
+      "home": "Iris Naylor",
+      "detail": "/book/a-map-of-low-water",
+      "schema": [
+        "Book"
+      ],
+      "nav": [
+        [
+          "/books",
+          200
+        ],
+        [
+          "/page/biography",
+          200
+        ],
+        [
+          "/speaking",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T04",
+      "key": "byline",
+      "archive_sha256": "0bd5a286b2db140246a0b89946e67147922bf0c70a4e360a7e3d72e16b3c77da",
+      "portable_tests": 1
+    },
+    {
+      "home": "Sunday Signal",
+      "detail": "/issue/going-the-long-way",
+      "schema": [
+        "PublicationIssue"
+      ],
+      "nav": [
+        [
+          "/issues",
+          200
+        ],
+        [
+          "/page/about-signal",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T05",
+      "key": "signal",
+      "archive_sha256": "03a65412b85b32cbe7b5fc18c1f453c64c70ae131b022925585deb5041b0cb87",
+      "portable_tests": 1
+    },
+    {
+      "home": "Listen closely.",
+      "detail": "/episode/room-tone",
+      "schema": [
+        "PodcastEpisode"
+      ],
+      "nav": [
+        [
+          "/shows",
+          200
+        ],
+        [
+          "/episodes",
+          200
+        ],
+        [
+          "/hosts",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T06",
+      "key": "frequency",
+      "archive_sha256": "87da4da61e60a7df2b5afb7eb331ef94aed1f8890654aab37863518d7c31c90c",
+      "portable_tests": 1
+    },
+    {
+      "home": "North Window Archive",
+      "detail": "/photograph/ebb",
+      "schema": [],
+      "nav": [
+        [
+          "/collections",
+          200
+        ],
+        [
+          "/projects",
+          200
+        ],
+        [
+          "/page/about-archive",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T07",
+      "key": "archive",
+      "archive_sha256": "f5913d5a08929ce60da53f08893f1e0543f4aa6409f92c08d0cecd3a413ff8d3",
+      "portable_tests": 1
+    },
+    {
+      "home": "Keel documentation",
+      "detail": "/document/getting-started-v1",
+      "schema": [
+        "TechArticle"
+      ],
+      "nav": [
+        [
+          "/docs",
+          200
+        ],
+        [
+          "/versions",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T08",
+      "key": "index",
+      "archive_sha256": "ff304b2302344415db72e90f10f370c64c33a4294ea7d2f5db5f31c3a2fc4998",
+      "portable_tests": 1
+    },
+    {
+      "home": "Good furniture deserves another life.",
+      "detail": "/service/chair-repair",
+      "schema": [
+        "Service"
+      ],
+      "nav": [
+        [
+          "/services",
+          200
+        ],
+        [
+          "/team",
+          200
+        ],
+        [
+          "/locations",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T09",
+      "key": "foundation",
+      "archive_sha256": "18269413ea450d9475179ad6c3f125afa3b757c7c154aa5fc226c39af9a5d64e",
+      "portable_tests": 1
+    },
+    {
+      "home": "Plumbing work you can plan around.",
+      "detail": "/service/leak-diagnosis",
+      "schema": [
+        "Service"
+      ],
+      "nav": [
+        [
+          "/services",
+          200
+        ],
+        [
+          "/service-areas",
+          200
+        ],
+        [
+          "/projects",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T10",
+      "key": "tradesman",
+      "archive_sha256": "532278e22b7924cb54b3e1a27b279c58ec65f87421b02529b6b584201f4e4cc1",
+      "portable_tests": 2
+    },
+    {
+      "home": "Counsel for work that matters.",
+      "detail": "/attorney/avery-pine",
+      "schema": [],
+      "nav": [
+        [
+          "/practice-areas",
+          200
+        ],
+        [
+          "/attorneys",
+          200
+        ],
+        [
+          "/resources",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T11",
+      "key": "counsel",
+      "archive_sha256": "76bca617352bea82887bbba198051faf683e1155472af9a6f33760e1d0e7f979",
+      "portable_tests": 1
+    },
+    {
+      "home": "A clearer path to your visit.",
+      "detail": "/provider/ren-liu",
+      "schema": [],
+      "nav": [
+        [
+          "/services",
+          200
+        ],
+        [
+          "/providers",
+          200
+        ],
+        [
+          "/locations",
+          200
+        ],
+        [
+          "/patient-resources",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T12",
+      "key": "practice",
+      "archive_sha256": "8784105367b45d19491cfb9ee92b65652a877973b8f6422cfeab171b46ab79f5",
+      "portable_tests": 1
+    },
+    {
+      "home": "Put your records in order.",
+      "detail": "/advisor/alyssa-holt",
+      "schema": [],
+      "nav": [
+        [
+          "/services",
+          200
+        ],
+        [
+          "/advisors",
+          200
+        ],
+        [
+          "/resources",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T13",
+      "key": "ledger",
+      "archive_sha256": "e12b017e418959d7fa7c4888994efeceefbf823ba8d035d9ecebbbd43cb3e1f5",
+      "portable_tests": 1
+    },
+    {
+      "home": "Make public places easier to navigate.",
+      "detail": "/case_study/museum-wayfinding",
+      "schema": [
+        "CreativeWork"
+      ],
+      "nav": [
+        [
+          "/work",
+          200
+        ],
+        [
+          "/services",
+          200
+        ],
+        [
+          "/team",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T14",
+      "key": "agency",
+      "archive_sha256": "3152f8e7ed62d75c5af7599de3afd2ba5d5dc8424f0b3341d395ccfcf7ecb872",
+      "portable_tests": 1
+    },
+    {
+      "home": "Rooms for the lives around them.",
+      "detail": "/project/courtyard-reading-room",
+      "schema": [
+        "CreativeWork"
+      ],
+      "nav": [
+        [
+          "/projects",
+          200
+        ],
+        [
+          "/collections",
+          200
+        ],
+        [
+          "/page/about-blueprint",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T15",
+      "key": "blueprint",
+      "archive_sha256": "280c1868e1b48664d3d586b6e0fe50ccaf9c98a2139fa6d1ece0c278179f7a7d",
+      "portable_tests": 1
+    },
+    {
+      "home": "Find your place by the water.",
+      "detail": "/property/birch-lane-townhouse",
+      "schema": [
+        "RealEstateListing"
+      ],
+      "nav": [
+        [
+          "/properties",
+          200
+        ],
+        [
+          "/agents",
+          200
+        ],
+        [
+          "/page/headland-inquiries",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T16",
+      "key": "estate",
+      "archive_sha256": "d1adf50d232ef01820f32ae73df2c46bad065a749f186fc76fd56c574ab7feb9",
+      "portable_tests": 2
+    },
+    {
+      "home": "Tools that earn their place.",
+      "detail": "/product/bench-tool-roll",
+      "schema": [
+        "Product"
+      ],
+      "nav": [
+        [
+          "/shop",
+          200
+        ],
+        [
+          "/categories",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T17",
+      "key": "supply",
+      "archive_sha256": "35cc4de525a11a9d8eb4c5dbcc3ba4840aae60ba6227a64da85c40e3209c4985",
+      "portable_tests": 2
+    },
+    {
+      "home": "Layers for the long way home.",
+      "detail": "/product/dockside-overshirt",
+      "schema": [
+        "Product"
+      ],
+      "nav": [
+        [
+          "/shop",
+          200
+        ],
+        [
+          "/collections",
+          200
+        ],
+        [
+          "/lookbooks",
+          200
+        ],
+        [
+          "/cart",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T18",
+      "key": "thread",
+      "archive_sha256": "b7f97368c547262f5a1581d28aca7315bee3ae54812bfaef9c57ea8cc98a1570",
+      "portable_tests": 3
+    },
+    {
+      "home": "Objects that carry a story.",
+      "detail": "/product/ash-breakfast-bowl",
+      "schema": [
+        "Product"
+      ],
+      "nav": [
+        [
+          "/shop",
+          200
+        ],
+        [
+          "/collections",
+          200
+        ],
+        [
+          "/makers",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T19",
+      "key": "merchant",
+      "archive_sha256": "e6d985d7fc5608bd24107c920a792bbe001855c785900e9108f97a61f3024057",
+      "portable_tests": 2
+    },
+    {
+      "home": "Software for the work between.",
+      "detail": "/product/signal-desk",
+      "schema": [
+        "Product"
+      ],
+      "nav": [
+        [
+          "/shop",
+          200
+        ],
+        [
+          "/releases",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T20",
+      "key": "digital-goods",
+      "archive_sha256": "1a17fad6bf0c4f30ef091c8c31acad99bed89b36e92f7368f90f0ce77e51d874",
+      "portable_tests": 2
+    },
+    {
+      "home": "A place at the table.",
+      "detail": "/menu_item/roasted-leek-toast",
+      "schema": [
+        "MenuItem"
+      ],
+      "nav": [
+        [
+          "/menu",
+          200
+        ],
+        [
+          "/visit",
+          200
+        ],
+        [
+          "/events",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T21",
+      "key": "table",
+      "archive_sha256": "e1daaccf03d357cd6b3ae01bed95e800947d11213ec48a313959bee4be23c88b",
+      "portable_tests": 1
+    },
+    {
+      "home": "Meet the people behind the stall.",
+      "detail": "/product_listing/orchard-apple-box",
+      "schema": [
+        "Product"
+      ],
+      "nav": [
+        [
+          "/vendors",
+          200
+        ],
+        [
+          "/listings",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T22",
+      "key": "market",
+      "archive_sha256": "ae7ab20dab4ff46cc348bfb58ff7898cbbbcd4c4456f917b64bf0d0c2011911f",
+      "portable_tests": 1
+    },
+    {
+      "home": "Mothline Ensemble",
+      "detail": "/track/harbor-lights",
+      "schema": [
+        "MusicRecording"
+      ],
+      "nav": [
+        [
+          "/music",
+          200
+        ],
+        [
+          "/artists",
+          200
+        ],
+        [
+          "/tour",
+          200
+        ],
+        [
+          "/merch",
+          200
+        ],
+        [
+          "/page/press-kit",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T23",
+      "key": "backstage",
+      "archive_sha256": "9ae0c279684c2eab4a44cda790bef5f6a99cd80ff5d7fbc835054b082b904686",
+      "portable_tests": 3
+    },
+    {
+      "home": "A stage for the city.",
+      "detail": "/event/evening-in-the-small-room",
+      "schema": [
+        "Event"
+      ],
+      "nav": [
+        [
+          "/calendar",
+          200
+        ],
+        [
+          "/performers",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T24",
+      "key": "venue",
+      "archive_sha256": "b7b83ef02b13a912e96d0fefc32d8f22bcf565e57e6b95e362cf09b87658046c",
+      "portable_tests": 1
+    },
+    {
+      "home": "A room for the work in progress.",
+      "detail": "/discussion/this-months-draft-swap",
+      "schema": [],
+      "nav": [
+        [
+          "/membership",
+          200
+        ],
+        [
+          "/resources",
+          200
+        ],
+        [
+          "/discussion-board",
+          200
+        ],
+        [
+          "/community",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T25",
+      "key": "collective",
+      "archive_sha256": "7d02cb53d747fe8c54b056602ef42e2b0b3f8293af9d4c042ba88334f0c93c49",
+      "portable_tests": 2
+    },
+    {
+      "home": "Make time to learn by doing.",
+      "detail": "/course/drawing-as-observation",
+      "schema": [
+        "Course"
+      ],
+      "nav": [
+        [
+          "/courses",
+          200
+        ],
+        [
+          "/instructors",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T26",
+      "key": "academy",
+      "archive_sha256": "a987824c596fb19279f1eb2f0f8c8db07cc1aefdd7947a67ba1495e06b39a8a2",
+      "portable_tests": 2
+    },
+    {
+      "home": "A garden with room for everyone.",
+      "detail": "/campaign/more-growing-beds",
+      "schema": [],
+      "nav": [
+        [
+          "/programs",
+          200
+        ],
+        [
+          "/impact",
+          200
+        ],
+        [
+          "/campaigns",
+          200
+        ],
+        [
+          "/events",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T27",
+      "key": "cause",
+      "archive_sha256": "931086fbd80a771a89293f2896d67a4a3e0727214cf3ef72718d0038b8593234",
+      "portable_tests": 2
+    },
+    {
+      "home": "Make room to move.",
+      "detail": "/class_session/tuesday-starter",
+      "schema": [
+        "Event"
+      ],
+      "nav": [
+        [
+          "/classes",
+          200
+        ],
+        [
+          "/programs",
+          200
+        ],
+        [
+          "/trainers",
+          200
+        ],
+        [
+          "/memberships",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T28",
+      "key": "athletic",
+      "archive_sha256": "895f4d617d5304b20cd50fad9b79c3b344c08a36621cfce5e1063ad29fb8b0d6",
+      "portable_tests": 1
+    },
+    {
+      "home": "See every service that ships.",
+      "detail": "/article/changelog-release-evidence",
+      "schema": [
+        "Article"
+      ],
+      "nav": [
+        [
+          "/features",
+          200
+        ],
+        [
+          "/integrations",
+          200
+        ],
+        [
+          "/use-cases",
+          200
+        ],
+        [
+          "/pricing",
+          200
+        ],
+        [
+          "/changelog",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T29",
+      "key": "launchpad",
+      "archive_sha256": "e735293241ad6666cc8506dade5d3314e9bc351998e575d140dee2b83a977832",
+      "portable_tests": 2
+    },
+    {
+      "home": "Notes on design, reading and making.",
+      "detail": "/project/print-room-notes",
+      "schema": [
+        "CreativeWork"
+      ],
+      "nav": [
+        [
+          "/work",
+          200
+        ],
+        [
+          "/services",
+          200
+        ],
+        [
+          "/experience",
+          200
+        ]
+      ],
+      "issues": [],
+      "id": "T30",
+      "key": "studio",
+      "archive_sha256": "4c0e7e82d8ad3f28700adf7ca2553615f1fa984c63571e4dc3dad00e8503502c",
+      "portable_tests": 1
+    }
+  ]
+}

@@ -32,7 +32,8 @@ test("B10 stages a verified Factory draft, checks evidence and requires separate
     CMS_PLUGIN_RUNTIME_ALLOW_PRIVATE: "true", CMS_PLUGIN_HOOK_ALLOW_HTTP: "true", CMS_PLUGIN_HOOK_URL_ALLOWLIST: "127.0.0.1",
     CMS_PLUGIN_HOOK_URL_DENYLIST: "localhost,10.*,192.168.*,169.254.*,0.0.0.0,::1,*.local",
   });
-  const blueprint = await loadBlueprint(join(repository, "ecosystem/blueprints/agent-operated-publication/blueprint.json"));
+  const archive = process.env.B10_BLUEPRINT_ARCHIVE_DIR;
+  const blueprint = await loadBlueprint(join(archive ?? join(repository, "ecosystem/blueprints/agent-operated-publication"), "blueprint.json"));
   const release = await install(env, "dispatch", "dispatch-theme", "theme");
   await patch(base, env, "/v1/themes/" + release.extension.id, {
     status: "active", config: { package_manifest: release.manifest, package: release.package,

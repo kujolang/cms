@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { verifyThemeDeployment } from "../deployment/qualification.mjs";
 import { filterCatalog, parseCatalog } from "../catalog/model.mjs";
 
 const raw = JSON.parse(readFileSync(new URL("../catalog/catalog.json", import.meta.url), "utf8"));
@@ -60,4 +61,22 @@ test("every mission has an exact acceptance criterion in its Kujo Spec contract"
     assert.deepEqual(spec.acceptance_criteria, ledger.missions.filter(item => item.kind === kind)
       .map(item => item.id + " " + item.acceptance));
   }
+});
+
+test("live theme deployment evidence binds all 30 current exact pins and required outcomes", () => {
+  const { missions } = JSON.parse(readFileSync(new URL("../mission.json", import.meta.url)));
+  const evidence = JSON.parse(readFileSync(new URL("../evidence/theme-deployment-2026-12-09.json", import.meta.url)));
+  const pins = new Map(missions.filter(item => item.kind === "theme").map(item => [
+    item.release.key, JSON.parse(readFileSync(new URL("../" + item.release.receipt, import.meta.url))).sha256,
+  ]));
+  assert.equal(verifyThemeDeployment(evidence, pins), true);
+  const stale = new Map(pins);
+  stale.set(evidence.candidates[0].key, "a".repeat(64));
+  assert.equal(verifyThemeDeployment(evidence, stale), false);
+  const duplicates = structuredClone(evidence);
+  duplicates.candidates[1] = duplicates.candidates[0];
+  assert.equal(verifyThemeDeployment(duplicates, pins), false);
+  const omission = structuredClone(evidence);
+  omission.candidates[0].verified = omission.candidates[0].verified.filter(item => item !== "rollback");
+  assert.equal(verifyThemeDeployment(omission, pins), false);
 });

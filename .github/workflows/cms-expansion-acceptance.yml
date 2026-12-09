@@ -55,10 +55,18 @@ jobs:
         run: |
           set -euo pipefail
           export CMS_PAGE_BUILDER_CHROMIUM="$(command -v google-chrome)"
-          node --test --test-concurrency=1 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
-          export CMS_REPO="$GITHUB_WORKSPACE"
-          for component in redirect-manager search social-publisher client-portal; do
-            npm --prefix "ecosystem/packages/$component" run test:cms
+          node ecosystem/scripts/certify.mjs --artifact-check --summary
+          blueprint_root="$(mktemp -d "$RUNNER_TEMP/cms-blueprints.XXXXXX")"
+          trap 'find "$blueprint_root" -depth -delete' EXIT
+          for receipt in ecosystem/evidence/blueprint-*.json; do
+            identifier="$(jq -r 'select(.schema == "kujo.cms.blueprint-release/v1") | .id' "$receipt")"
+            [[ "$identifier" =~ ^B(0[1-9]|10)$ ]] || continue
+            archive="$(jq -er '.artifact' "$receipt")"
+            mkdir "$blueprint_root/$identifier"
+            unzip -q "ecosystem/dist/blueprints/$archive" -d "$blueprint_root/$identifier"
+            export "${identifier}_BLUEPRINT_ARCHIVE_DIR=$blueprint_root/$identifier"
           done
+          node --test --test-concurrency=1 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
+          node --test --test-concurrency=2 ecosystem/scripts/verify-native-packages.mjs
           node ecosystem/scripts/prepare-local-catalog.mjs ecosystem/packages/*/catalog-entry.json --blueprints
           node ecosystem/scripts/certify.mjs --artifact-check --summary

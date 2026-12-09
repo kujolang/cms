@@ -82,3 +82,48 @@ test("Studio exposes project narrative, gallery, experience, services, testimoni
   assert.match(await page("/testimonials"), /Avery \(fictional\)/);
   assert.match(await page("/page/studio-contact"), /href="mailto:tess@example\.com"/);
 });
+
+const directories = [
+  ["archive", [
+    ["/collections", /href="\/photo_collection\/water-marks"/],
+    ["/photo_collection/water-marks", /href="\/photograph\/ebb"/],
+    ["/photograph/driftline", /Driftline/],
+    ["/project/dark-beach-notes", /Notes from a dark beach/],
+  ]],
+  ["agency", [
+    ["/work", /A clearer route through the museum/],
+    ["/case_study/museum-wayfinding", /Brief[\s\S]*?Approach[\s\S]*?Outcomes/],
+    ["/services", /Identity systems/],
+    ["/team", /Ari Lowe/],
+    ["/page/agency-contact", /mailto:/],
+  ]],
+  ["blueprint", [
+    ["/collections", /Public interiors/],
+    ["/project_collection/public-interiors", /Projects in this collection[\s\S]*?Courtyard reading room/],
+    ["/project/courtyard-reading-room", /Built area[\s\S]*?Project gallery[\s\S]*?href="\/page\/blueprint-contact"/],
+    ["/page/blueprint-contact", /Discuss a project/],
+  ]],
+  ["counsel", [
+    ["/practice-areas", /Organization support/],
+    ["/practice_area/organization-support", /Related attorneys[\s\S]*?Avery Pine/],
+    ["/attorneys", /Riley Mercer/],
+    ["/resources", /Preparing for a first meeting/],
+    ["/page/counsel-contact", /Request a consultation/],
+    ["/", /fictional firm and provides general publishing examples/],
+  ]],
+  ["ledger", [
+    ["/services", /Business records review/],
+    ["/service/business-records", /Advisors who offer this service[\s\S]*?Alyssa Holt/],
+    ["/advisors", /Alyssa Holt/],
+    ["/resources", /Preparing to share records/],
+    ["/faq", /How does a consultation start/],
+    ["/page/ledger-contact", /Contact the advisory team/],
+  ]],
+];
+
+for (const [theme, publishedRoutes] of directories) {
+  test(theme + " renders its complete industry navigation against native CMS", { timeout: 30_000 }, async t => {
+    const { page } = await startPublishedTheme(t, theme);
+    for (const [path, content] of publishedRoutes) assert.match(await page(path), content, path);
+  });
+}

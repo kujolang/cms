@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
 import { applyBlueprint } from "../blueprints/installer.mjs";
@@ -36,7 +37,10 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
     CMS_PLUGIN_LEAD_MANAGER_BEARER: credentials.lead,
     CMS_PLUGIN_FORMS_BUILDER_BEARER: credentials.forms,
   });
-  const input = await loadBlueprint(join(repository, "ecosystem/blueprints/real-estate-agency/blueprint.json"));
+  const archive = process.env.B08_BLUEPRINT_ARCHIVE_DIR;
+  const input = await loadBlueprint(join(archive ?? join(repository, "ecosystem/blueprints/real-estate-agency"), "blueprint.json"));
+  const startBridge = archive ? (await import(pathToFileURL(join(archive, "runtime/forms-lead-bridge.mjs")))).createFormsLeadBridge : createFormsLeadBridge;
+  const startGateway = archive ? (await import(pathToFileURL(join(archive, "runtime/site-gateway.mjs")))).createSiteGateway : createSiteGateway;
   const instance = await install(env, "estate", "estate-theme", "theme");
   await patch(base, env, "/v1/themes/" + instance.extension.id, {
     status: "active",
@@ -74,7 +78,7 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
   services.forms_builder = await listen(t, form.server);
   t.after(() => form.close());
   const bridgeResponses = [];
-  bridgeUrl = await listen(t, createFormsLeadBridge({
+  bridgeUrl = await listen(t, startBridge({
     forms: services.forms_builder, leads: services.lead_manager,
     signingKey: credentials.signing, formsBearer: credentials.projection, leadBearer: credentials.leadIntake,
     formKeys: ["property-inquiry"],
@@ -109,7 +113,7 @@ test("B08 serves typed properties and routes a consented hosted form through CRM
     ["/v1/forms/property-inquiry/submissions", "POST"],
     ...["forms.css","forms.mjs","form.mjs"].map(asset => ["/assets/" + asset, "GET"]),
   ];
-  const gateway = await listen(t, createSiteGateway({ siteOrigin: site, theme: frontend,
+  const gateway = await listen(t, startGateway({ siteOrigin: site, theme: frontend,
     routes: paths.map(([path, method]) => ({ path, targetPath: path, service: services.forms_builder, methods: [method] })),
   }));
   const homepage = await fetch(gateway);

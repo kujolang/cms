@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { open, readFile, realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { verifyThemeDeployment } from "../deployment/qualification.mjs";
 
 const ecosystem = fileURLToPath(new URL("../", import.meta.url));
 const ledger = JSON.parse(await readFile(resolve(ecosystem, "mission.json"), "utf8"));
@@ -71,6 +72,15 @@ for (const item of ledger.missions) {
     }
   }
   localRequirements.set(item.id, missing);
+}
+
+try {
+  const themePins = new Map(candidateArtifacts.filter(artifact => missions.get(artifact.id).kind === "theme")
+    .map(artifact => [missions.get(artifact.id).release.key, artifact.sha256]));
+  const matrix = JSON.parse(await readFile(inside("evidence/theme-deployment-2026-12-09.json"), "utf8"));
+  if (!verifyThemeDeployment(matrix, themePins)) throw new Error("Invalid deployment receipt");
+} catch {
+  localRequirements.get("F04").push("No complete theme deployment receipt matches the current verified ZIPs");
 }
 
 const eligible = new Set([...localRequirements].filter(([, reasons]) => reasons.length === 0).map(([id]) => id));
