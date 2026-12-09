@@ -1,0 +1,99 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "case_study",
+      "label": "Case studys",
+      "singular_label": "Case study"
+    },
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "team_member",
+      "label": "Team members",
+      "singular_label": "Team member"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "agency-home",
+      "title": "Make public places easier to navigate.",
+      "excerpt": "Outline Assembly works with museums, public programs and teams who explain complex things.",
+      "body": "Outline Assembly is a fictional design agency for theme demonstration.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "agency-contact",
+      "title": "Start a project",
+      "excerpt": "Tell us what you are planning and what must work for its audience.",
+      "body": "Provide a short account of the project and relevant dates. The demonstration does not send form information.",
+      "meta": {
+        "contact_email": "projects@example.com"
+      }
+    },
+    {
+      "content_type_key": "case_study",
+      "slug": "museum-wayfinding",
+      "title": "A clearer route through the museum",
+      "excerpt": "An approachable wayfinding system for a fictional regional museum.",
+      "body": "The team reviewed arrival, circulation and exits as separate attention tasks.",
+      "meta": {
+        "cover_image": "/assets/museum.webp",
+        "cover_alt": "A museum hallway with freestanding navy and yellow signs",
+        "featured": true,
+        "client": "Fictional Northbank Museum",
+        "scope": "Wayfinding, visitor guide and orientation materials",
+        "year": "2026",
+        "brief": "Visitors arrived through two entrances with no common point of orientation.",
+        "approach": "Separate the major decisions from small labels, make the main routes repeat, and test a small set of views before installation.",
+        "outcomes": "A coherent set of sample sign positions and a portable content list for future exhibitions."
+      }
+    },
+    {
+      "content_type_key": "case_study",
+      "slug": "library-program",
+      "title": "A clearer program calendar",
+      "excerpt": "A portable directory of events and workshops for a fictional library service.",
+      "body": "A simpler publication workflow changed how staff grouped events and updated listings.",
+      "meta": {
+        "client": "Fictional Northbank Library Service",
+        "scope": "Information architecture and content workflow",
+        "year": "2026",
+        "brief": "Local programs were difficult to find without knowing their branch names.",
+        "approach": "Organize categories around activity and area as well as date.",
+        "outcomes": "A prototype calendar with a searchable list and accessible date display."
+      }
+    },
+    {
+      "content_type_key": "service",
+      "slug": "identity-systems",
+      "title": "Identity systems",
+      "excerpt": "Flexible visual identities for places and programs.",
+      "body": "We connect recurring use cases to a small set of recognizable visual decisions before proposing more assets.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "websites-and-guides",
+      "title": "Websites and guides",
+      "excerpt": "Clear public sites with training for their teams.",
+      "body": "We build systems that support future editing and accessible information discovery.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "team_member",
+      "slug": "ari-lowe",
+      "title": "Ari Lowe",
+      "excerpt": "Research and design direction.",
+      "body": "Ari is a fictional designer with an interest in how first-time visitors learn what to do next.",
+      "meta": {}
+    }
+  ]
+}

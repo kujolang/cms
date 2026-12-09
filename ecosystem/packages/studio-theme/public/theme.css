@@ -1,0 +1,60 @@
+:root {
+  color-scheme:light; --ink:#28302a; --paper:#f8f8f3; --line:#a2ac9d; --mute:#596359; --accent:#34583a;
+  --width:min(78rem,calc(100% - clamp(1.7rem,10vw,9rem))); background:var(--paper); color:var(--ink); font-family:system-ui,sans-serif;
+}
+*, *::before, *::after { box-sizing:border-box; }
+body { margin:0; line-height:1.54; overflow-wrap:anywhere; }
+.width { width:var(--width); margin-inline:auto; }
+a { color:inherit; text-underline-offset:.21em; }
+a:hover { text-decoration-thickness:.16em; }
+a:focus-visible { outline:3px solid var(--accent); outline-offset:4px; }
+.skip { position:absolute; z-index:2; top:.54rem; left:.54rem; transform:translateY(-150%); padding:.55rem .75rem; background:var(--paper); }
+.skip:focus { transform:none; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.mast,.foot { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.55rem 1.1rem; padding-block:.98rem; }
+.mast { border-bottom:1px solid var(--line); }
+.foot { border-top:1px solid var(--line); margin-top:clamp(2rem,5.6vw,4.6rem); }
+.brand { font:760 clamp(1.07rem,2.9vw,1.63rem)/1.2 Georgia,serif; letter-spacing:-.048em; text-decoration:none; }
+nav ul { list-style:none; padding:0; margin:0; }
+nav > ul { display:flex; flex-wrap:wrap; align-items:baseline; gap:.28rem 1.12rem; }
+nav ul ul { padding-inline-start:.75rem; }
+nav a,.bare { font-size:.87rem; }
+nav [aria-current] { font-weight:700; }
+.intro { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); align-items:end; gap:clamp(1rem,6vw,4.85rem); margin-block:clamp(2rem,7.8vw,6.15rem); }
+.intro:not(:has(figure)) { display:block; }
+h1,h2,h3 { margin:0; line-height:1.08; letter-spacing:-.056em; text-wrap:balance; }
+h1 { font-family:Georgia,serif; font-weight:470; font-size:clamp(2.65rem,7.7vw,7.3rem); }
+h2 { font-size:clamp(1.57rem,4vw,3.1rem); font-family:Georgia,serif; font-weight:470; }
+h3 { font-size:clamp(1.16rem,2.45vw,1.8rem); }
+h3 a { text-decoration:none; }
+h3 a:hover { text-decoration:underline; }
+.intro p,.deck,.empty { color:var(--mute); max-width:51ch; }
+.intro p { font-size:clamp(1rem,2.1vw,1.19rem); }
+.action { display:inline-block; font-weight:690; color:var(--accent); padding-block:.35rem; }
+figure { margin:0; }
+img { display:block; width:100%; height:auto; }
+.intro img { aspect-ratio:4/3; object-fit:cover; }
+figcaption { font-size:.78rem; color:var(--mute); padding-block:.3rem; }
+.band { margin-block:clamp(1.85rem,5vw,4.15rem); }
+.section-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:.55rem 1.15rem; border-top:1px solid var(--line); padding-block:.72rem .95rem; }
+.section-head a { font-size:.88rem; color:var(--accent); }
+.projects,.stack { padding:0; margin:0; list-style:none; }
+.projects > li { border-bottom:1px solid var(--line); padding-block:.8rem; }
+.projects article { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); gap:.72rem clamp(.85rem,4.3vw,2.9rem); align-items:center; }
+.projects article:not(:has(figure)) { display:block; }
+.projects img { aspect-ratio:5/3; object-fit:cover; }
+.projects p,.stack p { color:var(--mute); }
+.profile-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.95rem 2.2rem; }
+.stack > li { border-bottom:1px solid var(--line); padding-block:.66rem; }
+.stack li > span { font-size:.78rem; color:var(--accent); font-weight:690; }
+.stack p { margin-block:.37rem; }
+blockquote { margin:.36rem 0; font:italic 1.18rem/1.5 Georgia,serif; }
+.listing,.detail { padding-block:clamp(2.08rem,5.3vw,4.65rem); }
+.listing h1,.detail h1 { margin-bottom:1.05rem; }
+.detail > figure img { max-height:39rem; object-fit:cover; }
+.prose { max-width:65ch; }
+.gallery { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.76rem 1.1rem; margin-block:.75rem; }
+.gallery img { aspect-ratio:4/3; object-fit:cover; }
+.pager { display:flex; gap:1rem; flex-wrap:wrap; margin-top:.9rem; }
+@media (max-width:690px) { .intro,.profile-grid { grid-template-columns:1fr; } .gallery { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:470px) { .mast { flex-direction:column; align-items:start; } nav a { display:inline-block; padding-block:.23rem; } .projects article { grid-template-columns:1fr; } }

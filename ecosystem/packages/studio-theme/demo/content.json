@@ -1,0 +1,114 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "project",
+      "label": "Projects",
+      "singular_label": "Project"
+    },
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "experience",
+      "label": "Experiences",
+      "singular_label": "Experience"
+    },
+    {
+      "type_key": "review",
+      "label": "Reviews",
+      "singular_label": "Review"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "studio-home",
+      "title": "Notes on design, reading and making.",
+      "excerpt": "Tess Rowan works independently on editorial systems and publication design.",
+      "body": "Tess Rowan is a fictional maker and editor who values practical, legible design.",
+      "meta": {
+        "cover_image": "/assets/publication.webp",
+        "cover_alt": "Handbound publication beside small edition prints on a grey worktop"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "studio-contact",
+      "title": "Contact Tess Rowan",
+      "excerpt": "Start a conversation about a publication or design project.",
+      "body": "Send a short description and one or two references. This demonstration does not collect contact data.",
+      "meta": {
+        "contact_email": "tess@example.com"
+      }
+    },
+    {
+      "content_type_key": "project",
+      "slug": "print-room-notes",
+      "title": "Print Room Notes",
+      "excerpt": "A small printed collection of essays and photographs.",
+      "body": "The fictional project uses generous paper margins and a single caption system to support sequence and pacing.",
+      "meta": {
+        "cover_image": "/assets/publication.webp",
+        "cover_alt": "Handbound publication beside small edition prints on a grey worktop",
+        "gallery": [
+          {
+            "src": "/assets/publication.webp",
+            "alt": "Opened handmade publication with nearby prints",
+            "caption": "Edition on the worktop"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "project",
+      "slug": "festival-reading-list",
+      "title": "Festival reading list",
+      "excerpt": "A reading handout that works as a saved reference.",
+      "body": "The publication gathers contributors and themes without requiring a festival app.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "publication-design",
+      "title": "Publication design",
+      "excerpt": "Editorial layout and supporting systems.",
+      "body": "Ask for project-specific help with article layouts, reading order and typographic scale.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "experience",
+      "slug": "independent-studio",
+      "title": "Independent designer and editor",
+      "excerpt": "Books, public guides and small publication sites.",
+      "body": "I work independently with institutions and individual editors on materials with a defined audience.",
+      "meta": {
+        "period": "2021\u2013present"
+      }
+    },
+    {
+      "content_type_key": "experience",
+      "slug": "publishing-team",
+      "title": "Managing editor",
+      "excerpt": "A small publication team and its monthly production calendar.",
+      "body": "The fictional role included editing and briefing the design and production teams.",
+      "meta": {
+        "period": "2016\u20132021"
+      }
+    },
+    {
+      "content_type_key": "review",
+      "slug": "straightforward-process",
+      "title": "A straightforward process",
+      "excerpt": "The typography system made revisions easy to discuss and the guides now read clearly.",
+      "body": "Fictional testimonial for the Studio preview.",
+      "meta": {
+        "reviewer_name": "Avery (fictional)"
+      }
+    }
+  ]
+}
