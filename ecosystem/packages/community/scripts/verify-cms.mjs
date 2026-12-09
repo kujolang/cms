@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { promisify } from "node:util";
 
 const packageRoot = resolve(import.meta.dirname, "..");
 const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
@@ -180,6 +181,10 @@ try {
   await request("/v1/profile", { token: outsider.token, body: memberProfile, status: 403 });
   await request("/v1/profile", { token: second.token, body: { ...memberProfile, subject: first.id }, status: 400 });
   await request("/v1/profile", { token: first.token, body: memberProfile });
+  const profileCli = await promisify(execFile)(process.execPath, ["src/cli.mjs", "GET", "/v1/profile"], {
+    cwd: packageRoot, env: { ...process.env, COMMUNITY_URL: connectorOrigin, CMS_SESSION_TOKEN: first.token }, timeout: 5000,
+  });
+  assert.equal(JSON.parse(profileCli.stdout).name, memberProfile.name);
   assert.equal((await request("/v1/profile", { token: second.token })).version, 0);
   const sharedPost = (await request(discussion, { token: second.token })).posts[0];
   assert.deepEqual(sharedPost.profile, { name: memberProfile.name, bio: memberProfile.bio });

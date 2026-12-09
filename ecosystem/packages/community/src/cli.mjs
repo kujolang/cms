@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import { fetchJson, origin } from "./http.mjs";
 
 const [method, path, file] = process.argv.slice(2);
-const help = "Usage: npm run --silent cli -- GET /v1/groups | GET /v1/threads/ID | POST /v1/admin/groups payload.json\n" +
+const help = "Usage: npm run --silent cli -- GET /v1/groups | GET /v1/threads/ID | GET /v1/profile | POST /v1/admin/groups payload.json\n" +
   "Environment: COMMUNITY_URL (default loopback port 4332), CMS_SESSION_TOKEN, or COMMUNITY_STATUS_BEARER for /v1/status.";
 async function bodyFrom(path) {
   const stream = await open(path);
@@ -20,7 +20,7 @@ async function bodyFrom(path) {
 try {
   if (!method || method === "--help") process.stdout.write(help + "\n");
   else {
-    if (!["GET", "POST"].includes(method) || !/^\/v1\/(groups|threads|admin|status)(?:[/?]|$)/u.test(path ?? "")) {
+    if (!["GET", "POST"].includes(method) || !/^\/v1\/(groups|threads|profile|admin|status)(?:[/?]|$)/u.test(path ?? "")) {
       throw new Error(help);
     }
     const token = path === "/v1/status" ? process.env.COMMUNITY_STATUS_BEARER : process.env.CMS_SESSION_TOKEN;
