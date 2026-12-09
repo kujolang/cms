@@ -32,7 +32,7 @@ async function fixture(t) {
     approvals: [{ ability: "seo/update-entry", invocation_id: "cms-reviewed-invocation-001", review: "Reviewed fixture SEO metadata." }] });
   const statusBearer = randomBytes(32).toString("hex");
   const requests = [];
-  let approved = false;
+  let approved = false, active = true, catalogDown = false;
   const safeOrigin = "https://agents.example.test";
   const app = createAgentControlServer({
     cmsOrigin: "https://cms.example.test", siteUrl: safeOrigin, registrySource: data, statusBearer, dispatchRoot, runledgerRoot,
@@ -46,6 +46,11 @@ async function fixture(t) {
       if (url.pathname === "/v1/auth/me" && actor) return Response.json({ ok: true, data: {
         authenticated: true, user: { id: actor, status: "active", permissions: actor === 1 ? ["admin.*"] : ["admin.plugins"] },
       } });
+      if (url.pathname === "/v1/extensions/catalog") {
+        assert.equal(session, undefined);
+        if (catalogDown) return new Response(null, { status: 503 });
+        return Response.json({ ok: true, data: { plugins: active ? [{ status: "active", manifest: { key: "agent_control_center" } }] : [] } });
+      }
       if (url.pathname === "/v1/abilities/seo/update-entry/approvals") {
         assert.equal(session, operator);
         assert.deepEqual(JSON.parse(options.body), { invocation_id: "cms-reviewed-invocation-001" });
@@ -99,7 +104,8 @@ async function fixture(t) {
     assert.equal(response.status, expected, JSON.stringify(result));
     return result;
   }
-  return { api, files, folder, statusBearer, requests, safeOrigin };
+  return { api, files, folder, statusBearer, requests, safeOrigin,
+    deactivate: () => { active = false; }, reactivate: () => { active = true; }, makeCatalogUnavailable: () => { catalogDown = true; } };
 }
 const scope = "/v1/admin/assignments/editorial-review";
 
@@ -147,4 +153,19 @@ test("approvals delegate exact reviewed request to CMS, and Automation returns a
   assert.equal(automation.receipt.id, "receipt-example");
   assert.ok(!JSON.stringify(automation).includes(redacted));
   assert.equal(f.requests.filter(([path]) => path === "/v1/abilities/seo/update-entry/run").length, 0);
+});
+
+test("operator visibility and pending approval pause with the native extension catalog", async (t) => {
+  const f = await fixture(t);
+  const body = { invocation_id: "cms-reviewed-invocation-001", decision: "approve" };
+  const approvalRoute = scope + "/approvals";
+  f.deactivate();
+  await f.api(scope + "/evidence", { expected: 404 });
+  await f.api(approvalRoute, { body, expected: 404 });
+  assert.deepEqual(await f.api("/health", { bearer: null }), { ready: true });
+  f.reactivate();
+  assert.equal((await f.api(scope + "/evidence")).items.length, 2);
+  f.makeCatalogUnavailable();
+  await f.api(approvalRoute, { body, expected: 503 });
+  assert.equal(f.requests.filter(([path]) => path === "/v1/abilities/seo/update-entry/approvals").length, 0);
 });

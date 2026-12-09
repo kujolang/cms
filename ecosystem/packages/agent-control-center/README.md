@@ -14,6 +14,8 @@ Map `AGENT_CONTROL_DISPATCH_ROOT` to a trusted read-only Dispatch output volume,
 
 Run `npm run package`, upload the ZIP in CMS Extensions, configure `service_url` and activate Agent Control Center. Set `CMS_PLUGIN_AGENT_CONTROL_CENTER_BEARER` to the dedicated status bearer for the secured `plugin-agent_control_center/agents-summary` Ability.
 
+CMS deactivation hides assignment data and pauses operator actions in the connector. Reactivation restores access to the same configured assignments and linked evidence. The service health probe stays available.
+
 Agent host credentials and execution remain in their existing runtimes. Capability discovery reads the native CMS definition and presents its canonical identity, version, digest and availability. If scoped Automation is active, the operator can read its aggregate status through the existing CMS Ability and see the canonical CMS receipt. This optional companion does not prevent independent installation.
 
 An existing native `seo/update-entry` approval request can be linked by an operator who has independently verified its original input and entry. Add its exact invocation ID and a short review note to the trusted assignment configuration. An assigned operator with `admin.settings` can explicitly issue it through the existing CMS approvals endpoint. CMS owns the approval binding, audit, expiry, replay rejection and subsequent exact-input execution. The caller supplies the returned approval to the original CMS host. There is no route here to start agents, run shell commands, issue approvals for unlinked requests, execute writes or publish content.

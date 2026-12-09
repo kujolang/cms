@@ -66,6 +66,7 @@ export function createAgentControlServer({
     const session = /^Bearer (cms_session_[a-f0-9]{64})$/.exec(request.headers.authorization ?? "")?.[1];
     if (!session) throw new ControlError(401, "A current CMS operator session is required.");
     const actor = await cms.operator(session);
+    await cms.requireActive();
     if (method === "GET" && pathname === "/v1/admin/assignments") {
       const visible = [...books.assignments.values()].filter((item) => item.operators.includes(actor.id));
       const agents = [...new Set(visible.map((item) => item.agent))].map((key) => {

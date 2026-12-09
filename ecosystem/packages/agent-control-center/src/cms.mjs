@@ -9,7 +9,7 @@ export function gateway({ cmsOrigin, fetchImpl = fetch }) {
   async function request(path, session, body) {
     try {
       const response = await fetchImpl(root + path, { method: body ? "POST" : "GET", redirect: "error",
-        signal: AbortSignal.timeout(5000), headers: { "x-cms-session": session, ...(body && { "content-type": "application/json" }) },
+        signal: AbortSignal.timeout(5000), headers: { ...(session && { "x-cms-session": session }), ...(body && { "content-type": "application/json" }) },
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok) {
@@ -25,7 +25,16 @@ export function gateway({ cmsOrigin, fetchImpl = fetch }) {
     }
   }
 
+  async function requireActive() {
+    const { plugins } = await request("/v1/extensions/catalog");
+    if (!Array.isArray(plugins)) throw new ControlError(503, "CMS extension catalog unavailable.");
+    if (!plugins.some((item) => item?.status === "active" && item.manifest?.key === "agent_control_center")) {
+      throw new ControlError(404, "Agent Control Center is inactive.");
+    }
+  }
+
   return {
+    requireActive,
     async operator(session) {
       const result = await request("/v1/auth/me", session);
       const actor = result.user;
@@ -49,6 +58,7 @@ export function gateway({ cmsOrigin, fetchImpl = fetch }) {
     async approve(link, session) {
       const current = await this.capability(link.ability, session);
       if (!current.enabled || !current.requires_approval) throw new ControlError(409, "The linked CMS Ability is unavailable for approval.");
+      await requireActive();
       const result = await request("/v1/abilities/" + link.ability + "/approvals", session, { invocation_id: link.invocation_id });
       if (result.invocation_id !== link.invocation_id || !/^approval-[a-f0-9]{32}$/.test(result.approval_id ?? "") ||
           !Number.isSafeInteger(result.expires_at_ms)) throw new ControlError(503, "CMS did not return the linked approval.");

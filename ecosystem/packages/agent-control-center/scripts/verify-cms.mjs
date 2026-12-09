@@ -102,9 +102,13 @@ try {
   } }), 201);
   const entryId = entry.id ?? entry.entry?.id;
   const invocation = "cms-" + randomUUID();
+  const pendingInvocation = "cms-" + randomUUID();
   const registrySource = JSON.parse(await readFile(join(packageRoot, "fixtures/registry.json"), "utf8"));
   Object.assign(registrySource.assignments[0], { entry_id: entryId, operators: [actor.id],
-    approvals: [{ ability: "seo/update-entry", invocation_id: invocation, review: "Reviewed only the fixture SEO description." }] });
+    approvals: [
+      { ability: "seo/update-entry", invocation_id: invocation, review: "Reviewed only the fixture SEO description." },
+      { ability: "seo/update-entry", invocation_id: pendingInvocation, review: "Reviewed the separate reactivation fixture." },
+    ] });
   connector = createAgentControlServer({ siteUrl: origin, cmsOrigin: origin, statusBearer: adminBearer, registrySource });
   connector.listen(0, "127.0.0.1");
   await once(connector, "listening");
@@ -192,11 +196,33 @@ try {
   assert.equal(completed.receipt.status, "succeeded");
   assert.equal(completed.result.seo.description, seoInput.changes.description);
   console.log("Real CMS assignment isolation, Automation pair, native approval issuance and exact bound SEO completion verified");
+
+  const pendingInput = { entry_id: entryId, changes: { description: "A separately reviewed fixture for reactivation." } };
+  const pendingHeaders = { ...headers, "idempotency-key": randomUUID() };
+  const pendingRequest = { input: pendingInput, invocation_id: pendingInvocation };
+  const pending = await call(nativePath, { method: "POST", token: null, headers: pendingHeaders, body: pendingRequest });
+  check(pending, 409);
+  assert.equal(pending.body.error.details.receipt.status, "approval_required");
+  const decision = { invocation_id: pendingInvocation, decision: "approve" };
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   const after = check(await call("/v1/extensions/catalog", { token: null }), 200);
   assert.ok(!after.plugins.some((item) => item.manifest.key === manifest.key));
-  assert.equal((await fetch(connectorOrigin + "/health")).status, 200);
-  console.log("CMS deactivation removed the discovery record while the standalone service remained available");
+  assert.deepEqual(await control("/health"), { ready: true });
+  await control("/v1/admin/assignments", { status: 404 });
+  await control(path, { status: 404 });
+  await control(path + "/evidence", { status: 404 });
+  await control(path + "/automation", { status: 404 });
+  await control(path + "/approvals", { body: decision, status: 404 });
+
+  check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "active" } }), 200);
+  assert.deepEqual(await control(path), detail);
+  assert.deepEqual(await control(path + "/evidence"), { items: [] });
+  const restored = await control(path + "/approvals", { body: decision, status: 201 });
+  const resumed = check(await call(nativePath, { method: "POST", token: null, headers: pendingHeaders,
+    body: { ...pendingRequest, approval_id: restored.approval_id } }), 200);
+  assert.equal(resumed.receipt.status, "succeeded");
+  assert.equal(resumed.result.seo.description, pendingInput.changes.description);
+  console.log("CMS deactivation blocked operator visibility and a pending approval. Reactivation restored both.");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");
