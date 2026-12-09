@@ -148,7 +148,7 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       const row = published.length === 1 ? published[0] : (visible.length === 1 ? visible[0] : null);
       let assignment;
       if (workflowActive && row?.status === "draft" && Number.isSafeInteger(row.id) && row.id > 0) {
-        const reply = await fetchJson(editorial + "/v1/workflows/" + row.id, {
+        const reply = await fetchJson(editorial + "/v1/workflows/" + row.id + "?verify=current", {
           signal, headers: { authorization: "Bearer " + session }, cache: "no-store",
         });
         if (reply.status === 200) assignment = reply.data;

@@ -69,7 +69,8 @@ export function editorialCandidates(rows, group, options) {
 export function editorialState(row, assignment) {
   if (row?.status === "published") return "published";
   if (row?.status !== "draft") return "unavailable";
-  if (assignment?.entry_id !== row.id || !row.updated_at || assignment.cms_version !== String(row.updated_at)) return "draft";
+  if (assignment?.review_verified !== true || assignment.entry_id !== row.id || !row.updated_at ||
+      assignment.cms_version !== String(row.updated_at)) return "draft";
   if (assignment.stage === "review_requested") return "in_review";
   if (assignment.stage === "approved") return "approved";
   return "draft";

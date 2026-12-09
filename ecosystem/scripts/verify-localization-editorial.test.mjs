@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixtureCms, install, listen, patch, repository } from "../blueprints/fixture.mjs";
@@ -125,6 +126,10 @@ test("Exact Localization ZIP reports private native review state and preserves p
 
   const stale = await review(changed, "fr");
   await patch(cms.base, cms.env, "/v1/entries/" + changed.id, { title: "Changed private draft" });
+  const database = new DatabaseSync(join(cms.scratch, "cms.db"));
+  try { database.prepare("UPDATE entries SET updated_at=? WHERE id=?").run(stale.approved.cms_version, changed.id); }
+  finally { database.close(); }
+  assert.equal(String((await cms.request("/v1/entries/" + changed.id)).updated_at), stale.approved.cms_version);
   await state("fr", "draft");
   await workflow(stale.path, reviewer, { action: "publish", expected_version: stale.approved.version }, 409);
   const approved = await review(queued, "fr-ca");

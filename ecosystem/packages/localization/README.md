@@ -36,8 +36,9 @@ Editorial Workflow connector origin for this same CMS. Localization
 forwards the user's session there only to read the assignment for a
 matching draft, and the connector applies its own assignment permissions.
 A current review request or approval appears as `in_review` or `approved`
-while its CMS update timestamp matches the reviewed draft. A changed
-draft or an assignment the caller cannot access appears as `draft`.
+only when Editorial Workflow verifies the exact reviewed draft. A changed
+draft, an unbound legacy review, or an assignment the caller cannot access
+appears as `draft`.
 Archived and scheduled variants appear as `unavailable`. The editorial
 operation can inspect up to 1,000 entries of the requested content type.
 Publish or change stages through CMS and Editorial Workflow. The
