@@ -158,7 +158,8 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "https://github.com/kujolang/cms/actions/runs/48358600563",
-        "wc-fe6fda2c06be4416a59bb233768a39d3"
+        "wc-fe6fda2c06be4416a59bb233768a39d3",
+        "https://github.com/kujolang/cms/actions/runs/48367728480"
       ],
       "blockers": [
         "Only Journal and Dispatch completed isolated live serving and rollback. Other theme releases passed profile, package and direct CMS/browser checks."
@@ -1594,7 +1595,7 @@
       "name": "Content Blocks",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1610,16 +1611,15 @@
       ],
       "checks": [
         "Portable content blocks and live fixture rendering.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Pinned Content Blocks installed and rendered native published metadata on Kujo 1.2.2 with anonymous draft exclusion."
       ],
       "independent_review": "Separate theme implementer reviewed package and safe renderer. Anonymous cross-origin caption mode added with regression coverage.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/content-blocks.json",
@@ -1859,7 +1859,7 @@
       "name": "Redirect Manager",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -1875,16 +1875,15 @@
       ],
       "checks": [
         "Live connector integration, protected approvals and frontend redirect fallback.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "Kujo 1.2.2 verified exact ZIP, connector health, four Abilities, approved audit receipts and public fallback."
       ],
       "independent_review": "Separate reviewer exercised CMS connector activation, approvals, fallback and mutation receipts.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/redirect-manager.json",
@@ -2010,7 +2009,7 @@
       "name": "Schema Builder",
       "kind": "plugin",
       "phase": 2,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2026,15 +2025,14 @@
       ],
       "checks": [
         "CMS delivery, structured data validation and safe JSON-LD rendering.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "An independent test used the exact extracted package to render structured Article metadata from published CMS on Kujo 1.2.2."
       ],
       "independent_review": "Independent HTML/JSON-LD boundary review and fixture tests passed.",
       "receipts": [
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/schema-builder.json",
@@ -2238,7 +2236,7 @@
       "name": "Search",
       "kind": "plugin",
       "phase": 1,
-      "status": "integration_verified",
+      "status": "release_ready",
       "workstream": "Plugin development",
       "repository": "kujolang/cms",
       "branch": "codex/cms-extension-ecosystem",
@@ -2254,16 +2252,15 @@
       ],
       "checks": [
         "Live public published-content index and protected status/reporting.",
-        "Release ZIP and detached digest match."
+        "Release ZIP and detached digest match.",
+        "The exact installed ZIP passed native search, approvals, metrics, public visibility and queued refresh on Kujo 1.2.2, 1.8.0 and 1.10.0."
       ],
       "independent_review": "Integration reviewer inspected query, index authorization and current eligibility checks and reran the unit and CMS suites.",
       "receipts": [
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md"
       ],
-      "blockers": [
-        "Release-wide compatibility and acceptance remain open."
-      ],
+      "blockers": [],
       "specification": "specs/expansion-plugin.spec.json",
       "release": {
         "receipt": "evidence/search.json",
@@ -3955,7 +3952,7 @@
         "target": 50,
         "candidate_archives": 50,
         "integration_verified": 50,
-        "release_ready": 5
+        "release_ready": 9
       },
       "blueprint": {
         "target": 10,
