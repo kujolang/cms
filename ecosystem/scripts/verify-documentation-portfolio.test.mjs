@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { fixtureCms, listen, repository } from "../blueprints/fixture.mjs";
@@ -37,7 +38,13 @@ async function startPublishedTheme(t, key) {
   return {
     request,
     async page(path, status = 200) {
-      const response = await fetch(site + path, { signal: AbortSignal.timeout(6000) });
+      const url = site + path;
+      let response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      if (status === 200 && response.status === 503) {
+        await response.body?.cancel();
+        await delay(150);
+        response = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      }
       assert.equal(response.status, status, path);
       return response.text();
     },
@@ -84,6 +91,29 @@ test("Studio exposes project narrative, gallery, experience, services, testimoni
 });
 
 const directories = [
+  ["editorial", [
+    ["/", /The Hours We Give Away/],
+    ["/issues", /The Public Life/],
+    ["/issue/the-public-life", /A Building for Everyone/],
+    ["/article/a-building-for-everyone", /Nia Rowan/],
+    ["/page/author-nia-rowan", /fictional design editor/],
+  ]],
+  ["tradesman", [
+    ["/services", /Leak diagnosis/],
+    ["/service-areas", /East Headland/],
+    ["/project/utility-room-refresh", /Project photographs/],
+    ["/page/request-a-quote", /href="tel:/],
+    ["/testimonials", /The team explained the work[\s\S]*?Jo, Northbank/],
+  ]],
+  ["launchpad", [
+    ["/features", /Release timeline/],
+    ["/integrations", /Git repositories/],
+    ["/use-cases", /Platform teams/],
+    ["/pricing", /Organization/],
+    ["/changelog", /Release evidence in one view/],
+    ["/faq", /Do I need an account/],
+    ["/", /href="\/page\/request-a-walkthrough"/],
+  ]],
   ["archive", [
     ["/collections", /href="\/photo_collection\/water-marks"/],
     ["/photo_collection/water-marks", /href="\/photograph\/ebb"/],

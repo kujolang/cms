@@ -70,3 +70,31 @@ jobs:
           node --test --test-concurrency=2 ecosystem/scripts/verify-native-packages.mjs
           node ecosystem/scripts/prepare-local-catalog.mjs ecosystem/packages/*/catalog-entry.json --blueprints
           node ecosystem/scripts/certify.mjs --artifact-check --summary
+
+
+  core-release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '26.13.1'
+      - name: Set up current pinned Kujo
+        id: current-kujo
+        uses: kujolang/kujo/.github/actions/setup-kujo@22582e7f0111a1005002579b44f5d03cd2ed1c9c
+        with:
+          version: v1.10.0
+      - name: Install CMS dependencies
+        env:
+          KUJO_BIN: ${{ steps.current-kujo.outputs.kujo-path }}
+        run: |
+          set -euo pipefail
+          kennel_dir="$RUNNER_TEMP/kennel"
+          git clone --filter=blob:none https://github.com/kujolang/kennel.git "$kennel_dir"
+          git -C "$kennel_dir" checkout --detach b5e0cf290aa2af7a90b637a7c3bdb4324ea4f66d
+          "$KUJO_BIN" run "$kennel_dir/kennel.kujo" --interpreter -- install --project-dir "$GITHUB_WORKSPACE"
+      - name: Verify the native core release gate
+        env:
+          KUJO_BIN: ${{ steps.current-kujo.outputs.kujo-path }}
+        run: bash scripts/run-release-gate.sh
