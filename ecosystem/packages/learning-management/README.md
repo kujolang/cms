@@ -16,7 +16,7 @@ A CMS operator with `learning.manage` authors a lesson under its module's lesson
 
 ## Enroll and complete
 
-Set `LEARNING_URL` and `CMS_SESSION_TOKEN` for the CLI. Anonymous readers can see the current published outline but cannot enroll or read lesson bodies. Learners enroll using their own CMS sessions and submit one zero-based answer per question. Answers are graded on the server. A passing required quiz or explicit completion of a non-quiz lesson records progress against that authored lesson version. Changed lessons require new completion against the current outline.
+Set `LEARNING_URL` and `CMS_SESSION_TOKEN` for the CLI. Anonymous readers can see the current published outline but cannot enroll or read lesson bodies. Learners enroll using their own CMS sessions and submit one zero-based answer per question. Answers are graded on the server. A passing quiz or explicit completion of a lesson without a quiz requirement records progress against that authored lesson version. If a previously optional quiz becomes required, only a recorded pass for the current authored version satisfies the new outline. Certificates already earned remain tied to their original snapshot.
 
 ```sh
 npm run --silent cli -- GET /v1/courses

@@ -88,12 +88,14 @@ export function openLearning({ path, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, course_id INTEGER NOT NULL, learner INTEGER NOT NULL,
       lesson TEXT NOT NULL, lesson_version INTEGER NOT NULL, score INTEGER NOT NULL, passed INTEGER NOT NULL, created_at INTEGER NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS attempt_lookup ON attempts(course_id,learner,lesson,created_at);
+    CREATE INDEX IF NOT EXISTS passing_attempt_lookup ON attempts(course_id,learner,lesson,lesson_version) WHERE passed=1;
     CREATE TABLE IF NOT EXISTS certificates (id TEXT PRIMARY KEY, course_id INTEGER NOT NULL, enrollment INTEGER NOT NULL,
       course_title TEXT NOT NULL, recipient TEXT NOT NULL, proof TEXT NOT NULL, issued_at INTEGER NOT NULL,
       UNIQUE(course_id,enrollment,proof)) STRICT;
   `);
   const lesson = db.prepare("SELECT * FROM lessons WHERE course_id=? AND lesson=?");
   const enrollment = db.prepare("SELECT * FROM enrollments WHERE course_id=? AND learner=?");
+  const passed = db.prepare("SELECT 1 FROM attempts WHERE course_id=? AND learner=? AND lesson=? AND lesson_version=? AND passed=1 LIMIT 1");
   const complete = db.prepare(`INSERT INTO progress VALUES(?,?,?,?,?) ON CONFLICT(course_id,learner,lesson) DO UPDATE SET
     lesson_version=excluded.lesson_version,completed_at=excluded.completed_at WHERE lesson_version<>excluded.lesson_version`);
   function tx(operation, write = true) {
@@ -122,8 +124,10 @@ export function openLearning({ path, now = Date.now }) {
       const active = authored.get(item.key);
       const finish = completed.get(item.key);
       const available = Boolean(active && (!item.requires_quiz || active.has_quiz));
+      const complete = available && finish?.lesson_version === active.version &&
+        (!item.requires_quiz || Boolean(passed.get(course.id, actor.id, item.key, active.version)));
       return { key: item.key, version: active?.version ?? null, available,
-        complete: Boolean(available && finish?.lesson_version === active.version) };
+        complete };
     }));
   }
   function receipt(row) {

@@ -168,7 +168,7 @@ try {
   const quiz = JSON.parse(await readFile(join(packageRoot, "examples/quiz-lesson.json"), "utf8"));
   await request(editor + "introduction", { token: student.token, body: quiz, status: 403 });
   await request(editor + "introduction", { token: manager.token, body: quiz });
-  await request(editor + "reflection", { token: manager.token, body: { expected_version: 0, body: "Fictitious protected reflection." } });
+  await request(editor + "reflection", { token: manager.token, body: { ...quiz, body: "Fictitious protected reflection." } });
   check(await call("/v1/entries/" + privateCourse.id, { method: "PATCH", body: { status: "published" } }), 200);
   const courseCatalog = await request("/v1/courses");
   assert.equal(courseCatalog.courses.at(0).modules.at(0).lessons.length, 2);
@@ -196,6 +196,15 @@ try {
   const aggregate = check(await call("/v1/abilities/plugin-learning_management/learning-status/run",
     { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(aggregate.result, { enrollments: 1, certificates: 1 });
+
+  outline.meta.learning.modules[0].lessons[1].requires_quiz = true;
+  check(await call("/v1/entries/" + privateCourse.id, { method: "PATCH", body: { meta: outline.meta } }), 200);
+  const revised = await request(endpoint + "/progress", { token: student.token });
+  assert.deepEqual(revised.lessons[1], { key: "reflection", version: 1, available: true, complete: false });
+  await request(endpoint + "/certificate", { token: student.token, method: "POST", status: 409 });
+  await request(endpoint + "/lessons/reflection/quiz", { token: student.token, status: 201, body: { expected_version: 1, answers: [0] } });
+  const refreshed = await request(endpoint + "/certificate", { token: student.token, method: "POST", status: 201 });
+  assert.notEqual(refreshed.certificate.id, complete.certificate.id);
 
   await request("/v1/admin/grants/" + grant.grant.id + "/revoke", { base: membershipOrigin, token: manager.token,
     body: { expected_version: 1 } });

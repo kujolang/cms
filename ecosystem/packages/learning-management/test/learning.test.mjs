@@ -46,3 +46,24 @@ test("enrollment, authored quiz and progress protect answer keys and versioned c
   assert.throws(() => store.issue(student, spec), { status: 409 });
   assert.equal(store.certificate(student, earned.id).recipient, "Fixture student");
 });
+
+test("a newly required quiz needs evidence even when the authored lesson version did not change", (t) => {
+  const store = fixtureStore(t);
+  const reflector = "reflection";
+  store.author(admin, spec, reflector, { ...authored, expected_version: 1 });
+  store.enroll(student, spec);
+  store.quiz(student, spec, "introduction", { expected_version: 1, answers: [0] });
+  store.mark(student, spec, reflector, 2);
+  const original = store.issue(student, spec).certificate;
+  const revised = structuredClone(spec);
+  revised.modules[0].lessons[1].requires_quiz = true;
+  assert.deepEqual(store.progress(student, revised).lessons[1],
+    { key: reflector, version: 2, available: true, complete: false });
+  assert.throws(() => store.issue(student, revised), { status: 409 });
+  assert.equal(store.quiz(student, revised, reflector, { expected_version: 2, answers: [1] }).passed, false);
+  assert.throws(() => store.issue(student, revised), { status: 409 });
+  assert.equal(store.quiz(student, revised, reflector, { expected_version: 2, answers: [0] }).passed, true);
+  const updated = store.issue(student, revised).certificate;
+  assert.notEqual(updated.id, original.id);
+  assert.equal(store.certificate(student, original.id).id, original.id);
+});
