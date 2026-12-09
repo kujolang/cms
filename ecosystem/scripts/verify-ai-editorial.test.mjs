@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { test } from "node:test";
+import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
+import { createEditorialAssistant, editorialProvider } from "../packages/ai-editorial-assistant/src/server.mjs";
+
+test("P48 preserves authorized source citations and never writes a CMS entry", { timeout: 45000 }, async t => {
+  const { base, env, request } = await fixtureCms(t);
+  const evidence = "Fictional public transport observation during the evening shift.";
+  let calls = 0;
+  const provider = editorialProvider({ providerOrigin: "https://provider.example", apiKey: "fixture-only",
+    model: "fixture-model", fetcher: async (_, options) => {
+      calls++;
+      const prompt = JSON.parse(JSON.parse(options.body).messages[1].content);
+      assert.equal(prompt.sources[0].body, evidence);
+      return Response.json({ choices: [{ finish_reason: "stop", message: {
+        content: JSON.stringify({ proposal: "Prepare a short overview of the observation.",
+          citations: [{ id: prompt.sources[0].id, quote: evidence }], open_questions: [],
+        }),
+      } }] });
+    },
+  });
+  const service = await listen(t, createEditorialAssistant({ cmsOrigin: base, provider }));
+  const installed = await install(env, "ai_editorial_assistant", "ai-editorial-assistant", "plugin");
+  const plugin = (await request("/v1/plugins")).items.find(item => item.plugin_key === "ai_editorial_assistant");
+  await patch(base, env, "/v1/plugins/" + installed.extension.id, {
+    status: "active", config: { ...JSON.parse(plugin.config_json), settings: { service_url: service } },
+  });
+  const source = await request("/v1/entries", { payload: {
+    content_type_key: "article", status: "draft", slug: "proposal-fixture", title: "Fictional transport note", body: evidence,
+  } });
+  const author = await request("/v1/users", { payload: {
+    username: "editorial-fixture", display_name: "Fixture Editor", role_key: "super_admin", status: "active", email: "fixture-editor@example.test",
+    password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
+  } });
+  const token = (await request("/v1/auth/sessions", { payload: { user_id: author.id } })).session.token;
+  const data = { mode: "outline", sources: [source.id], brief: "Prepare an evidence-based article outline.", allow_provider: true };
+  async function call(auth, input, status) {
+    const response = await fetch(service + "/v1/proposals", {
+      method: "POST", body: JSON.stringify(input),
+      headers: { "Content-Type": "application/json", ...(auth && { Authorization: "Bearer " + auth }) },
+    });
+    const value = await response.json();
+    assert.equal(response.status, status, JSON.stringify(value));
+    return value;
+  }
+  await call(null, data, 401);
+  await call(token, { ...data, allow_provider: false }, 400);
+  assert.equal(calls, 0);
+  const proposal = await call(token, data, 200);
+  assert.equal(proposal.citations[0].quote, evidence);
+  assert.equal(proposal.review_required, true);
+  assert.equal(calls, 1);
+  const persisted = await request("/v1/entries/" + source.id);
+  assert.equal(persisted.body, evidence);
+  assert.equal(persisted.status, "draft");
+});

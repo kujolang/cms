@@ -1,0 +1,43 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "ai_editorial_assistant",
+  "name": "AI Editorial Assistant",
+  "version": "1.0.0",
+  "description": "Permission-gated editorial proposals from selected CMS entries with checked source citations.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "editorial.outline",
+    "editorial.rewrite",
+    "editorial.summary",
+    "editorial.metadata"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "ai_editorial_assistant",
+      "label": "AI Editorial Assistant",
+      "purpose": "Check service readiness without invoking the configured model.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

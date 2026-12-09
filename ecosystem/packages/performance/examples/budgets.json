@@ -1,0 +1,18 @@
+{
+  "schema": "kujo.cms.performance-budgets/v1",
+  "samples": 3,
+  "routes": [
+    {
+      "path": "/",
+      "ttfb_ms": 500,
+      "body_ms": 1000,
+      "decoded_bytes": 200000
+    },
+    {
+      "path": "/assets/theme.css",
+      "ttfb_ms": 400,
+      "body_ms": 700,
+      "decoded_bytes": 40000
+    }
+  ]
+}

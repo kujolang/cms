@@ -1,0 +1,9 @@
+{
+  "archive": "dist/ai-editorial-assistant-1.0.0.zip",
+  "category": "Publishing",
+  "dependencies": [
+    "editorial_workflow"
+  ],
+  "verification": "verified",
+  "updated_at": "2026-12-09"
+}

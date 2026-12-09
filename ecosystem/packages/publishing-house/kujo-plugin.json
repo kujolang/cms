@@ -1,0 +1,41 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "publishing_house",
+  "name": "Publishing House",
+  "version": "1.0.0",
+  "description": "Review a verified Publishing House Factory campaign and import an article as a sourced CMS draft.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "publishing_house.preview",
+    "publishing_house.import_draft"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "publishing_house",
+      "label": "Publishing House",
+      "purpose": "Check readiness of the canonical Factory draft handoff.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

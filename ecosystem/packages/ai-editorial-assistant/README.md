@@ -1,0 +1,25 @@
+# AI Editorial Assistant
+
+Create human-reviewed outlines, drafts, rewrites, summaries, metadata
+ideas and source-based research notes. Choose CMS entry IDs and authorize
+one provider request. The service reads only the entries that the current
+operator can access and caps the selected source material. A verified
+citation means the cited text appears in the chosen source. Editorial
+review remains necessary to evaluate the proposal's claims.
+
+Register and activate the pinned plugin. Run `npm start` with
+`CMS_ORIGIN`, `EDITORIAL_PROVIDER_ORIGIN`, `EDITORIAL_PROVIDER_KEY` and
+`EDITORIAL_MODEL`. The local service uses a configured chat-completions
+provider and calls only its fixed `/v1/chat/completions` path.
+Choose a provider that may receive the selected unpublished material.
+The model receives source excerpts and the brief with no tools.
+
+From a trusted server call `POST /v1/proposals` with the current CMS
+session authorized for `editorial.assist` and access to the source entries.
+Use `mode`, `sources`, `brief` and explicit `allow_provider: true`.
+Output includes source IDs, excerpt digests, quotations, open questions
+and a human-review flag. The endpoint only returns a proposal.
+Use editorial workflow for revisions and publication decisions.
+
+Run `npm test` and `npm run package`. The test provider is local and
+no external model call occurs.

@@ -1,0 +1,42 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "performance",
+  "name": "Performance",
+  "version": "1.0.0",
+  "description": "Measure approved public routes against response budgets with cache and asset guidance.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "performance.report",
+    "performance.budgets",
+    "performance.invalidate"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "performance",
+      "label": "Performance",
+      "purpose": "Check readiness without making site measurement requests.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

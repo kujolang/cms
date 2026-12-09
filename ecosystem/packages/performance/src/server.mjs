@@ -1,0 +1,67 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { fetchJson, origin } from "./http.mjs";
+import { budgets, measure } from "./measure.mjs";
+
+const send = (res, status, data) => res.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
+  "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(data));
+
+export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, run = measure }) {
+  const cms = origin(cmsOrigin);
+  const site = origin(publicOrigin);
+  const approved = budgets(profile);
+  let snapshot;
+  let checking = false;
+  return createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
+    try {
+      const { method, url, headers } = request;
+      if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
+      if (!["/v1/report", "/v1/probes", "/v1/report/invalidate"].includes(url)) return send(response, 404, { error: "Unknown performance operation" });
+      const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
+      if (headers.origin || !token) return send(response, 401, { error: "A trusted CMS session is required" });
+      const profile = await fetchJson(cms + "/v1/auth/me", { headers: { "x-cms-session": token } });
+      const identity = profile.data?.data;
+      const actor = identity?.user;
+      const permissions = method === "GET" ? ["*", "performance.*", "performance.read", "performance.manage"] :
+        ["*", "performance.*", "performance.manage"];
+      if (!identity?.authenticated || actor?.status !== "active" || !actor.permissions?.some(value => permissions.includes(value))) {
+        return send(response, 403, { error: "Performance permission is required" });
+      }
+      const catalog = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 2 * 1024 * 1024 });
+      if (catalog.data?.ok !== true) return send(response, 503, { error: "CMS readiness is unavailable" });
+      if (!catalog.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "performance")) {
+        return send(response, 404, { error: "Performance is inactive" });
+      }
+      if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, report: snapshot ?? null });
+      if (method === "POST" && url === "/v1/probes") {
+        if (checking) return send(response, 409, { error: "A measurement is already running" });
+        checking = true;
+        setImmediate(async () => {
+          try { snapshot = await run({ site, profile: approved }); }
+          catch { snapshot = { passed: false, error: "A configured route could not be measured" }; }
+          finally { checking = false; }
+        });
+        return send(response, 202, { measuring: true });
+      }
+      if (method === "POST" && url === "/v1/report/invalidate") {
+        if (checking) return send(response, 409, { error: "Wait for the current measurement" });
+        const dropped = !!snapshot;
+        snapshot = undefined;
+        return send(response, 200, { invalidated: dropped });
+      }
+      return send(response, 404, { error: "Unknown performance operation" });
+    } catch {
+      if (!response.destroyed) return send(response, 503, { error: "Performance service is unavailable" });
+    }
+  });
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const port = Number(process.env.PERFORMANCE_PORT ?? 4339);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid PERFORMANCE_PORT");
+  createPerformanceServer({
+    cmsOrigin: process.env.CMS_ORIGIN, publicOrigin: process.env.PERFORMANCE_SITE_ORIGIN,
+    profile: JSON.parse(await readFile(process.env.PERFORMANCE_BUDGETS, "utf8")),
+  }).listen(port, "127.0.0.1");
+}

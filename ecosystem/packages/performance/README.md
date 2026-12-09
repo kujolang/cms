@@ -1,0 +1,22 @@
+# Performance
+
+Measure a small set of public frontend routes from the connector's host.
+Each report records HTTP status, sample p95 header and total response time,
+decoded size, cache controls, validators and asset recommendations. The
+measurements describe this connector-to-site path. They do not replace
+real-user browser telemetry or compressed transfer accounting.
+
+Register the pinned ZIP and activate it. Run `npm start` with
+`CMS_ORIGIN`, `PERFORMANCE_SITE_ORIGIN`, a fixed
+`PERFORMANCE_BUDGETS` file and optional `PERFORMANCE_PORT` (4339).
+Use the example profile for approved public paths and thresholds.
+
+The trusted site server calls with a CMS operator session. Give it
+`performance.read` for `GET /v1/report` and `performance.manage`
+to start `POST /v1/probes` or clear the locally cached report via
+`POST /v1/report/invalidate`. Invalidation does not send a purge
+request to the frontend or CDN. Export reports before restarting
+the connector if durable performance evidence is needed.
+A probe never forwards CMS authentication headers to the measured site.
+
+Run `npm test` and `npm run package` for the archive.
