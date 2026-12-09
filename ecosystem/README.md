@@ -143,9 +143,9 @@ the package identity and digest and passes both pins to CMS. A verified
 catalog entry means its archive and local installation were checked. See the
 mission ledger for runtime, compatibility and review coverage.
 
-Retain the previously approved plugin ZIP and its detached receipt when
-upgrading. A pinned reinstall of the earlier ZIP restores the version and
-archive digest while retaining the plugin's identity, activation and settings.
+Retain the previously approved plugin ZIP, detached receipt and settings when
+upgrading. Use guarded replacement with those values to restore the prior
+archive while retaining the plugin's identity and activation.
 Back up and restore separately managed connector data using that package's
 documented procedure. Studio's **Check runtime** action probes only connectors
 registered to the selected active plugin.
@@ -176,3 +176,32 @@ node ecosystem/scripts/check-live-catalog.mjs \
 
 The [verification report](evidence/verification-2026-12-09.md) links package,
 compatibility and release evidence from the current work.
+
+## Operate a blueprint and replace a plugin in Studio
+
+Open **Blueprints** after configuring the trusted operator companion described
+in the [Studio guide](https://github.com/kujolang/cms-example/tree/codex/cms-expansion-studio#blueprints).
+Choose a blueprint, review dependency and content conflicts, and confirm
+publication only in the intended disposable CMS. Reopen the public site from
+the blueprint's versioned README and edit a published entry in Studio to
+verify the live CMS connection. Keep the apply receipt with your site backup.
+
+Use the [Agent-Operated Publication walkthrough](blueprints/agent-operated-publication/README.md)
+to review scoped agent capabilities and an existing Factory run, approve a
+draft with a separate reviewer, inspect protected revision evidence and schedule
+delivery through the native CMS worker.
+
+To change an installed plugin, prepare its pinned ZIP and the candidate
+service at an approved address. Open **Replace or roll back** from the plugin
+card. Verify the currently installed package, enter the candidate digest and
+supply complete replacement settings when the schema or service URL changes.
+CMS checks connector readiness and preserves the current installation if the
+candidate fails. Use the retained previous archive, digest and settings to
+recover. The same operation is available in the terminal.
+[Guarded connector replacement](../docs/extensions.md#test-a-connector-replacement-and-recover).
+
+The native component acceptance workflow runs from unpacked, verified ZIPs:
+
+```sh
+node --test ecosystem/scripts/verify-native-packages.mjs
+```

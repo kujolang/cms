@@ -33,9 +33,12 @@ A plugin runtime keeps its credentials outside the package and delegates
 privileged operations to protected APIs. Shared bootstrap credentials remain
 server-side.
 
-The ZIP upgrade path preserves configured settings and activation. Schema
-migration, typed compatibility checks, deployment promotion, and automatic
-rollback require separate contracts and remain open in the mission ledger.
+Guarded plugin replacement pins the installed revision and both archive
+digests. It checks candidate schema and connector readiness before an atomic
+switch. Studio uses the guarded path for updates and offers replay of the
+prior approved archive and settings for rollback. Runtime services and their
+persistent data are deployed independently. The isolated theme controller
+keeps preview, promotion and serving rollback separate from CMS activation.
 
 ## Blueprint dependency direction
 
