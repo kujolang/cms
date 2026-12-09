@@ -6,11 +6,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout } from "node:timers/promises";
 
 const packageRoot = resolve(import.meta.dirname, "..");
 const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
 import { createEditorialServer } from "../src/server.mjs";
+import { composeEntryHash } from "../src/workflow.mjs";
 const dir = await mkdtemp(join(tmpdir(), "kujo-p05-live-"));
 const secret = () => randomBytes(32).toString("hex");
 const bootstrapBearer = "Fixture_A1-" + secret();
@@ -138,12 +140,47 @@ try {
   const assignment = await workflow(owner, "/v1/workflows", person, 201);
   const item = "/v1/workflows/" + draft.id;
   await workflow(outsider, item, null, 404);
+  const assignedWriter = await workflow(author, "/v1/inbox");
+  const assignedReviewer = await workflow(editor, "/v1/inbox");
+  assert.deepEqual(assignedWriter.events.map(event => [event.entry_id, event.action]), [[draft.id, "assigned"]]);
+  assert.deepEqual(assignedReviewer.events.map(event => [event.entry_id, event.action]), [[draft.id, "review_assigned"]]);
+  assert.deepEqual((await workflow(outsider, "/v1/inbox")).events, []);
+  await workflow(owner, "/v1/workflows", person, 409);
+  assert.equal((await workflow(editor, "/v1/inbox")).events.length, 1);
   const review = await workflow(author, item + "/actions", { action: "request_review", expected_version: assignment.version });
   await workflow(author, item + "/actions", { action: "approve", expected_version: review.version }, 403);
   const approved = await workflow(editor, item + "/actions", { action: "approve", expected_version: review.version });
+  const reviewedEntry = check(await call("/v1/entries/" + draft.id), 200);
+  assert.equal((await workflow(editor, item + "?verify=current")).review_verified, true);
+  const reopen = { action: "request_changes", expected_version: approved.version, note: "Review the updated draft." };
+  await workflow(editor, item + "/actions", reopen, 409);
+  check(await call("/v1/entries/" + draft.id, {
+    method: "PATCH", body: { title: "Revised fixture draft", body: "Changed native draft content", meta: { review: "changed" } },
+  }), 200);
+  const database = new DatabaseSync(join(dir, "cms.sqlite"));
+  try { database.prepare("UPDATE entries SET updated_at=? WHERE id=?").run(reviewedEntry.updated_at, draft.id); }
+  finally { database.close(); }
+  const changed = check(await call("/v1/entries/" + draft.id), 200);
+  assert.equal(changed.updated_at, reviewedEntry.updated_at);
+  assert.notEqual(composeEntryHash(changed), composeEntryHash(reviewedEntry));
+  assert.equal((await workflow(editor, item + "?verify=current")).review_verified, false);
+  const beforeRejected = check(await call("/v1/entries/" + draft.id + "/revisions"), 200).items.length;
+  check(await call("/v1/entries/" + draft.id + "/compose", { method: "PATCH", body: {
+    entry: { status: "published" }, expected_updated_at: reviewedEntry.updated_at,
+    expected_entry_sha256: composeEntryHash(reviewedEntry),
+  } }), 409);
+  assert.equal(check(await call("/v1/entries/" + draft.id + "/revisions"), 200).items.length, beforeRejected);
+  await workflow(editor, item + "/actions", { action: "publish", expected_version: approved.version }, 409);
+  await workflow(author, item + "/actions", reopen, 403);
+  const reopened = await workflow(editor, item + "/actions", reopen);
+  assert.equal(reopened.stage, "changes_requested");
+  assert.equal((await workflow(author, "/v1/inbox")).events[0].action, "request_changes");
+  const freshReview = await workflow(author, item + "/actions", { action: "request_review", expected_version: reopened.version });
+  assert.equal(freshReview.cms_version, String(changed.updated_at));
+  const freshApproval = await workflow(editor, item + "/actions", { action: "approve", expected_version: freshReview.version });
   const instant = Date.now() + 3000;
   const queued = await workflow(editor, item + "/actions", {
-    action: "schedule", expected_version: approved.version, at: new Date(instant).toISOString(),
+    action: "schedule", expected_version: freshApproval.version, at: new Date(instant).toISOString(),
   });
   assert.equal(queued.stage, "queued");
   assert.equal(check(await call("/v1/entries/" + draft.id), 200).status, "scheduled");
@@ -161,10 +198,11 @@ try {
   check(await call("/v1/entries/scheduler/run", { method: "POST", body: {} }), 200);
   const live = check(await call("/v1/entries/" + draft.id, { token: null }), 200);
   assert.equal(live.status, "published");
+  assert.equal(live.title, "Revised fixture draft");
   assert.doesNotMatch(live.meta_json, /reviewer|notes/u);
   const synced = await workflow(editor, item + "/actions", { action: "sync", expected_version: queued.version });
   assert.equal(synced.stage, "published");
-  console.log("Distinct CMS sessions, private approval, native revision and scheduling, calendar, inbox and publication verified");
+  console.log("Distinct assignments and inbox notifications, stale approval recovery, fresh review, native scheduling, calendar and publication verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");

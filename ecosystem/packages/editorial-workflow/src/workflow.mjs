@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -13,6 +13,31 @@ const rule = (condition, status, message) => {
   if (!condition) throw new WorkflowError(status, message);
 };
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
+const composeFields = ["id", "content_type_key", "slug", "title", "excerpt", "body", "status", "meta_json", "author_id",
+  "published_at", "unpublish_at"];
+const digest = value => createHash("sha256").update(value).digest("hex");
+
+export function composeEntryHash(entry) {
+  const terms = (entry.terms ?? []).map(term => term.id).sort((a, b) => a - b);
+  const fields = composeFields.map(field => digest(entry[field] == null ? "n" : "v" + String(entry[field])));
+  return digest(fields.join("") + ":" + terms.join(","));
+}
+
+function ordered(value) {
+  if (Array.isArray(value)) return value.map(ordered);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, ordered(value[key])]));
+  }
+  return value;
+}
+
+function reviewedDraft(entry) {
+  const raw = entry.meta_json ?? "{}";
+  let metadata;
+  try { metadata = ordered(JSON.parse(raw)); }
+  catch { throw new WorkflowError(409, "CMS draft metadata is not valid JSON."); }
+  return digest(composeEntryHash(entry) + ":" + JSON.stringify(metadata));
+}
 
 export function permits(user, needed) {
   return Array.isArray(user?.permissions) && user.permissions.some((permission) =>
@@ -41,9 +66,15 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL, actor_id INTEGER NOT NULL, recipient_id INTEGER NOT NULL,
       action TEXT NOT NULL, created_at TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS review_fingerprints (
+      entry_id INTEGER PRIMARY KEY REFERENCES workflows(entry_id), fingerprint TEXT NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS recipient_events ON events(recipient_id, id DESC);
   `);
   const get = db.prepare("SELECT * FROM workflows WHERE entry_id=?");
+  const loadReview = db.prepare("SELECT fingerprint FROM review_fingerprints WHERE entry_id=?");
+  const saveReview = db.prepare(`INSERT INTO review_fingerprints(entry_id,fingerprint) VALUES(?,?)
+    ON CONFLICT(entry_id) DO UPDATE SET fingerprint=excluded.fingerprint`);
   const event = db.prepare("INSERT INTO events(entry_id, actor_id, recipient_id, action, created_at) VALUES(?,?,?,?,?)");
   const save = db.prepare(`
     UPDATE workflows SET stage=?, version=version+1, cms_version=?, run_at=?, operation=?,
@@ -68,12 +99,21 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
   function permitted(row, actor) {
     return permits(actor, "admin.users") || actor.id === row.assignee_id || actor.id === row.reviewer_id;
   }
+  function visible(row, actor) {
+    rule(permitted(row, actor), 404, "Editorial assignment was not found.");
+    return row;
+  }
+  function currentReview(row, entry) {
+    const stored = loadReview.get(row.entry_id)?.fingerprint;
+    return Boolean(stored && entry.status === "draft" && String(entry.updated_at) === row.cms_version && stored === reviewedDraft(entry));
+  }
   function advance(row, actor, changes, action, recipient) {
     return tx(() => {
       const updated = { ...row, ...changes, updated_at: stamp() };
       const result = save.run(updated.stage, updated.cms_version, updated.run_at, updated.operation, updated.next_stage,
         updated.note, updated.updated_at, row.entry_id, row.version);
       rule(result.changes === 1, 409, "Editorial assignment changed.");
+      if (changes.reviewFingerprint) saveReview.run(row.entry_id, changes.reviewFingerprint);
       event.run(row.entry_id, actor.id, recipient, action, updated.updated_at);
       return get.get(row.entry_id);
     });
@@ -86,10 +126,15 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       const target = row.next_stage === "queued" ? "scheduled" : "published";
       const note = "editorial-workflow:" + row.operation;
       let entry = await cms(token, "/v1/entries/" + row.entry_id);
-      if (String(entry.updated_at) === row.cms_version && entry.status === "draft") {
+      if (entry.status === "draft") {
+        rule(currentReview(row, entry), 409, "The approved draft changed or needs a fresh review.");
+        const contracts = await cms(null, "/v1/extensions/contracts");
+        rule(contracts.content_workflow?.compose_entry_guard === "sha256/v1", 503,
+          "The CMS guarded compose contract is required for publication.");
         const changes = target === "scheduled" ? { status: target, published_at: row.run_at } : { status: target };
         const result = await cms(token, "/v1/entries/" + row.entry_id + "/compose", {
-          method: "PATCH", body: { entry: changes, expected_updated_at: row.cms_version, revision_note: note },
+          method: "PATCH", body: { entry: changes, expected_updated_at: row.cms_version, revision_note: note,
+            expected_entry_sha256: composeEntryHash(entry) },
         });
         entry = result.entry;
       } else {
@@ -120,16 +165,22 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
         "The assignment needs an active author and a separate active reviewer.");
       return tx(() => {
         rule(!get.get(entry_id), 409, "An editorial assignment already exists.");
+        const assignedAt = stamp();
         const insert = db.prepare(`INSERT INTO workflows VALUES(?,?,?,'writing',1,NULL,NULL,NULL,NULL,'',?)`);
-        insert.run(entry_id, assignee_id, reviewer_id, stamp());
-        event.run(entry_id, actor.id, assignee_id, "assigned", stamp());
+        insert.run(entry_id, assignee_id, reviewer_id, assignedAt);
+        event.run(entry_id, actor.id, assignee_id, "assigned", assignedAt);
+        event.run(entry_id, actor.id, reviewer_id, "review_assigned", assignedAt);
         return get.get(entry_id);
       });
     },
     get(actor, entryId) {
-      const row = rowFor(entryId);
-      rule(permitted(row, actor), 404, "Editorial assignment was not found.");
-      return row;
+      return visible(rowFor(entryId), actor);
+    },
+    async getVerified(actor, token, entryId) {
+      const row = visible(rowFor(entryId), actor);
+      const reviewVerified = ["review_requested", "approved"].includes(row.stage) &&
+        currentReview(row, await cms(token, "/v1/entries/" + entryId));
+      return { ...row, review_verified: reviewVerified };
     },
     list(actor) {
       if (permits(actor, "admin.users")) return db.prepare("SELECT * FROM workflows ORDER BY updated_at DESC, entry_id LIMIT 100").all();
@@ -153,7 +204,8 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
         rule(["writing", "changes_requested"].includes(row.stage), 409, "The assignment is not accepting a review request.");
         const entry = await cms(token, "/v1/entries/" + entryId);
         rule(entry.status === "draft" && entry.updated_at, 409, "Review requires a current CMS draft.");
-        return advance(row, actor, { stage: "review_requested", cms_version: String(entry.updated_at), note },
+        return advance(row, actor, { stage: "review_requested", cms_version: String(entry.updated_at), note,
+          reviewFingerprint: reviewedDraft(entry) },
           action, row.reviewer_id);
       }
       rule(actor.id === row.reviewer_id && reviewer(actor), 403, "Only the assigned reviewer can perform this operation.");
@@ -179,10 +231,13 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
         return advance(row, actor, { stage: "published", cms_version: String(entry.updated_at) }, action, row.assignee_id);
       }
       if (action === "approve" || action === "request_changes") {
-        rule(row.stage === "review_requested", 409, "A pending review is required.");
-        const entry = await cms(token, "/v1/entries/" + entryId);
         const accept = action === "approve";
-        if (accept) rule(entry.status === "draft" && String(entry.updated_at) === row.cms_version, 409, "The draft changed after review was requested.");
+        const reopen = !accept && row.stage === "approved";
+        rule(row.stage === "review_requested" || reopen, 409, "A pending review or stale approval is required.");
+        const entry = await cms(token, "/v1/entries/" + entryId);
+        if (accept) rule(currentReview(row, entry), 409, "The draft changed or needs a fresh review.");
+        if (reopen) rule(entry.status === "draft" && entry.updated_at && !currentReview(row, entry),
+          409, "Only a changed approved draft can be returned for review.");
         return advance(row, actor, { stage: accept ? "approved" : "changes_requested", note }, action, row.assignee_id);
       }
       rule(action === "schedule" || action === "publish", 400, "Unknown editorial operation.");
@@ -191,7 +246,7 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       if (action === "schedule") rule(date && Number.isFinite(date.getTime()) && date.getTime() > now() &&
         date.getTime() < now() + 365 * 86_400_000, 400, "Choose a scheduled instant within the next year.");
       const entry = await cms(token, "/v1/entries/" + entryId);
-      rule(entry.status === "draft" && String(entry.updated_at) === row.cms_version, 409, "The approved draft changed.");
+      rule(currentReview(row, entry), 409, "The approved draft changed or needs a fresh review.");
       const applying = advance(row, actor, { stage: "applying", next_stage: action === "schedule" ? "queued" : "published",
         operation: randomUUID(), run_at: action === "schedule" ? date.toISOString() : stamp(), note },
       "apply_" + action, row.assignee_id);

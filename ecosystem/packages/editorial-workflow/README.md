@@ -14,8 +14,8 @@ Configure the plugin's `settings.service_url` with the connector origin, preserv
 
 Supply `CMS_SESSION_TOKEN` in the operator process. Obtain a session from your CMS identity provider or Studio server adapter. A CMS bootstrap credential and server-only settings bearer cannot sign in as editors. Set `EDITORIAL_URL` if the connector is at a different origin.
 
-1. A CMS user administrator assigns a draft to two different active CMS users.
-2. The assigned writer requests review. The workflow records the exact CMS entry version.
+1. A CMS user administrator assigns a draft to two different active CMS users. The writer and reviewer each receive a private assignment notification.
+2. The assigned writer requests review. The workflow binds approval to the exact CMS entry version, draft content and assigned terms.
 3. The assigned reviewer approves that version or requests changes with a private note. A changed draft requires a new review.
 4. The reviewer explicitly chooses native publication or scheduling. The connector saves through CMS compose with the reviewed version and revision note.
 5. The writer or reviewer can review assigned items and their own notification inbox. The reviewer synchronizes any queued item after the CMS scheduler runs.
@@ -29,7 +29,7 @@ npm run --silent cli -- calendar 2026-12-01 2027-01-01
 npm run --silent cli -- inbox
 ```
 
-Use each returned workflow version for the next operation. To publish immediately, use the explicit `publish` action. To request changes, use `request_changes` and an optional note. To request review again, edit the draft in CMS first. The native scheduler owns scheduled publication and must be running for queued entries to go live.
+Use each returned workflow version for the next operation. To publish immediately, use the explicit `publish` action. To request changes, use `request_changes` and an optional note. If an approved draft changes in CMS, the assigned reviewer can use `request_changes` to notify the writer and reopen the workflow. The writer then requests a fresh review for the updated version. The native scheduler owns scheduled publication and must be running for queued entries to go live.
 
 ## Service API
 
@@ -40,6 +40,7 @@ Use each returned workflow version for the next operation. To publish immediatel
 | POST `/v1/workflows` | CMS user administrator session | Assign `entry_id`, `assignee_id` and `reviewer_id` |
 | GET `/v1/workflows` | CMS user session | Recent assignments visible to that session |
 | GET `/v1/workflows/:entry_id` | CMS user session | Read one authorized assignment |
+| GET `/v1/workflows/:entry_id?verify=current` | CMS user session | Read an authorized assignment with `review_verified` set from the current draft |
 | POST `/v1/workflows/:entry_id/actions` | CMS user session | Send `action`, `expected_version`, optional `note` and scheduling `at` |
 | GET `/v1/calendar?from=...&until=...` | CMS user session | Queued and published assignments in a bounded time range |
 | GET `/v1/inbox` | CMS user session | Recent workflow notifications for that user |
@@ -49,6 +50,11 @@ CMS exposes the aggregate read Ability as `plugin-editorial_workflow/editorial-s
 ## Recovery
 
 A pending CMS write leaves the workflow in `applying`. The reviewer can call `retry` with the current version. The connector uses the CMS revision note to recognize a previously committed operation. If CMS retains the approved unchanged draft, the reviewer can call `reset` and choose a new operation. If the draft changed outside the workflow during an uncertain write, review the CMS revisions and assignment before taking administrative action.
+
+Publication and scheduling require the CMS guarded compose contract
+(`content_workflow.compose_entry_guard` is `sha256/v1` in
+`/v1/extensions/contracts`). Existing assignments without a recorded draft
+fingerprint require fresh review. Use `request_changes` to reopen them.
 
 Back up the connector's private SQLite file using SQLite's backup facility. Keep it with the matching package and CMS backups. CMS deactivation stops connector editorial operations without modifying CMS content or the local workflow database. Preserve or delete the database through approved operator procedures. The plugin approves only its own workflow writes, while direct privileged CMS operations retain their normal behavior.
 

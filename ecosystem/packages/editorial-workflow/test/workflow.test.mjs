@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { openWorkflow, WorkflowError } from "../src/workflow.mjs";
+import { composeEntryHash, openWorkflow, WorkflowError } from "../src/workflow.mjs";
 
 const root = { id: 1, status: "active", permissions: ["*"] };
 const author = { id: 2, status: "active", permissions: ["entries.edit_own"] };
@@ -9,8 +13,9 @@ const outsider = { id: 4, status: "active", permissions: ["entries.edit_own"] };
 const fixedTime = Date.UTC(2026, 11, 9, 12);
 const tomorrow = new Date(fixedTime + 86_400_000).toISOString();
 
-function fixture(t) {
-  let current = { id: 1, status: "draft", updated_at: "r1" };
+function fixture(t, databasePath = ":memory:") {
+  let current = { id: 1, status: "draft", updated_at: "r1", body: "Draft text", meta_json: '{"tag":"review"}',
+    terms: [{ id: 2 }, { id: 1 }] };
   let failedAfterCommit = false;
   let composeError = false;
   const revisions = [];
@@ -18,10 +23,12 @@ function fixture(t) {
     if (path === "/v1/users/2") return author;
     if (path === "/v1/users/3") return editor;
     if (path === "/v1/entries/1") return current;
+    if (path === "/v1/extensions/contracts") return { content_workflow: { compose_entry_guard: "sha256/v1" } };
     if (path === "/v1/entries/1/revisions?limit=50") return { items: revisions };
     if (path === "/v1/entries/1/compose") {
       if (composeError) throw new WorkflowError(409, "locked");
       assert.equal(body.expected_updated_at, current.updated_at);
+      assert.equal(body.expected_entry_sha256, composeEntryHash(current));
       current = { ...current, ...body.entry, updated_at: "r3" };
       revisions.push(body);
       if (failedAfterCommit) throw new Error("Response lost");
@@ -29,7 +36,7 @@ function fixture(t) {
     }
     throw new Error("Unexpected CMS request " + path);
   };
-  const workflow = openWorkflow({ databasePath: ":memory:", now: () => fixedTime, cms });
+  const workflow = openWorkflow({ databasePath, now: () => fixedTime, cms });
   t.after(() => workflow.close());
   const assign = (actor = root) => workflow.assign(actor, "session", { entry_id: 1, assignee_id: 2, reviewer_id: 3 });
   const action = (actor, expected_version, operation, values = {}) => workflow.action(actor, "session", 1,
@@ -42,6 +49,11 @@ test("separate people request, approve and schedule a draft; calendar and inbox 
   const { workflow, assign, action } = fixture(t);
   await assert.rejects(assign(editor), { status: 403 });
   assert.equal((await assign()).stage, "writing");
+  assert.deepEqual(workflow.inbox(author).map(item => item.action), ["assigned"]);
+  assert.deepEqual(workflow.inbox(editor).map(item => item.action), ["review_assigned"]);
+  assert.deepEqual(workflow.inbox(outsider), []);
+  await assert.rejects(assign(), { status: 409 });
+  assert.equal(workflow.inbox(editor).length, 1);
   assert.throws(() => workflow.get(outsider, 1), { status: 404 });
   assert.equal((await action(author, 1, "request_review")).stage, "review_requested");
   await assert.rejects(action(author, 2, "approve"), { status: 403 });
@@ -65,8 +77,18 @@ test("changing a draft invalidates its previous review and the assigned reviewer
   await app.action(editor, 2, "request_changes", { note: "Check the opening sentence." });
   await app.action(author, 3, "request_review");
   await app.action(editor, 4, "approve");
-  app.set({ updated_at: "r2.1" });
+  await assert.rejects(app.action(editor, 5, "request_changes"), { status: 409 });
+  app.set({ body: "Edited at the same timestamp", meta_json: '{"tag":"changed"}' });
   await assert.rejects(app.action(editor, 5, "publish"), { status: 409 });
+  await assert.rejects(app.action(author, 5, "request_changes"), { status: 403 });
+  const reopened = await app.action(editor, 5, "request_changes", { note: "Review the changed draft." });
+  assert.equal(reopened.stage, "changes_requested");
+  assert.equal(app.workflow.inbox(author)[0].action, "request_changes");
+  const reviewed = await app.action(author, reopened.version, "request_review");
+  assert.equal(reviewed.cms_version, "r2");
+  const approved = await app.action(editor, reviewed.version, "approve");
+  assert.equal((await app.action(editor, approved.version, "publish")).stage, "published");
+  assert.equal(app.revisions[0].expected_updated_at, "r2");
 });
 
 test("recovers an uncertain native publish by its recorded CMS revision without a duplicate write", async (t) => {
@@ -91,4 +113,25 @@ test("failed native write can be reset when the approved draft is unchanged", as
   app.failWrite();
   await assert.rejects(app.action(editor, 3, "schedule", { at: tomorrow }), { status: 409 });
   assert.equal((await app.action(editor, 4, "reset")).stage, "approved");
+});
+
+test("an outstanding legacy approval cannot publish until renewed", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "kujo-editorial-legacy-"));
+  const file = join(directory, "workflow.db");
+  const app = fixture(t, file);
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  await app.action(editor, 2, "approve");
+  const database = new DatabaseSync(file);
+  try { database.exec("DELETE FROM review_fingerprints"); }
+  finally { database.close(); }
+  assert.equal((await app.workflow.getVerified(editor, "session", 1)).review_verified, false);
+  await assert.rejects(app.action(editor, 3, "publish"), { status: 409 });
+  assert.equal(app.revisions.length, 0);
+  const reopened = await app.action(editor, 3, "request_changes");
+  assert.equal(reopened.stage, "changes_requested");
+  const reviewed = await app.action(author, reopened.version, "request_review");
+  const approved = await app.action(editor, reviewed.version, "approve");
+  assert.equal((await app.action(editor, approved.version, "publish")).stage, "published");
 });

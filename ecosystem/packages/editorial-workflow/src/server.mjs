@@ -96,7 +96,11 @@ export function createEditorialServer({ cmsOrigin, databasePath = ".data/editori
       if (method === "GET" && pathname === "/v1/inbox") return send(response, 200, { events: workflow.inbox(actor) });
       if (method === "GET" && pathname === "/v1/calendar") return send(response, 200, { assignments: workflow.calendar(actor, ...range(searchParams)) });
       const match = /^\/v1\/workflows\/([1-9][0-9]{0,14})(\/actions)?$/u.exec(pathname);
-      if (match && method === "GET" && !match[2]) return send(response, 200, workflow.get(actor, Number(match[1])));
+      if (match && method === "GET" && !match[2]) {
+        const id = Number(match[1]);
+        return send(response, 200, searchParams.get("verify") === "current" ?
+          await workflow.getVerified(actor, session, id) : workflow.get(actor, id));
+      }
       if (match && method === "POST" && match[2]) {
         const body = await read(request, ["action", "expected_version", "note", "at"]);
         return send(response, 200, await workflow.action(actor, session, Number(match[1]), body));
