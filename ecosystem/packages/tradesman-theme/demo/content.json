@@ -1,0 +1,128 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "service",
+      "label": "Services",
+      "singular_label": "Service"
+    },
+    {
+      "type_key": "service_area",
+      "label": "Service areas",
+      "singular_label": "Service area"
+    },
+    {
+      "type_key": "project",
+      "label": "Projects",
+      "singular_label": "Project"
+    },
+    {
+      "type_key": "review",
+      "label": "Reviews",
+      "singular_label": "Review"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "tradesman-home",
+      "title": "Plumbing work you can plan around.",
+      "excerpt": "Residential repairs and scheduled upgrades along the Northbank shore.",
+      "body": "Tidelock Plumbing is a fictional local business demonstrating the services theme.",
+      "meta": {
+        "cover_image": "/assets/service-work.webp",
+        "cover_alt": "Technician fitting pipe in a residential utility space"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "request-a-quote",
+      "title": "Request a quote",
+      "excerpt": "Tell us which service and part of town you have in mind.",
+      "body": "Call the published office number to discuss a quote. The theme demo does not collect contact information or book an appointment.",
+      "meta": {
+        "show_service_contact": true
+      }
+    },
+    {
+      "content_type_key": "service",
+      "slug": "leak-diagnosis",
+      "title": "Leak diagnosis",
+      "excerpt": "Find the source of an unexpected drip or water stain.",
+      "body": "A service visit starts with a conversation and an inspection of visible fixtures and accessible supply lines. The estimate identifies work that can be done now and items that might need a later visit.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "fixture-installation",
+      "title": "Fixture installation",
+      "excerpt": "Replace worn faucets, sinks and utility-room fixtures.",
+      "body": "Get help selecting compatible replacement fixtures and arranging installation at a workable time.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service",
+      "slug": "water-line-refresh",
+      "title": "Water line refresh",
+      "excerpt": "Plan a targeted replacement of old supply lines.",
+      "body": "We describe which parts of the existing installation can stay, the areas needing access, and how long the work should take after a site inspection.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service_area",
+      "slug": "east-headland",
+      "title": "East Headland",
+      "excerpt": "Service neighborhoods around the East Headland waterfront.",
+      "body": "Call the office to confirm the exact street and available appointment windows.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "service_area",
+      "slug": "northbank-docks",
+      "title": "Northbank Docks",
+      "excerpt": "Residential service around the old docks and market district.",
+      "body": "Parking and loading restrictions vary. The service desk can help arrange a workable arrival time.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "project",
+      "slug": "utility-room-refresh",
+      "title": "Utility room refresh",
+      "excerpt": "New accessible shutoffs and supply lines in a Northbank townhouse.",
+      "body": "The owner asked for a clear way to isolate the outside tap and a better route for the washing-machine supply. We replaced the worn fittings and left a record of where to reach the new valves.",
+      "meta": {
+        "cover_image": "/assets/project-manifold.webp",
+        "cover_alt": "Completed copper manifold with accessible shutoff valves",
+        "gallery": [
+          {
+            "src": "/assets/service-work.webp",
+            "alt": "Copper pipe service work in progress",
+            "caption": "Service work in progress"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "review",
+      "slug": "northbank-review",
+      "title": "Northbank fixture installation",
+      "excerpt": "The team explained the work before they started and left the cupboard clean.",
+      "body": "Fictional review for demonstration.",
+      "meta": {
+        "reviewer_name": "Jo, Northbank (fictional)"
+      }
+    },
+    {
+      "content_type_key": "review",
+      "slug": "headland-review",
+      "title": "East Headland leak visit",
+      "excerpt": "The visit window was clear and the invoice matched the quote.",
+      "body": "Fictional review for demonstration.",
+      "meta": {
+        "reviewer_name": "Mina, Headland (fictional)"
+      }
+    }
+  ]
+}

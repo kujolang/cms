@@ -1,0 +1,116 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "program",
+      "label": "Programs",
+      "singular_label": "Program"
+    },
+    {
+      "type_key": "impact_report",
+      "label": "Impact reports",
+      "singular_label": "Impact report"
+    },
+    {
+      "type_key": "campaign",
+      "label": "Campaigns",
+      "singular_label": "Campaign"
+    },
+    {
+      "type_key": "event",
+      "label": "Events",
+      "singular_label": "Event"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "cause-home",
+      "title": "A garden with room for everyone.",
+      "excerpt": "Common Plot helps neighbours grow food, learn together and share harvests close to home.",
+      "body": "Common Plot is a fictional nonprofit created for the Cause theme preview.",
+      "meta": {
+        "cover_image": "/assets/garden-share.webp",
+        "cover_alt": "Two community gardeners share a wooden crate of leafy vegetables"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "get-involved",
+      "title": "Get involved",
+      "excerpt": "Join an open growing day or ask about volunteering.",
+      "body": "Our fictional volunteer program has opportunities for growing, tool maintenance and preparing shared meals. This preview does not collect applications.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "page",
+      "slug": "support-common-plot",
+      "title": "Support Common Plot",
+      "excerpt": "Learn what your contribution could make possible.",
+      "body": "This is a demonstration campaign page. Real donations require a configured, approved payment destination; this site does not process any payments.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "program",
+      "slug": "open-garden",
+      "title": "Open garden hours",
+      "excerpt": "Drop in to learn from local growers and take part in seasonal tasks.",
+      "body": "During open sessions, volunteers make tools available and explain what needs doing. Visitors can help water, transplant and pick vegetables. No experience is required.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "program",
+      "slug": "seed-starter-table",
+      "title": "Seed starter table",
+      "excerpt": "A small library of seedlings collected and shared by neighbours.",
+      "body": "Each spring volunteers prepare a table of labelled starter plants. Anyone can take one and bring another back later if they wish.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "impact_report",
+      "slug": "season-one-report",
+      "title": "What we grew together",
+      "excerpt": "A fictional season report on growing spaces and food sharing.",
+      "body": "The first illustrative season brought together three growing sites and twenty volunteers. The demo report explains how we counted shared harvests and what remains uncertain.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "campaign",
+      "slug": "more-growing-beds",
+      "title": "Build more growing beds",
+      "excerpt": "A small funding campaign for timber, soil and wheelchair-accessible garden paths.",
+      "body": "The fictional campaign is designed to add six raised beds and level the paths between them. Funds shown in this demonstration are sample data, not money received.",
+      "meta": {
+        "featured": true,
+        "goal_cents": 1800000,
+        "raised_cents": 725000
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "spring-open-day",
+      "title": "Spring open garden day",
+      "excerpt": "Come for a tour and help start the first trays of the season.",
+      "body": "Volunteers will take visitors around the beds and explain how to take part. Sessions begin at the tool shed and are designed for beginners.",
+      "meta": {
+        "event_start": "2027-03-13T10:00:00Z",
+        "venue": "Fictional East Shore Garden",
+        "registration_url": "/page/get-involved"
+      }
+    },
+    {
+      "content_type_key": "event",
+      "slug": "tool-workshop",
+      "title": "Repair your garden tools",
+      "excerpt": "Bring a trowel or hand fork for a small repair session.",
+      "body": "Learn simple ways to clean handles and remove rust. A volunteer will demonstrate how the garden supplies are maintained.",
+      "meta": {
+        "event_start": "2027-04-10T13:00:00Z",
+        "venue": "Fictional Community Workshop",
+        "registration_url": "/page/get-involved"
+      }
+    }
+  ]
+}

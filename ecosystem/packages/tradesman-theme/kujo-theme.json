@@ -1,0 +1,95 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "tradesman",
+  "name": "Tradesman",
+  "version": "1.0.0",
+  "description": "A service-area business site with service details, project galleries, reviews and booking and quote links.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": [
+      "public/service-work.webp",
+      "public/project-manifold.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "service_phone": {
+        "type": "string",
+        "maxLength": 32
+      },
+      "quote_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "booking_url": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Tidelock Plumbing",
+    "site_description": "Residential plumbing and repairs across the Northbank shore.",
+    "page_size": 12,
+    "service_phone": "+1 555 014 0930",
+    "quote_url": "/page/request-a-quote",
+    "booking_url": ""
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "service",
+    "service_area",
+    "project",
+    "review",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

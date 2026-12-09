@@ -1,0 +1,108 @@
+{
+  "terms": {
+    "category": []
+  },
+  "contentTypes": [
+    {
+      "type_key": "property",
+      "label": "Properties",
+      "singular_label": "Property"
+    },
+    {
+      "type_key": "agent",
+      "label": "Agents",
+      "singular_label": "Agent"
+    }
+  ],
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "estate-home",
+      "title": "Find your place by the water.",
+      "excerpt": "Homes with character in the towns and quiet streets of the Headland shore.",
+      "body": "Headland Realty is fictional, and these listings are for preview only.",
+      "meta": {
+        "cover_image": "/assets/ridge-view.webp",
+        "cover_alt": "Restored pale brick house with a sage front door"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "headland-inquiries",
+      "title": "Ask about a property",
+      "excerpt": "Tell us which listing you would like to learn more about.",
+      "body": "Use the listing address or reference in your message. The demonstration does not send booking requests or place offers.",
+      "meta": {
+        "contact_email": "viewings@example.com"
+      }
+    },
+    {
+      "content_type_key": "agent",
+      "slug": "marin-holt",
+      "title": "Marin Holt",
+      "excerpt": "Homes and small-town properties along the east shore.",
+      "body": "Marin is a fictional agent who specializes in older homes within walking distance of the water.",
+      "meta": {
+        "contact_email": "marin@example.com"
+      }
+    },
+    {
+      "content_type_key": "agent",
+      "slug": "anika-desai",
+      "title": "Anika Desai",
+      "excerpt": "Townhouses, apartments and first-time buyers.",
+      "body": "Anika is a fictional property agent who works on city-center homes.",
+      "meta": {
+        "contact_email": "anika@example.com"
+      }
+    },
+    {
+      "content_type_key": "property",
+      "slug": "birch-lane-townhouse",
+      "title": "14 Birch Lane",
+      "excerpt": "An updated red-brick townhouse a short walk from the market square.",
+      "body": "A simple three-bedroom layout, sash windows, and a compact rear garden. A quiet corner of the old market district near the bus stop.",
+      "daysAgo": 4,
+      "meta": {
+        "featured": true,
+        "location": "Northbank",
+        "street_address": "14 Birch Lane",
+        "property_type": "Townhouse",
+        "price_cents": 43500000,
+        "beds": 3,
+        "baths": 2,
+        "sqft": 1450,
+        "agent_slug": "anika-desai",
+        "cover_image": "/assets/birch-lane.webp",
+        "cover_alt": "A red-brick townhouse with a dark front door"
+      }
+    },
+    {
+      "content_type_key": "property",
+      "slug": "ridge-view-cottage",
+      "title": "28 Ridge View",
+      "excerpt": "A restored brick home with a wide porch, three shaded garden beds, and walking access to the shore.",
+      "body": "Afternoon light reaches the west-facing living room and the original oak floors. The kitchen opens to a shaded garden and a short path that joins the lane down to the water.\n\nThe property has four bedrooms, two baths and a dedicated office off the porch.",
+      "meta": {
+        "featured": true,
+        "location": "East Headland",
+        "street_address": "28 Ridge View",
+        "property_type": "Detached home",
+        "price_cents": 69500000,
+        "beds": 4,
+        "baths": 2,
+        "sqft": 2120,
+        "agent_slug": "marin-holt",
+        "cover_image": "/assets/ridge-view.webp",
+        "cover_alt": "Pale brick home from the sidewalk in dappled sun",
+        "gallery": [
+          {
+            "src": "/assets/ridge-interior.webp",
+            "alt": "Living room with a plaster fireplace, oak floors and tall windows",
+            "caption": "Living room with original oak floors"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,163 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "feature",
+      "label": "Features",
+      "singular_label": "Feature"
+    },
+    {
+      "type_key": "plan",
+      "label": "Plans",
+      "singular_label": "Plan"
+    },
+    {
+      "type_key": "integration",
+      "label": "Integrations",
+      "singular_label": "Integration"
+    },
+    {
+      "type_key": "use_case",
+      "label": "Use cases",
+      "singular_label": "Use case"
+    },
+    {
+      "type_key": "faq",
+      "label": "FAQs",
+      "singular_label": "FAQ"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "launchpad-home",
+      "title": "See every service that ships.",
+      "excerpt": "Harborline connects deploys, ownership and incident evidence in one place.",
+      "body": "Harborline is a fictional hosted service that demonstrates the Launchpad theme's CMS content model.",
+      "meta": {
+        "cover_image": "/assets/instrumentation.webp",
+        "cover_alt": "A dark technical instrument rack with a small blue indicator"
+      }
+    },
+    {
+      "content_type_key": "page",
+      "slug": "request-a-walkthrough",
+      "title": "Request a walkthrough",
+      "excerpt": "Set up a conversation about your observability and release needs.",
+      "body": "For the demonstration, no appointment is sent. A site administrator can configure a real booking or form URL from the theme settings.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "feature",
+      "slug": "release-timeline",
+      "title": "Release timeline",
+      "excerpt": "See deploy evidence from the systems you already run.",
+      "body": "Track deployments by service and environment, with a link back to the original workflow, build and changeset.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "feature",
+      "slug": "ownership-map",
+      "title": "Ownership map",
+      "excerpt": "Trace a service back to its owning team.",
+      "body": "Browse services, owners and repository links from the same evidence record. Route a handoff while the context is still current.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "feature",
+      "slug": "incident-notes",
+      "title": "Incident notes",
+      "excerpt": "Record service interruptions and the context needed to review them.",
+      "body": "Attach service owners, follow-ups and runbook destinations to an incident window. Leave activity grouped by a single shared incident reference.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "use_case",
+      "slug": "platform-teams",
+      "title": "Platform teams",
+      "excerpt": "Show changes across environments.",
+      "body": "Use the release timeline to coordinate deploys from several repositories and give engineers one place to look for the status of a rollout.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "use_case",
+      "slug": "support-on-call",
+      "title": "Support on call",
+      "excerpt": "Triage issues with a useful origin trail.",
+      "body": "Give support staff a short list of recent service deploys and their responsible teams so they know who can confirm an incident.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "integration",
+      "slug": "git-repositories",
+      "title": "Git repositories",
+      "excerpt": "Link change references and code owners.",
+      "body": "Harborline's fictional integration accepts a repository reference from the customer's trusted workflow and attaches it to a release record.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "integration",
+      "slug": "signed-event-receiver",
+      "title": "Signed event receiver",
+      "excerpt": "Register deployment events from compatible build systems.",
+      "body": "Configure a signing secret in the connected service when installing this illustrative integration. The theme itself has no event receiver or deployment credential.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "plan",
+      "slug": "team",
+      "title": "Team",
+      "excerpt": "For a single team operating a handful of services.",
+      "body": "Includes one year of release history and a shared test environment workspace.",
+      "meta": {
+        "price_label": "$29 / month",
+        "perks": [
+          "Up to 12 services",
+          "Shared release timeline",
+          "Repository references"
+        ]
+      }
+    },
+    {
+      "content_type_key": "plan",
+      "slug": "organization",
+      "title": "Organization",
+      "excerpt": "For several teams sharing operations and service ownership.",
+      "body": "Includes longer reporting windows and centralized organization access. A walkthrough is available by request.",
+      "meta": {
+        "price_label": "Contact sales",
+        "perks": [
+          "Multiple workspaces",
+          "Service ownership views",
+          "Assisted onboarding"
+        ]
+      }
+    },
+    {
+      "content_type_key": "faq",
+      "slug": "who-hosts-source",
+      "title": "Does Harborline host source code?",
+      "excerpt": "The illustrative service stores links to source.",
+      "body": "No. The example product stores references to releases, workflows and ownership. Your own repository remains the source of record.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "faq",
+      "slug": "preview-account",
+      "title": "Do I need an account to preview the site?",
+      "excerpt": "The public theme has no account requirement.",
+      "body": "No. The theme uses published CMS content. Private account surfaces and hosting integrations are separate from this preview.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "article",
+      "slug": "changelog-release-evidence",
+      "title": "Release evidence in one view",
+      "excerpt": "Latest product changelog update.",
+      "body": "We added a deploy detail view with a build reference, a timestamp and an environment label. In the demo, this article is illustrative published CMS content.",
+      "meta": {}
+    }
+  ]
+}

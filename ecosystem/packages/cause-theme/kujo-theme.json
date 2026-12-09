@@ -1,0 +1,94 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "cause",
+  "name": "Cause",
+  "version": "1.0.0",
+  "description": "A nonprofit site with published programs, impact reports, campaign progress, events and volunteer information.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": [
+      "public/garden-share.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "donation_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "volunteer_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "currency": {
+        "type": "string",
+        "maxLength": 3
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Common Plot",
+    "site_description": "Good food and usable green space within walking distance.",
+    "page_size": 12,
+    "donation_url": "",
+    "volunteer_url": "/page/get-involved",
+    "currency": "USD"
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "program",
+    "impact_report",
+    "campaign",
+    "event",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}
