@@ -27,6 +27,11 @@ commission evidence from `GET /v1/report` using optional ISO timestamps
 `from` and `until`. Reports group affiliate and currency pairs by the
 recorded conversion date, up to 200 pairs per page. If `truncated` is
 true, pass `next_offset` as `offset` with the same `from` and `until`.
-Review refunds, fraud and payout obligations before
-making payments. This connector creates no disbursements or payout
-instructions. Run `npm test` and `npm run package` to verify the archive.
+Before using a report for payout review, submit `{"order_id":"ORDER_UUID"}`
+to `POST /v1/report/reconcile` with the reporting session. The connector
+records only Commerce's verified refund balance. The report shows the gross
+commission, checked commission without a recorded refund, commission on
+fully refunded orders, partial refunds awaiting manual review, and unchecked
+conversions. Review the oldest check time and recheck orders after refunds.
+The connector creates no disbursements or payout instructions. Run
+`npm test` and `npm run package` to verify the archive.

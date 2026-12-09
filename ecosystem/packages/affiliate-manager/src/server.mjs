@@ -40,6 +40,24 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
     if (catalog.data?.ok !== true) throw new AffiliateError(503, "CMS cannot verify affiliate activation");
     return catalog.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "affiliate_manager");
   }
+  async function verifiedOrder(id) {
+    const paid = await fetchJson(shop + "/v1/integrations/affiliates/" + id, {
+      headers: { Authorization: "Bearer " + commerceBearer },
+    });
+    if (paid.status >= 500) throw new AffiliateError(503, "Commerce settlement is unavailable");
+    if (paid.status !== 200 || paid.data?.order_id !== id) throw new AffiliateError(409, "Commerce could not verify the order");
+    return paid.data;
+  }
+  async function reportingUser(headers) {
+    const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
+    if (!session || headers.origin) throw new AffiliateError(401, "A trusted CMS session is required");
+    const profile = await fetchJson(cms + "/v1/auth/me", { headers: { "x-cms-session": session } });
+    const user = profile.data?.data?.user;
+    if (profile.data?.data?.authenticated !== true || user?.status !== "active" ||
+        !user.permissions?.some(permission => ["*", "affiliates.*", "affiliates.report"].includes(permission))) {
+      throw new AffiliateError(403, "Affiliate reporting permission is required");
+    }
+  }
   const server = createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
       const { method, url, headers } = request;
@@ -64,21 +82,21 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
         if (prior) return send(response, 200, prior);
         const program = policy.get(ref.name);
         if (!program || program.revision !== ref.revision || !await active()) throw new AffiliateError(409, "Referral terms are no longer available");
-        const paid = await fetchJson(shop + "/v1/integrations/affiliates/" + input.order_id, {
-          headers: { Authorization: "Bearer " + commerceBearer },
-        });
-        if (paid.status !== 200 || paid.data?.order_id !== input.order_id) throw new AffiliateError(409, "Commerce could not verify the order");
-        const receipt = ledger.record(commission(program, paid.data, ref, now), ref.ref_hash, now());
+        const paid = await verifiedOrder(input.order_id);
+        const receipt = ledger.record(commission(program, paid, ref, now), ref.ref_hash, now());
         return send(response, receipt.reused ? 200 : 201, receipt);
       }
-      if (method === "GET" && pathname === "/v1/report") {
-        const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
-        if (!session || headers.origin) throw new AffiliateError(401, "A trusted CMS session is required");
-        const profile = await fetchJson(cms + "/v1/auth/me", { headers: { "x-cms-session": session } });
-        const user = profile.data?.data?.user;
-        if (user?.status !== "active" || !user.permissions?.some(permission => ["*", "affiliates.*", "affiliates.report"].includes(permission))) {
-          throw new AffiliateError(403, "Affiliate reporting permission is required");
+      if (method === "POST" && pathname === "/v1/report/reconcile") {
+        await reportingUser(headers);
+        const input = await body(request);
+        if (!input || Object.keys(input).length !== 1 || typeof input.order_id !== "string" || !order.test(input.order_id)) {
+          throw new AffiliateError(400, "Provide one conversion order ID");
         }
+        const conversion = ledger.conversion(input.order_id);
+        return send(response, 200, ledger.checkSettlement(conversion, await verifiedOrder(input.order_id), now()));
+      }
+      if (method === "GET" && pathname === "/v1/report") {
+        await reportingUser(headers);
         const until = Date.parse(searchParams.get("until") ?? new Date(now() + 1).toISOString());
         const from = searchParams.has("from") ? Date.parse(searchParams.get("from")) : until - 30 * 86400_000;
         if (!Number.isFinite(until) || !Number.isFinite(from) || until <= from || until - from > 366 * 86400_000) {

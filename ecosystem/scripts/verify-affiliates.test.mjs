@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
-import { createAffiliateServer } from "../packages/affiliate-manager/src/server.mjs";
-import { createCommerceServer } from "../packages/commerce/src/server.mjs";
 import programs from "../packages/affiliate-manager/examples/programs.json" with { type: "json" };
 import commerce from "../packages/commerce/examples/product.json" with { type: "json" };
 
@@ -15,14 +14,16 @@ test("P30 records one verified paid referral commission with CMS roles", { timeo
   const integrationBearer = secret();
   const commerceBearer = secret();
   const paymentsBearer = secret();
+  const affiliate = await install(env, "affiliate_manager", "affiliate-manager", "plugin");
+  const shopping = await install(env, "commerce", "commerce", "plugin");
+  const { createAffiliateServer } = await import(pathToFileURL(join(affiliate.storage.install_root, "src/server.mjs")));
+  const { createCommerceServer } = await import(pathToFileURL(join(shopping.storage.install_root, "src/server.mjs")));
   const shop = await listen(t, createCommerceServer({
     cmsOrigin: base, paymentsBearer, affiliateBearer: commerceBearer, databasePath: join(scratch, "shop.sqlite"),
   }));
   const service = await listen(t, createAffiliateServer({ cmsOrigin: base, siteOrigin: site,
     commerceOrigin: shop, commerceBearer, integrationBearer, signingKey: secret(), databasePath: join(scratch, "affiliates.sqlite"), programs,
   }));
-  await install(env, "affiliate_manager", "affiliate-manager", "plugin");
-  await install(env, "commerce", "commerce", "plugin");
   const records = (await request("/v1/plugins")).items;
   for (const [key, service_url] of [["affiliate_manager", service], ["commerce", shop]]) {
     const record = records.find(row => row.plugin_key === key);
@@ -74,7 +75,30 @@ test("P30 records one verified paid referral commission with CMS roles", { timeo
   await call(service, "/v1/report", customer, undefined, 403);
   const report = await call(service, "/v1/report", admin);
   assert.equal(report.totals[0].conversions, 1);
+  assert.equal(report.totals[0].unchecked_conversions, 1);
+  assert.equal(report.totals[0].checked_commission_minor, 0);
   assert.equal(report.truncated, false);
   assert.equal(report.next_offset, null);
   assert.deepEqual((await call(service, "/v1/report?offset=200", admin)).totals, []);
+  const reconcile = "/v1/report/reconcile";
+  await call(service, reconcile, customer, { order_id }, 403);
+  assert.equal((await call(service, reconcile, admin, { order_id })).state, "clear");
+  assert.equal((await call(service, "/v1/report", admin)).totals[0].checked_commission_minor, 736);
+  async function refund(amount, reference) {
+    return call(shop, "/v1/integrations/refunds", paymentsBearer, { refund_id: randomUUID(), provider_refund_id: reference,
+      order_id, amount_minor: amount, currency: "USD", status: "succeeded" });
+  }
+  await refund(2000, "re_affiliate_partial");
+  assert.equal((await call(service, reconcile, admin, { order_id })).state, "partial_refund");
+  const partial = (await call(service, "/v1/report", admin)).totals[0];
+  assert.equal(partial.checked_commission_minor, 0);
+  assert.equal(partial.partial_refunds, 1);
+  assert.equal(partial.reversed_commission_minor, 0);
+  await refund(7200, "re_affiliate_remaining");
+  assert.equal((await call(service, reconcile, admin, { order_id })).state, "full_refund");
+  const reversed = (await call(service, "/v1/report", admin)).totals[0];
+  assert.equal(reversed.reversed_commission_minor, 736);
+  assert.equal(reversed.checked_commission_minor, 0);
+  assert.equal(reversed.partial_refunds, 0);
+  assert.equal((await call(service, "/v1/conversions", integrationBearer, conversion)).commission_minor, 736);
 });

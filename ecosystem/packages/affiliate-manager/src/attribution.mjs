@@ -78,11 +78,25 @@ export function openLedger(file) {
     order_id TEXT PRIMARY KEY, reference_hash TEXT NOT NULL, affiliate TEXT NOT NULL, currency TEXT NOT NULL,
     commission_minor INTEGER NOT NULL, record TEXT NOT NULL, recorded_at INTEGER NOT NULL
   ) WITHOUT ROWID;
-  CREATE INDEX IF NOT EXISTS affiliate_amounts ON conversions(affiliate,currency,recorded_at);`);
+  CREATE INDEX IF NOT EXISTS affiliate_amounts ON conversions(affiliate,currency,recorded_at);
+  CREATE TABLE IF NOT EXISTS settlement_checks(
+    order_id TEXT PRIMARY KEY REFERENCES conversions(order_id), refunded_minor INTEGER NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('clear','partial_refund','full_refund')), checked_at INTEGER NOT NULL
+  ) WITHOUT ROWID;`);
   const find = db.prepare("SELECT reference_hash,record FROM conversions WHERE order_id=?");
   const add = db.prepare("INSERT OR IGNORE INTO conversions VALUES(?,?,?,?,?,?,?)");
-  const report = db.prepare(`SELECT affiliate,currency,COUNT(*) AS conversions,SUM(commission_minor) AS commission_minor
-    FROM conversions WHERE recorded_at>=? AND recorded_at<? GROUP BY affiliate,currency ORDER BY affiliate,currency LIMIT ? OFFSET ?`);
+  const paymentCheck = db.prepare(`INSERT INTO settlement_checks VALUES(?,?,?,?)
+    ON CONFLICT(order_id) DO UPDATE SET refunded_minor=excluded.refunded_minor,state=excluded.state,checked_at=excluded.checked_at
+    WHERE excluded.refunded_minor>=settlement_checks.refunded_minor AND excluded.checked_at>=settlement_checks.checked_at`);
+  const currentCheck = db.prepare("SELECT order_id,state,refunded_minor,checked_at FROM settlement_checks WHERE order_id=?");
+  const report = db.prepare(`SELECT c.affiliate,c.currency,COUNT(*) AS conversions,SUM(c.commission_minor) AS commission_minor,
+    SUM(CASE WHEN checks.state='clear' THEN c.commission_minor ELSE 0 END) AS checked_commission_minor,
+    SUM(CASE WHEN checks.state='full_refund' THEN c.commission_minor ELSE 0 END) AS reversed_commission_minor,
+    SUM(CASE WHEN checks.state='partial_refund' THEN 1 ELSE 0 END) AS partial_refunds,
+    SUM(CASE WHEN checks.state IS NULL THEN 1 ELSE 0 END) AS unchecked_conversions,
+    MIN(checks.checked_at) AS oldest_check_at
+    FROM conversions c LEFT JOIN settlement_checks checks ON c.order_id=checks.order_id
+    WHERE c.recorded_at>=? AND c.recorded_at<? GROUP BY c.affiliate,c.currency ORDER BY c.affiliate,c.currency LIMIT ? OFFSET ?`);
   function known(id, hash) {
     const row = find.get(id);
     if (!row) return null;
@@ -91,6 +105,21 @@ export function openLedger(file) {
   }
   return {
     close: () => db.close(), existing: known,
+    conversion(id) {
+      const row = find.get(id);
+      if (!row) throw new AffiliateError(404, "Conversion was not found");
+      return JSON.parse(row.record);
+    },
+    checkSettlement(conversion, paid, at) {
+      const { refunded_minor: refunded, total_minor: total } = paid;
+      if (paid.order_id !== conversion.order_id || paid.status !== "paid" || paid.currency !== conversion.currency ||
+          paid.eligible_minor !== conversion.eligible_minor || !integer(total, 1, Number.MAX_SAFE_INTEGER) || !integer(refunded, 0, total)) {
+        throw new AffiliateError(409, "Commerce could not verify the conversion's current settlement");
+      }
+      const state = refunded === total ? "full_refund" : refunded > 0 ? "partial_refund" : "clear";
+      paymentCheck.run(conversion.order_id, refunded, state, at);
+      return currentCheck.get(conversion.order_id);
+    },
     record(receipt, hash, at) {
       const row = add.run(receipt.order_id, hash, receipt.affiliate, receipt.currency, receipt.commission_minor, JSON.stringify(receipt), at);
       return row.changes ? { ...receipt, reused: false } : known(receipt.order_id, hash);

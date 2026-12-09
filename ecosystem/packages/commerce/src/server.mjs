@@ -154,7 +154,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         const order = store.order(affiliate);
         const eligible = order.pricing ? order.pricing.subtotal_minor - order.pricing.discount_minor : order.total_minor;
         return reply(response, 200, { order_id: order.id, status: order.state, currency: order.currency,
-          eligible_minor: eligible, placed: order.placed });
+          eligible_minor: eligible, placed: order.placed, total_minor: order.total_minor, refunded_minor: order.refunded_minor });
       }
       if (pathname.startsWith("/v1/integrations/")) {
         if (!timingSafeEqual(digest(credential), paymentCredential)) throw new CheckoutError(401, "A payments bearer is required");
