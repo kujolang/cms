@@ -34,10 +34,14 @@ function reply(response, status, value) {
 
 const digest = value => createHash("sha256").update(value).digest();
 
-export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, now }) {
+export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, now }) {
   const cmsBase = origin(cmsOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a separate payments bearer");
   const paymentCredential = digest("Bearer " + paymentsBearer);
+  if (shippingBearer !== undefined && (!/^[A-Za-z0-9_-]{32,128}$/u.test(shippingBearer) || shippingBearer === paymentsBearer)) {
+    throw new Error("Configure an independent shipping order lookup bearer");
+  }
+  const shippingCredential = shippingBearer && digest("Bearer " + shippingBearer);
   const store = ordersStore(databasePath, now);
   const cms = async (path, session) => {
     try {
@@ -95,6 +99,14 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       }
       if (request.headers.origin) throw new CheckoutError(403, "Use a trusted server or CLI");
       const credential = request.headers.authorization ?? "";
+      const fulfillment = pathname.match(/^\/v1\/integrations\/fulfillment\/([^/]+)$/u)?.[1];
+      if (method === "GET" && fulfillment && uuid.test(fulfillment)) {
+        if (!shippingCredential || !timingSafeEqual(digest(credential), shippingCredential)) {
+          throw new CheckoutError(401, "A shipping lookup bearer is required");
+        }
+        const order = store.order(fulfillment);
+        return reply(response, 200, { order_id: order.id, status: order.state });
+      }
       if (pathname.startsWith("/v1/integrations/")) {
         if (!timingSafeEqual(digest(credential), paymentCredential)) throw new CheckoutError(401, "A payments bearer is required");
         const id = pathname.match(/^\/v1\/integrations\/orders\/([^/]+)$/u)?.[1];
@@ -182,6 +194,6 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   createCommerceServer({
     cmsOrigin: process.env.CMS_ORIGIN,
     databasePath: process.env.COMMERCE_DB ?? "./private/commerce.sqlite",
-    paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER,
+    paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER, shippingBearer: process.env.COMMERCE_SHIPPING_BEARER,
   }).listen(port, "127.0.0.1");
 }

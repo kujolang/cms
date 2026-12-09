@@ -9,6 +9,7 @@ Install the digest-pinned package with `scripts/cms-extensions.sh plugin:install
 | `CMS_ORIGIN` | Trusted CMS origin |
 | `COMMERCE_DB` | Private durable SQLite file |
 | `COMMERCE_PAYMENTS_BEARER` | Separate random secret shared only with the settlement connector |
+| `COMMERCE_SHIPPING_BEARER` | Optional separate secret for Shipping to look up only order ID and state |
 | `COMMERCE_PORT` | Loopback listener port, 4291 by default |
 
 `GET /v1/products` lists published products. A trusted site server exchanges the current CMS user session through the Authorization header to create a reservation with `POST /v1/orders`, list owned orders and cancel a held reservation. Use the same UUID request ID and cart to retry. The stock endpoint `POST /v1/admin/stock` requires the CMS settings permission. Reservations expire in thirty minutes. Order records contain CMS actor IDs and ordered lines.

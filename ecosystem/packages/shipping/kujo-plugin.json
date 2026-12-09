@@ -1,0 +1,42 @@
+{
+  "schema": "kujo.plugin/v1",
+  "key": "shipping",
+  "name": "Shipping",
+  "version": "1.0.0",
+  "description": "Destination-zone shipping quotes and tracked fulfillment for verified paid orders.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
+  "runtime": "connector",
+  "capabilities": [
+    "shipping.zones",
+    "shipping.quote",
+    "shipping.fulfill"
+  ],
+  "events": [],
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {},
+  "connectors": [
+    {
+      "key": "shipping",
+      "label": "Shipping",
+      "purpose": "Check the shipping connector is ready.",
+      "mode": "plugin_runtime",
+      "approval_required": false
+    }
+  ],
+  "distribution": {}
+}

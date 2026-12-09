@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
 import { createCommerceServer } from "../packages/commerce/src/server.mjs";
+import { createShippingServer } from "../packages/shipping/src/server.mjs";
+import rates from "../packages/shipping/examples/rates.json" with { type: "json" };
 import { createDownloadsServer } from "../packages/digital-downloads/src/server.mjs";
 import commerce from "../packages/commerce/examples/product.json" with { type: "json" };
 import downloadFixture from "../packages/digital-downloads/examples/files.json" with { type: "json" };
@@ -12,8 +14,9 @@ import downloadFixture from "../packages/digital-downloads/examples/files.json" 
 test("P21 uses pinned CMS activation, published prices and real isolated user sessions", { timeout: 45000 }, async t => {
   const { base, env, request, scratch } = await fixtureCms(t);
   const paymentsBearer = randomBytes(32).toString("hex");
+  const shippingBearer = randomBytes(32).toString("hex");
   const service = await listen(t, createCommerceServer({
-    cmsOrigin: base, paymentsBearer, databasePath: join(scratch, "commerce.sqlite"),
+    cmsOrigin: base, paymentsBearer, shippingBearer, databasePath: join(scratch, "commerce.sqlite"),
   }));
   const plugin = await install(env, "commerce", "commerce", "plugin");
   const privateRoot = join(scratch, "files");
@@ -25,6 +28,10 @@ test("P21 uses pinned CMS activation, published prices and real isolated user se
     files: { "session-booklet": { ...downloadFixture["session-booklet"], product: "published-jacket", sku: "twill-moss-medium" } },
   }));
   const downloadsPlugin = await install(env, "digital_downloads", "digital-downloads", "plugin");
+  const shipping = await listen(t, createShippingServer({
+    cmsOrigin: base, commerceOrigin: service, lookupBearer: shippingBearer, databasePath: join(scratch, "shipping.sqlite"), rates,
+  }));
+  const shippingPlugin = await install(env, "shipping", "shipping", "plugin");
   const actor = async (name, role_key) => {
     const user = await request("/v1/users", { payload: {
       username: name, display_name: name, email: name + "@example.test", role_key, status: "active",
@@ -51,6 +58,10 @@ test("P21 uses pinned CMS activation, published prices and real isolated user se
   await patch(base, env, "/v1/plugins/" + downloadsPlugin.extension.id, {
     status: "active", config: { ...JSON.parse(downloadRecord.config_json), settings: { service_url: downloads } },
   });
+  const shippingRecord = (await request("/v1/plugins")).items.find(row => row.plugin_key === "shipping");
+  await patch(base, env, "/v1/plugins/" + shippingPlugin.extension.id, {
+    status: "active", config: { ...JSON.parse(shippingRecord.config_json), settings: { service_url: shipping } },
+  });
   await request("/v1/content-types", { payload: { type_key: "product", label: "Product", icon: "box" } });
   for (const status of ["published", "draft"]) {
     await request("/v1/entries", { payload: {
@@ -70,6 +81,21 @@ test("P21 uses pinned CMS activation, published prices and real isolated user se
   const cart = { request_id: randomUUID(), items: [{ product: "published-jacket", sku: "twill-moss-medium", quantity: 1 }] };
   const order = await call("/v1/orders", buyer, cart, 201);
   assert.equal(order.total_minor, 9200);
+  async function shipment(path, authorization, body, status = 200) {
+    const response = await fetch(shipping + path, { method: body ? "POST" : "GET", body: JSON.stringify(body),
+      headers: { ...(authorization && { Authorization: "Bearer " + authorization }), ...(body && { "Content-Type": "application/json" }) },
+    });
+    const value = await response.json();
+    assert.equal(response.status, status, JSON.stringify(value));
+    return value;
+  }
+  const quote = await shipment("/v1/quote", null, { country: "US", region: "MI", currency: "USD", grams: 1001, subtotal_minor: 9200 });
+  assert.equal(quote.methods[0].amount_minor, 550);
+  const shipmentPath = "/v1/shipments/" + order.id;
+  await shipment(shipmentPath, buyer, { method: "ground" }, 403);
+  await shipment(shipmentPath, manager, { method: "ground" }, 409);
+  await call("/v1/integrations/orders/" + order.id, shippingBearer, undefined, 401);
+  await call("/v1/integrations/fulfillment/" + order.id, paymentsBearer, undefined, 401);
   await call("/v1/orders/" + order.id, stranger, undefined, 404);
   const file = downloads + "/downloads/" + order.id + "/session-booklet";
   const download = token => fetch(file, { headers: { Authorization: "Bearer " + token } });
@@ -80,6 +106,9 @@ test("P21 uses pinned CMS activation, published prices and real isolated user se
     event_id: "verified_fixture_event", order_id: order.id, amount_minor: 9200, currency: "USD", status: "paid",
   });
   assert.equal(settlement.status, "paid");
+  assert.equal((await shipment(shipmentPath, manager, { method: "ground" })).state, "pending");
+  assert.equal((await shipment(shipmentPath, manager, { state: "packed", version: 1 })).state, "packed");
+  assert.equal((await shipment(shipmentPath, manager, { state: "shipped", version: 2, tracking: "TEST 0000" })).state, "shipped");
   assert.equal((await call("/v1/orders/" + order.id, buyer)).state, "paid");
   const denied = await download(stranger);
   assert.equal(denied.status, 404);

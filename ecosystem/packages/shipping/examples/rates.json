@@ -1,0 +1,47 @@
+{
+  "schema": "kujo.cms.shipping-rates/v1",
+  "revision": 1,
+  "zones": [
+    {
+      "key": "michigan",
+      "country": "US",
+      "regions": [
+        "MI"
+      ],
+      "currency": "USD",
+      "methods": [
+        {
+          "key": "ground",
+          "label": "Local ground",
+          "base_minor": 450,
+          "per_kg_minor": 50,
+          "max_grams": 30000,
+          "free_at_minor": 10000,
+          "days": [
+            2,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "key": "domestic",
+      "country": "US",
+      "regions": [],
+      "currency": "USD",
+      "methods": [
+        {
+          "key": "ground",
+          "label": "Domestic ground",
+          "base_minor": 650,
+          "per_kg_minor": 75,
+          "max_grams": 25000,
+          "days": [
+            4,
+            7
+          ]
+        }
+      ]
+    }
+  ]
+}
