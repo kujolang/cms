@@ -12,11 +12,31 @@ const image = "sha256:" + "8".repeat(64);
 const releaseTool = fileURLToPath(new URL("../scripts/package-release.mjs", import.meta.url));
 const buildZip = `
 import json, sys, zipfile
+key, version, shape_json = sys.argv[2:]
+shape = json.loads(shape_json)
+name = "cms-" + key + "-theme"
+journal = key == "journal"
 with zipfile.ZipFile(sys.argv[1], "w") as package:
     package.writestr("kujo-theme.json", json.dumps({
-        "schema": "kujo.theme/v1", "key": "journal", "version": sys.argv[2], "entrypoints": {"web": "server.mjs"}
+        "schema": "kujo.theme/v1", "key": key, "version": version,
+        "entrypoints": {"web": shape.get("entrypoint", "server.mjs")}
     }))
-    package.writestr("package-lock.json", json.dumps({"lockfileVersion": 3, "packages": {"": {}}}))
+    package.writestr("package.json", json.dumps({
+        "name": name, "version": version, "type": "module",
+        "scripts": {
+          "test": "node --test",
+          "build": "node scripts/build.mjs" if journal else "node --check server.mjs && node --check app/theme.mjs"
+        },
+        **shape.get("dependencies", {})
+    }))
+    if journal or shape.get("lock"):
+        package.writestr("package-lock.json", json.dumps({
+          "name": name, "version": version, "lockfileVersion": 3, "packages": {"": {"name": name, "version": version}}
+        }))
+    else:
+        for bundled in ["app/theme.mjs", "kit.mjs", "_theme-kit/index.mjs", "_theme-kit/server.mjs"]:
+            if bundled != shape.get("omit"):
+                package.writestr(bundled, "export {}")
     package.writestr("server.mjs", "throw new Error('fixture theme must never run in the host process')")
 `;
 
@@ -28,10 +48,10 @@ function configuration(root, overrides = {}) {
   }, root);
 }
 
-async function archive(root, version) {
-  const zip = join(root, `journal-${version}.zip`);
-  const receipt = join(root, `journal-${version}.json`);
-  execFileSync("python3", ["-c", buildZip, zip, version]);
+async function archive(root, version, key = "journal", shape = {}) {
+  const zip = join(root, `${key}-${version}.zip`);
+  const receipt = join(root, `${key}-${version}.json`);
+  execFileSync("python3", ["-c", buildZip, zip, key, version, JSON.stringify(shape)]);
   const metadata = execFileSync(process.execPath, [releaseTool, "record", zip], { encoding: "utf8" });
   await writeFile(receipt, metadata);
   return { zip, receipt, digest: JSON.parse(metadata).sha256 };
@@ -43,7 +63,7 @@ async function listen(t, server) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-test("isolated-engine contract, explicit promotion, and rollback switch the actual served response", async (t) => {
+test("promotion and rollback switch the served response across Journal and theme-kit runtimes", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "theme-deployment-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const fixtures = new Map();
@@ -52,20 +72,21 @@ test("isolated-engine contract, explicit promotion, and rollback switch the actu
   let refuseStart = false;
   const engine = {
     check() {},
-    async build(source) {
+    async build(source, _name, profile) {
       const manifest = JSON.parse(await readFile(join(source, "kujo-theme.json"), "utf8"));
-      builds.push(manifest.version);
+      builds.push([manifest.key, profile]);
     },
-    async start(source) {
+    async start(source, _name, profile) {
       if (refuseStart) throw new Error("Fixture runtime provisioning failed.");
       const id = (++starts).toString().padStart(64, "0");
-      const version = JSON.parse(await readFile(join(source, "kujo-theme.json"), "utf8")).version;
+      const { key, version } = JSON.parse(await readFile(join(source, "kujo-theme.json"), "utf8"));
+      assert.equal(profile, key === "journal" ? "journal" : "theme-kit");
       const origin = await listen(t, createServer((_request, response) => {
         response.writeHead(200, {
           "content-type": "text/html",
           "content-security-policy": "default-src 'self'",
           "set-cookie": "fixture=must-not-forward",
-        }).end(`Published fixture ${version}`);
+        }).end(`Published fixture ${key} ${version}`);
       }));
       fixtures.set(id, origin);
       return id;
@@ -82,13 +103,13 @@ test("isolated-engine contract, explicit promotion, and rollback switch the actu
   assert.equal((await fetch(url)).status, 503);
   assert.equal((await fetch(url, { method: "POST" })).status, 405);
   const versions = [];
-  for (const version of ["1.0.0", "1.1.0", "1.2.0"]) {
-    const candidate = await archive(root, version);
+  for (const [key, version] of [["journal", "1.0.0"], ["editorial", "1.1.0"], ["journal", "1.2.0"]]) {
+    const candidate = await archive(root, version, key);
     const prepared = await deploy.prepare(candidate.zip, candidate.receipt);
     assert.equal(prepared.release.sha256, candidate.digest);
     versions.push(candidate.digest);
   }
-  assert.deepEqual(builds, ["1.0.0", "1.1.0", "1.2.0"]);
+  assert.deepEqual(builds, [["journal", "journal"], ["editorial", "theme-kit"], ["journal", "journal"]]);
   const [initial, update, third] = versions;
   await assert.rejects(deploy.promote(initial), /exact preview digest/);
   await deploy.preview(initial);
@@ -98,18 +119,18 @@ test("isolated-engine contract, explicit promotion, and rollback switch the actu
   assert.equal(active.headers.get("set-cookie"), null);
   assert.equal(active.headers.get("content-security-policy"), "default-src 'self'");
   assert.equal(active.headers.get("cache-control"), "no-store");
-  assert.equal(await active.text(), "Published fixture 1.0.0");
+  assert.equal(await active.text(), "Published fixture journal 1.0.0");
   refuseStart = true;
   await assert.rejects(deploy.preview(update), /provisioning failed/);
   assert.equal((await deploy.state()).preview, null);
-  assert.equal(await (await fetch(url)).text(), "Published fixture 1.0.0");
+  assert.equal(await (await fetch(url)).text(), "Published fixture journal 1.0.0");
   refuseStart = false;
   await deploy.preview(update);
-  assert.equal(await (await fetch(url)).text(), "Published fixture 1.0.0");
+  assert.equal(await (await fetch(url)).text(), "Published fixture journal 1.0.0");
   await deploy.promote(update);
-  assert.equal(await (await fetch(url)).text(), "Published fixture 1.1.0");
+  assert.equal(await (await fetch(url)).text(), "Published fixture editorial 1.1.0");
   await deploy.rollback(initial);
-  assert.equal(await (await fetch(url)).text(), "Published fixture 1.0.0");
+  assert.equal(await (await fetch(url)).text(), "Published fixture journal 1.0.0");
   await deploy.preview(third);
   await deploy.promote(third);
   assert.equal((await deploy.state()).retired.digest, update);
@@ -144,4 +165,24 @@ test("deployment configuration requires a pinned image and prevents secrets in t
   assert.throws(() => configuration("/tmp", { image: "node:latest" }), /Invalid deployment configuration/);
   assert.throws(() => configuration("/tmp", { cms_url: "https://operator:password@cms.example.test" }), /without credentials/);
   assert.throws(() => configuration("/tmp", { site: undefined }), /Invalid deployment configuration/);
+});
+
+test("theme-kit admission rejects unreviewed keys, dependencies, lockfiles, and unsupported entrypoints", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "theme-profile-test-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const deploy = await createDeployment(configuration(root), {
+    check() {},
+    build() { assert.fail("A rejected package must never reach the isolated build."); },
+  });
+  const fixtures = [
+    ["unreviewed", {}, /reviewed theme profiles/],
+    ["editorial", { entrypoint: "custom.mjs" }, /reviewed entrypoint/],
+    ["editorial", { dependencies: { optionalDependencies: { unknown: "1.0.0" } } }, /zero-dependency policy/],
+    ["editorial", { lock: true }, /does not install npm dependencies/],
+    ["editorial", { omit: "_theme-kit/index.mjs" }, /_theme-kit\/index.mjs/],
+  ];
+  for (const [index, [key, shape, error]] of fixtures.entries()) {
+    const candidate = await archive(root, `2.0.${index}`, key, shape);
+    await assert.rejects(deploy.prepare(candidate.zip, candidate.receipt), error);
+  }
 });

@@ -9,6 +9,7 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { dockerEngine } from "./engine.mjs";
+import { profileForTheme, verifyThemeProfile } from "./profiles.mjs";
 
 const digestPattern = /^[a-f0-9]{64}$/;
 const stateDefaults = { active: null, previous: null, preview: null, retired: null };
@@ -150,8 +151,9 @@ export async function createDeployment(config, engine = dockerEngine(config)) {
     if (!digestPattern.test(digest)) throw new Error("Specify the release's 64-character lowercase SHA-256.");
     const directory = join(releases, digest);
     const receipt = await json(join(directory, "build.json"));
-    if (receipt.release.sha256 !== digest || receipt.image !== config.image ||
-        receipt.schema !== "kujo.cms.theme-build/v1" || receipt.profile !== "journal") {
+    const profile = profileForTheme(receipt.release?.key);
+    if (receipt.release?.sha256 !== digest || receipt.image !== config.image || !profile ||
+        receipt.schema !== "kujo.cms.theme-build/v1" || receipt.profile !== profile) {
       throw new Error("The release lacks a matching receipt from this deployer's pinned builder.");
     }
     if (receipt.source_sha256 !== await sourceDigest(join(directory, "source"))) {
@@ -166,8 +168,8 @@ export async function createDeployment(config, engine = dockerEngine(config)) {
       return mutate(async () => {
         engine.check();
         const declared = await json(detached);
-        if (declared.kind !== "theme" || declared.key !== "journal" || !digestPattern.test(declared.sha256)) {
-          throw new Error("Only explicitly approved Journal theme releases are supported.");
+        if (declared.kind !== "theme" || !profileForTheme(declared.key) || !digestPattern.test(declared.sha256)) {
+          throw new Error("Only digest-pinned releases from the reviewed theme profiles are supported.");
         }
         const file = await stat(archive);
         if (!file.isFile() || !file.size || file.size > maxArchive) throw new Error("Theme archives must be 16 MiB or smaller.");
@@ -190,15 +192,10 @@ export async function createDeployment(config, engine = dockerEngine(config)) {
           if (existing) return existing.receipt;
           await mkdir(source, { mode: 0o755 });
           runner("python3", [extractTool, named, source]);
-          const manifest = await json(join(source, "kujo-theme.json"));
-          const lockfile = await json(join(source, "package-lock.json"));
-          if (manifest.entrypoints?.web !== "server.mjs" || lockfile.lockfileVersion !== 3 ||
-              Object.keys(lockfile.packages ?? {}).length !== 1 || !Object.hasOwn(lockfile.packages, "")) {
-            throw new Error("The theme needs the approved Journal entrypoint and zero-dependency lockfile.");
-          }
-          await engine.build(source, `kujo-build-${randomUUID()}`);
+          const profile = await verifyThemeProfile(source, pinned);
+          await engine.build(source, `kujo-build-${randomUUID()}`, profile);
           const receipt = {
-            schema: "kujo.cms.theme-build/v1", profile: "journal", image: config.image,
+            schema: "kujo.cms.theme-build/v1", profile, image: config.image,
             release: pinned, source_sha256: await sourceDigest(source), built_at: new Date().toISOString(),
           };
           await writeFile(join(work, "build.json"), JSON.stringify(receipt, null, 2) + "\n", { flag: "wx", mode: 0o600 });
@@ -219,7 +216,7 @@ export async function createDeployment(config, engine = dockerEngine(config)) {
         }
         const candidate = await release(digest);
         engine.check();
-        const id = await engine.start(join(candidate.directory, "source"), `kujo-theme-${randomUUID()}`);
+        const id = await engine.start(join(candidate.directory, "source"), `kujo-theme-${randomUUID()}`, candidate.receipt.profile);
         try {
           const origin = await waitForPreview(engine, id, config.preflight_text);
           const preview = { id, digest, verified_at: new Date().toISOString() };

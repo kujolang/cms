@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { isIPv4 } from "node:net";
+import { themeProfile } from "./profiles.mjs";
 
 const CONTAINER_PORT = 4310;
 const CONTAINER_ID = /^[a-f0-9]{64}$/;
@@ -49,13 +50,17 @@ export function dockerEngine(config, run = command, host = process.platform) {
       if (image?.Id !== config.image) throw new Error("The locally available builder image differs from its pin.");
     },
 
-    build(source, name) {
+    build(source, name, profileName = "journal") {
+      const profile = themeProfile(profileName);
+      const steps = ["cp -R /release /tmp/build", "cd /tmp/build"];
+      if (profile.install) steps.push(profile.install);
+      steps.push("npm test", "npm run build");
       try {
         run([
           "run", "--name", name, "--rm", "--network=none", ...isolation, ...mount(source),
           "--label", labels.managed + "=true", "--label", labels.site + "=" + config.site,
           "--entrypoint=/bin/sh", config.image, "-ec",
-          "cp -R /release /tmp/build && cd /tmp/build && npm ci --offline --ignore-scripts --no-audit --no-fund --cache /tmp/npm && npm test && npm run build",
+          steps.join(" && "),
         ], 180_000);
       } catch (error) {
         try { remove(name); } catch { /* a successful removal or failed provisioning may leave no container */ }
@@ -63,7 +68,8 @@ export function dockerEngine(config, run = command, host = process.platform) {
       }
     },
 
-    start(source, name) {
+    start(source, name, profileName = "journal") {
+      const { runtimePrefix } = themeProfile(profileName);
       if (host !== "linux") throw new Error("Run the controller on the Linux Docker host with direct bridge access.");
       const network = JSON.parse(run(["network", "inspect", config.network]))[0];
       if (!network?.Internal || network.Driver !== "bridge" || !CONTAINER_ID.test(network.Id) ||
@@ -77,8 +83,8 @@ export function dockerEngine(config, run = command, host = process.platform) {
           "--label", labels.managed + "=true", "--label", labels.site + "=" + config.site,
           "--network", network.Id, "--workdir=/release",
           "--env", "NODE_ENV=production", "--env", "CMS_BASE_URL=" + config.cms_url,
-          "--env", "JOURNAL_SITE_URL=" + config.site_url,
-          "--env", "JOURNAL_HOST=0.0.0.0", "--env", "JOURNAL_PORT=" + CONTAINER_PORT,
+          "--env", runtimePrefix + "_SITE_URL=" + config.site_url,
+          "--env", runtimePrefix + "_HOST=0.0.0.0", "--env", runtimePrefix + "_PORT=" + CONTAINER_PORT,
           "--entrypoint=/usr/local/bin/node", config.image, "server.mjs",
         ]);
         if (!CONTAINER_ID.test(id)) throw new Error("Docker did not return a runtime identifier.");

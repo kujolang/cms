@@ -1,11 +1,19 @@
-# Journal deployment controller
+# Theme deployment controller
 
-The CLI deploys the independently distributed Journal theme on a local Linux
-Docker host. It retains the running prior frontend and leaves CMS content and
+The CLI deploys reviewed first-party frontend packages on a local Linux Docker
+host. It retains the running prior frontend and leaves CMS content and
 Studio available throughout a switch. The controller runs outside both CMS and
 the theme. CMS registration, selection, and the public serving target have
 separate state. Only a local operator with access to the private deployment
 directory and Docker daemon can promote or roll back a frontend.
+
+The Journal profile uses its committed zero-dependency npm lockfile and
+`JOURNAL_HOST`, `JOURNAL_PORT` and `JOURNAL_SITE_URL`. The theme-kit profile
+covers Academy, Backstage, Cause, Collective, Dispatch, Editorial, Estate,
+Launchpad, Thread and Tradesman. It verifies the bundled kit, uses the
+dependency-free source build and sets `THEME_HOST`, `THEME_PORT` and
+`THEME_SITE_URL`. Both profiles require the reviewed `server.mjs` entrypoint,
+an operator-approved release digest and the correct package identity.
 
 ## Configure a local site
 
@@ -13,8 +21,7 @@ Install Node.js 22+, Python 3.9+, and Docker on a Linux host that can directly
 reach its Docker bridge interfaces. Select a reviewed Node OCI image by
 publisher digest, install it locally, and use its full local image ID
 (`docker image inspect --format '{{.Id}}' IMAGE_REFERENCE`). The controller
-never pulls an image. The Journal profile uses that image's Node, npm and shell,
-the package's version 3 lockfile, and a zero-dependency source artifact.
+never pulls an image. Both profiles use the pinned image's Node, npm and shell.
 
 Provision one internal Docker bridge for the theme and the intended CMS public
 delivery origin. Use a dedicated bridge and the normal host-accessible bridge
@@ -41,13 +48,13 @@ and [the host port failure case](https://github.com/moby/moby/discussions/53256)
 
 ## Prepare and promote a release
 
-Obtain a Journal ZIP and detached metadata from the approved publisher or build
-them from reviewed source. Confirm the digest against a trusted release record.
+Obtain a supported theme ZIP and detached metadata from the approved publisher
+or build them from reviewed source. Confirm the digest against a trusted release record.
 Use the same pinned ZIP when registering the package in Studio or with the CMS
 [extension CLI](../../docs/extensions.md). Register it inactive until you have
-reviewed the preview. Follow the
-[Journal package instructions](../packages/journal-theme/README.md) for demo
-content and CMS settings.
+reviewed the preview. Follow the matching theme's package instructions for demo
+content and CMS settings. Choose a published preflight marker that both themes
+can display when switching between theme packages.
 
 Run the following commands from the CMS checkout:
 
@@ -59,13 +66,14 @@ node ecosystem/deployment/deploy.mjs ./journal.local.json status
 
 The release tool matches the archived bytes against the detached record, validates
 one portable theme manifest, and enforces compressed and expanded limits. The
-extractor rejects unsafe paths, duplicate paths and non-regular files. The build
-runs a clean offline install with lifecycle scripts disabled, then the package
-tests and build, inside an OCI container with no network. The mounted source and
+extractor rejects unsafe paths, duplicate paths and non-regular files. The
+Journal build runs a clean offline install with lifecycle scripts disabled.
+Theme-kit packages have no dependencies to install. Both profiles run tests
+and build inside an OCI container with no network. The mounted source and
 container root are read-only. Only temporary build files can be written. The
 controller records the archive SHA-256, extracted tree SHA-256, builder image
 and successful build timestamp. Files created by the build stay inside the
-container because Journal serves its validated portable source directly.
+container because the runtime serves its validated portable source directly.
 
 The preview command creates a separate non-root, resource-bounded runtime on the
 internal bridge. It verifies the homepage against the published content marker
@@ -116,11 +124,12 @@ verify theme sources as a disposable build job.
 node --test ecosystem/deployment/*.test.mjs
 ```
 
-The fixture tests use a replaceable engine and real HTTP listeners to verify the
-routing switch, rollback, failure preservation, archive digest, mutated-tree
-rejection, and private state. Docker command fixtures check the image pin,
-network policy and label-scoped runtime cleanup. For live qualification on a Linux Docker host, run
-the preparation, preview, promotion and rollback procedure with two distinct
-approved Journal artifacts and the same seeded CMS. Record each preview URL,
+The fixture tests use a replaceable engine and real HTTP listeners to verify a
+cross-theme routing switch, rollback, failure preservation, archive digest,
+mutated-tree rejection and private state. Docker command fixtures check the
+profile's runtime environment, image pin, network policy and label-scoped
+runtime cleanup. For live qualification on a Linux Docker host, run the
+preparation, preview, promotion and rollback procedure with two distinct
+approved theme artifacts and the same seeded CMS. Record each preview URL,
 published marker, build receipt, and stable gateway response. Live Docker
 isolation and network connectivity require that host verification.
