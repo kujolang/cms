@@ -1,32 +1,55 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Content Models</title>
+<link rel="stylesheet" href="/editor.css">
 <script type="module" src="/editor.mjs"></script>
 <main>
   <h1>Content Models</h1>
-  <p>Review existing entries before saving a field or taxonomy change.</p>
-  <label>CMS operator session <input id="session" type="password" autocomplete="off"></label>
-  <button id="load" type="button">Load custom models</button>
-  <label>Existing model <select id="models"><option value="">New model</option></select></label>
+  <section aria-label="CMS connection">
+    <label>CMS operator session <input id="session" type="password" autocomplete="off"></label>
+    <button id="load" type="button" disabled>Load workspace</button>
+    <label>Model <select id="models"><option value="">New model</option></select></label>
+  </section>
   <form id="model">
-    <p><label>Model key <input name="type_key" required pattern="[a-z][a-z0-9_\-]{1,63}"></label></p>
-    <p><label>Plural label <input name="label" required></label>
-    <label>Singular label <input name="singular_label" required></label></p>
-    <p><label>Description <input name="description" maxlength="600"></label></p>
-    <p><label>Taxonomy keys, separated by commas <input name="taxonomies"></label></p>
+    <section class="model-details" aria-label="Model details">
+      <label>Model key <input name="type_key" required pattern="[a-z][a-z0-9_\-]{1,63}"></label>
+      <label>Plural label <input name="label" required maxlength="120"></label>
+      <label>Singular label <input name="singular_label" required maxlength="120"></label>
+      <label>Description <input name="description" maxlength="600"></label>
+    </section>
+    <fieldset>
+      <legend>Taxonomy assignments</legend>
+      <div id="taxonomies">Load the workspace to see available taxonomies.</div>
+      <p>Assignments guide model editors. Existing entry term links are preserved.</p>
+    </fieldset>
     <fieldset>
       <legend>Fields</legend>
       <div id="fields"></div>
       <button id="add" type="button">Add field</button>
     </fieldset>
-    <p><label>Import a portable model <input id="source" type="file" accept=".json,application/json"></label></p>
-    <p><button id="export" type="button">Export model</button>
-    <button type="submit">Preview changes</button>
-    <button id="apply" type="button" disabled>Apply preview</button></p>
+    <div class="actions">
+      <label>Import portable model <input id="source" type="file" accept=".json,application/json"></label>
+      <button id="export" type="button">Export model</button>
+      <button type="submit">Preview changes</button>
+      <button id="apply" type="button" disabled>Apply preview</button>
+    </div>
   </form>
-  <output id="status" aria-live="polite"></output>
-  <ol id="conflicts"></ol>
+  <p id="status" role="status"></p>
+  <section id="preview-result" aria-label="Model change preview" hidden>
+    <p id="impact"></p>
+    <ul id="taxonomy-changes"></ul>
+    <ol id="conflicts"></ol>
+  </section>
+  <form id="migration" hidden>
+    <fieldset>
+      <legend>Preview a saved field rename</legend>
+      <label>Current field <select id="rename-from" required></select></label>
+      <label>New field key <input id="rename-to" required pattern="[a-z][a-z0-9_\-]{0,63}"></label>
+      <button type="submit">Preview rename</button>
+      <p id="migration-status" role="status"></p>
+    </fieldset>
+  </form>
 </main>
 </html>

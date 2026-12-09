@@ -12,16 +12,25 @@ keeps the identity in the session input and sends it only to the editor server.
 The editor delegates authenticated writes to the configured CMS without a
 separate admin token. It does not log or store the session.
 
-- Define field types, labels and required checks, with optional JSON for
-  per-type details such as allowed values or nested fields.
-- Select taxonomies that already exist in CMS by key. The assignments are
-  portable model hints in `supports.content_models.taxonomies`, available
-  to Studio or a frontend adapter. Core CMS continues to manage actual
-  entry-to-term relationships.
-- Import and export `kujo.cms.content-model/v1` definitions.
-- Preview up to 500 existing entries before a custom field edit. Preview
-  describes validation conflicts without exposing raw entry values. Apply
-  requires an unchanged preview and refuses to write when conflicts exist.
+- Configure field types, labels, required checks, bounds and choices with form
+  controls. Add nested fields inside groups and repeatable groups.
+- Assign existing CMS taxonomies from the checkbox list. A preview shows new
+  and removed assignments and counts entry term links that will be preserved.
+  Assignments are portable model metadata in `supports.content_models.taxonomies`.
+  CMS continues to manage entry-to-term relationships separately.
+- Import and export `kujo.cms.content-model/v1` definitions. Import loads an
+  editable draft until you approve its preview.
+- Preview up to 500 existing entries before editing an installed model. The
+  result separates published, draft and other entries and identifies validation
+  conflicts without exposing raw entry values. Apply requires a fresh
+  conflict-free preview.
+- Use **Preview a saved field rename** to see how many published and draft
+  entries an atomic CMS rename would affect. This operation never writes.
+  Use the CMS content CLI for an approved rename.
+
+Run `CMS_REPO=/path/to/cms npm run test:cms` after packaging to test against
+a disposable native CMS. Set `CHROME_BIN` to a local Chromium executable to
+include visual model editing, taxonomy assignment, import/export and preview.
 
 Use a maintenance window for a schema edit where another operator is editing
 the same content type directly in CMS. The editor checks current model state

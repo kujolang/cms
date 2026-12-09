@@ -9,6 +9,7 @@
   "exports": "./src/server.mjs",
   "scripts": {
     "test": "node --test",
+    "test:cms": "node --test scripts/verify-builder.mjs",
     "start": "node src/server.mjs",
     "package": "python3 scripts/package.py"
   }

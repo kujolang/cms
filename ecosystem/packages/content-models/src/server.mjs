@@ -7,12 +7,14 @@ import { createModelEditor, ModelError } from "./models.mjs";
 const siteFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/editor.mjs", ["editor.mjs", "text/javascript; charset=utf-8"]],
+  ["/editor.css", ["editor.css", "text/css; charset=utf-8"]],
+  ["/fields.mjs", ["../src/fields.mjs", "text/javascript; charset=utf-8"]],
 ]);
 
 function result(response, status, data, mime = "application/json; charset=utf-8") {
   return response.writeHead(status, {
     "Content-Type": mime, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
     "Referrer-Policy": "no-referrer",
   }).end(typeof data === "string" || Buffer.isBuffer(data) ? data : JSON.stringify(data));
 }
@@ -69,8 +71,11 @@ export function createContentModelsServer({ cmsOrigin, editorOrigin }) {
         throw new ModelError(404, "Content Models is inactive");
       }
       const editor = createModelEditor(cms);
-      if (method === "GET" && url === "/v1/models") return result(response, 200, { models: await editor.list() });
+      if (method === "GET" && url === "/v1/models") return result(response, 200, await editor.workspace());
       if (method === "POST" && url === "/v1/models/preview") return result(response, 200, await editor.preview(await payload(request)));
+      if (method === "POST" && url === "/v1/models/migration-preview") {
+        return result(response, 200, await editor.previewRename(await payload(request)));
+      }
       if (method === "POST" && url === "/v1/models/apply") {
         const input = await payload(request);
         if (pendingWrite) throw new ModelError(409, "Another model write is in progress");

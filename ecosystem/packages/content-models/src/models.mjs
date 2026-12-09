@@ -64,8 +64,12 @@ export function createModelEditor(cms) {
     return result;
   }
 
+  const modelRows = () => all("/v1/content-types");
+  const taxonomyRows = () => all("/v1/taxonomies");
+  const editable = rows => rows.filter(item => !item.is_system).map(exportModel);
+
   async function preview(model) {
-    const [types, taxonomies] = await Promise.all([all("/v1/content-types"), all("/v1/taxonomies")]);
+    const [types, taxonomies] = await Promise.all([modelRows(), taxonomyRows()]);
     const current = types.find(item => item.type_key === model.type_key);
     if (current?.is_system) throw new ModelError(409, "Use a custom model key");
     const supports = current ? parseJson(current.supports_json, {}) : {};
@@ -73,12 +77,24 @@ export function createModelEditor(cms) {
     const conflicts = model.taxonomies.filter(key => !taxonomies.some(item => item.taxonomy_key === key))
       .map(key => ({ taxonomy: key, reason: "Taxonomy does not exist" }));
     const changed = !prior || stable(prior) !== stable(model);
-    let checked = 0;
+    const added = model.taxonomies.filter(key => !prior?.taxonomies.includes(key));
+    const removed = (prior?.taxonomies ?? []).filter(key => !model.taxonomies.includes(key));
+    const taxonomyChanges = { added, removed: [] };
+    const checkedStatuses = { published: 0, draft: 0, other: 0 };
+    let entries = [];
     if (current && changed) {
-      const entries = await all("/v1/entries?content_type=" + model.type_key + "&fields=id,meta_json,updated_at");
-      checked = entries.length;
+      entries = await all("/v1/entries?content_type=" + model.type_key +
+        "&include=terms&fields=id,status,meta_json,updated_at&sort_by=id&sort_dir=asc");
+      for (const key of removed) {
+        const taxonomy = taxonomies.find(item => item.taxonomy_key === key);
+        const terms = taxonomy ? await all(`/v1/taxonomies/${taxonomy.id}/terms`) : [];
+        const ids = new Set(terms.map(term => term.id));
+        taxonomyChanges.removed.push({ key, linked_entries: entries.filter(entry => entry.terms?.some(term => ids.has(term.id))).length });
+      }
       const validate = Object.keys(model.fields).length ? compileDefinition({ schema: schemaId, fields: model.fields }) : null;
       for (const entry of entries) {
+        const status = entry.status === "published" || entry.status === "draft" ? entry.status : "other";
+        checkedStatuses[status]++;
         try {
           const values = parseJson(entry.meta_json, {}).custom_fields ?? {};
           if (validate) validate(values);
@@ -91,15 +107,33 @@ export function createModelEditor(cms) {
     const desired = { ...supports, content_models: { schema: model.schema, taxonomies: model.taxonomies } };
     if (Object.keys(model.fields).length) desired.custom_fields = { schema: schemaId, fields: model.fields };
     else delete desired.custom_fields;
-    const audit = { action: current ? "update" : "create", changed, checked, conflicts, model,
-      token: etag({ model, current, checked, conflicts }) };
+    const audit = { action: current ? "update" : "create", changed, checked: entries.length, checkedStatuses,
+      conflicts, model, taxonomyChanges, token: etag({ model, current, entries, conflicts, taxonomyChanges }) };
     const payload = { type_key: model.type_key, label: model.label, singular_label: model.singular_label,
       description: model.description, supports: desired };
     return { current, audit, payload };
   }
 
   return {
-    async list() { return (await all("/v1/content-types")).filter(item => !item.is_system).map(exportModel); },
+    async list() { return editable(await modelRows()); },
+    async workspace() {
+      const [models, taxonomies] = await Promise.all([modelRows(), taxonomyRows()]);
+      return { models: editable(models), taxonomies: taxonomies.map(({ taxonomy_key, label }) => ({ key: taxonomy_key, label })) };
+    },
+    async previewRename(input) {
+      const { type_key, from, to } = input ?? {};
+      if (!isObject(input) || Object.keys(input).length !== 3 || typeof type_key !== "string" || !slug.test(type_key) ||
+          ![from, to].every(value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,63}$/u.test(value)) || from === to) {
+        throw new ModelError(400, "Choose a saved model and two distinct field keys");
+      }
+      const current = (await modelRows()).find(item => item.type_key === type_key && !item.is_system);
+      if (!Number.isSafeInteger(current?.id) || current.id <= 0) throw new ModelError(404, "The saved model was not found");
+      const result = await cms("/v1/content-types/" + current.id + "/field-migration", { method: "POST", payload: { from, to } });
+      if (result.applied !== false || !Number.isSafeInteger(result.checked) || !Number.isSafeInteger(result.affected)) {
+        throw new ModelError(503, "CMS did not return a migration preview");
+      }
+      return { from: result.from, to: result.to, checked: result.checked, affected: result.affected };
+    },
     async preview(input) { return (await preview(parseModel(input))).audit; },
     async apply(input, token) {
       if (typeof token !== "string" || !/^[a-f0-9]{64}$/u.test(token)) throw new ModelError(400, "Preview this model before applying it");

@@ -1,0 +1,22 @@
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #172521; background: #f3f5f4; }
+body { margin: 0; }
+main { max-width: 900px; margin: 0 auto; padding: 32px 20px 48px; }
+form, section, fieldset { display: grid; gap: 12px; min-width: 0; }
+section, form { margin: 16px 0; }
+fieldset { border: 1px solid #acb8b1; border-radius: 4px; padding: 14px; margin: 0; background: #fff; }
+fieldset p { margin: 0; }
+legend { padding: 0 5px; font-weight: 700; }
+label { display: grid; gap: 4px; font-weight: 600; }
+input, textarea, select, button { box-sizing: border-box; font: inherit; padding: 6px 9px; }
+input, textarea, select { color: inherit; background: #fff; border: 1px solid #748078; border-radius: 3px; min-width: 0; }
+textarea { min-height: 72px; }
+label.check { display: flex; align-items: first baseline; gap: 8px; }
+button { justify-self: start; color: #fff; background: #1c4b38; border: 1px solid #153d2c; border-radius: 3px; cursor: pointer; }
+button:disabled { color: #534f4d; background: #dee3df; border-color: #a0a7a1; cursor: default; }
+.field-list:empty { display: none; }
+#fields, .field-list, .field-options { display: grid; gap: 10px; }
+.model-details { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+#taxonomies { display: grid; gap: 6px; }
+#status { font-weight: 650; }
+[hidden] { display: none !important; }
