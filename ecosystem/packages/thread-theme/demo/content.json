@@ -1,0 +1,128 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "collection",
+      "label": "Collections",
+      "singular_label": "Collection"
+    },
+    {
+      "type_key": "lookbook",
+      "label": "Lookbooks",
+      "singular_label": "Lookbook"
+    },
+    {
+      "type_key": "product",
+      "label": "Products",
+      "singular_label": "Product"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "thread-home",
+      "title": "Layers for the long way home.",
+      "excerpt": "Relaxed silhouettes, practical fabrics and everyday colours.",
+      "body": "Kestrel Goods is a fictional workwear label built to preview Thread.",
+      "meta": {
+        "cover_image": "/assets/lookbook.webp",
+        "cover_alt": "Person wearing a charcoal chore jacket and wide-leg work trousers"
+      }
+    },
+    {
+      "content_type_key": "collection",
+      "slug": "everyday-layers",
+      "title": "Everyday Layers",
+      "excerpt": "Hard-wearing pieces for early starts and unwritten plans.",
+      "body": "This fictional collection pairs an easy jacket with medium-weight cotton trousers.",
+      "meta": {
+        "cover_image": "/assets/lookbook.webp",
+        "cover_alt": "Person wearing a charcoal chore jacket and wide-leg work trousers"
+      }
+    },
+    {
+      "content_type_key": "lookbook",
+      "slug": "field-fitting",
+      "title": "Field fitting",
+      "excerpt": "Everyday workwear in ink, oat and stone.",
+      "body": "A small shoot tracing movement from the workshop through the ordinary streets outside.",
+      "meta": {
+        "collection_slug": "everyday-layers",
+        "cover_image": "/assets/lookbook.webp",
+        "cover_alt": "Person wearing a charcoal chore jacket and wide-leg work trousers"
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "dockside-overshirt",
+      "title": "Dockside Overshirt",
+      "excerpt": "Heavy cotton twill with an easy shape and large pockets.",
+      "body": "A straight hem, reinforced side seams and a brushed inside finish. Use the published colour and size measurements to make a selection.",
+      "meta": {
+        "collection_slug": "everyday-layers",
+        "price_cents": 9200,
+        "cover_image": "/assets/lookbook.webp",
+        "cover_alt": "Person wearing a charcoal chore jacket and wide-leg work trousers",
+        "variants": [
+          {
+            "key": "ink-small",
+            "label": "Ink \u00b7 S",
+            "size": "S",
+            "available": true
+          },
+          {
+            "key": "ink-medium",
+            "label": "Ink \u00b7 M",
+            "size": "M",
+            "available": true
+          },
+          {
+            "key": "moss-medium",
+            "label": "Moss \u00b7 M",
+            "size": "M",
+            "available": false
+          }
+        ],
+        "size_guide": [
+          {
+            "size": "S",
+            "chest": "106 cm",
+            "length": "67 cm"
+          },
+          {
+            "size": "M",
+            "chest": "112 cm",
+            "length": "70 cm"
+          }
+        ]
+      }
+    },
+    {
+      "content_type_key": "product",
+      "slug": "yard-trouser",
+      "title": "Yard Trouser",
+      "excerpt": "A wide-leg trouser in a midweight woven cotton.",
+      "body": "The neutral finish is designed to pair with the Dockside Overshirt. Cotton will soften after the first washes.",
+      "meta": {
+        "collection_slug": "everyday-layers",
+        "price_cents": 7800,
+        "variants": [
+          {
+            "key": "oat-small",
+            "label": "Oat \u00b7 S",
+            "size": "S",
+            "available": true
+          },
+          {
+            "key": "oat-medium",
+            "label": "Oat \u00b7 M",
+            "size": "M",
+            "available": true
+          }
+        ]
+      }
+    }
+  ]
+}

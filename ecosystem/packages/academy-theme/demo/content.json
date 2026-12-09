@@ -1,0 +1,92 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "course",
+      "label": "Courses",
+      "singular_label": "Course"
+    },
+    {
+      "type_key": "lesson",
+      "label": "Lessons",
+      "singular_label": "Lesson"
+    },
+    {
+      "type_key": "instructor",
+      "label": "Instructors",
+      "singular_label": "Instructor"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "academy-home",
+      "title": "Make time to learn by doing.",
+      "excerpt": "Hands-on courses with short lessons and clear exercises.",
+      "body": "Sketchbook School is a fictional learning studio created for the Academy theme preview.",
+      "meta": {
+        "cover_image": "/assets/studio-desk.webp",
+        "cover_alt": "Sketchbook and drawing supplies laid out on a learning desk"
+      }
+    },
+    {
+      "content_type_key": "instructor",
+      "slug": "inez-sato",
+      "title": "Inez Sato",
+      "excerpt": "A studio instructor working with design and observation.",
+      "body": "Inez is a fictional workshop teacher who helps learners start with ordinary observations and accessible tools.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "course",
+      "slug": "drawing-as-observation",
+      "title": "Drawing as observation",
+      "excerpt": "Practice small drawings without needing expensive materials.",
+      "body": "Start with lines and shadows, then record a familiar place under different light.",
+      "meta": {
+        "instructor_slug": "inez-sato",
+        "cover_image": "/assets/studio-desk.webp",
+        "cover_alt": "Open sketchbook on a drawing desk"
+      }
+    },
+    {
+      "content_type_key": "lesson",
+      "slug": "a-line-for-shadow",
+      "title": "A line for shadow",
+      "excerpt": "Sketch five marks without lifting the pencil.",
+      "body": "Choose a small object close to a window. Move the paper until reflected light hits it. Draw the shadow before filling in any other details.",
+      "meta": {
+        "course_slug": "drawing-as-observation",
+        "lesson_order": 1,
+        "lesson_minutes": 12
+      }
+    },
+    {
+      "content_type_key": "lesson",
+      "slug": "two-views",
+      "title": "Two views of the same room",
+      "excerpt": "A second exercise about subtracting detail.",
+      "body": "Sketch your room from two different corners. Compare which objects register first in each view.",
+      "meta": {
+        "course_slug": "drawing-as-observation",
+        "lesson_order": 2,
+        "lesson_minutes": 16
+      }
+    },
+    {
+      "content_type_key": "lesson",
+      "slug": "review-work",
+      "title": "Instructor feedback",
+      "excerpt": "A lesson teaser. Sign in to the linked provider for instructor review.",
+      "body": "This body contains no protected lesson material.",
+      "meta": {
+        "course_slug": "drawing-as-observation",
+        "lesson_order": 3,
+        "lesson_minutes": 25,
+        "requires_enrollment": true
+      }
+    }
+  ]
+}

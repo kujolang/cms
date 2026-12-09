@@ -1,0 +1,95 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "thread",
+  "name": "Thread",
+  "version": "1.0.0",
+  "description": "A fashion storefront with published collections, editorial lookbooks, size guidance and product variants.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [
+      "public/cart.js"
+    ],
+    "images": [
+      "public/lookbook.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "shop_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "account_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "currency": {
+        "type": "string",
+        "maxLength": 3
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "Kestrel Goods",
+    "site_description": "Considered layers for work and weekends.",
+    "page_size": 12,
+    "shop_url": "",
+    "account_url": "",
+    "currency": "USD"
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "collection",
+    "lookbook",
+    "product",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

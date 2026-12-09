@@ -1,0 +1,94 @@
+{
+  "schema": "kujo.theme/v1",
+  "key": "collective",
+  "name": "Collective",
+  "version": "1.0.0",
+  "description": "A membership site with benefits, tier comparisons, public resources and protected account links.",
+  "license": "MIT",
+  "author": {
+    "name": "Kujo",
+    "url": "https://kujo.dev"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1",
+    "webmcp": "kujo-cms-webmcp/v1"
+  },
+  "entrypoints": {
+    "web": "server.mjs",
+    "preview": "server.mjs"
+  },
+  "templates": {
+    "home": "app/theme.mjs",
+    "archive": "app/theme.mjs",
+    "single": "app/theme.mjs",
+    "page": "app/theme.mjs"
+  },
+  "assets": {
+    "styles": [
+      "public/theme.css"
+    ],
+    "scripts": [],
+    "images": [
+      "public/writers-room.webp"
+    ]
+  },
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "site_title": {
+        "type": "string",
+        "maxLength": 120
+      },
+      "site_description": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "page_size": {
+        "type": "integer",
+        "minimum": 4,
+        "maximum": 36
+      },
+      "join_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "account_url": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "community_url": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "site_title": "The Noteworthy Guild",
+    "site_description": "A weekly writing room for independent voices.",
+    "page_size": 12,
+    "join_url": "",
+    "account_url": "",
+    "community_url": ""
+  },
+  "supports": [
+    "menus",
+    "seo",
+    "social_sharing",
+    "webmcp"
+  ],
+  "content_types": [
+    "membership_tier",
+    "resource",
+    "discussion",
+    "community_event",
+    "page"
+  ],
+  "menu_locations": [
+    "header",
+    "footer"
+  ],
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
+}

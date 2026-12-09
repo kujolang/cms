@@ -1,0 +1,109 @@
+{
+  "contentTypes": [
+    {
+      "type_key": "membership_tier",
+      "label": "Membership tiers",
+      "singular_label": "Membership tier"
+    },
+    {
+      "type_key": "resource",
+      "label": "Resources",
+      "singular_label": "Resource"
+    },
+    {
+      "type_key": "discussion",
+      "label": "Discussions",
+      "singular_label": "Discussion"
+    },
+    {
+      "type_key": "community_event",
+      "label": "Community events",
+      "singular_label": "Community event"
+    }
+  ],
+  "terms": {
+    "category": []
+  },
+  "entries": [
+    {
+      "content_type_key": "page",
+      "slug": "collective-home",
+      "title": "A room for the work in progress.",
+      "excerpt": "The Noteworthy Guild makes time to write, trade readings and ask for a second pair of eyes.",
+      "body": "The Noteworthy Guild is a fictional writing group created for the Collective preview.",
+      "meta": {
+        "cover_image": "/assets/writers-room.webp",
+        "cover_alt": "A community group sharing notebooks at a long library table"
+      }
+    },
+    {
+      "content_type_key": "membership_tier",
+      "slug": "common-room",
+      "title": "Common Room",
+      "excerpt": "Open community sessions and public resources.",
+      "body": "A starting membership for people looking for time and a regular room to write.",
+      "meta": {
+        "price_label": "$8 / month",
+        "benefits": [
+          "Weekly writing room",
+          "Public prompts",
+          "Member discussions"
+        ]
+      }
+    },
+    {
+      "content_type_key": "membership_tier",
+      "slug": "reading-circle",
+      "title": "Reading Circle",
+      "excerpt": "Weekly sessions with draft swaps and small-group reads.",
+      "body": "A second tier for people who want to review longer drafts and share their own work.",
+      "meta": {
+        "price_label": "$18 / month",
+        "benefits": [
+          "Weekly writing room",
+          "Public prompts",
+          "Member discussions",
+          "Monthly draft swap"
+        ]
+      }
+    },
+    {
+      "content_type_key": "resource",
+      "slug": "ten-minute-prompt",
+      "title": "A ten-minute prompt to get started",
+      "excerpt": "A public sample prompt from the writing room.",
+      "body": "Describe an ordinary room whose use has changed. Keep it short. Underline the detail that lets the reader guess what used to be there.",
+      "meta": {}
+    },
+    {
+      "content_type_key": "resource",
+      "slug": "critique-notes",
+      "title": "Critique notes collection",
+      "excerpt": "A preview of a resource library held by the membership provider.",
+      "body": "Fixture placeholder without protected material.",
+      "meta": {
+        "requires_membership": true
+      }
+    },
+    {
+      "content_type_key": "discussion",
+      "slug": "this-months-draft-swap",
+      "title": "This month's draft swap",
+      "excerpt": "Members exchange a page before Wednesday's session.",
+      "body": "No protected discussion content is stored in this public teaser.",
+      "meta": {
+        "member_thread": true
+      }
+    },
+    {
+      "content_type_key": "community_event",
+      "slug": "open-writing-room",
+      "title": "Open writing room",
+      "excerpt": "A public invitation and guidance for first-time visitors.",
+      "body": "We begin with a few minutes to settle, then write together until the break. There is no requirement to read anything aloud.",
+      "meta": {
+        "event_start": "2027-03-09T18:00:00Z"
+      }
+    }
+  ]
+}
