@@ -13,12 +13,16 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
     return row;
   }
   function view(row) {
+    const destination = row.destination === provider.digest ? provider.destination : null;
+    const statusId = destination && row.state === "needs_review" && Number.isSafeInteger(row.last_attempt_at)
+      ? provider.reconciliationId?.(row) : null;
     return {
       id: row.id, state: row.state, revision: row.revision, author: row.author, approver: row.approver,
       preview: { text: row.text, warning: row.warning, visibility: row.visibility, deliver_at: new Date(row.deliver_at).toISOString(),
-        destination: row.destination === provider.digest ? provider.destination : null },
+        destination },
       attempts: row.attempts,
       receipt: row.provider_id ? { id: row.provider_id, url: row.provider_url, created_at: new Date(row.provider_at).toISOString() } : null,
+      ...(statusId && { reconciliation_status_id: statusId }),
     };
   }
   function assertApprover(actor) {
@@ -26,6 +30,11 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
   }
   function assertEditor(actor) {
     if (!actor.edit) throw new SocialError(403, "CMS social.edit permission is required.");
+  }
+  function approvedFields(value) {
+    const fields = draft(value, now(), provider.maxText);
+    provider.validateDraft?.(fields);
+    return fields;
   }
   async function next() {
     const row = store.claim();
@@ -57,7 +66,7 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
       assertEditor(actor);
       shape(value, [...fields, "request_id"]);
       if (typeof value.request_id !== "string" || !uuid.test(value.request_id)) throw new SocialError(400, "Supply a draft request UUID.");
-      const { row, reused } = store.create(value.request_id, draft(value, now()), actor, provider.digest);
+      const { row, reused } = store.create(value.request_id, approvedFields(value), actor, provider.digest);
       return { post: view(row), reused };
     },
     edit(id, value, actor) {
@@ -65,7 +74,7 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
       const row = read(id, actor);
       if (row.author !== actor.id) throw new SocialError(403, "Only the original author can edit a draft.");
       shape(value, [...fields, "expected_revision"]);
-      return view(store.edit(id, revision(value.expected_revision), draft(value, now()), actor, provider.digest));
+      return view(store.edit(id, revision(value.expected_revision), approvedFields(value), actor, provider.digest));
     },
     approve(id, value, actor) {
       assertApprover(actor);

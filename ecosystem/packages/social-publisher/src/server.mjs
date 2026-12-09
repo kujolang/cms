@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cmsAuth, cmsDeliveryGate } from "./cms.mjs";
 import { hash, json, readBytes, safeBearer, shape, SocialError, uuid } from "./contracts.mjs";
 import { mastodonProvider } from "./provider.mjs";
+import { blueskyProvider } from "./bluesky.mjs";
 import { socialService } from "./service.mjs";
 import { socialStore } from "./store.mjs";
 
@@ -26,10 +27,13 @@ export function createSocialPublisher({
   databasePath, cmsOrigin, statusBearer, providerConfig, enableDelivery = false, autoProcess = true,
   providerFetch = fetch, cmsFetch = fetch, now = Date.now,
 }) {
-  if (typeof statusBearer !== "string" || !safeBearer.test(statusBearer) || statusBearer === providerConfig?.token) {
+  if (typeof statusBearer !== "string" || !safeBearer.test(statusBearer) ||
+      [providerConfig?.token, providerConfig?.appPassword].includes(statusBearer)) {
     throw new Error("Configure a separate private status credential.");
   }
-  const provider = mastodonProvider({ ...providerConfig, fetchImpl: providerFetch });
+  const type = providerConfig?.type ?? "mastodon";
+  if (type !== "mastodon" && type !== "bluesky") throw new Error("Configure Mastodon or Bluesky as the provider.");
+  const provider = (type === "bluesky" ? blueskyProvider : mastodonProvider)({ ...providerConfig, fetchImpl: providerFetch });
   const authenticate = cmsAuth(cmsOrigin, cmsFetch);
   const store = socialStore(databasePath, now);
   const social = socialService({ store, provider, now, enabled: enableDelivery, assertActive: cmsDeliveryGate(cmsOrigin, cmsFetch) });
@@ -112,7 +116,9 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     cmsOrigin: process.env.SOCIAL_PUBLISHER_CMS_ORIGIN ?? "http://127.0.0.1:4200",
     statusBearer: process.env.SOCIAL_PUBLISHER_STATUS_BEARER, enableDelivery: process.env.SOCIAL_PUBLISHER_ENABLE_DELIVERY === "true",
     providerConfig: {
+      type: process.env.SOCIAL_PUBLISHER_PROVIDER_TYPE,
       baseUrl: process.env.SOCIAL_PUBLISHER_PROVIDER_ORIGIN, token: process.env.SOCIAL_PUBLISHER_PROVIDER_TOKEN,
+      appPassword: process.env.SOCIAL_PUBLISHER_BLUESKY_APP_PASSWORD,
       account: process.env.SOCIAL_PUBLISHER_PROVIDER_ACCOUNT, accountId: process.env.SOCIAL_PUBLISHER_PROVIDER_ACCOUNT_ID,
       fixture: process.env.SOCIAL_PUBLISHER_FIXTURE === "true",
     },

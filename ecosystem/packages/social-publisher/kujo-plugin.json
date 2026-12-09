@@ -3,7 +3,7 @@
   "key": "social_publisher",
   "name": "Social Publisher",
   "version": "1.0.0",
-  "description": "Schedule scoped Mastodon drafts after independent CMS approval and track delivery or reconciliation.",
+  "description": "Schedule scoped Mastodon or Bluesky drafts after independent CMS approval and track delivery or reconciliation.",
   "license": "MIT",
   "author": {
     "name": "Kujo"

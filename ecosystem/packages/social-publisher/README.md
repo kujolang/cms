@@ -1,12 +1,17 @@
 # Social Publisher
 
-Social Publisher queues Mastodon text posts from CMS-authorized operators. A private preview includes the exact normalized text, content warning, visibility, destination account and UTC delivery time. A second operator approves that draft revision. A local scheduler sends only approved posts that are due.
+Social Publisher queues Mastodon or Bluesky text posts from CMS-authorized operators. A private preview includes the exact normalized text, content warning, visibility, destination account and UTC delivery time. A second operator approves that draft revision. A local scheduler sends only approved posts that are due.
 
 ## Configure
 
-Copy `.env.example` to `.env` and run `node --env-file=.env src/server.mjs` with a supported Node runtime. Use one deployment per authorized instance and account, and keep the persistent SQLite directory private. Configure the provider's fixed HTTPS origin, numeric local account ID and local username. Use a user OAuth token explicitly authorized by the account holder with `read:accounts`, `write:statuses` and `read:statuses`. The connector revalidates the account before each delivery and checks the returned status and source. The provider token never enters CMS settings, previews or history.
+Copy `.env.example` to `.env` and run `node --env-file=.env src/server.mjs` with a supported Node runtime. Use one deployment per authorized instance and account, and keep the persistent SQLite directory private. Configure the provider's fixed HTTPS origin.
 
-Delivery defaults to disabled, including on a restarted process. Set `SOCIAL_PUBLISHER_ENABLE_DELIVERY=true` on the deployment after provisioning the approved account and reviewing the queue. `SOCIAL_PUBLISHER_FIXTURE=true` requires an HTTP loopback destination and labels the preview as simulated. Development verification exercises only a fake local Mastodon account and sends nothing to an external instance.
+- **Mastodon** is the default. Set the numeric local account ID, local username, and a user OAuth token explicitly authorized by the account holder with `read:accounts`, `write:statuses` and `read:statuses`.
+- **Bluesky** requires `SOCIAL_PUBLISHER_PROVIDER_TYPE=bluesky`. Set the operator-verified PDS origin for the account, `SOCIAL_PUBLISHER_PROVIDER_ACCOUNT` to its handle, `SOCIAL_PUBLISHER_PROVIDER_ACCOUNT_ID` to its PLC DID or host-only web DID, and `SOCIAL_PUBLISHER_BLUESKY_APP_PASSWORD` to a dedicated, revocable app password without DM access. This adapter opens a fresh PDS session per delivery or reconciliation and is designed for small queues within the PDS login limits.
+
+The connector revalidates the account before each delivery and verifies the resulting provider record. Provider credentials never enter CMS settings, previews or history.
+
+Delivery defaults to disabled, including on a restarted process. Set `SOCIAL_PUBLISHER_ENABLE_DELIVERY=true` on the deployment after provisioning the approved account and reviewing the queue. `SOCIAL_PUBLISHER_FIXTURE=true` requires an HTTP loopback destination and labels the preview as simulated. Development verification uses local provider fixtures.
 
 Both scheduled and manual processing require current CMS activation. If the plugin becomes inactive or CMS cannot verify its catalog, unsent work stays queued and can resume after activation returns. The connector checks again immediately before sending a provider post, after verifying the account.
 
@@ -27,9 +32,11 @@ Use `Authorization: Bearer $CMS_SESSION` and JSON request bodies. The same draft
 | `POST /v1/admin/posts/<id>/reconcile` | Verify an ambiguous delivery with `{"expected_revision":1,"status_id":"123456"}` |
 | `POST /v1/admin/process` | Process one due job with `{}` if delivery is enabled and the session has approval permission |
 
-Use at most 500 text characters and 100 content warning characters, with `public`, `unlisted` or `private` visibility. Post text and warning are plain text. Scheduling is local and bounded to 90 days. Set a current or future timestamp. The provider call publishes at job execution time and does not enqueue a separate remote schedule. Media, direct messages and other providers have no adapter in this release.
+Mastodon accepts up to 500 text characters and 100 content warning characters, with `public`, `unlisted` or `private` visibility. Bluesky accepts public plain text up to 300 graphemes and 3,000 UTF-8 bytes with an empty `warning`. Scheduling is local and bounded to 90 days. Set a current or future timestamp. The provider call publishes at job execution time. Media, rich text facets and direct messages are outside this package.
 
-The scheduler keeps a durable job lease and a stable Mastodon Idempotency-Key against the approved revision. Definitive rate limits and transient credential checks retry on a bounded schedule. A dropped connection, a provider error after submission or an interrupted job with an unknown outcome moves to `needs_review`. The scheduler will not resend an ambiguous operation. A reviewer may link an existing provider status only if the fixed account, visibility, native source text, content warning and delivery timing match. Audit history records the reviewer and delivery decision. Post text and provider IDs remain private to the delivery queue and its authorized operators.
+The scheduler keeps a durable job lease and a stable Mastodon Idempotency-Key against the approved revision. Bluesky creates a record with a TID derived from the recorded delivery attempt and verifies its URI, CID and source. Definitive rate limits and transient credential checks retry on a bounded schedule. A dropped connection, an uncertain provider response or an interrupted job moves to `needs_review`. The scheduler will not resend an ambiguous operation.
+
+To reconcile a Mastodon delivery, supply its numeric provider status ID. To reconcile a Bluesky delivery, supply the exact `reconciliation_status_id` shown in the private queue. It is the record's full AT URI. The reviewer can link the delivery only if the provider's source matches the original approved attempt. Audit history records the reviewer and outcome. Queue data stays private to authorized operators. The Bluesky provider publishes the approved text publicly.
 
 ## Install and verify
 
@@ -37,4 +44,4 @@ Run `npm run package`, upload the ZIP to CMS Extensions and configure `service_u
 
 Run `npm test` for private preview, separate approval, scheduling, verified local provider account, retry, ambiguous outcomes and source reconciliation. After packaging, set `CMS_REPO` and run `npm run test:cms` for digest-pinned installation, actual CMS identities and scoped roles, aggregate Ability and deactivation. No verification command accesses a real provider account.
 
-[Mastodon status creation and idempotency](https://docs.joinmastodon.org/methods/statuses/#create) · [Mastodon account credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials)
+[Mastodon status creation and idempotency](https://docs.joinmastodon.org/methods/statuses/#create) · [Mastodon account credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials) · [Bluesky post schema](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json) · [AT Protocol TIDs](https://atproto.com/specs/tid) · [Bluesky PDS rate limits](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/rate-limits.md)
