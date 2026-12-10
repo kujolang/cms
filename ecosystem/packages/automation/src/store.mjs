@@ -51,6 +51,10 @@ export function automationStore(path, now) {
     audit: "INSERT INTO history(run_id,state,at,actor,details) VALUES(?,?,?,?,?)",
     history: "SELECT state,at,actor,details FROM history WHERE run_id=? ORDER BY sequence LIMIT 100",
     list: "SELECT id,event_id,rule,action,state,updated_at FROM runs ORDER BY created_at DESC,id LIMIT 25 OFFSET ?",
+    runPage: `SELECT id,event_id,rule,action,state,updated_at,
+      CASE WHEN state IN ('queued','approved','running','applying') THEN next_at ELSE NULL END AS due_at
+      FROM runs WHERE (? IS NULL OR state=?) AND (? IS NULL OR rule=?) ORDER BY created_at DESC,id LIMIT 26 OFFSET ?`,
+    historyPage: "SELECT sequence,state,at,actor,details FROM history WHERE run_id=? AND sequence>? ORDER BY sequence LIMIT 26",
     counts: `SELECT COALESCE(SUM(state IN ('queued','running','approved','applying')),0) AS queued,
       COALESCE(SUM(state='awaiting_approval'),0) AS pending_approval,
       COALESCE(SUM(state='completed'),0) AS completed,COALESCE(SUM(state='failed'),0) AS failed FROM runs`,
@@ -70,6 +74,16 @@ export function automationStore(path, now) {
   return {
     get: (id) => sql.get.get(id),
     list: (offset) => sql.list.all(offset),
+    runPage(offset,state,rule) {
+      const rows=sql.runPage.all(state,state,rule,rule,offset);
+      return {items:rows.slice(0,25),offset,next_offset:rows.length>25?offset+25:null};
+    },
+    historyPage(id,after) {
+      if (!sql.get.get(id)) throw new AutomationError(404,"Automation run not found.");
+      const rows=sql.historyPage.all(id,after);
+      const items=rows.slice(0,25);
+      return {items,checkpoint:items.at(-1)?.sequence??after,has_more:rows.length>25};
+    },
     history: (id) => sql.history.all(id),
     hasDue: () => Boolean(sql.due.get(now())),
     summary: () => sql.counts.get(),

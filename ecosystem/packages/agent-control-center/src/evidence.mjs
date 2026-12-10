@@ -29,9 +29,13 @@ async function safeRead(root, segments) {
 }
 
 export function evidenceReader({ dispatchRoot, runledgerRoot }) {
-  return async function evidence(assignment) {
+  return async function evidence(assignment, {source=null,offset=0,limit=20}={}) {
+    const candidates = [
+      ...(source!=="runledger"?assignment.dispatch.map(id=>({id,source:"dispatch"})):[]),
+      ...(source!=="dispatch"?assignment.runledger.map(id=>({id,source:"runledger"})):[]),
+    ].slice(offset,offset+limit);
     const records = [];
-    for (const id of assignment.dispatch) {
+    for (const {id} of candidates.filter(item=>item.source==="dispatch")) {
       try {
         const { value, digest } = await safeRead(dispatchRoot, [id, "state.json"]);
         if (value.run_id !== id || value.schema_name !== "dispatch-run-state" ||
@@ -41,7 +45,7 @@ export function evidenceReader({ dispatchRoot, runledgerRoot }) {
           revision: number(value.revision), updated_at: time(value.updated_at), sha256: digest });
       } catch { records.push({ source: "dispatch", id, status: "unavailable" }); }
     }
-    for (const id of assignment.runledger) {
+    for (const {id} of candidates.filter(item=>item.source==="runledger")) {
       try {
         const { value, digest } = await safeRead(runledgerRoot, ["runs", id + ".json"]);
         if (value.id !== id || !ledgerStates.has(value.status)) throw new Error("Unsupported RunLedger receipt.");

@@ -42,3 +42,7 @@ local verification.
 ## Recheck a linked handoff receipt
 
 A publishing reviewer can query `GET /v1/handoffs/:run` to verify a linked entry and its current CMS publication state after a rename, retry, or publication. The current CMS session must be allowed to read that exact entry, and the stored run and package digest must still match the entry provenance.
+
+## Check a handoff before approving it
+
+`POST /v1/plan` validates the Factory evidence and returns the proposed CMS target, ledger disposition and `expected_draft_sha256`. Use the returned digest on the approved draft request to bind the exact reviewed content. Linked receipts show the validated Factory commit and article digest. Legacy catalog reconciliation refuses duplicated results and incomplete searches beyond the bounded inventory.

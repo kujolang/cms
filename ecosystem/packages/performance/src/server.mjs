@@ -17,6 +17,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
   }
   let snapshot;
   let previous;
+  let lastFailure;
   let checking = false;
   let purging = false;
   return createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
@@ -41,7 +42,8 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
       if (!catalog.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "performance")) {
         return send(response, 404, { error: "Performance is inactive" });
       }
-      if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, purging, cache_configured: !!cache, report: snapshot ?? null });
+      if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, purging, cache_configured: !!cache, report: snapshot ?? null,
+        ...(lastFailure && { last_probe_failure: lastFailure }) });
       if (method === "GET" && url === "/v1/report/comparison") return send(response, 200, { checking, comparison: compareReports(previous, snapshot) });
       if (method === "POST" && url === "/v1/probes") {
         if (checking || purging) return send(response, 409, { error: "Wait for the current operation" });
@@ -51,8 +53,12 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
             const next = await run({ site, profile: approved });
             if (snapshot?.routes) previous = snapshot;
             snapshot = next;
+            lastFailure = undefined;
           }
-          catch { snapshot = { passed: false, error: "A configured route could not be measured" }; }
+          catch {
+            lastFailure = "A configured route could not be measured";
+            if (!snapshot) snapshot = { passed: false, error: lastFailure };
+          }
           finally { checking = false; }
         });
         return send(response, 202, { measuring: true });
@@ -62,6 +68,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
         const dropped = !!snapshot;
         snapshot = undefined;
         previous = undefined;
+        lastFailure = undefined;
         return send(response, 200, { invalidated: dropped });
       }
       if (method === "POST" && url === "/v1/cache/purge") {
@@ -82,6 +89,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
           if (result.status !== 204) return send(response, 502, { error: "Cache adapter did not confirm invalidation" });
           snapshot = undefined;
           previous = undefined;
+          lastFailure = undefined;
           return send(response, 200, { invalidated_paths: paths });
         } finally { purging = false; }
       }

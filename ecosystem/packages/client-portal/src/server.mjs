@@ -8,7 +8,7 @@ import { loadFile, privateRoot } from "./files.mjs";
 
 const maxPayload = 8 * 1024;
 const maxCmsResponse = 4 * 1024 * 1024;
-const pathPattern = /^\/v1\/projects(?:\/([a-z0-9][a-z0-9-]{1,63})(?:\/(updates|messages|files|activity)(?:\/([a-z0-9][a-z0-9-]{1,63}))?)?)?$/u;
+const pathPattern = /^\/v1\/projects(?:\/([a-z0-9][a-z0-9-]{1,63})(?:\/(updates|messages|files|activity|activity-summary)(?:\/([a-z0-9][a-z0-9-]{1,63}))?)?)?$/u;
 
 class PortalError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -53,6 +53,23 @@ function cursor(parameters) {
   const raw = parameters.get("before");
   if (!/^[1-9]\d{0,15}$/u.test(raw) || !Number.isSafeInteger(Number(raw))) throw new PortalError(400, "Invalid paging");
   return Number(raw);
+}
+function activityQuery(parameters) {
+  const options = ["after", "before", "kind", "role", "limit"];
+  if ([...parameters.keys()].some(name => !options.includes(name)) || new Set(parameters.keys()).size !== parameters.size ||
+      (parameters.has("before") && parameters.has("after"))) throw new PortalError(400, "Invalid activity filters or cursor");
+  const kind = parameters.get("kind");
+  const role = parameters.get("role");
+  const limit = parameters.get("limit") ?? "25";
+  const after = parameters.get("after");
+  if ((kind !== null && !["update", "message"].includes(kind)) || (role !== null && !["client", "staff"].includes(role)) ||
+      !/^(?:[1-9]|[1-4][0-9]|50)$/u.test(limit) ||
+      (after !== null && (!/^(0|[1-9][0-9]{0,15})$/u.test(after) || !Number.isSafeInteger(Number(after))))) {
+    throw new PortalError(400, "Invalid activity filters or cursor");
+  }
+  const before = new URLSearchParams();
+  if (parameters.has("before")) before.set("before", parameters.get("before"));
+  return { before: cursor(before), after: after === null ? null : Number(after), kind, role, limit: Number(limit) };
 }
 async function submission(request, kind) {
   if (!/^application\/json(?:\s*;|$)/iu.test(request.headers["content-type"] || "")) throw new PortalError(415, "Use application/json");
@@ -140,7 +157,8 @@ export async function createClientPortal({
         const files = [...project.files.values()].map(({key,label,bytes}) => ({key,label,bytes}));
         return send(req,res,200,{ ...record(project,user), files });
       }
-      if (section === "activity") return send(req,res,200,journal.activity(project,cursor(url.searchParams)));
+      if (section === "activity") return send(req,res,200,journal.activity(project,activityQuery(url.searchParams)));
+      if (section === "activity-summary") return send(req,res,200,journal.activitySummary(project));
       if (section === "files") {
         const resource = project.files.get(key);
         if (!resource) throw new PortalError(404, "Not found");

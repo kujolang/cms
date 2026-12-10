@@ -4,8 +4,8 @@
   "key": "security_center",
   "version": "1.0.0",
   "artifact": "security-center-1.0.0.zip",
-  "sha256": "162b01f904aa4a2cf42cdc02609d020db27a5fe2b4c155adf78113b31af734ff",
-  "size_bytes": 11442,
+  "sha256": "7ff295ab1e8240d7c0955197e5b9c75c9eef874692cbc2acc4705d2f7584e681",
+  "size_bytes": 12605,
   "file_count": 12,
-  "expanded_bytes": 23160
+  "expanded_bytes": 27164
 }

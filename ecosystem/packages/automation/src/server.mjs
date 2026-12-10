@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { cmsClient } from "./cms.mjs";
-import { AutomationError, hash, json, previewEvent, readBytes, rules, secret, shape, uuid, verifiedEvent } from "./contracts.mjs";
+import { AutomationError, hash, json, previewEvent, readBytes, rules, runStates, secret, shape, uuid, verifiedEvent } from "./contracts.mjs";
 import { dispatchRunner } from "./dispatch.mjs";
 import { automationService } from "./service.mjs";
 import { automationStore } from "./store.mjs";
@@ -62,22 +62,32 @@ export function createAutomationServer({
     const session = /^Bearer (cms_session_[0-9a-f]{64})$/.exec(authorization)?.[1];
     if (!session) throw new AutomationError(401, "A CMS operator session is required.");
     const actor = await cms.operator(session);
+    if (method === "GET" && pathname === "/v1/admin/rules") return send(res,200,{items:book});
     if (method === "POST" && pathname === "/v1/admin/rules/preview") {
       return send(res, 200, service.preview(previewEvent(json(await body(req, 1024)))));
     }
     if (method === "GET" && pathname === "/v1/admin/runs") {
       const offset = Number(searchParams.get("offset") ?? 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % 25) throw new AutomationError(400, "Use an offset in multiples of 25.");
-      return send(res, 200, { items: store.list(offset), offset });
+      const state=searchParams.get("state"), rule=searchParams.get("rule");
+      if ((state!==null && !runStates.includes(state)) || (rule!==null && !/^[a-z][a-z0-9_-]{0,63}$/u.test(rule)) ||
+          ["state","rule","offset"].some(key=>searchParams.getAll(key).length>1)) throw new AutomationError(400,"Invalid run query.");
+      return send(res,200,store.runPage(offset,state,rule));
     }
     if (method === "POST" && pathname === "/v1/admin/process") {
       shape(json(await body(req, 1024)), []);
       return send(res, 200, { processed: await service.tick() });
     }
-    const path = /^\/v1\/admin\/runs\/([a-f0-9-]{36})(\/decision)?$/.exec(pathname);
+    const path = /^\/v1\/admin\/runs\/([a-f0-9-]{36})(\/(?:decision|history))?$/.exec(pathname);
     if (path && uuid.test(path[1])) {
       if (!path[2] && method === "GET") return send(res, 200, service.read(path[1]));
-      if (path[2] && method === "POST") {
+      if (path[2]==="/history" && method==="GET") {
+        const from=searchParams.get("after")??"0";
+        if (searchParams.size>Number(searchParams.has("after")) || !/^(0|[1-9][0-9]{0,15})$/u.test(from) ||
+            !Number.isSafeInteger(Number(from))) throw new AutomationError(400,"Invalid history checkpoint.");
+        return send(res,200,store.historyPage(path[1],Number(from)));
+      }
+      if (path[2]==="/decision" && method === "POST") {
         const input = json(await body(req, 2048));
         shape(input, ["decision", "expected_version"]);
         if (!["approve", "reject"].includes(input.decision) || typeof input.expected_version !== "string" ||

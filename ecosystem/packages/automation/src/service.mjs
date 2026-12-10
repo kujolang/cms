@@ -75,11 +75,18 @@ export function automationService({ rules, store, cms, dispatch, now }) {
     return view(read(row.id));
   }
 
-  const matches = event => rules.filter((rule) => rule.trigger === event.type &&
-    (!rule.conditions.content_type || rule.conditions.content_type === event.content_type) &&
-    (!rule.conditions.status || rule.conditions.status === event.status));
+  const mismatch = (rule,event) => [
+    ...(rule.trigger !== event.type ? ["trigger"] : []),
+    ...(rule.conditions.content_type && rule.conditions.content_type !== event.content_type ? ["content_type"] : []),
+    ...(rule.conditions.status && rule.conditions.status !== event.status ? ["status"] : []),
+  ];
+  const matches = event => rules.filter(rule=>mismatch(rule,event).length===0);
   return {
-    preview: event => ({ matches: matches(event).map(({key,action}) => ({key, action, requires_review: action === "propose_review_marker"})) }),
+    preview: event => ({ matches: matches(event).map(({key,action}) => ({key, action, requires_review: action === "propose_review_marker"})),
+      ...(event.explain && { unmatched:rules.flatMap(rule=>{
+        const reasons=mismatch(rule,event);
+        return reasons.length ? [{key:rule.key,reasons}] : [];
+      }) }) }),
     enqueue: event => store.add(event, matches(event)),
     read: (id) => ({ ...view(read(id)), history: store.history(id) }),
     decide: (id, decision, version, actor) => view(store.decide(id, decision, version, actor)),

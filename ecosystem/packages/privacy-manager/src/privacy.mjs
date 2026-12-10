@@ -14,6 +14,8 @@ const defaultRetention = { consent_days: 365, requests_days: 365, audit_days: 36
 const retentionFields = Object.keys(defaultRetention);
 const profileFields = ["id", "user_key", "username", "email", "display_name", "first_name", "last_name"];
 const reasons = ["duplicate", "outside_scope", "identity_mismatch", "other"];
+const requestStates = ["requested", "approved", "denied", "completed"];
+const requestIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 
 function permitted(actor, permission) {
   return actor.permissions?.some((name) => name === "*" || name === permission ||
@@ -146,13 +148,42 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         return { request: row, reused: false };
       });
     },
-    list(actor, offset, all, { state = null, kind = null, lookahead = false } = {}) {
+    list(actor, offset, all, { state = null, kind = null, lookahead = false, before = null, limit = 100 } = {}) {
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 100_000, 400, "Invalid request offset.");
+      check(Number.isInteger(limit) && limit >= 1 && limit <= 100, 400, "Use a request page size from 1 to 100.");
       if (all) check(staff(actor), 403, "Privacy operator permission is required.");
-      check(state === null || ["requested", "approved", "denied", "completed"].includes(state), 400, "Invalid request state.");
+      check(state === null || requestStates.includes(state), 400, "Invalid request state.");
       check(kind === null || ["export", "deletion"].includes(kind), 400, "Invalid request kind.");
+      let cutoff = null;
+      if (before !== null) {
+        check(offset === 0 && typeof before === "string" && requestIdPattern.test(before), 400, "Invalid request cursor.");
+        cutoff = db.prepare("SELECT created_at FROM requests WHERE id=? AND (? OR subject=?)").get(before,Number(all),actor.id);
+        check(cutoff,404,"Request cursor was not found.");
+      }
+      const date = cutoff?.created_at ?? null;
       return db.prepare(`SELECT * FROM requests WHERE (? OR subject=?) AND (? IS NULL OR state=?) AND (? IS NULL OR kind=?)
-        ORDER BY created_at DESC,id LIMIT ? OFFSET ?`).all(Number(all), actor.id, state, state, kind, kind, lookahead ? 101 : 100, offset);
+        AND (? IS NULL OR created_at<? OR (created_at=? AND id>?)) ORDER BY created_at DESC,id LIMIT ? OFFSET ?`)
+        .all(Number(all), actor.id, state, state, kind, kind, date,date,date,before,limit + Number(lookahead),offset);
+    },
+    requestSummary(actor, all, overdueDays) {
+      if (all) check(staff(actor), 403, "Privacy operator permission is required.");
+      check(Number.isInteger(overdueDays) && overdueDays >= 1 && overdueDays <= 365,400,"Use an age of 1 to 365 days.");
+      const counts = Object.fromEntries(requestStates.map(state => [state,0]));
+      const rows = db.prepare(`SELECT state,count(*) AS count,coalesce(sum(CASE WHEN created_at<=? THEN 1 ELSE 0 END),0) AS aged
+        FROM requests WHERE (? OR subject=?) GROUP BY state`).all(now() - overdueDays * day,Number(all),actor.id);
+      for (const {state,count} of rows) counts[state] = count;
+      return { counts, open_at_least_days:overdueDays, open_aged:rows.filter(row=>["approved","requested"].includes(row.state)).reduce((sum,row)=>sum+row.aged,0) };
+    },
+    actions(actor, requestId) {
+      const row = owned(actor,requestId,true);
+      const own = actor.id === row.subject;
+      const actions = [];
+      if (!own && permitted(actor,"privacy.manage") && row.state === "requested") actions.push("approve","deny");
+      if (["approved","completed"].includes(row.state)) {
+        if (own && row.kind === "export") actions.push("export");
+        if (!own && row.kind === "deletion" && permitted(actor,"privacy.manage")) actions.push("erase");
+      }
+      return { version:row.version, actions };
     },
     detail(actor, requestId) { return owned(actor, requestId, true); },
     decide(actor, requestId, { expected_version, decision, reason }) {
@@ -215,12 +246,13 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         const current = policy();
         check(current.version > 0 && current.version === expected_policy, 409, "The retention policy changed.");
         const clock = now();
-        const candidates = [
-          db.prepare("SELECT id FROM consents WHERE recorded_at<? ORDER BY id LIMIT 100").all(clock - current.retention.consent_days * day),
-          db.prepare("SELECT id FROM requests WHERE state IN ('completed','denied') AND updated_at<? ORDER BY updated_at,id LIMIT 100")
+        const sampled = [
+          db.prepare("SELECT id FROM consents WHERE recorded_at<? ORDER BY id LIMIT 101").all(clock - current.retention.consent_days * day),
+          db.prepare("SELECT id FROM requests WHERE state IN ('completed','denied') AND updated_at<? ORDER BY updated_at,id LIMIT 101")
             .all(clock - current.retention.requests_days * day),
-          db.prepare("SELECT id FROM audit WHERE recorded_at<? ORDER BY id LIMIT 100").all(clock - current.retention.audit_days * day),
+          db.prepare("SELECT id FROM audit WHERE recorded_at<? ORDER BY id LIMIT 101").all(clock - current.retention.audit_days * day),
         ];
+        const candidates = sampled.map(rows=>rows.slice(0,100));
         const plan = createHmac("sha256", retentionSecret).update(JSON.stringify([current.version, candidates])).digest("hex");
         if (apply) {
           check(typeof signature === "string" && /^[a-f0-9]{64}$/u.test(signature) &&
@@ -229,7 +261,8 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
           for (const [index, rows] of candidates.entries()) for (const row of rows) removals[index].run(row.id);
           addAudit(actor, "retention.applied", plan);
         }
-        return { applied: apply, signature: plan, counts: { consents: candidates[0].length, requests: candidates[1].length, audit: candidates[2].length } };
+        return { applied: apply, signature: plan, counts: { consents: candidates[0].length, requests: candidates[1].length, audit: candidates[2].length },
+          more_available:{consents:sampled[0].length>100,requests:sampled[1].length>100,audit:sampled[2].length>100} };
       });
     },
     stats() {

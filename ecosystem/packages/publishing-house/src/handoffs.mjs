@@ -1,4 +1,5 @@
 import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { FactoryError } from "./factory.mjs";
@@ -62,6 +63,8 @@ function provenance(row) {
   catch { return null; }
 }
 
+export const draftDigest = draft => createHash("sha256").update(JSON.stringify(draft)).digest("hex");
+
 export async function verifyHandoffReceipt(run, cms, registry) {
   const link = registry.receipt(run);
   if (!link?.entry_id) throw new FactoryError(404, "Handoff receipt was not found");
@@ -71,8 +74,21 @@ export async function verifyHandoffReceipt(run, cms, registry) {
   const row = reply.data.data;
   const evidence = provenance(row);
   if (row?.id !== link.entry_id || evidence?.run !== run || evidence.package_sha256 !== link.digest ||
+      !/^[a-f0-9]{64}$/u.test(evidence.article_sha256??"") || !/^[a-f0-9]{40}$/u.test(evidence.factory_commit??"") ||
       !["draft", "scheduled", "published", "archived"].includes(row.status)) throw new FactoryError(409, "The linked CMS entry provenance changed");
-  return { run, sha256: link.digest, entry_id: row.id, status: row.status };
+  return { run, sha256: link.digest, entry_id: row.id, status: row.status,
+    article_sha256:evidence.article_sha256, factory_commit:evidence.factory_commit };
+}
+
+export async function planHandoff(draft,cms,registry) {
+  const {run,package_sha256,article_sha256,factory_commit}=draft.meta.publishing_house;
+  const prior=registry.lookup(run,package_sha256);
+  const linked=prior?.entry_id ? await verifyHandoffReceipt(run,cms,registry) : null;
+  if (linked && (linked.article_sha256!==article_sha256 || linked.factory_commit!==factory_commit)) {
+    throw new FactoryError(409,"The linked CMS entry differs from the reviewed Factory evidence");
+  }
+  return { run, sha256:package_sha256, expected_draft_sha256:draftDigest(draft), target:{slug:draft.slug,type:draft.content_type_key,status:draft.status},
+    disposition:linked ? "linked" : prior ? "reconciliation-required" : "unlinked", ...(linked && {entry:linked}) };
 }
 
 function asDraft(row, reviewed) {
@@ -95,12 +111,15 @@ async function findLegacy(cms, draft) {
   const signal = AbortSignal.timeout(10_000);
   const query = "/v1/entries?content_type=article&pagination=cursor&sort_by=id&sort_dir=asc&limit=100&fields=id,status,meta_json";
   let cursor = 0;
-  for (;;) {
+  let inspected = 0;
+  for (let index=0;index<50;index++) {
     const result = await cms(query + (cursor ? "&cursor=" + cursor : ""), undefined, undefined, signal);
     const page = result.data?.data;
-    if (result.status !== 200 || result.data?.ok !== true || !Array.isArray(page?.items) ||
+    if (result.status !== 200 || result.data?.ok !== true || !Array.isArray(page?.items) || page.items.length>100 ||
         page.pagination?.mode !== "cursor") throw new FactoryError(503, "CMS could not check legacy handoff provenance.");
     for (const row of page.items) {
+      if (!Number.isSafeInteger(row?.id) || row.id<=inspected) throw new FactoryError(503,"CMS returned inconsistent handoff rows.");
+      inspected=row.id;
       if (provenance(row)?.run !== reviewed.run) continue;
       if (candidate && candidate.id !== row.id) throw new FactoryError(409, "CMS has multiple existing entries for this Factory run.");
       candidate = asDraft(row, reviewed);
@@ -110,6 +129,7 @@ async function findLegacy(cms, draft) {
     if (!Number.isSafeInteger(next) || next <= cursor) throw new FactoryError(503, "CMS returned inconsistent handoff pagination.");
     cursor = next;
   }
+  throw new FactoryError(503,"Legacy handoff search exceeded the reviewed inventory boundary.");
 }
 
 export async function handoffDraft(draft, cms, registry) {

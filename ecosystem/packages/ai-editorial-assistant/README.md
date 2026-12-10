@@ -29,3 +29,7 @@ no external model call occurs.
 ## Preflight the source selection
 
 Send `POST /v1/proposals/preflight` with the same mode, source IDs and brief to inspect the authorized source metadata, truncation and text byte counts without a provider call. Pass the returned `review_sha256` values in source order as `expected_source_sha256` alongside `allow_provider: true` when submitting the proposal. Changes to the bounded source material are rejected before provider invocation.
+
+## Bind an editorial proposal to its reviewed prompt
+
+Preflight supports `source_policy=published` for a narrower source selection, reports exact UTF-8 excerpt sizes and returns a `prompt_sha256`. Copy it into `expected_prompt_sha256` to bind the mode, brief, policy, and source material before approving the provider call. Citation evidence includes excerpt line spans and collapses repeats. The response must contain meaningful proposal text and questions.

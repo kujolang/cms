@@ -89,3 +89,35 @@ test("signed retention plans exclude open requests and reject stale candidate se
   assert.throws(() => store.retention(manager, { expected_policy: 1, apply: true, signature: preview.signature }), { status: 409 });
   assert.equal(store.detail(subject, open.id).state, "requested");
 });
+
+test("request pages, summaries and action discovery keep the exact existing access boundaries",t=>{
+  const {store,advance}=fixture(t);
+  const first=store.request(subject,"export").request;
+  advance(1);
+  const newest=store.request(subject,"deletion").request;
+  assert.equal(store.list(subject,0,false,{limit:1})[0].id,newest.id);
+  assert.deepEqual(store.list(subject,0,false,{before:newest.id}).map(row=>row.id),[first.id]);
+  assert.throws(()=>store.list(another,0,false,{before:newest.id}),{status:404});
+  assert.deepEqual(store.requestSummary(subject,false,1),{counts:{requested:2,approved:0,denied:0,completed:0},open_at_least_days:1,open_aged:1});
+  assert.throws(()=>store.requestSummary(another,true,1),{status:403});
+  assert.deepEqual(store.actions(subject,first.id).actions,[]);
+  assert.deepEqual(store.actions(manager,first.id).actions,["approve","deny"]);
+  store.decide(manager,first.id,{expected_version:1,decision:"approve"});
+  assert.deepEqual(store.actions(subject,first.id).actions,["export"]);
+  assert.deepEqual(store.actions(manager,first.id).actions,[]);
+});
+
+test("retention previews declare evidence beyond the signed 100-row batch",t=>{
+  const {store,advance}=fixture(t);
+  store.updatePolicy(manager,{...config,expected_version:0});
+  for(let actorId=20;actorId<=120;actorId++){
+    const {request}=store.request({id:actorId},"export");
+    store.decide(manager,request.id,{expected_version:1,decision:"deny",reason:"outside_scope"});
+  }
+  advance(31);
+  const report=store.retention(manager,{expected_policy:1});
+  assert.equal(report.counts.requests,100);
+  assert.equal(report.more_available.requests,true);
+  store.retention(manager,{expected_policy:1,apply:true,signature:report.signature});
+  assert.equal(store.retention(manager,{expected_policy:1}).counts.requests,1);
+});

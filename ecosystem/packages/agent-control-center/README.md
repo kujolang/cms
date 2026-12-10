@@ -33,3 +33,7 @@ Run `npm test` for registry, permission, artifact confinement and native delegat
 ## Check assignment readiness
 
 Use `GET /v1/admin/assignments/:key/readiness` with an assigned CMS operator session to distinguish disabled and unavailable linked capabilities, count readable evidence, and check the operator's approval permission. The response includes counts and configured capability names and performs no approval action.
+
+## Review a smaller, current assignment scope
+
+Filter authorized assignment lists by `agent`, `entry_id`, or a literal label fragment `q`. Query evidence by source and page before files are inspected. Add `max_age_hours` to readiness for separate current, stale, and unknown evidence counts. The response lists capabilities eligible for the caller to ask the CMS to approve. Issuance and receipt of approval remain separate.

@@ -33,3 +33,7 @@ Run `npm test` and `npm run package` to verify and build the archive.
 ## Filter an incident review by HTTP outcome
 
 The activity page and the list and export APIs accept an exact status such as `status=403` or a class such as `status=5xx`. Filtering composes with actions and cursors. Export continues to require distinct permission.
+
+## Follow an exact audit window
+
+Filter activity by `target_id` or `method`. Set `through` to the newest ID of a reviewed window to keep later events out of subsequent queries. Select `after` for forward polling with a stable checkpoint. The private `/v1/activity/summary` endpoint returns bounded status and action counts without audit event details.

@@ -1,13 +1,17 @@
 const status = new Set(["open", "reviewed", "resolved"]);
 const schema = "kujo.cms.accessibility/v1";
-const codes = new Set(["image-alt", "heading-level", "control-name", "contrast"]);
 const safe = /^[a-z0-9_-]{1,72}$/u;
 const messages = {
   "image-alt": "Supply an informative alt value or an empty alt for a decorative image.",
   "heading-level": "Review heading order and whether a level was skipped.",
   "control-name": "Give this control an associated visible name.",
   "contrast": "Adjust text or background color to increase the contrast ratio.",
+  "link-name": "Give this link meaningful text or an accessible label.",
+  "area-name": "Describe the destination of this image map link.",
+  "frame-title": "Give this embedded frame a descriptive title or label.",
+  "review-id-conflict": "Use a unique accessibility review ID for this component.",
 };
+const codes = new Set(Object.keys(messages));
 
 function luminance(rgb) {
   const linear = rgb.map(value => {
@@ -64,6 +68,7 @@ export function auditDocument(document, { styleOf } = {}) {
   const measured = new Set();
   const keyedNodes = document.querySelectorAll("[data-a11y-review-id]");
   const keys = new Map();
+  const coverage = { selected: 0, examined: 0, hidden: 0, beyond_limit: 0, contrast_enabled: typeof styleOf === "function", review_ids_complete: keyedNodes.length <= 5000 };
   if (keyedNodes.length <= 5000) for (const element of keyedNodes) {
     const key = element.getAttribute("data-a11y-review-id");
     if (key && safe.test(key)) keys.set(key, keys.has(key) ? null : element);
@@ -71,9 +76,12 @@ export function auditDocument(document, { styleOf } = {}) {
   let unsupportedContrast = 0;
   function inspect(selector, callback) {
     const nodes = document.querySelectorAll(selector);
+    coverage.selected += nodes.length;
+    coverage.beyond_limit += Math.max(0, nodes.length - 1000);
     for (let index = 0; index < Math.min(nodes.length, 1000); index += 1) {
       const element = nodes[index];
-      if (element.closest?.("[hidden], [aria-hidden=true]")) continue;
+      if (element.closest?.("[hidden], [aria-hidden=true]")) { coverage.hidden++; continue; }
+      coverage.examined++;
       callback(element, index + 1);
     }
   }
@@ -84,8 +92,25 @@ export function auditDocument(document, { styleOf } = {}) {
       locator: `${selector} at position ${index}`, advice: messages[code], ...detail,
       ...(stableKey && keys.get(stableKey) === element ? { review_id: stableKey } : {}) });
   }
+  function labelled(element) {
+    const refs = (element.getAttribute("aria-labelledby") ?? "").trim().split(/\s+/u).filter(Boolean);
+    return Boolean(element.getAttribute("aria-label")?.trim() || refs.some(id => hasNameContent(document.getElementById?.(id))));
+  }
   inspect("img", (image, index) => {
-    if (!image.hasAttribute("alt") && image.getAttribute("role") !== "presentation") report("image-alt", image, index);
+    const decorative = ["presentation","none"].includes(image.getAttribute("role")) && !image.hasAttribute("tabindex");
+    if (!image.hasAttribute("alt") && !decorative) report("image-alt", image, index);
+  });
+  inspect("a[href]", (element,index) => {
+    if (element.tagName === "A" && !labelled(element) && !hasNameContent(element) && !element.getAttribute("title")?.trim()) report("link-name",element,index);
+  });
+  inspect("area[href]", (element,index) => {
+    if (element.tagName === "AREA" && !labelled(element) && !element.getAttribute("alt")?.trim() && !element.getAttribute("title")?.trim()) report("area-name",element,index);
+  });
+  inspect("iframe", (element,index) => {
+    if (element.tagName === "IFRAME" && !labelled(element) && !element.getAttribute("title")?.trim()) report("frame-title",element,index);
+  });
+  if (coverage.review_ids_complete) inspect("[data-a11y-review-id]", (element,index) => {
+    if (keys.get(element.getAttribute("data-a11y-review-id")) === null) report("review-id-conflict",element,index);
   });
   let level = 0;
   inspect("h1,h2,h3,h4,h5,h6", (element, index) => {
@@ -94,10 +119,8 @@ export function auditDocument(document, { styleOf } = {}) {
     level = next;
   });
   inspect("input:not([type=hidden]),textarea,select,button", (element, index) => {
-    const refs = (element.getAttribute("aria-labelledby") ?? "").trim().split(/\s+/u).filter(Boolean);
-    const reference = refs.some(id => hasNameContent(document.getElementById(id)));
     const labels = Array.from(element.labels ?? []).some(hasNameContent);
-    const explicit = Boolean(element.getAttribute("aria-label")?.trim() || labels || reference);
+    const explicit = labelled(element) || labels;
     const defaultAction = ["submit", "reset"].includes(element.type) && !element.hasAttribute("value");
     const native = (element.tagName === "BUTTON" && hasNameContent(element)) ||
       (element.tagName === "INPUT" && (defaultAction ||
@@ -120,7 +143,7 @@ export function auditDocument(document, { styleOf } = {}) {
     const ratio = contrastRatio(text.channels, background);
     if (ratio < threshold) report("contrast", element, index, { ratio: Number(ratio.toFixed(2)), threshold });
   });
-  return { schema, origin: page.origin, groups: [{ path, findings }], unsupportedContrast };
+  return { schema, origin: page.origin, groups: [{ path, findings }], unsupportedContrast, coverage };
 }
 
 export function reconcileReviews(previous, current) {

@@ -44,3 +44,7 @@ and alert acknowledgment are outside this connector's transport.
 ## Review role inventory coverage
 
 `GET /v1/review` follows CMS role pages up to 500 roles and returns `role_scope` as `complete`, `partial`, or `unavailable`. Partial and unavailable inventories generate explicit alerts. The endpoint still projects policy facts and omits raw permission input and operator data.
+
+## Interpret partial security evidence
+
+Review flags malformed role policies, custom credential administration, and inconclusive anonymous probes separately. Set `dependency_max_age_days` (1–30) for the age of dependency evidence. Activity review distinguishes access denial and includes event/failure counts grouped by the approved action names.

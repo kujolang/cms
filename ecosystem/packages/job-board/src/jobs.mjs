@@ -139,13 +139,14 @@ export function openApplications({ path, days, now = Date.now }) {
       else db.prepare("DELETE FROM job_scopes WHERE job_id=? AND user_id=?").run(jobId, userId);
       return { job_id: jobId, user_id: userId, enabled };
     },
-    list(actor, jobId, offset, status = null) {
+    list(actor, jobId, offset, status = null, limit = 50) {
       scope(actor, jobId);
       check(status === null || Object.hasOwn(transitions, status), 400, "Invalid application status filter.");
+      check(Number.isInteger(limit) && limit >= 1 && limit <= 50, 400, "Use an applicant page size from 1 to 50.");
       const time = now();
       const rows = db.prepare(`SELECT * FROM applicants WHERE job_id=? AND expires_at>? AND (? IS NULL OR status=?)
-        ORDER BY created_at DESC,id LIMIT 51 OFFSET ?`).all(jobId, time, status, status, offset);
-      return { items: rows.slice(0, 50).map(summary), offset, next_offset: rows.length > 50 ? offset + 50 : null };
+        ORDER BY created_at DESC,id LIMIT ? OFFSET ?`).all(jobId, time, status, status, limit + 1, offset);
+      return { items: rows.slice(0, limit).map(summary), offset, next_offset: rows.length > limit ? offset + limit : null };
     },
     overview(actor, jobId) {
       scope(actor, jobId);
@@ -159,7 +160,8 @@ export function openApplications({ path, days, now = Date.now }) {
       scope(actor, jobId);
       const item = row.get(jobId, id, now());
       check(item, 404, "Application was not found.");
-      return { ...summary(item), message: item.message, notice_version: item.notice, reviewed_by: item.reviewed_by, updated_at: item.updated_at };
+      return { ...summary(item), message: item.message, notice_version: item.notice, reviewed_by: item.reviewed_by, updated_at: item.updated_at,
+        available_transitions: [...(transitions[item.status] ?? [])] };
     },
     update(actor, jobId, id, input) {
       return transaction(() => {

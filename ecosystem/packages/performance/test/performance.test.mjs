@@ -24,6 +24,10 @@ test("only configured paths are measured, broken budgets yield local advisory ev
   assert.equal(output.passed, false);
   assert.deepEqual(output.routes[0].violations, ["ttfb_ms", "body_ms", "decoded_bytes"]);
   assert.equal(output.routes[0].recommendations.length, 2);
+  assert.deepEqual(output.routes[0].median,{ttfb_ms:15,body_ms:30});
+  assert.deepEqual(output.routes[0].http_status_counts,{"200":3});
+  assert.deepEqual(output.route_totals,{within_budget:0,violations:1,unavailable:0});
+  assert.match(output.profile_sha256,/^[a-f0-9]{64}$/u);
 });
 
 test("cache invalidation forwards only budget paths and a dedicated adapter credential", async t => {
@@ -58,8 +62,22 @@ test("cache invalidation forwards only budget paths and a dedicated adapter cred
     for (const path of paths) stored.delete(path);
     res.writeHead(204).end();
   }));
+  let probeRuns=0;
+  const previousReport={passed:true,routes:[]};
   const perf = await serve(createPerformanceServer({ cmsOrigin: cms, publicOrigin: cache,
-    profile: demo, cacheOrigin: cache, cacheToken }));
+    profile: demo, cacheOrigin: cache, cacheToken,
+    run:async()=>{
+      if (probeRuns++) throw new Error("upstream measurement failed");
+      return previousReport;
+    } }));
+  const postProbe=()=>fetch(perf+"/v1/probes",{method:"POST",headers:{authorization:"Bearer "+manager}});
+  const getReport=()=>fetch(perf+"/v1/report",{headers:{authorization:"Bearer "+reader}}).then(response=>response.json());
+  assert.equal((await postProbe()).status,202);
+  assert.deepEqual((await getReport()).report,previousReport);
+  assert.equal((await postProbe()).status,202);
+  const afterFailure=await getReport();
+  assert.deepEqual(afterFailure.report,previousReport);
+  assert.match(afterFailure.last_probe_failure,/could not be measured/u);
   const purge = (session, body) => fetch(perf + "/v1/cache/purge", {
     method: "POST", headers: { authorization: "Bearer " + session }, body,
   });
@@ -70,6 +88,7 @@ test("cache invalidation forwards only budget paths and a dedicated adapter cred
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).invalidated_paths, demo.routes.map(route => route.path));
   assert.deepEqual([...stored], ["/unrelated"]);
+  assert.equal(Object.hasOwn(await getReport(),"last_probe_failure"),false);
   assert.equal((await purge(manager)).status, 200);
 });
 
@@ -86,11 +105,24 @@ test("a failed route preserves measurements for the other configured routes", as
   assert.equal(report.routes[1].measured, null);
 });
 
+test("retains the count and HTTP history of samples taken before a route failed",async () => {
+  const profile = budgets({...demo,routes:demo.routes.slice(0,1)});
+  let attempts=0;
+  const report = await measure({site:"https://site.example",profile,request:async()=>{
+    if (attempts++) throw new Error("transport failed");
+    return new Response("fixture",{status:503});
+  }});
+  assert.equal(report.routes[0].measured,null);
+  assert.equal(report.routes[0].observed_samples,1);
+  assert.deepEqual(report.routes[0].http_status_counts,{"503":1});
+});
+
 test("report comparisons preserve units and leave unavailable measurements unquantified", () => {
   const route = (path, measured, violations = []) => ({path,measured,violations});
   const left = { sampled_at: "old", routes: [route("/", {ttfb_ms:10,body_ms:40,decoded_bytes:400}, ["ttfb_ms"]), route("/asset",null,["transport_error"])] };
   const right = { sampled_at: "new", routes: [route("/asset",{ttfb_ms:2, body_ms:4, decoded_bytes:40}), route("/", {ttfb_ms:5,body_ms:41,decoded_bytes:600}, ["decoded_bytes"])] };
   assert.equal(compareReports(null,right), null);
+  assert.equal(compareReports({...left,profile_sha256:"old"},{...right,profile_sha256:"new"}),null);
   assert.deepEqual(compareReports(left,right).routes, [
     {path:"/asset", delta:null, added_violations:[], cleared_violations:["transport_error"]},
     {path:"/", delta:{ttfb_ms:-5,body_ms:1,decoded_bytes:200}, added_violations:["decoded_bytes"],cleared_violations:["ttfb_ms"]},

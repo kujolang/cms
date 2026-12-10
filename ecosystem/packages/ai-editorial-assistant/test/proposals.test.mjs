@@ -54,3 +54,24 @@ test("preflights bounded source metadata and rejects changed sources before call
   });
   assert.equal(proposal.citations.length,1);
 });
+
+test("binds the reviewed brief and published scope and truncates complete UTF-8 characters",async()=>{
+  const plan=await preflight(input,read);
+  await assert.rejects(propose({...input,brief:"Another fixture assignment.",expected_prompt_sha256:plan.prompt_sha256},
+    {read,provider:async()=>assert.fail("a changed brief must not be sent")}),{status:409});
+  await assert.rejects(preflight({...input,source_policy:"published"},read),{status:404});
+  const expanded=await preflight({...input,source_policy:"published"},async id=>({ id,title:"Fixture",status:"published",body:"a"+"☀".repeat(6000) }));
+  assert.equal(expanded.source_policy,"published");
+  assert.equal(expanded.sources[0].truncated,true);
+  assert.equal(expanded.sources[0].bytes,16000);
+});
+
+test("projects citation line spans and removes duplicate evidence without accepting blank suggestions",async()=>{
+  const quote="Fictitious evidence\nSecond cited line";
+  const readSource=async id=>({id,title:"Fixture",status:"draft",body:"A heading\n"+quote+"\nExtra"});
+  const provider=async()=>({proposal:"Only the recorded evidence.",citations:[{id:1,quote},{id:1,quote}],open_questions:[]});
+  const result=await propose(input,{read:readSource,provider});
+  assert.equal(result.citations.length,1);
+  assert.deepEqual([result.citations[0].first_line,result.citations[0].last_line],[2,3]);
+  await assert.rejects(propose(input,{read:readSource,provider:async()=>({proposal:" ".repeat(15),citations:[],open_questions:[" " ]})}),{status:422});
+});

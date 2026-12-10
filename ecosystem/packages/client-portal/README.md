@@ -66,3 +66,7 @@ using an existing browser executable instead of Playwright's bundled one.
 ## Read the combined project timeline
 
 `GET /v1/projects/:project/activity` interleaves authorized client messages and staff updates in newest-first posting order. Each record identifies its kind. Follow `next_before` with the existing cursor syntax. The native CMS session and that exact project's grant are required.
+
+## Filter, catch up, and summarize activity
+
+`/activity` accepts optional `kind=message|update`, `role=client|staff`, and a `limit` of 1–50. Use `before` for older pages or `after` to catch up in ascending ID order and continue from `checkpoint`. `/activity-summary` reports per-kind counts and the newest ID without loading posts. These routes require the current project grant.

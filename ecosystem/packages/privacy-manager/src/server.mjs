@@ -100,10 +100,22 @@ export function createPrivacyServer({
         return send(response, 200, store.recordConsent(actor, input));
       }
       if (method === "GET" && pathname === "/v1/requests") {
+        if (["offset","all","state","kind","before","limit"].some(key=>searchParams.getAll(key).length > 1) ||
+            (searchParams.has("before") && searchParams.has("offset"))) throw new PrivacyError(400,"Ambiguous request filters or pagination.");
         const offset = Number(searchParams.get("offset") ?? 0);
         const all = searchParams.get("all") === "true";
-        const requests = store.list(actor, offset, all, { state: searchParams.get("state"), kind: searchParams.get("kind"), lookahead: true });
-        return send(response, 200, { requests: requests.slice(0,100), next_offset: requests.length > 100 && offset + 100 <= 100_000 ? offset + 100 : null });
+        const before = searchParams.get("before");
+        const limit = Number(searchParams.get("limit") ?? 100);
+        const requests = store.list(actor, offset, all, { state: searchParams.get("state"), kind: searchParams.get("kind"), lookahead: true, before, limit });
+        return send(response, 200, { requests: requests.slice(0,limit),
+          next_offset: before === null && requests.length > limit && offset + limit <= 100_000 ? offset + limit : null,
+          next_before: requests.length > limit ? requests[limit-1].id : null });
+      }
+      if (method === "GET" && pathname === "/v1/requests/overview") {
+        if (new Set(searchParams.keys()).size !== searchParams.size || [...searchParams.keys()].some(key=>!["all","overdue_days"].includes(key))) {
+          throw new PrivacyError(400,"Invalid request summary filters.");
+        }
+        return send(response,200,store.requestSummary(actor,searchParams.get("all")==="true",Number(searchParams.get("overdue_days")??7)));
       }
       if (method === "POST" && pathname === "/v1/requests") {
         await active();
@@ -111,8 +123,9 @@ export function createPrivacyServer({
         const result = store.request(actor, input.kind);
         return send(response, result.reused ? 200 : 201, result);
       }
-      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase))?$/u.exec(pathname);
+      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase|actions))?$/u.exec(pathname);
       if (method === "GET" && detail && !detail[2]) return send(response, 200, store.detail(actor, detail[1]));
+      if (method === "GET" && detail?.[2] === "actions") return send(response,200,store.actions(actor,detail[1]));
       if (method === "POST" && detail?.[2] === "decision") return send(response, 200,
         store.decide(actor, detail[1], await read(request, ["expected_version", "decision", "reason"])));
       if (method === "POST" && detail?.[2] === "erase") return send(response, 200,

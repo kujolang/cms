@@ -88,3 +88,20 @@ test("explicit stable review IDs survive insertions without hiding recurring fai
   assert.ok(reconcileReviews(reviewed,duplicate).groups[0].findings.every(item => item.status === undefined));
   assert.throws(() => reconcileReviews(reviewed,run([hero],"https://other.example")), /same site origin/u);
 });
+
+test("covers navigational names, frame titles, decorative images and bounded scan evidence", () => {
+  const duplicate = () => node("DIV",{"data-a11y-review-id":"duplicate"});
+  const nodes = {
+    "img": [node("IMG",{role:"none"}),node("IMG",{role:"none",tabindex:"0"})],
+    "a[href]": [node("A"),node("A",{"aria-label":"Overview"})],
+    "area[href]": [node("AREA"),node("AREA",{alt:"Map details"})],
+    "iframe": [node("IFRAME"),node("IFRAME",{title:"Map"})],
+    "[data-a11y-review-id]": [duplicate(),duplicate()],
+    "h1,h2,h3,h4,h5,h6": Array.from({length:1002},()=>node("H1")),
+  };
+  const result = auditDocument({URL:"https://cms.example/",querySelectorAll:selector=>nodes[selector]??[]});
+  assert.deepEqual(result.groups[0].findings.map(item=>item.code),
+    ["image-alt","link-name","area-name","frame-title","review-id-conflict","review-id-conflict"]);
+  assert.equal(result.coverage.beyond_limit,2);
+  assert.equal(result.coverage.contrast_enabled,false);
+});

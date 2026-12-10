@@ -49,7 +49,10 @@ test("P49 verifies the retained published demo Factory run and imports a private
   assert.equal(anonymous.status, 404);
   await anonymous.body.cancel();
   await call("/v1/draft", { run, sha256 }, 400);
-  const body = { run, sha256, reviewed_draft: true };
+  const plan = await call("/v1/plan",{run,sha256},200);
+  assert.equal(plan.disposition,"unlinked");
+  await call("/v1/draft",{run,sha256,reviewed_draft:true,expected_draft_sha256:"0".repeat(64)},409);
+  const body = { run, sha256, reviewed_draft: true, expected_draft_sha256:plan.expected_draft_sha256 };
   const created = await call("/v1/draft", body, 201);
   assert.equal((await call("/v1/draft", body, 200)).id, created.id);
   const found = await request(path);
@@ -66,7 +69,7 @@ test("P49 verifies the retained published demo Factory run and imports a private
   await privateReceipt.body.cancel();
   const receipt = await fetch(receiptPath,{headers:{Authorization:"Bearer " + second}});
   assert.equal(receipt.status,200);
-  assert.deepEqual(await receipt.json(),{ run, sha256, entry_id:created.id, status:"draft" });
+  assert.deepEqual(await receipt.json(),{ run, sha256, entry_id:created.id, status:"draft", article_sha256:preview.provenance.article_sha256, factory_commit:factoryCommit });
   const legacy = await start(join(scratch, "first-use-upgrade.sqlite"));
   assert.equal((await call("/v1/draft", body, 200, legacy, second)).id, created.id);
   const retained = await request("/v1/entries/" + created.id);

@@ -124,6 +124,28 @@ test("operators can preview rule matches without scheduling any execution", asyn
   assert.equal(f.writes(),0);
 });
 
+test("operators can explain previews and follow scoped rule and run diagnostics", async t=>{
+  const f=await fixture(t);
+  assert.deepEqual((await f.api("/v1/admin/rules")).items,source);
+  await f.api("/v1/admin/rules",{bearer:f.statusBearer,expected:401});
+  const result=await f.api("/v1/admin/rules/preview",{body:{type:"entry.created",content_type:"news",status:"published",explain:true}});
+  assert.deepEqual(result.matches,[]);
+  assert.deepEqual(result.unmatched[0],{key:source[0].key,reasons:["content_type","status"]});
+  const accepted=await f.webhook(f.event());
+  const id=accepted.run_ids[0];
+  const queued=await f.api("/v1/admin/runs?state=queued&rule="+source[0].key);
+  assert.equal(queued.items[0].id,id);
+  assert.ok(queued.items[0].due_at>0);
+  assert.deepEqual((await f.api("/v1/admin/runs?state=completed")).items,[]);
+  assert.deepEqual((await f.api("/v1/admin/runs?rule=unknown")).items,[]);
+  const historyPath="/v1/admin/runs/"+id+"/history";
+  const first=await f.api(historyPath);
+  assert.deepEqual(first.items.map(row=>row.state),["queued"]);
+  await f.process();
+  const tail=await f.api(historyPath+"?after="+first.checkpoint);
+  assert.deepEqual(tail.items.map(row=>row.state),["running","awaiting_approval"]);
+});
+
 test("approval gates writes, recovers a lost receipt once and preserves intervening editorial changes", async (t) => {
   const f = await fixture(t);
   const run = (await f.webhook(f.event())).run_ids[0];

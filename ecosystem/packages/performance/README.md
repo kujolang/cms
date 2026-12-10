@@ -33,3 +33,7 @@ Run `npm test` and `npm run package` for the archive.
 ## Compare consecutive probes
 
 `GET /v1/report/comparison` uses the existing reporting permission and compares the two latest completed measurement runs with the same active profile. Per-route deltas retain their units in milliseconds or decoded bytes. A route without comparable measurements has a null delta. Report invalidation, successful cache purge, and restart clear the in-memory comparison.
+
+## Distinguish uncertainty from a budget miss
+
+Reports include successful sample counts, HTTP status counts, median timing values, and route totals. Interrupted routes retain completed sample history without claiming a complete measurement. Comparisons use a digest of the site, sample count, and exact route budgets. A failed runner preserves the preceding report and sets `last_probe_failure` until a successful probe or invalidation.

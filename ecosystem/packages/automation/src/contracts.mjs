@@ -42,10 +42,12 @@ export function rules(source, dispatchConfigured) {
     return { key: item.key, trigger: item.trigger, conditions: { ...item.conditions }, action: item.action };
   });
 }
+export const runStates = ["queued","running","approved","applying","awaiting_approval","completed","failed","rejected","skipped"];
 export function previewEvent(input) {
-  shape(input, ["type", "content_type", "status"]);
+  shape(input, ["type", "content_type", "status", "explain"]);
   if (!hookTypes.has(input.type) || typeof input.content_type !== "string" || !slug.test(input.content_type) ||
-      !states.has(input.status) || (input.type === "entry.published" && input.status !== "published")) {
+      !states.has(input.status) || (input.type === "entry.published" && input.status !== "published") ||
+      (input.explain !== undefined && typeof input.explain !== "boolean")) {
     throw new AutomationError(400, "Supply a supported event type, content type, and state.");
   }
   return input;

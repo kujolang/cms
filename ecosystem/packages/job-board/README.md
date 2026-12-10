@@ -38,3 +38,7 @@ Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/
 ## Review applicant workload by status
 
 List a scoped job's retained applications at `GET /v1/admin/jobs/:id/applications?status=reviewing`. Follow `next_offset` for another page. `GET /v1/admin/jobs/:id/overview` returns counts for all workflow states and a total without returning any applicant fields. Both require the existing job grant and reviewer permission. Expired records are excluded.
+
+## Listing discovery and applicant review
+
+Public listing results support a pinned employer slug, `sort=title` or `sort=closing`, and a page size of 1–50. Follow `next_offset` for the next set of filtered jobs. Catalog pages must stay coherent during collection. Applicant reviewers can independently set a 1–50 page size and see available transitions on each currently authorized detail response.

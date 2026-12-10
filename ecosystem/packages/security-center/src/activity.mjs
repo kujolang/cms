@@ -55,6 +55,21 @@ export function activityAlerts(activity) {
   if (activity.status === "unavailable") return [
     { code: "security_activity_unavailable", severity: "medium", summary: "The configured Activity Log could not be read." },
   ];
+  if (activity.status === "denied") return [
+    { code: "security_activity_denied", severity: "medium", summary: "The reviewer cannot read the configured Activity Log." },
+  ];
   return activity.records.filter(record => actions.get(record.action) && record.status >= 200 && record.status < 300)
     .map(({ action, time }) => ({ code: action, severity: "notice", summary: actions.get(action), time }));
+}
+
+export function summarizeActivity(activity) {
+  const counts = new Map();
+  for (const { action, time, status } of activity.records) {
+    const row = counts.get(action) ?? {action, events:0, failures:0, latest:time};
+    row.events++;
+    if (status >= 400) row.failures++;
+    if (time > row.latest) row.latest = time;
+    counts.set(action,row);
+  }
+  return [...counts.values()].sort((left,right) => right.events - left.events || left.action.localeCompare(right.action,"en"));
 }

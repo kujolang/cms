@@ -2,7 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { administrator, categories, check, JobError, openApplications, positive, publicEmployer, publicJob, submission, workplaces } from "./jobs.mjs";
+import { administrator, categories, check, JobError, openApplications, positive, publicEmployer, publicJob, slug, submission, workplaces } from "./jobs.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
@@ -66,9 +66,15 @@ function filters(query) {
   const text = (query.get("q") ?? "").trim().toLowerCase();
   const workplace = query.get("workplace");
   const employment = query.get("employment");
-  check(text.length <= 100 && (!workplace || workplaces.has(workplace)) && (!employment || categories.has(employment)),
+  const employer = query.get("employer");
+  const sort = query.get("sort") ?? "closing";
+  check(text.length <= 100 && (!workplace || workplaces.has(workplace)) && (!employment || categories.has(employment)) &&
+    (!employer || slug.test(employer)) && ["closing", "title"].includes(sort) &&
+    ["q","workplace","employment","employer","sort","offset","limit"].every(key => query.getAll(key).length <= 1),
     400, "Invalid listing filters.");
-  return { text, workplace, employment, offset: number(query.get("offset"), 0, 500) };
+  const limit = number(query.get("limit"), 25, 50);
+  check(limit >= 1, 400, "Use a listing page size from 1 to 50.");
+  return { text, workplace, employment, employer, sort, limit, offset: number(query.get("offset"), 0, 500) };
 }
 
 export function createJobBoardServer({
@@ -127,15 +133,21 @@ export function createJobBoardServer({
 
   async function scan(type, signal) {
     const rows = [];
+    const identifiers = new Set();
     let total;
     do {
       const batch = await cms("/v1/entries?status=published&content_type=" + type + "&limit=25&offset=" + rows.length +
         "&fields=id,content_type_key,slug,title,status,excerpt,meta_json", { signal });
-      check(Array.isArray(batch?.items) && Number.isSafeInteger(batch.total) && batch.total <= 500 && rows.length + batch.items.length <= 500,
+      check(Array.isArray(batch?.items) && Number.isSafeInteger(batch.total) && batch.total <= 500 &&
+        (total === undefined || total === batch.total) && rows.length + batch.items.length <= batch.total && batch.items.length <= 25,
         503, "Published catalog is too large or unavailable.");
       total = batch.total;
       if (!batch.items.length) break;
-      rows.push(...batch.items);
+      for (const row of batch.items) {
+        check(positive(row?.id) && !identifiers.has(row.id), 503, "Published catalog changed while loading.");
+        identifiers.add(row.id);
+        rows.push(row);
+      }
     } while (rows.length < total);
     check(rows.length >= total, 503, "Published catalog could not finish loading.");
     return rows;
@@ -147,12 +159,14 @@ export function createJobBoardServer({
     const time = now();
     const items = jobs.map((row) => publicJob(row, time)).filter(Boolean).flatMap((job) => {
       const profile = profiles.get(job.employer_slug);
-      if (!profile || (input.workplace && job.workplace !== input.workplace) ||
+      if (!profile || (input.employer && job.employer_slug !== input.employer) || (input.workplace && job.workplace !== input.workplace) ||
           (input.employment && job.employment !== input.employment) ||
           (input.text && ![job.title, job.location, profile.name].some((text) => text.toLowerCase().includes(input.text)))) return [];
       return [{ ...job, employer: profile }];
-    }).sort((left, right) => Date.parse(left.closes_at) - Date.parse(right.closes_at) || left.id - right.id);
-    return { items: items.slice(input.offset, input.offset + 25), total: items.length, offset: input.offset };
+    }).sort((left, right) => (input.sort === "title" ? left.title.localeCompare(right.title, "en") : 0) ||
+      Date.parse(left.closes_at) - Date.parse(right.closes_at) || left.id - right.id);
+    const end = input.offset + input.limit;
+    return { items: items.slice(input.offset, end), total: items.length, offset: input.offset, next_offset: end < items.length ? end : null };
   }
 
   function throttle(request) {
@@ -184,17 +198,21 @@ export function createJobBoardServer({
         if (method === "GET" && ["/v1/jobs", "/jobs"].includes(pathname)) {
           const result = await listings(filters(searchParams), signal);
           if (pathname === "/v1/jobs") return send(response, 200, result);
-          const field = (key, title, values) => '<label>' + title + ' <select name="' + key + '"><option value="">Any</option>' +
+          const field = (key, title, values, optional = true) => '<label>' + title + ' <select name="' + key + '">' +
+            (optional ? '<option value="">Any</option>' : '') +
             [...values].map((value) => '<option value="' + value + '"' + (searchParams.get(key) === value ? ' selected' : '') +
               '>' + value + '</option>').join("") + "</select></label>";
           const browse = '<form action="/jobs"><label>Search <input name="q" maxlength="100" value="' +
             esc(searchParams.get("q") ?? "") + '"></label> ' + field("workplace", "Workplace", workplaces) + " " +
-            field("employment", "Employment", categories) + " <button>Find jobs</button></form>";
+            field("employment", "Employment", categories) + " " +
+            field("sort", "Sort", ["closing", "title"], false) +
+            ' <label>Employer slug <input name="employer" maxlength="160" value="' + esc(searchParams.get("employer") ?? "") +
+            '"></label> <button>Find jobs</button></form>';
           const links = result.items.map((job) => '<li><a href="/jobs/' + esc(job.slug) + '">' + esc(job.title) +
             "</a> · " + esc(job.employer.name) + " · " + esc(job.location) + "</li>").join("");
           const nextQuery = new URLSearchParams(searchParams);
-          nextQuery.set("offset", String(result.offset + 25));
-          const next = result.offset + 25 < result.total ? '<p><a href="/jobs?' + esc(nextQuery.toString()) + '">More jobs</a></p>' : "";
+          if (result.next_offset !== null) nextQuery.set("offset", String(result.next_offset));
+          const next = result.next_offset !== null ? '<p><a href="/jobs?' + esc(nextQuery.toString()) + '">More jobs</a></p>' : "";
           return send(response, 200, page("Open jobs", browse + (links ? "<ul>" + links + "</ul>" : "<p>No open jobs found.</p>") + next), html);
         }
         match = /^\/v1\/employers\/([a-z0-9][a-z0-9-]{0,159})$/u.exec(pathname);
@@ -257,7 +275,7 @@ export function createJobBoardServer({
         if (operation === "overview" && !applicationId && method === "GET") return send(response, 200, applications.overview(user, jobId));
         if (operation === "applications" && method === "GET") {
           const result = applicationId ? applications.detail(user, jobId, applicationId)
-            : applications.list(user, jobId, number(searchParams.get("offset"), 0, 3000), searchParams.get("status"));
+            : applications.list(user, jobId, number(searchParams.get("offset"), 0, 3000), searchParams.get("status"), number(searchParams.get("limit"), 50, 50));
           return send(response, 200, result);
         }
         if (operation === "applications" && applicationId && method === "PATCH") {

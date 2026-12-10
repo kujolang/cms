@@ -36,6 +36,7 @@ async function fixture(t) {
   const safeOrigin = "https://agents.example.test";
   const app = createAgentControlServer({
     cmsOrigin: "https://cms.example.test", siteUrl: safeOrigin, registrySource: data, statusBearer, dispatchRoot, runledgerRoot,
+    now:()=>Date.parse("2026-12-10T12:00:00Z"),
     cmsFetch: async (address, options) => {
       const url = new URL(address);
       assert.equal(url.origin, "https://cms.example.test");
@@ -143,6 +144,28 @@ test("scope and CMS permission guard projections, reject symlinks, and omit raw 
   await symlink(outside, f.files.ledger);
   assert.equal((await f.api(scope + "/evidence")).items[1].status, "unavailable");
   assert.equal((await f.api(scope + "/readiness")).evidence.readable,1);
+});
+
+test("filters exact assigned work and pages evidence with scoped review diagnostics",async t=>{
+  const f=await fixture(t);
+  const list="/v1/admin/assignments";
+  const {assignments}=await f.api(list+"?agent="+fixtureSource.agents[0].key+"&entry_id="+fixtureSource.assignments[0].entry_id);
+  assert.equal(assignments.length,1);
+  assert.deepEqual((await f.api(list+"?entry_id=990", {bearer:stranger})).assignments,[]);
+  assert.deepEqual((await f.api(list+"?agent=no-match")).assignments,[]);
+  assert.deepEqual((await f.api(list+"?entry_id=990")).assignments,[]);
+  assert.deepEqual((await f.api(list+"?q=no-match")).assignments,[]);
+  assert.equal((await f.api(list+"?q="+encodeURIComponent(fixtureSource.assignments[0].label))).assignments.length,1);
+  await f.api(list+"?entry_id=0",{expected:400});
+  const ledger=await f.api(scope+"/evidence?source=runledger");
+  assert.deepEqual(ledger.items.map(row=>[row.source,row.dispatch_run_id]),[["runledger",dispatchId]]);
+  const first=await f.api(scope+"/evidence?limit=1");
+  assert.equal(first.next_offset,1);
+  assert.equal((await f.api(scope+"/evidence?limit=1&offset=1")).items[0].id,ledgerId);
+  const ready=await f.api(scope+"/readiness?max_age_hours=12");
+  assert.deepEqual(ready.freshness,{max_age_hours:12,fresh:0,stale:1,unknown:1});
+  assert.deepEqual(ready.eligible_approval_abilities,["seo/update-entry"]);
+  assert.deepEqual((await f.api(scope+"/readiness",{bearer:reviewer})).eligible_approval_abilities,[]);
 });
 
 test("approvals delegate exact reviewed request to CMS, and Automation returns a projected native receipt", async (t) => {

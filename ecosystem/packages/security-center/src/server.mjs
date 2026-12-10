@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { parseReview, review } from "./review.mjs";
-import { activityAlerts, securityActivity } from "./activity.mjs";
+import { activityAlerts, securityActivity, summarizeActivity } from "./activity.mjs";
 
 function send(response, status, value) {
   return response.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
@@ -71,12 +71,14 @@ export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration,
         ...policy,
       }, now);
       const notices = activityAlerts(activity);
+      const activity_summary = summarizeActivity(activity);
       if (alertsOnly) {
         return send(response, 200, { schema: "kujo.cms.security-alerts/v1",
           activity_status: activity.status, more_activity_available: activity.more_available,
+          activity_summary,
           alerts: [...report.alerts, ...notices] });
       }
-      return send(response, 200, { ...report, activity });
+      return send(response, 200, { ...report, activity, activity_summary });
     } catch {
       if (!response.destroyed) return send(response, 503, { error: "CMS security evidence is temporarily unavailable" });
     }

@@ -34,3 +34,7 @@ by the operator. Stop the supervised process separately to end scheduling.
 ## Inventory recoverable snapshots
 
 Run `npm run --silent cli -- inventory /absolute/backups 10` to verify the ten newest snapshot names. The default is five and the maximum is twenty. Inventory performs receipt validation and SQLite checks, labels each inspected snapshot, and indicates whether more names exist. Use the single-snapshot `verify` command to diagnose failures.
+
+## Evaluate a local backup policy
+
+Use `npm run --silent cli -- check /absolute/backups 2 24` to inspect up to 20 snapshots and require two verified snapshots recorded in the last 24 hours. The command returns diagnostics for each failed verification and exits 2 on policy failure. Native snapshot timestamps determine inspection order across database names. Receipts must contain unambiguous fields and identify the correct snapshot when they record a filename.

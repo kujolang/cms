@@ -42,3 +42,7 @@ Run `npm test` for guarded event intake, durable retries, version conflicts, app
 ## Preview rules without executing them
 
 An operator can send `POST /v1/admin/rules/preview` with `{"type":"entry.created","content_type":"post","status":"draft"}` to see matching configured rule keys, actions and review requirements. Preview uses the live match predicates without accepting a webhook, enqueuing a run, or contacting Dispatch.
+
+## Inspect rules and run history
+
+Review live conditions at `GET /v1/admin/rules`. Set `explain:true` in a preview to see which predicates prevented each unmatched rule from running. Filter run records with `state` or `rule`, follow `next_offset`, inspect due times, and read an increasing history checkpoint via `GET /v1/admin/runs/:id/history?after=SEQ`. These operations use the same private operator scope.

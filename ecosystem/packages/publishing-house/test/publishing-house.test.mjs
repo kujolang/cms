@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cmsDraft, createFactoryReader } from "../src/factory.mjs";
-import { handoffs, handoffDraft, verifyHandoffReceipt } from "../src/handoffs.mjs";
+import { draftDigest, handoffs, handoffDraft, planHandoff, verifyHandoffReceipt } from "../src/handoffs.mjs";
 
 const sum = value => createHash("sha256").update(value).digest("hex");
 
@@ -76,10 +76,17 @@ test("durable handoff links prevent duplicates after rename or an ambiguous CMS 
   };
   let store = handoffs(file, origin);
   try {
+    const plan=await planHandoff(draft,cms,store);
+    assert.equal(plan.disposition,"unlinked");
+    assert.deepEqual(plan.target,{slug:draft.slug,type:"article",status:"draft"});
+    assert.equal(plan.expected_draft_sha256,draftDigest(draft));
+    assert.notEqual(plan.expected_draft_sha256,draftDigest({...draft,title:"A different reviewed title"}));
+    assert.equal(attempts,0);
     await assert.rejects(handoffDraft(draft, cms, store), /did not admit/u);
     store.close();
     store = handoffs(file, origin);
     await assert.rejects(handoffDraft(draft, cms, store), /already attempted/u);
+    assert.equal((await planHandoff(draft,cms,store)).disposition,"reconciliation-required");
     assert.equal(attempts, 1);
     legacy = true;
     const adopted = await handoffDraft(draft, cms, store);
@@ -87,11 +94,28 @@ test("durable handoff links prevent duplicates after rename or an ambiguous CMS 
     legacy = false;
     assert.deepEqual(await handoffDraft(draft, cms, store), adopted);
     row.status = "published";
-    assert.deepEqual(await verifyHandoffReceipt("fixture-run", cms, store), { run:"fixture-run", sha256:"a".repeat(64), entry_id:20, status:"published" });
+    const receipt = await verifyHandoffReceipt("fixture-run", cms, store);
+    assert.deepEqual(receipt, { run:"fixture-run", sha256:"a".repeat(64), entry_id:20, status:"published", article_sha256:"b".repeat(64), factory_commit:"c".repeat(40) });
+    assert.deepEqual((await planHandoff(draft,cms,store)).entry,receipt);
+    await assert.rejects(planHandoff(draft,async () => result({...row,meta_json:JSON.stringify({
+      publishing_house:{...draft.meta.publishing_house,article_sha256:"f".repeat(64)},
+    })}),store), {status:409});
     await assert.rejects(verifyHandoffReceipt("fixture-run", async () => result(null,403),store), {status:404});
     await assert.rejects(verifyHandoffReceipt("different-run", cms, store), {status:404});
     await assert.rejects(verifyHandoffReceipt("fixture-run", async () => result({...row,meta_json:"{}"}),store), {status:409});
     await assert.rejects(handoffDraft(draft, cms, store), /non-draft/u);
     assert.equal(attempts, 1);
   } finally { store.close(); }
+});
+
+test("rejects duplicate and over-bound legacy catalog rows before creating a draft",async t=>{
+  const folder=await mkdtemp(join(tmpdir(),"kujo-ph-limits-"));
+  const store=handoffs(join(folder,"ledger.sqlite"),"https://fixture.example.test");
+  t.after(async()=>{store.close();await rm(folder,{recursive:true,force:true});});
+  const draft=cmsDraft({title:"Fixture",body:"Draft text",provenance:{run:"fixture-run",package_sha256:"a".repeat(64)}});
+  const page=(items,next_cursor)=>({status:200,data:{ok:true,data:{items,pagination:{mode:"cursor",next_cursor}}}});
+  await assert.rejects(handoffDraft(draft,async path=>path.includes("by-slug") ? {status:404}:page([{id:1},{id:1}],null),store), /inconsistent handoff rows/u);
+  let cursor=0;
+  await assert.rejects(handoffDraft(draft,async path=>path.includes("by-slug") ? {status:404}:page([{id:++cursor}],cursor),store), /inventory boundary/u);
+  assert.equal(store.receipt("fixture-run"),undefined);
 });

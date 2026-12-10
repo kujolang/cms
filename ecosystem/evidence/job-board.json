@@ -4,8 +4,8 @@
   "key": "job_board",
   "version": "1.0.0",
   "artifact": "job-board-1.0.0.zip",
-  "sha256": "3f1f6c7e0308b03dfc4b858603e6e85e445e0463fbc470fcdb5bc75bedea4629",
-  "size_bytes": 22591,
+  "sha256": "3a3292e3029f10697b9993e31c64a9a8af6cda29597a0d5f6480017beabd2faa",
+  "size_bytes": 23448,
   "file_count": 14,
-  "expanded_bytes": 61147
+  "expanded_bytes": 64037
 }

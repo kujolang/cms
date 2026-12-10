@@ -30,8 +30,19 @@ function assignmentView(item) {
   return { key: item.key, label: item.label, agent: item.agent, entry_id: item.entry_id,
     evidence_count: item.dispatch.length + item.runledger.length };
 }
+function paramsOnly(params, names) {
+  if (new Set(params.keys()).size!==params.size || [...params.keys()].some(name=>!names.includes(name))) {
+    throw new ControlError(400,"Invalid or duplicate filters.");
+  }
+}
+function queryNumber(value,min,max) {
+  if (!/^(0|[1-9][0-9]{0,15})$/u.test(value) || !Number.isSafeInteger(Number(value)) || Number(value)<min || Number(value)>max) {
+    throw new ControlError(400,"A numeric filter is outside its supported range.");
+  }
+  return Number(value);
+}
 export function createAgentControlServer({
-  cmsOrigin, siteUrl, statusBearer, registrySource, dispatchRoot, runledgerRoot, cmsFetch = fetch,
+  cmsOrigin, siteUrl, statusBearer, registrySource, dispatchRoot, runledgerRoot, cmsFetch = fetch, now=Date.now,
 }) {
   if (typeof statusBearer !== "string" || !secret.test(statusBearer)) throw new Error("Use a dedicated status credential.");
   const books = registry(registrySource);
@@ -47,7 +58,7 @@ export function createAgentControlServer({
     if (!target.startsWith("/") || target.startsWith("//") || target.includes("\\") || target.length > 1024) {
       throw new ControlError(400, "Invalid request path.");
     }
-    const { pathname } = new URL(target, origin);
+    const { pathname, searchParams } = new URL(target, origin);
     const { method } = request;
     if (method === "GET") {
       if (pathname === "/" || pathname === "/control") return send(response, 200, page, "text/html; charset=utf-8");
@@ -68,7 +79,13 @@ export function createAgentControlServer({
     const actor = await cms.operator(session);
     await cms.requireActive();
     if (method === "GET" && pathname === "/v1/admin/assignments") {
-      const visible = [...books.assignments.values()].filter((item) => item.operators.includes(actor.id));
+      paramsOnly(searchParams,["agent","entry_id","q"]);
+      const agent=searchParams.get("agent"), query=searchParams.get("q")?.trim().toLowerCase();
+      if ((agent!==null && !scopeKey.test(agent)) || query?.length>90) throw new ControlError(400,"Invalid assignment filters.");
+      const entry = searchParams.has("entry_id") ? queryNumber(searchParams.get("entry_id"),1,Number.MAX_SAFE_INTEGER) : null;
+      const visible = [...books.assignments.values()].filter(item=>item.operators.includes(actor.id) &&
+        (agent===null || item.agent===agent) && (entry===null || item.entry_id===entry) &&
+        (!query || item.label.toLowerCase().includes(query)));
       const agents = [...new Set(visible.map((item) => item.agent))].map((key) => {
         const listed = books.agents.get(key);
         return { key, name: listed.name, runtime: listed.runtime };
@@ -84,16 +101,37 @@ export function createAgentControlServer({
       return send(response, 200, { ...assignmentView(approval), capabilities, approvals: [...approval.approvals.values()],
         may_approve: actor.may_approve });
     }
-    if (method === "GET" && route[2] === "evidence") return send(response, 200, { items: await evidence(approval) });
+    if (method === "GET" && route[2] === "evidence") {
+      paramsOnly(searchParams,["source","offset","limit"]);
+      const source=searchParams.get("source");
+      if (source!==null && !["dispatch","runledger"].includes(source)) throw new ControlError(400,"Invalid evidence source.");
+      const offset=queryNumber(searchParams.get("offset")??"0",0,20),limit=queryNumber(searchParams.get("limit")??"20",1,20);
+      const total=(source==="runledger"?0:approval.dispatch.length)+(source==="dispatch"?0:approval.runledger.length);
+      const items=await evidence(approval,{source,offset,limit});
+      return send(response,200,{items,...(searchParams.size && {total,next_offset:offset+limit<total?offset+limit:null})});
+    }
     if (method === "GET" && route[2] === "readiness") {
+      paramsOnly(searchParams,["max_age_hours"]);
+      const maximum=searchParams.has("max_age_hours")?queryNumber(searchParams.get("max_age_hours"),1,8760):null;
       const [capabilities, records] = await Promise.all([
         Promise.all(approval.capabilities.map(name => cms.capability(name, session))), evidence(approval),
       ]);
       const disabled = capabilities.filter(item => !item.enabled && item.status !== "unavailable").map(item => item.name);
       const unavailable = capabilities.filter(item => item.status === "unavailable").map(item => item.name);
+      const freshness={ fresh:0, stale:0, unknown:0 };
+      if (maximum!==null) {
+        const time=now();
+        for (const item of records) {
+          const updated=/(?:Z|[+-]\d\d:\d\d)$/u.test(item.updated_at??"") ? Date.parse(item.updated_at) : NaN;
+          freshness[!Number.isFinite(updated)||updated>time?"unknown":time-updated>maximum*3600000?"stale":"fresh"]++;
+        }
+      }
+      const eligible = [...approval.approvals.values()].filter(link=>actor.may_approve &&
+        capabilities.some(item=>item.name===link.ability && item.enabled && item.requires_approval)).map(link=>link.ability);
       return send(response, 200, { key: approval.key, capabilities: { enabled: capabilities.length - disabled.length - unavailable.length, disabled, unavailable },
         evidence: { configured: records.length, readable: records.filter(item => item.status !== "unavailable").length },
-        linked_approvals: approval.approvals.size, may_approve: actor.may_approve });
+        linked_approvals: approval.approvals.size, may_approve: actor.may_approve,
+        eligible_approval_abilities:[...new Set(eligible)], ...(maximum!==null && { freshness:{max_age_hours:maximum,...freshness} }) });
     }
     if (method === "GET" && route[2] === "automation" && approval.capabilities.includes(automationSummary)) {
       return send(response, 200, await cms.automation(session));

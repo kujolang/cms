@@ -54,14 +54,19 @@ test("scopes workflow, rejects conflicting replays and purges only the named exp
     assert.throws(() => store.list(editor, 1, 0, "invalid"), { status: 400 });
     assert.equal(store.overview(editor, 1).counts.reviewing, 1);
     assert.equal(store.overview(editor, 1).total, 1);
+    assert.throws(() => store.list(editor,1,0,null,51), {status:400});
+    store.apply(1, {...input,request_id:randomUUID()});
+    const smaller = store.list(editor,1,0,null,1);
+    assert.equal(smaller.items.length,1);
+    assert.equal(smaller.next_offset,1);
     assert.throws(() => store.overview(editor, 2), { status: 404 });
     assert.throws(() => store.update(editor, 1, receipt, { expected_version: 1, status: "rejected" }), { status: 409 });
     assert.throws(() => store.retain(editor, 1, true), { status: 403 });
     time += 86_400_000;
     assert.equal(store.overview(editor, 1).total, 0);
     assert.deepEqual(store.list(editor, 1, 0).items, []);
-    assert.deepEqual(store.retain(admin, 1, false), { job_id: 1, expired: 1, removed: 0 });
-    assert.deepEqual(store.retain(admin, 1, true), { job_id: 1, expired: 1, removed: 1 });
+    assert.deepEqual(store.retain(admin, 1, false), { job_id: 1, expired: 2, removed: 0 });
+    assert.deepEqual(store.retain(admin, 1, true), { job_id: 1, expired: 2, removed: 2 });
     assert.equal(store.retain(admin, 2, false).expired, 1);
   } finally { store.close(); }
 });

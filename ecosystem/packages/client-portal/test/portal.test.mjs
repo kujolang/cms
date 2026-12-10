@@ -115,6 +115,18 @@ test("Messages and staff updates remain private and retries are idempotent",asyn
   assert.equal((await (await get("/alpha-work/activity?before="+activity.items[0].id,12)).json()).items[0].id,first.id);
   for (const id of [13,21]) assert.equal((await get("/alpha-work/activity",id)).status,404);
   assert.equal((await get("/alpha-work/activity",12,"POST",update)).status,405);
+  const latest = activity.items[0].id;
+  assert.deepEqual((await (await get("/alpha-work/activity?kind=message",11)).json()).items.map(({kind})=>kind),["message"]);
+  assert.deepEqual((await (await get("/alpha-work/activity?role=staff",11)).json()).items.map(({role})=>role),["staff"]);
+  const firstPage = await (await get("/alpha-work/activity?limit=1",11)).json();
+  assert.equal(firstPage.items.length,1);
+  assert.equal(firstPage.next_before,latest);
+  const polling = await (await get("/alpha-work/activity?after=0&limit=1",12)).json();
+  assert.equal(polling.items[0].id,first.id);
+  assert.deepEqual(await (await get("/alpha-work/activity?after="+polling.checkpoint,12)).json(), {items:[activity.items[0]],checkpoint:latest,has_more:false});
+  assert.equal((await get("/alpha-work/activity?before=1&after=0",12)).status,400);
+  assert.deepEqual(await (await get("/alpha-work/activity-summary",11)).json(),{counts:{update:1,message:1},newest_id:latest});
+  assert.equal((await get("/alpha-work/activity-summary",21)).status,404);
 });
 
 test("Private downloads preserve HEAD and fail closed on changed bytes, permissions and links",async(t)=>{

@@ -54,3 +54,7 @@ After building the archive, run `CMS_REPO=/path/to/cms npm run test:cms` for an 
 ## Filter the request queue
 
 Use `GET /v1/requests?state=approved&kind=export` to focus the requests already visible to the current session, and follow `next_offset` for another page. Operators can add `all=true` using existing privacy read or manage permission. The existing CLI also accepts the query path as a quoted argument.
+
+## Prioritize and continue a request queue
+
+Request lists support a 1–100 item page size and stable continuation through `next_before` (used as `before`). `/v1/requests/overview` returns authorized state counts and an open-request age measure, with optional `overdue_days` and staff-only `all=true`. Use `/v1/requests/:id/actions` to inspect the permitted next steps and current version. Retention previews show whether more candidates exist beyond each signed batch.

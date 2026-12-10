@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,19 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   const receipt = await invoke("backup", backups, db);
   const inventory = await invoke("inventory", backups);
   assert.deepEqual(inventory, { total: 1, inspected: 1, truncated: false, snapshots: [{state:"verified", ...receipt}] });
+  assert.equal((await invoke("check",backups,"1","24")).recent,1);
+  await assert.rejects(invoke("check",backups,"2","24"), error => error.code===2 && JSON.parse(error.stdout).verified===1);
+  const manifest = join(backups, receipt.name + ".manifest.txt");
+  const original = await readFile(manifest,"utf8");
+  const renamed = "zz-older.20200101_000000.10.bak";
+  await copyFile(join(backups,receipt.name),join(backups,renamed));
+  await copyFile(manifest,join(backups,renamed+".manifest.txt"));
+  assert.equal((await invoke("check",backups)).snapshots[1].reason,"receipt_identity");
+  await writeFile(manifest,original.replace(/created_at_utc=.*/u,"created_at_utc=2020-01-01T00:00:00Z"));
+  await assert.rejects(invoke("check",backups,"1","24"), error => error.code===2 && JSON.parse(error.stdout).recent===0);
+  await writeFile(manifest,original+"integrity_check=ok\n");
+  await assert.rejects(invoke("verify",backups,receipt.name), /duplicate field/u);
+  await writeFile(manifest,original);
   assert.deepEqual((await invoke("preview", backups, receipt.name)).cms_tables, ["entries"]);
   await assert.rejects(invoke("recover", backups, receipt.name, target, "not-a-digest"));
   assert.equal((await invoke("recover", backups, receipt.name, target, receipt.sha256)).recovered, target);
@@ -31,7 +44,8 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   await assert.rejects(invoke("recover", backups, receipt.name, target, receipt.sha256), /new database file/u);
   await writeFile(join(backups, receipt.name), Buffer.from("changed"), { flag: "a" });
   await assert.rejects(invoke("verify", backups, receipt.name), /does not match/u);
-  assert.deepEqual((await invoke("inventory", backups)).snapshots, [{ name: receipt.name, state: "unverified" }]);
+  assert.deepEqual((await invoke("inventory", backups)).snapshots[0], { name: receipt.name, state: "unverified" });
+  await assert.rejects(invoke("check",backups), error => error.code===2 && JSON.parse(error.stdout).snapshots[0].reason==="digest_mismatch");
   await writeFile(join(backups, "older.bak"), "independent invalid fixture", { mode: 0o600 });
   assert.equal((await invoke("inventory", backups, "1")).truncated, true);
   await assert.rejects(invoke("inventory", backups, "21"), /1 to 20/u);

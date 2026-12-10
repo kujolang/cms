@@ -164,6 +164,13 @@ try {
   assert.equal(publicBoard.status, 200, JSON.stringify(publicBoard.data));
   assert.deepEqual(publicBoard.data.items.map((item) => item.slug), [listing.slug]);
   assert.equal((await request("/v1/jobs")).data.total, 2);
+  const sorted = await request("/v1/jobs?sort=title&limit=1");
+  assert.equal(sorted.data.items[0].title, "Other opening");
+  assert.equal(sorted.data.next_offset,1);
+  assert.equal((await request("/v1/jobs?sort=title&limit=1&offset=1")).data.next_offset,null);
+  assert.ok((await request("/v1/jobs?employer=" + companyFixture.slug)).data.total > 0);
+  assert.equal((await request("/v1/jobs?employer=unknown-company")).data.total,0);
+  assert.equal((await request("/v1/jobs?limit=1&limit=2")).status,400);
   const browserBoard = await request("/jobs?employment=contract");
   assert.match(browserBoard.data, /value="contract" selected/u);
   assert.match(browserBoard.data, /Other opening/u);
@@ -198,6 +205,8 @@ try {
   const workflow = await request(applicant, { bearer: editor.token, method: "PATCH", body: { expected_version: 1, status: "reviewing" } });
   assert.equal(workflow.status, 200, JSON.stringify(workflow.data));
   assert.equal(workflow.data.status, "reviewing");
+  assert.deepEqual(workflow.data.available_transitions,["shortlisted","rejected","withdrawn"]);
+  assert.equal((await request(path + "/applications?limit=0", {bearer:editor.token})).status,400);
   const overview = await request(path + "/overview", { bearer: editor.token });
   assert.equal(overview.status, 200);
   assert.equal(overview.data.counts.reviewing, 1);

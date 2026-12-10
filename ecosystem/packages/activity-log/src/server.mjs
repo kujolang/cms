@@ -1,9 +1,9 @@
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
-import { openAudit, activityPage, ActivityError } from "./audit.mjs";
+import { openAudit, activityPage, ActivityError, summarizePage } from "./audit.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
-const patterns = new Set(["/activity", "/v1/activity", "/v1/activity/export"]);
+const patterns = new Set(["/activity", "/v1/activity", "/v1/activity/export", "/v1/activity/summary"]);
 export function createActivityServer({ dbFile, cmsOrigin }) {
   const cms = origin(cmsOrigin);
   const audit = openAudit(dbFile);
@@ -36,7 +36,14 @@ export function createActivityServer({ dbFile, cmsOrigin }) {
       if (!installed.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "activity_log")) {
         throw new ActivityError(404, "Activity Log is inactive");
       }
-      for (const name of ["action", "actor", "target_type", "status"]) if (searchParams.get(name) === "" && searchParams.getAll(name).length === 1) searchParams.delete(name);
+      for (const name of ["action", "actor", "target_type", "target_id", "status", "method"]) {
+        if (searchParams.get(name) === "" && searchParams.getAll(name).length === 1) searchParams.delete(name);
+      }
+      if (pathname === "/v1/activity/summary") {
+        if (searchParams.has("after")) throw new ActivityError(400,"Use a descending activity window for summaries");
+        if (!searchParams.has("limit")) searchParams.set("limit","100");
+        return send(response,200,summarizePage(audit.list(searchParams,1000)));
+      }
       const page = audit.list(searchParams, exportFile ? 1000 : 100);
       if (exportFile) return send(response, 200, { schema: "kujo.cms.activity-export/v1", ...page }, undefined,
         { "Content-Disposition": 'attachment; filename="cms-activity.json"' });
