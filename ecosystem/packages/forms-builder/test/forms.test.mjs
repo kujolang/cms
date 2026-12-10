@@ -32,10 +32,10 @@ async function fixture(t, options = {}) {
     instances.push(app);
     await new Promise((done) => app.server.listen(0, "127.0.0.1", done));
     const base = "http://127.0.0.1:" + app.server.address().port;
-    function request(path, body, { admin = false, requestOrigin = origin } = {}) {
+    function request(path, body, { admin = false, bearer, requestOrigin = origin } = {}) {
       const headers = { origin: requestOrigin };
       if (body) headers["content-type"] = "application/json";
-      if (admin) headers.authorization = "Bearer " + adminBearer;
+      if (admin || bearer) headers.authorization = "Bearer " + (bearer ?? adminBearer);
       return fetch(base + path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
     }
     const operator = (path, body) => request("/v1/admin/" + path, body, { admin: true });
@@ -70,6 +70,36 @@ test("published forms enforce typed and conditional fields on the server", async
   assert.equal((await submit({ email: "reader@example.test", topic: "General" }, 2)).status, 202);
   const summary = await operator("summary");
   assert.deepEqual(await summary.json(), { forms: 1, pending: 2 });
+  assert.deepEqual(await (await operator("overview")).json(), { items: [
+    { key, revision: 2, published: true, submissions: 2, pending: 2, notification_failures: 0 },
+  ] });
+});
+
+test("a scoped reporter sees aggregate current notification failures and cannot access submissions or author forms", async (t) => {
+  const reportingBearer = "forms-test-reporting-bearer-0123456789";
+  const { boot } = await fixture(t, {
+    reportingBearer,
+    notificationUrl: "https://operator.example.test/notifications",
+    notificationKey: "fixture-notification-key-0123456789",
+    fetchImpl: async () => new Response(null, { status: 503 }),
+  });
+  const { request, operator, save, submit } = await boot();
+  const report = (path, body) => request("/v1/admin/" + path, body, { bearer: reportingBearer });
+  assert.equal((await request("/v1/admin/overview")).status, 401);
+  assert.equal((await save(0)).status, 200);
+  assert.equal((await operator("forms", { key: "a-draft", revision: 0, definition: { ...definition, published: false } })).status, 200);
+  assert.equal((await submit({ email: "private@example.test", topic: "General" })).status, 202);
+  const first = (await (await operator("inbox")).json()).items[0];
+  assert.equal((await operator("inbox/" + first.id, { status: "reviewed" })).status, 200);
+  assert.equal((await report("inbox")).status, 401);
+  assert.equal((await report("forms")).status, 401);
+  assert.equal((await report("forms", { key, revision: 1, definition })).status, 401);
+  assert.equal((await report("overview", {})).status, 401);
+  assert.deepEqual(await (await report("summary")).json(), { forms: 2, pending: 0 });
+  assert.deepEqual(await (await report("overview")).json(), { items: [
+    { key: "a-draft", revision: 1, published: false, submissions: 0, pending: 0, notification_failures: 0 },
+    { key, revision: 1, published: true, submissions: 1, pending: 0, notification_failures: 1 },
+  ] });
 });
 
 test("honeypot, same-origin restriction, moderation and restart preservation", async (t) => {
@@ -114,12 +144,14 @@ test("notifications are signed, exclude submitted data, and expose retry status"
     await sleep(20);
   }
   assert.equal(item.notification, "failed");
+  assert.equal((await (await operator("overview")).json()).items[0].notification_failures, 1);
   assert.equal((await operator(`inbox/${item.id}/notify`, {})).status, 202);
   for (let count = 0; count < 20 && item.notification !== "sent"; count += 1) {
     await sleep(20);
     item = await deliveryStatus();
   }
   assert.equal(item.notification, "sent");
+  assert.equal((await (await operator("overview")).json()).items[0].notification_failures, 0);
   assert.equal(recorded.length, 2);
   for (const { url, options } of recorded) {
     assert.equal(url, "https://operator.example.test/notifications");

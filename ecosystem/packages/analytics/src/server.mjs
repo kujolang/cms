@@ -10,6 +10,8 @@ const label = /^[a-z0-9][a-z0-9_-]{0,39}$/u;
 const href = /^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]*$/u;
 const domain = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u;
 const hash = value => createHash("sha256").update(value).digest();
+const reportGroups = ["day", "event", "path", "campaign", "referrer"];
+const calendarDay = value => new Date(value * stamp).toISOString().slice(0, 10);
 
 class InputError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -47,8 +49,44 @@ function setOf(values, maximum, check, name) {
   return new Set(values);
 }
 
+function parseReport(search, today, retentionDays) {
+  const values = Object.fromEntries(search);
+  if (search.size !== Object.keys(values).length ||
+      Object.keys(values).some(key => !["from", "to", "group", "event", "campaign", "path", "limit", "offset"].includes(key))) {
+    throw new InputError(400, "Unexpected or duplicate report parameter");
+  }
+  function parseDay(value, fallback) {
+    if (value === undefined) return fallback;
+    const number = Date.parse(value) / stamp;
+    if (!/^\d{4}-\d{2}-\d{2}$/u.test(value) || !Number.isInteger(number) || calendarDay(number) !== value) {
+      throw new InputError(400, "Report dates must be valid UTC dates in YYYY-MM-DD format");
+    }
+    return number;
+  }
+  function parseInteger(value, fallback, minimum, maximum) {
+    if (value === undefined) return fallback;
+    if (!/^(0|[1-9][0-9]{0,5})$/u.test(value) || Number(value) < minimum || Number(value) > maximum) {
+      throw new InputError(400, "Report pagination is outside the supported range");
+    }
+    return Number(value);
+  }
+  const from = parseDay(values.from, today - retentionDays + 1);
+  const to = parseDay(values.to, today);
+  const group = values.group ?? "day";
+  if (to < from || to - from >= 90 || to > today) throw new InputError(400, "Select up to 90 UTC days ending today or earlier");
+  if (!reportGroups.includes(group) || (values.event !== undefined && !label.test(values.event))) {
+    throw new InputError(400, "Unsupported report group or event filter");
+  }
+  if ((values.campaign !== undefined && !label.test(values.campaign)) ||
+      (values.path !== undefined && (values.path.length > 200 || !href.test(values.path)))) {
+    throw new InputError(400, "Unsupported campaign or path filter");
+  }
+  return { from, to, group, event: values.event ?? null, campaign: values.campaign ?? null, path: values.path ?? null,
+    limit: parseInteger(values.limit, 25, 1, 100), offset: parseInteger(values.offset, 0, 0, 100000) };
+}
+
 export function analyticsServer({
-  siteOrigin, adminBearer, databasePath = ".data/analytics.db", retentionDays = 30,
+  siteOrigin, adminBearer, reportBearer, databasePath = ".data/analytics.db", retentionDays = 30,
   allowedPaths = ["/"], allowedEvents = ["page_view"], allowedCampaigns = [], allowedReferrers = [],
   acceptedPerMinute = 120, now = Date.now,
 } = {}) {
@@ -56,6 +94,9 @@ export function analyticsServer({
   if (!["http:", "https:"].includes(site.protocol) || site.username || site.password || site.origin !== siteOrigin || !site.hostname) throw new Error("Invalid public site origin");
   if (site.protocol === "http:" && !["127.0.0.1", "[::1]", "localhost"].includes(site.hostname)) throw new Error("Use HTTPS for a non-local site origin");
   if (typeof adminBearer !== "string" || adminBearer.length < 32) throw new Error("Configure an analytics administration bearer");
+  if (reportBearer !== undefined && (typeof reportBearer !== "string" || reportBearer.length < 32 || reportBearer === adminBearer)) {
+    throw new Error("Configure a distinct analytics reporting bearer with at least 32 characters");
+  }
   if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 90) throw new Error("Retention must be 1 to 90 days");
   if (!Number.isInteger(acceptedPerMinute) || acceptedPerMinute < 1 || acceptedPerMinute > 1000) throw new Error("Invalid analytics quota");
   const paths = setOf(allowedPaths, 100, value => value.length <= 200 && href.test(value), "allowed paths");
@@ -76,7 +117,14 @@ export function analyticsServer({
   const capacity = db.prepare("SELECT COUNT(*) AS count FROM daily WHERE day=?");
   const find = db.prepare("SELECT count FROM daily WHERE day=? AND event=? AND path=? AND campaign=? AND referrer=?");
   const report = db.prepare("SELECT * FROM daily ORDER BY day DESC, count DESC, event, path, campaign, referrer LIMIT 201");
+  const reportFilter = "WHERE day BETWEEN ? AND ? AND (? IS NULL OR event = ?) AND (? IS NULL OR campaign = ?) AND (? IS NULL OR path = ?)";
+  const reportTotal = db.prepare(`SELECT COALESCE(SUM(count), 0) AS total FROM daily ${reportFilter}`);
+  const breakdowns = new Map(reportGroups.map(group => [group, db.prepare(`
+    SELECT ${group} AS value, SUM(count) AS count FROM daily ${reportFilter}
+    GROUP BY ${group} ORDER BY ${group === "day" ? "value DESC" : "count DESC, value ASC"} LIMIT ? OFFSET ?
+  `)]));
   const admin = hash("Bearer " + adminBearer);
+  const reporter = reportBearer === undefined ? null : hash("Bearer " + reportBearer);
   let minute = 0;
   let accepted = 0;
   const day = () => Math.floor(now() / stamp);
@@ -117,12 +165,31 @@ export function analyticsServer({
         add.run(...values);
         return response(reply, 204);
       }
-      if (request.method === "GET" && path === "/v1/report") {
-        if (request.headers.origin || !timingSafeEqual(hash(request.headers.authorization ?? ""), admin)) {
+      const reportPath = path.split("?", 1)[0];
+      if (request.method === "GET" && ["/v1/report", "/v1/report/breakdown"].includes(reportPath)) {
+        const credential = hash(request.headers.authorization ?? "");
+        if (request.headers.origin || !(timingSafeEqual(credential, admin) || (reporter && timingSafeEqual(credential, reporter)))) {
           return response(reply, 401, { error: "Analytics administration bearer is required" });
         }
-        pruneExpired();
-        const rows = report.all().map(row => ({ ...row, day: new Date(row.day * stamp).toISOString().slice(0, 10) }));
+        const today = day();
+        pruneExpired(today);
+        if (reportPath === "/v1/report/breakdown") {
+          const { from, to, group, event, campaign, path: pagePath, offset, limit } = parseReport(new URL(path, site).searchParams, today, retentionDays);
+          if ((event && !events.has(event)) || (campaign && !campaigns.has(campaign)) || (pagePath && !paths.has(pagePath))) {
+            throw new InputError(422, "Report filter is not configured for collection");
+          }
+          const filters = [from, to, event, event, campaign, campaign, pagePath, pagePath];
+          const rows = breakdowns.get(group).all(...filters, limit + 1, offset);
+          const { total } = reportTotal.get(...filters);
+          return response(reply, 200, { from: calendarDay(from), to: calendarDay(to), group, total,
+            available_from: calendarDay(today - retentionDays + 1),
+            filters: { ...(event ? { event } : {}), ...(campaign ? { campaign } : {}), ...(pagePath ? { path: pagePath } : {}) },
+            rows: rows.slice(0, limit).map(row => ({ value: group === "day" ? calendarDay(row.value) : row.value, count: row.count })),
+            ...(rows.length > limit ? { next_offset: offset + limit } : {}),
+          });
+        }
+        if (path !== reportPath) return response(reply, 400, { error: "Use the breakdown endpoint for report parameters" });
+        const rows = report.all().map(row => ({ ...row, day: calendarDay(row.day) }));
         return response(reply, 200, { rows: rows.slice(0, 200), truncated: rows.length > 200 });
       }
       return response(reply, 404, { error: "Unknown analytics route" });
@@ -145,6 +212,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const list = (name, defaults = "") => (process.env[name] ?? defaults).split(",").map(value => value.trim()).filter(Boolean);
   const server = analyticsServer({
     siteOrigin: process.env.ANALYTICS_SITE_ORIGIN, adminBearer: process.env.ANALYTICS_ADMIN_BEARER,
+    reportBearer: process.env.ANALYTICS_REPORT_BEARER,
     databasePath: process.env.ANALYTICS_DB, retentionDays: Number(process.env.ANALYTICS_RETENTION_DAYS ?? 30),
     allowedPaths: list("ANALYTICS_PATHS", "/"), allowedEvents: list("ANALYTICS_EVENTS", "page_view"),
     allowedCampaigns: list("ANALYTICS_CAMPAIGNS"), allowedReferrers: list("ANALYTICS_REFERRERS"),

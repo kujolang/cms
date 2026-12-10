@@ -4,4 +4,5 @@
 
 - Add reusable contact, service inquiry, and demo request templates with a visual field editor.
 - Add conditional validation, a private moderated inbox, retention review, and signed notification delivery.
-- Add a Kujo CMS connector and an aggregate, permission-protected read Ability.
+- Add a Kujo CMS connector, per-form aggregate API and CLI reporting, and permission-protected report Abilities with an optional reporting-only bearer.
+- Preview field conditions before publication and duplicate saved forms into independent drafts.

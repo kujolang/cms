@@ -79,9 +79,25 @@ try {
   await evaluate(`const template = [...document.querySelectorAll("select")].find((list) => [...list.options].some((option) => option.value === "service-inquiry")); template.value = "service-inquiry";`);
   await click("Start with template");
   await waitText("Postal code");
+  await click("Preview current form");
+  await waitText("Request a service preview");
+  assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), true);
+  await evaluate(`const previewTopic = document.querySelector("[name=topic]"); previewTopic.value = "Quote"; previewTopic.dispatchEvent(new Event("change", { bubbles: true }));`);
+  assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), false);
+  assert.equal((await fetch(origin + "/forms/service-inquiry")).status, 404);
+  await click("Close preview");
   await evaluate(`document.querySelector('label:has(> input[type=checkbox]) input').click()`);
   await click("Save form");
   await waitText("Open published form");
+  await evaluate(`[...document.querySelectorAll("label")].find((label) => label.textContent === "New draft key").querySelector("input").value = "inquiry-copy"`);
+  await click("Duplicate as draft");
+  await waitText("Draft duplicated.");
+  assert.equal((await fetch(origin + "/forms/inquiry-copy")).status, 404);
+  const { items } = await (await fetch(origin + "/v1/admin/forms", { headers: { authorization: "Bearer " + bearer } })).json();
+  const draft = items.find((item) => item.key === "inquiry-copy");
+  assert.equal(draft.revision, 1);
+  assert.equal(draft.published, false);
+  assert.deepEqual(draft.fields, items.find((item) => item.key === "service-inquiry").fields);
   await send("Page.navigate", { url: origin + "/forms/service-inquiry" });
   await waitText("Request a service");
   assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), true);
@@ -96,7 +112,7 @@ try {
   await evaluate(`const status = document.querySelector("fieldset select"); status.value = "reviewed";`);
   await click("Save status");
   await waitText("Moderation status saved.");
-  console.log("Chromium verified operator template editing, conditional display, public submission and inbox moderation.");
+  console.log("Chromium verified draft preview, template editing, draft duplication, conditional display, public submission and inbox moderation.");
 } finally {
   socket?.close();
   chrome.kill();

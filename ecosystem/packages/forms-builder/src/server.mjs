@@ -105,6 +105,7 @@ function openStore(path) {
     );
     CREATE INDEX IF NOT EXISTS submission_created ON submissions(created_at DESC, id DESC);
     CREATE INDEX IF NOT EXISTS submission_retention ON submissions(status, created_at);
+    CREATE INDEX IF NOT EXISTS submission_overview ON submissions(key, status, notification);
   `);
   return database;
 }
@@ -118,7 +119,7 @@ function validOrigin(value) {
 
 export function createFormsServer({
   origin, adminBearer, databasePath, notificationUrl, notificationKey, retentionDays = 90, fetchImpl = fetch, now = () => Date.now(),
-  integrationBearer, integrationProjection = {}, newsletterBearer, newsletterMapping = {},
+  integrationBearer, integrationProjection = {}, newsletterBearer, newsletterMapping = {}, reportingBearer,
 }) {
   const allowedOrigin = validOrigin(origin);
   if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) throw new Error("Retention must be 1–365 days.");
@@ -141,6 +142,12 @@ export function createFormsServer({
   if (newsletter.size && (!/^[A-Za-z0-9._~-]{32,200}$/.test(newsletterBearer ?? "") ||
       [adminBearer, notificationKey, integrationBearer].includes(newsletterBearer))) throw new Error("Configure a dedicated newsletter projection bearer");
   const newsletterDigest = newsletter.size ? hash("Bearer " + newsletterBearer) : null;
+  if (reportingBearer !== undefined && (typeof reportingBearer !== "string" ||
+      !/^[A-Za-z0-9._~-]{32,200}$/.test(reportingBearer) ||
+      [adminBearer, notificationKey, integrationBearer, newsletterBearer].includes(reportingBearer))) {
+    throw new Error("Configure a dedicated Forms Builder reporting bearer.");
+  }
+  const reportingDigest = reportingBearer && hash("Bearer " + reportingBearer);
   const database = openStore(resolve(databasePath));
   const sql = Object.fromEntries(Object.entries({
     form: "SELECT revision, definition FROM forms WHERE key = ?",
@@ -149,6 +156,11 @@ export function createFormsServer({
     snapshot: "INSERT INTO form_revisions(key,revision,definition) VALUES(?,?,?)",
     insert: "INSERT INTO submissions VALUES(?,?,?,?,?,?,?)",
     summaries: "SELECT (SELECT COUNT(*) FROM forms) AS forms, (SELECT COUNT(*) FROM submissions WHERE status='new') AS pending",
+    overview: `SELECT f.key, f.revision, json_extract(f.definition, '$.published') AS published,
+      COUNT(s.key) AS submissions,
+      COUNT(CASE WHEN s.status = 'new' THEN 1 END) AS pending,
+      COUNT(CASE WHEN s.notification = 'failed' THEN 1 END) AS notification_failures
+      FROM forms f LEFT JOIN submissions s ON s.key = f.key GROUP BY f.key ORDER BY f.key LIMIT 100`,
     inbox: "SELECT * FROM submissions WHERE (?='' OR key=?) AND (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
     moderate: "UPDATE submissions SET status=? WHERE id=?",
     notification: "SELECT id,key,revision,notification,created_at FROM submissions WHERE id=?",
@@ -289,10 +301,17 @@ export function createFormsServer({
         email: values[fields.email], consent: true, consent_version: fields.consent_version, segment: fields.segment });
     }
     if (!pathname.startsWith("/v1/admin/")) throw new FormError("Route not found.", 404);
-    if (!timingSafeEqual(hash(request.headers.authorization ?? ""), tokenDigest)) {
+    const suppliedDigest = hash(request.headers.authorization ?? "");
+    const readsReport = method === "GET" && ["/v1/admin/summary", "/v1/admin/overview"].includes(pathname);
+    if (!timingSafeEqual(suppliedDigest, tokenDigest) &&
+        !(readsReport && reportingDigest && timingSafeEqual(suppliedDigest, reportingDigest))) {
       return send(response, 401, { error: "Administration credentials required." }, { "www-authenticate": "Bearer" });
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return send(response, 200, sql.summaries.get());
+    if (method === "GET" && pathname === "/v1/admin/overview") {
+      const items = sql.overview.all().map((row) => ({ ...row, published: row.published === 1 }));
+      return send(response, 200, { items });
+    }
     if (method === "GET" && pathname === "/v1/admin/templates") return send(response, 200, { items: templates });
     if (method === "GET" && pathname === "/v1/admin/forms") {
       return send(response, 200, { items: sql.list.all().map((row) => ({ key: row.key, revision: row.revision, ...JSON.parse(row.definition) })) });
@@ -386,6 +405,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createFormsServer({
     origin: process.env.FORMS_ORIGIN ?? "http://127.0.0.1:4332",
     adminBearer: process.env.FORMS_ADMIN_BEARER,
+    reportingBearer: process.env.FORMS_REPORTING_BEARER,
     databasePath: process.env.FORMS_DB_PATH ?? ".data/forms.sqlite",
     notificationUrl: process.env.FORMS_NOTIFY_URL,
     notificationKey: process.env.FORMS_NOTIFY_KEY,

@@ -36,6 +36,12 @@ creates a retained definition revision. Submissions reference the revision that
 was active when they were accepted. Form edits reject stale revisions so
 operators cannot overwrite concurrent edits silently. Public reads expose
 only published field definitions and never expose submitted values.
+Use **Preview current form** to try the current field conditions before saving
+or publishing. Preview inputs have no submission action. To reuse a saved
+form, enter a unique **New draft key** and choose **Duplicate as draft**. This
+saves the current title and field layout under the new key at revision 1.
+The copied form starts unpublished and has its own submissions, notifications
+and integration mappings.
 
 The template keys are `contact`, `service-inquiry`, and `demo-request`.
 In local fixtures use a separate Forms Builder service and database per site.
@@ -48,13 +54,16 @@ receipt are in `dist/`. Verify the receipt with the CMS release helper and pass
 its SHA-256 to the backend during upload. Install inactive in Studio or use
 `scripts/cms-extensions.sh plugin:install-zip` from the CMS repository.
 
-Configure `settings.service_url` in the stored plugin configuration and place
-the same operator bearer in `CMS_PLUGIN_FORMS_BUILDER_BEARER` as protected CMS
-configuration. Keep credentials outside the manifest and ZIP. Activate the
-plugin when its provider responds successfully. CMS can discover the connector
-and execute the aggregate `plugin-forms_builder/forms.summary` Ability with
-`admin.plugins` permission. The plugin's standalone operator workspace stays
-at the provider's `/admin` origin.
+Configure `settings.service_url` in the stored plugin configuration. Set
+`CMS_PLUGIN_FORMS_BUILDER_BEARER` to the provider's reporting bearer in
+protected CMS configuration. Existing deployments can keep using the
+administration bearer. Keep credentials outside the manifest and ZIP. Activate
+the plugin when its provider responds successfully. The registered
+`forms.summary` and `forms.overview` Abilities require `admin.plugins` and accept
+an empty input. Their native paths are
+`/v1/abilities/plugin-forms_builder/forms-summary/run` and
+`/v1/abilities/plugin-forms_builder/forms-overview/run`. The standalone
+operator workspace stays at the provider's `/admin` origin.
 
 See `GET /health` for the SQLite readiness probe. An operator can place the
 provider on a CMS-approved internal network with configured egress policy. The
@@ -68,6 +77,8 @@ public form host reads its own data store independently of CMS.
 | POST `/v1/forms/:key/submissions` | Send `{revision, values, website: ""}` |
 | GET `/v1/admin/templates` | Fetch reusable templates |
 | GET, POST `/v1/admin/forms` | List definitions or save `{key, revision, definition}` |
+| GET `/v1/admin/summary` | Read site-wide form and pending submission totals |
+| GET `/v1/admin/overview` | Read counts grouped by form |
 | GET `/v1/admin/inbox?form=KEY&status=new&offset=0` | Read 25 submissions at a time |
 | POST `/v1/admin/inbox/:id` | Set `{status}` to new, reviewed, spam or archived |
 | POST `/v1/admin/inbox/:id/notify` | Retry notification with `{}` |
@@ -79,6 +90,26 @@ field count, accepted values and remote connection rate. A hidden honeypot
 discards automated submissions. The rate limiter uses the immediate connection
 address in memory and never trusts forwarded client-IP headers. Set per-client
 limits at your ingress when a proxy terminates all connections.
+
+Set optional `FORMS_REPORTING_BEARER` to a separate random token of at least
+32 characters. It authorizes the two aggregate GET requests only. The
+administration bearer continues to authorize all operator routes.
+`overview` returns `{items:[{key,revision,published,submissions,pending,notification_failures}]}`
+in form-key order, including unpublished forms and forms with zero submissions.
+`revision` and `published` reflect the current definition. Counts span retained
+submissions across all revisions. `pending` counts status `new`.
+`notification_failures` counts retained submissions whose latest recorded
+delivery failed. A successful retry clears that failure from the count.
+Neither report contains definitions, submission values or recipient data.
+
+```sh
+FORMS_URL=http://127.0.0.1:4332 npm run --silent cli -- overview
+FORMS_URL=http://127.0.0.1:4332 npm run --silent cli -- summary
+```
+
+The CLI reads the reporting bearer from its environment and falls back to the
+administration bearer when the reporting bearer is unset. It accepts a bare
+HTTPS or loopback HTTP origin and prints JSON.
 
 Responses are stored in a mode-`0600` SQLite database. Keep backups private.
 `FORMS_RETENTION_DAYS` defaults to 90 and applies to spam and archived
@@ -105,10 +136,10 @@ for the visual builder.
 
 Run `npm test` for isolated HTTP, database, validation, moderation, retention and
 notification fixtures. Run `CHROME_BIN=/path/to/chrome npm run test:browser`
-to exercise the visual editor, conditional fields, public submission and
+to exercise the visual editor, preview, draft duplication, conditional fields, public submission and
 operator inbox in a disposable Chromium profile. After packaging, run
 `CMS_REPO=/path/to/cms npm run test:cms` to verify manifest admission, pinned
-ZIP installation, activation, connector health, the aggregate Ability and
+ZIP installation, activation, connector health, the aggregate Abilities, scoped CLI and
 deactivation in a private loopback CMS.
 
 ### Optional lead projection

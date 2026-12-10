@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -7,6 +7,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { promisify } from "node:util";
 
 const packageRoot = resolve(import.meta.dirname, "..");
 const root = resolve(process.env.CMS_REPO ?? resolve(packageRoot, "../../.."));
@@ -15,13 +16,14 @@ const dir = await mkdtemp(join(tmpdir(), "kujo-p15-live-"));
 const secret = () => randomBytes(32).toString("hex");
 const bootstrapBearer = "Fixture_A1-" + secret();
 const adminBearer = secret();
+const reportingBearer = secret();
 const probe = createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
 await new Promise((done) => probe.close(done));
 const origin = "http://127.0.0.1:" + port;
 const connector = createFormsServer({
-  origin, adminBearer, databasePath: join(dir, "forms.sqlite"),
+  origin, adminBearer, reportingBearer, databasePath: join(dir, "forms.sqlite"),
 });
 connector.server.listen(0, "127.0.0.1");
 await once(connector.server, "listening");
@@ -44,7 +46,7 @@ const cms = spawn(process.env.KUJO_BIN ?? "kujo", ["run", "--interpreter", "back
     CMS_PLUGIN_HOOK_ALLOW_HTTP: "true",
     CMS_PLUGIN_HOOK_URL_ALLOWLIST: "127.0.0.1",
     CMS_PLUGIN_HOOK_URL_DENYLIST: "localhost,10.*,192.168.*,169.254.*,0.0.0.0,::1,*.local",
-    CMS_PLUGIN_FORMS_BUILDER_BEARER: adminBearer,
+    CMS_PLUGIN_FORMS_BUILDER_BEARER: reportingBearer,
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -55,8 +57,8 @@ for (const stream of [cms.stderr, cms.stdout]) stream.on("data", (chunk) => {
   output = (output + chunk.toString()).slice(-4_000);
 });
 
-async function call(path, { method = "GET", body, token = bootstrapBearer, headers = {} } = {}) {
-  const response = await fetch(origin + path, {
+async function call(path, { method = "GET", body, token = bootstrapBearer, base = origin, headers = {} } = {}) {
+  const response = await fetch(base + path, {
     method,
     headers: { ...headers, ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
@@ -105,12 +107,38 @@ try {
   check(await call("/v1/ai/connectors/" + connectorKey + "/health", { method: "POST", body: {} }), 200);
   console.log("CMS configuration, activation and connector health verified");
   const abilities = check(await call("/v1/abilities/definitions"), 200);
-  assert.equal(abilities.items.filter((ability) => ability.id.startsWith("kujo.plugin.forms_builder.")).length, 1);
+  assert.equal(abilities.items.filter((ability) => ability.id.startsWith("kujo.plugin.forms_builder.")).length, 2);
   const summaryPath = "/v1/abilities/plugin-forms_builder/forms-summary/run";
+  const overviewPath = "/v1/abilities/plugin-forms_builder/forms-overview/run";
   check(await call(summaryPath, { method: "POST", body: { input: {} }, token: null }), 401);
+  check(await call(overviewPath, { method: "POST", body: { input: {} }, token: null }), 401);
   const summary = check(await call(summaryPath, { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(summary.result, { forms: 0, pending: 0 });
-  console.log("Permission-gated aggregate Forms Builder Ability verified");
+  const connectorCall = (path, options) => call(path, { token: adminBearer, base: connectorOrigin, ...options });
+  const definition = { label: "Fixture", published: true,
+    fields: [{ key: "email", label: "Email", type: "email", required: true }] };
+  for (const [key, published] of [["live-form", true], ["draft-form", false]]) {
+    const saved = await connectorCall("/v1/admin/forms", {
+      method: "POST", body: { key, revision: 0, definition: { ...definition, published } },
+    });
+    assert.equal(saved.status, 200);
+  }
+  assert.equal((await connectorCall("/v1/forms/live-form/submissions", {
+    method: "POST", token: null, headers: { origin },
+    body: { revision: 1, website: "", values: { email: "private-fixture@example.test" } },
+  })).status, 202);
+  assert.equal((await connectorCall("/v1/admin/inbox", { token: reportingBearer })).status, 401);
+  const expected = { items: [
+    { key: "draft-form", revision: 1, published: false, submissions: 0, pending: 0, notification_failures: 0 },
+    { key: "live-form", revision: 1, published: true, submissions: 1, pending: 1, notification_failures: 0 },
+  ] };
+  const overview = check(await call(overviewPath, { method: "POST", body: { input: {} } }), 200);
+  assert.deepEqual(overview.result, expected);
+  const { stdout } = await promisify(execFile)(process.execPath, [join(packageRoot, "src/cli.mjs"), "overview"], {
+    env: { ...process.env, FORMS_URL: connectorOrigin, FORMS_REPORTING_BEARER: reportingBearer },
+  });
+  assert.deepEqual(JSON.parse(stdout), expected);
+  console.log("Permission-gated aggregate Forms Builder Abilities and scoped reporting CLI verified");
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   const after = check(await call("/v1/extensions/catalog", { token: null }), 200);
   assert.ok(!after.plugins.some((item) => item.manifest.key === manifest.key));

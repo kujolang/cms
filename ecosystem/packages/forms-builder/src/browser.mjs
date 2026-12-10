@@ -1,4 +1,4 @@
-import { fieldTypes, isVisible, statusValues } from "/assets/form.mjs";
+import { fieldTypes, formDefinition, isVisible, statusValues } from "/assets/form.mjs";
 
 const workspace = document.getElementById("workspace");
 const notice = document.getElementById("notice");
@@ -43,14 +43,8 @@ async function api(path, { bearer = "", body } = {}) {
   return result;
 }
 
-async function visitorForm(key) {
-  const route = "/v1/forms/" + encodeURIComponent(key);
-  const definition = await api(route);
-  title.textContent = definition.label;
-  document.title = definition.label;
-  const box = element("section");
-  const form = element("form");
-  const rows = definition.fields.map((field) => {
+function renderFields(fields, container) {
+  const rows = fields.map((field) => {
     let input;
     if (field.type === "select") input = chooser([["", "Choose an option"], ...field.options.map((value) => [value, value])]);
     else if (field.type === "textarea") input = element("textarea", "", { maxLength: 2000 });
@@ -58,17 +52,9 @@ async function visitorForm(key) {
     input.required = field.required;
     input.name = field.key;
     const label = fieldLabel(field.label, input);
-    form.append(label);
+    container.append(label);
     return { field, input, label };
   });
-  const honeypot = element("input", "", { type: "text", tabIndex: -1, autocomplete: "off", maxLength: 200 });
-  const honeyLabel = fieldLabel("Leave this empty", honeypot);
-  honeyLabel.className = "honeypot";
-  honeyLabel.setAttribute("aria-hidden", "true");
-  const submit = element("button", "Submit", { type: "submit" });
-  form.append(honeyLabel, submit);
-  box.append(form);
-  workspace.append(box);
   function selectedValues() {
     const values = Object.create(null);
     for (const { field, input, label } of rows) {
@@ -80,7 +66,26 @@ async function visitorForm(key) {
     return values;
   }
   selectedValues();
-  form.addEventListener("change", selectedValues);
+  container.addEventListener("change", selectedValues);
+  return selectedValues;
+}
+
+async function visitorForm(key) {
+  const route = "/v1/forms/" + encodeURIComponent(key);
+  const definition = await api(route);
+  title.textContent = definition.label;
+  document.title = definition.label;
+  const box = element("section");
+  const form = element("form");
+  const selectedValues = renderFields(definition.fields, form);
+  const honeypot = element("input", "", { type: "text", tabIndex: -1, autocomplete: "off", maxLength: 200 });
+  const honeyLabel = fieldLabel("Leave this empty", honeypot);
+  honeyLabel.className = "honeypot";
+  honeyLabel.setAttribute("aria-hidden", "true");
+  const submit = element("button", "Submit", { type: "submit" });
+  form.append(honeyLabel, submit);
+  box.append(form);
+  workspace.append(box);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     submit.disabled = true;
@@ -126,7 +131,18 @@ function buildEditor(initialForms, templates, call, studio) {
   const key = element("input", "", { type: "text", maxLength: 48 });
   const published = element("input", "", { type: "checkbox" });
   const canvas = element("div");
-  const preview = element("p");
+  const publishedLink = element("p");
+  const preview = element("div");
+  const copyKey = element("input", "", { type: "text", maxLength: 48 });
+  const copy = button("Duplicate as draft", async () => {
+    const stored = await call("forms", {
+      key: copyKey.value, revision: 0, definition: { label: name.value, published: false, fields },
+    });
+    selectStored(stored);
+    notice.textContent = "Draft duplicated.";
+  }, true);
+  const duplication = element("div");
+  duplication.append(fieldLabel("New draft key", copyKey), copy);
   let fields = [];
   let revision = 0;
 
@@ -180,11 +196,22 @@ function buildEditor(initialForms, templates, call, studio) {
     name.value = form?.label ?? "";
     published.checked = form?.published ?? false;
     fields = structuredClone(form?.fields ?? []);
+    copyKey.value = "";
+    duplication.hidden = revision === 0;
     preview.replaceChildren();
+    publishedLink.replaceChildren();
     if (published.checked && revision) {
-      preview.append(element("a", "Open published form", { href: "/forms/" + encodeURIComponent(key.value) }));
+      publishedLink.append(element("a", "Open published form", { href: "/forms/" + encodeURIComponent(key.value) }));
     }
     redraw();
+  }
+  function selectStored(stored) {
+    available.set(stored.key, stored);
+    const option = [...pick.options].find((item) => item.value === stored.key);
+    if (option) option.textContent = stored.label;
+    else pick.append(element("option", stored.label, { value: stored.key }));
+    pick.value = stored.key;
+    load(stored);
   }
   pick.addEventListener("change", () => load(available.get(pick.value)));
   section.append(
@@ -210,16 +237,22 @@ function buildEditor(initialForms, templates, call, studio) {
       const stored = await call("forms", {
         key: key.value, revision, definition: { label: name.value, published: published.checked, fields },
       });
-      available.set(stored.key, stored);
-      const option = [...pick.options].find((item) => item.value === stored.key);
-      if (option) option.textContent = stored.label;
-      else pick.append(element("option", stored.label, { value: stored.key }));
-      pick.value = stored.key;
-      load(stored);
+      selectStored(stored);
       notice.textContent = "Form saved.";
     }),
+    button("Preview current form", () => {
+      preview.replaceChildren();
+      const definition = formDefinition({ label: name.value, published: published.checked, fields });
+      const samples = element("fieldset");
+      samples.append(element("legend", definition.label + " preview"));
+      renderFields(definition.fields, samples);
+      preview.append(samples, button("Close preview", () => { preview.replaceChildren(); }, true));
+    }, true),
+    publishedLink,
     preview,
+    duplication,
   );
+  load();
   studio.append(section);
 }
 

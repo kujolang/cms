@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { analyticsServer } from "../src/server.mjs";
 import { track } from "../src/client.mjs";
 
 const site = "https://workshop.example";
 const bearer = "analytics-test-administration-fixture";
+const exec = promisify(execFile);
 
 test("the hourly sweep removes expired counts while the connector is idle", async t => {
   t.mock.timers.enable({ apis: ["setInterval"] });
@@ -89,4 +93,51 @@ test("browser client gates on consent and removes identifying URL data", async (
     event: "page_view", path: "/articles", campaign: "spring", referrer: "partner.example",
   });
   assert.equal(captured[1].credentials, "omit");
+});
+
+test("the same bounded breakdown is available by API and CLI with a report bearer", async t => {
+  let now = Date.parse("2026-02-27T23:00:00Z");
+  const reportBearer = "analytics-reporting-only-test-fixture";
+  const server = analyticsServer({ siteOrigin: site, adminBearer: bearer, reportBearer, databasePath: ":memory:",
+    allowedPaths: ["/", "/news"], allowedEvents: ["page_view", "conversion"], allowedCampaigns: ["spring"], now: () => now });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const record = async (event, path, campaign) => {
+    const response = await fetch(base + "/v1/events", { method: "POST",
+      headers: { Origin: site, "Content-Type": "application/json" }, body: JSON.stringify({ event, path, campaign }) });
+    assert.equal(response.status, 204);
+  };
+  await record("page_view", "/", "spring");
+  now += 2 * 3_600_000;
+  await record("page_view", "/news", "unknown");
+  await record("conversion", "/news", "spring");
+  const endpoint = base + "/v1/report/breakdown";
+  const from = "2026-02-27";
+  const to = "2026-02-28";
+  const available_from = "2026-01-30";
+  const headers = { Authorization: `Bearer ${reportBearer}` };
+  assert.equal((await fetch(endpoint)).status, 401);
+  assert.equal((await fetch(endpoint, { headers: { ...headers, Origin: site } })).status, 401);
+  for (const invalid of ["from=2026-02-30", "from=2025-01-01", "to=2026-03-01", "group=count", "limit=0", "event=a&event=b", "unknown=x"]) {
+    const response = await fetch(endpoint + "?" + invalid, { headers });
+    assert.equal(response.status, 400, invalid);
+    await response.body.cancel();
+  }
+  assert.equal((await fetch(endpoint + "?campaign=unknown", { headers })).status, 422);
+  assert.equal((await fetch(endpoint + "?path=%2Funknown", { headers })).status, 422);
+  assert.equal((await fetch(endpoint + "?event=unknown", { headers })).status, 422);
+  const params = `?from=${from}&to=${to}&group=campaign&event=page_view&limit=1`;
+  const first = { from, to, group: "campaign", total: 2, available_from, filters: { event: "page_view" }, rows: [{ value: "", count: 1 }], next_offset: 1 };
+  assert.deepEqual(await fetch(endpoint + params, { headers }).then(response => response.json()), first);
+  assert.deepEqual(await fetch(endpoint + params + "&offset=1", { headers }).then(response => response.json()),
+    { from, to, group: "campaign", total: 2, available_from, filters: { event: "page_view" }, rows: [{ value: "spring", count: 1 }] });
+  assert.deepEqual(await fetch(endpoint + `?from=${from}&to=${to}`, { headers }).then(response => response.json()),
+    { from, to, group: "day", total: 3, available_from, filters: {}, rows: [{ value: to, count: 2 }, { value: from, count: 1 }] });
+  assert.deepEqual(await fetch(endpoint + `?from=${from}&to=${to}&campaign=spring&path=%2Fnews&group=event`, { headers }).then(response => response.json()),
+    { from, to, group: "event", total: 1, available_from, filters: { campaign: "spring", path: "/news" }, rows: [{ value: "conversion", count: 1 }] });
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const { stdout } = await exec(process.execPath, [cli, "breakdown", base, "--from", from, "--to", to,
+    "--group", "campaign", "--event", "page_view", "--limit", "1"], { env: { ...process.env, ANALYTICS_REPORT_BEARER: reportBearer } });
+  assert.deepEqual(JSON.parse(stdout), first);
 });
