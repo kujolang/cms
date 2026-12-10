@@ -120,11 +120,15 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
         return reservation(get.get(id), true);
       });
     },
-    list(actor, { from, until }) {
+    list(actor, { from, until, staff = "", state = "" }) {
       check(allow(actor, "bookings.read") || allow(actor, "bookings.manage"), 403, "Booking read permission is required.");
       check(Number.isFinite(from) && Number.isFinite(until) && from < until && until - from <= 31 * DAY, 400, "Select a range within 31 days.");
-      return db.prepare("SELECT * FROM reservations WHERE starts_at>=? AND starts_at<? ORDER BY starts_at,id LIMIT 100")
-        .all(from, until).map((row) => reservation(row, true));
+      check((!staff || /^[a-z][a-z0-9_-]{0,63}$/u.test(staff)) && ["", "confirmed", "cancelled"].includes(state),
+        400, "Invalid staff or booking state filter.");
+      return db.prepare(`SELECT * FROM reservations WHERE starts_at<? AND ends_at>?
+        AND (?='' OR staff_id=?) AND (?='' OR (?='confirmed' AND cancelled_at IS NULL) OR (?='cancelled' AND cancelled_at IS NOT NULL))
+        ORDER BY starts_at,id LIMIT 100`)
+        .all(until, from, staff, staff, state, state, state).map((row) => reservation(row, true));
     },
     retention(actor, input) {
       check(allow(actor, "bookings.manage"), 403, "Booking manager permission is required.");

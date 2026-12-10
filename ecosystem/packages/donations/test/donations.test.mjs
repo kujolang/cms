@@ -17,7 +17,7 @@ function settlement(donor) {
   return { order_id: donor.request_id, event_id: randomUUID(), amount_minor: donor.amount_minor, currency: "USD", status: "paid" };
 }
 
-async function fixture(t) {
+async function fixture(t, campaignSource = source) {
   const directory = await mkdtemp(join(tmpdir(), "kujo-donations-test-"));
   const checkoutBearer = bearer();
   const settlementBearer = bearer();
@@ -31,7 +31,7 @@ async function fixture(t) {
   const requests = [];
   async function start() {
     app = createDonationsServer({
-      siteUrl, campaignSource: source, databasePath: join(directory, "test.sqlite"), paymentsOrigin,
+      siteUrl, campaignSource, databasePath: join(directory, "test.sqlite"), paymentsOrigin,
       checkoutBearer, settlementBearer, adminBearer, now: () => clock,
       fetchImpl: async (url, request) => {
         requests.push(url);
@@ -158,4 +158,19 @@ test("authenticated matching settlement is durable, idempotent and flags late pa
   assert.equal(result.data.confirmed_minor, 1234);
   assert.equal((await f.call(latePath, { bearer: late.receipt_secret })).data.status, "payment_review");
   assert.deepEqual((await f.call("/v1/admin/summary", { bearer: f.adminBearer })).data, { campaigns: 1, confirmed: 1, needs_review: 1 });
+});
+
+test("campaign filters separate private contribution history", async t => {
+  const f = await fixture(t, [...source, { ...source[0], key: "reading-room" }]);
+  for (const path of [campaign, "/v1/campaigns/reading-room"]) {
+    assert.equal((await f.call(path + "/contribute", { body: attempt() })).code, 200);
+  }
+  const history = "/v1/admin/contributions";
+  const admin = { bearer: f.adminBearer };
+  assert.equal((await f.call(history, admin)).data.items.length, 2);
+  const filtered = await f.call(history + "?campaign=reading-room", admin);
+  assert.deepEqual(filtered.data.items.map(row => row.campaign), ["reading-room"]);
+  assert.equal(filtered.data.next_offset, null);
+  assert.equal((await f.call(history + "?campaign=reading-room", { bearer: f.settlementBearer })).code, 401);
+  assert.equal((await f.call(history + "?campaign=INVALID", admin)).code, 400);
 });

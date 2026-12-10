@@ -52,3 +52,5 @@ The adapter calculates sandbox prices only. It creates no Stripe Tax
 transactions, filing records, or payment intents. Tests use a local
 protocol fixture and perform no provider calls. Test and package with
 `npm test` and `npm run package`.
+
+Trusted callers can use `GET /v1/records?offset=0` to reconcile up to 50 recent receipts by transaction, timestamp, currency, totals and fingerprint. Follow `next_offset` to continue. Line details and provider identifiers stay on individual receipts. History remains readable with the tax bearer after deactivation.

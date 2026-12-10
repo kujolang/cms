@@ -41,3 +41,21 @@ test("submission rate is bounded per user and replays use the existing receipt",
     assert.equal(comments.submit(1, actor, payload).state, "pending");
   } finally { comments.close(); }
 });
+
+test("reply eligibility follows approved ancestry beyond the bounded display", t => {
+  let tick = 1_800_000;
+  const comments = openComments(":memory:", () => ++tick);
+  t.after(comments.close);
+  let parent;
+  for (let index = 1; index <= 201; index++) {
+    parent = comments.submit(1, { id: index }, { request_id: randomUUID(), body: "Fixture post" });
+    comments.decide(parent.id, "approved", 1, 500);
+  }
+  assert.equal(comments.publicComments(1).length, 200);
+  assert.ok(!comments.publicComments(1).some(row => row.id === parent.id));
+  const followup = { request_id: randomUUID(), parent: parent.id, body: "A legitimate reply" };
+  assert.equal(comments.submit(1, { id: 800 }, followup).state, "pending");
+  assert.throws(() => comments.submit(2, { id: 801 }, followup), { status: 404 });
+  comments.decide(parent.id, "hidden", 2, 500);
+  assert.throws(() => comments.submit(1, { id: 802 }, followup), { status: 404 });
+});

@@ -8,7 +8,7 @@ export class AffiliateError extends Error {
 }
 export const code = /^[a-z][a-z0-9_-]{1,39}$/u;
 export const order = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
-const label = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
+export const affiliateLabel = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
 const path = /^\/(?:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*)?$/u;
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 const reportLimit = 200;
@@ -20,7 +20,7 @@ export function compilePrograms(config) {
   const entries = new Map();
   for (const input of config.programs) {
     if (!input || Object.keys(input).length !== 6 || typeof input.code !== "string" || !code.test(input.code) ||
-        entries.has(input.code) || typeof input.affiliate !== "string" || !label.test(input.affiliate) ||
+        entries.has(input.code) || typeof input.affiliate !== "string" || !affiliateLabel.test(input.affiliate) ||
         typeof input.destination !== "string" || !path.test(input.destination) || input.destination.length > 180 ||
         !integer(input.basis_points, 1, 10000) || typeof input.currency !== "string" || !/^[A-Z]{3}$/u.test(input.currency) ||
         !integer(input.ttl_seconds, 60, 30 * 86400)) throw new Error("Invalid affiliate program");
@@ -96,7 +96,7 @@ export function openLedger(file) {
     SUM(CASE WHEN checks.state IS NULL THEN 1 ELSE 0 END) AS unchecked_conversions,
     MIN(checks.checked_at) AS oldest_check_at
     FROM conversions c LEFT JOIN settlement_checks checks ON c.order_id=checks.order_id
-    WHERE c.recorded_at>=? AND c.recorded_at<? GROUP BY c.affiliate,c.currency ORDER BY c.affiliate,c.currency LIMIT ? OFFSET ?`);
+    WHERE c.recorded_at>=? AND c.recorded_at<? AND (? IS NULL OR c.affiliate=?) GROUP BY c.affiliate,c.currency ORDER BY c.affiliate,c.currency LIMIT ? OFFSET ?`);
   function known(id, hash) {
     const row = find.get(id);
     if (!row) return null;
@@ -124,8 +124,9 @@ export function openLedger(file) {
       const row = add.run(receipt.order_id, hash, receipt.affiliate, receipt.currency, receipt.commission_minor, JSON.stringify(receipt), at);
       return row.changes ? { ...receipt, reused: false } : known(receipt.order_id, hash);
     },
-    report(from, until, offset = 0) {
-      const rows = report.all(from, until, reportLimit + 1, offset);
+    report(from, until, offset = 0, affiliate = null) {
+      if (affiliate !== null && !affiliateLabel.test(affiliate)) throw new AffiliateError(400, "Invalid affiliate filter");
+      const rows = report.all(from, until, affiliate, affiliate, reportLimit + 1, offset);
       const truncated = rows.length > reportLimit;
       return { totals: rows.slice(0, reportLimit), truncated, next_offset: truncated ? offset + reportLimit : null };
     },

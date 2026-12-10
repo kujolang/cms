@@ -70,3 +70,19 @@ test("records are immutable and replay an accepted calculation after rates chang
     assert.deepEqual(store.get(transaction).calculation, accepted);
   } finally { store.close(); }
 });
+
+test("receipt history pages accepted monetary totals without item or provider details", async t => {
+  const store = openTaxRecords(":memory:");
+  t.after(store.close);
+  const accepted = quote(cart);
+  for (let index = 0; index < 51; index++) await store.commit(randomUUID(), cart, accepted.fingerprint, quote);
+  const first = store.history(0);
+  const last = store.history(first.next_offset);
+  assert.equal(first.items.length, 50);
+  assert.equal(last.items.length, 1);
+  assert.equal(last.next_offset, null);
+  assert.equal(new Set([...first.items, ...last.items].map(row => row.transaction_id)).size, 51);
+  assert.deepEqual(Object.keys(first.items[0]), ["transaction_id", "created_at", "currency", "net_minor", "tax_minor", "gross_minor", "fingerprint"]);
+  assert.equal(first.items[0].gross_minor, 107);
+  assert.throws(() => store.history(-1), { status: 400 });
+});

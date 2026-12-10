@@ -57,3 +57,5 @@ npm run --silent cli -- POST /v1/admin/retention retention.json
 Retention accepts `{"days":90}` for a preview and `{"days":90,"apply":true}` for redaction of historical customer names and addresses. Keep the receipt secret and protected SQLite backup with your deployment. Exclude cancellation query strings from access logs. Back up the database with SQLite's backup facility and restore the previous application and data together if necessary. The connector records the confirmation and returns a cancellation link. Email delivery, external calendar sync and a Studio workspace are outside this release.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for disposable live CMS verification.
+
+The private booking list includes appointments that overlap the selected period, including appointments already in progress when it begins. Use `staff=STAFF_ID` and optionally `state=confirmed` or `state=cancelled` to narrow a shift handoff.

@@ -4,8 +4,8 @@
   "key": "comments",
   "version": "1.0.0",
   "artifact": "comments-1.0.0.zip",
-  "sha256": "62a026563a2a1bb20b2f864089a38e74bb271f832ecb5a1c43b7757a08551d7a",
-  "size_bytes": 10424,
+  "sha256": "e41e670810ac2642a26fb90756e9c5f8cdddddf44fd436079b563fb3d8e4fa8d",
+  "size_bytes": 10867,
   "file_count": 10,
-  "expanded_bytes": 22846
+  "expanded_bytes": 24513
 }

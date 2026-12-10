@@ -41,6 +41,11 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates, stripe
       if (headers.origin || !timingSafeEqual(credential, Buffer.from(hash(headers.authorization ?? ""), "hex"))) {
         throw new TaxError(401, "A trusted tax caller is required");
       }
+      if (method === "GET" && /^\/v1\/records(?:\?|$)/u.test(url ?? "")) {
+        const offset = new URL(url, cms).searchParams.get("offset") ?? "0";
+        if (!/^\d{1,5}$/u.test(offset)) throw new TaxError(400, "Invalid tax history offset");
+        return send(response, 200, store.history(Number(offset)));
+      }
       const record = /^\/v1\/records\/([^/?]+)$/u.exec(url ?? "")?.[1];
       if (method === "GET" && record && idPattern.test(record)) return send(response, 200, store.get(record));
       const plugin = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 2 * 1024 * 1024 });

@@ -164,7 +164,8 @@ export function createBookingServer({
       if (method === "GET" && pathname === "/v1/admin/bookings") {
         const from = Date.parse(searchParams.get("from") ?? "");
         const until = Date.parse(searchParams.get("until") ?? "");
-        return send(response, 200, { bookings: store.list(actor, { from, until }) });
+        return send(response, 200, { bookings: store.list(actor, { from, until,
+          staff: searchParams.get("staff") ?? "", state: searchParams.get("state") ?? "" }) });
       }
       const adminCancel = /^\/v1\/admin\/bookings\/([a-f0-9-]{36})\/cancel$/u.exec(pathname);
       if (method === "POST" && adminCancel) return send(response, 200, store.cancelOperator(actor, adminCancel[1]));

@@ -42,5 +42,9 @@ test("commission reports make incomplete pages visible and allow continuation", 
     assert.equal(next.totals[0].affiliate, "partner-200");
     assert.equal(next.truncated, false);
     assert.equal(next.next_offset, null);
+    const filtered = ledger.report(0, 2000, 0, "partner-200");
+    assert.deepEqual(filtered.totals.map(row => row.affiliate), ["partner-200"]);
+    assert.equal(filtered.next_offset, null);
+    assert.throws(() => ledger.report(0, 2000, 0, "Not a partner key"), { status: 400 });
   } finally { ledger.close(); }
 });

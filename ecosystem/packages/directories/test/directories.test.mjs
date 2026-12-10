@@ -21,3 +21,16 @@ test("searches published rows only and applies taxonomy and field filters", () =
   assert.equal(result.items[0].slug, input.slug);
   assert.deepEqual(searchListings(entries, configuration, { field: "bedrooms", value: 3 }).items, []);
 });
+
+test("alphabetical directory pages use stable slug tie-breaking and keep drafts out", () => {
+  const record = { ...draftListing(configuration, input), status: "published" };
+  const listing = (title, slug, status = "published") => ({ ...record, title, slug, status, meta_json: JSON.stringify(record.meta) });
+  const entries = [listing("Mariner", "mariner"), listing("anker", "zee"), listing("Anker", "aa"), listing("Aardvark", "secret", "draft")];
+  const first = searchListings(entries, configuration, { sort: "title", limit: 1 });
+  const next = searchListings(entries, configuration, { sort: "title", offset: first.next_offset, limit: 2 });
+  assert.deepEqual(first.items.map(row => row.slug), ["aa"]);
+  assert.deepEqual(next.items.map(row => row.slug), ["zee", "mariner"]);
+  assert.equal(next.next_offset, null);
+  assert.equal(searchListings(entries, configuration).items[0].slug, "mariner");
+  assert.throws(() => searchListings(entries, configuration, { sort: "arbitrary" }), /query/u);
+});

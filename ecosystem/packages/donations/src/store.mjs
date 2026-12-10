@@ -55,7 +55,7 @@ export function openDonations(path, now) {
     invoiceOverlap: "SELECT invoice_id FROM monthly_invoices WHERE order_id=? AND period_start<? AND period_end>?",
     monthlyProgress: "SELECT COALESCE(SUM(c.amount_minor),0) AS total_minor,COUNT(*) AS count FROM monthly_invoices i JOIN contributions c ON c.id=i.order_id WHERE c.campaign=? AND c.currency=?",
     progress: "SELECT COALESCE(SUM(amount_minor),0) AS total_minor,COUNT(*) AS count FROM contributions WHERE campaign=? AND currency=? AND state='paid'",
-    history: "SELECT * FROM contributions ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
+    history: "SELECT * FROM contributions WHERE (? IS NULL OR campaign=?) ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?",
     summary: "SELECT ((SELECT COUNT(*) FROM contributions WHERE state='paid') + (SELECT COUNT(*) FROM monthly_invoices)) AS confirmed,(SELECT COUNT(*) FROM contributions WHERE state='payment_review') AS needs_review",
   }).map(([name, statement]) => [name, database.prepare(statement)]));
   function transaction(work) {
@@ -82,7 +82,10 @@ export function openDonations(path, now) {
     },
     monthly: (id) => Boolean(sql.agreement.get(id)),
     invoices: (id) => sql.invoiceHistory.all(id),
-    history: (offset) => sql.history.all(offset),
+    history(offset, campaign = null) {
+      const rows = sql.history.all(campaign, campaign, offset);
+      return { rows: rows.slice(0, 25), next_offset: rows.length > 25 && offset < 10_000 ? offset + 25 : null };
+    },
     summary: () => sql.summary.get(),
     close: () => database.close(),
     hold(input) {

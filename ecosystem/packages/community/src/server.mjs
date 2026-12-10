@@ -128,7 +128,7 @@ export function createCommunityServer({
       await active();
       const membershipTiers = await tiers(session);
       if (method === "GET" && pathname === "/v1/groups") return send(response, 200, { groups: store.groups(membershipTiers) });
-      if (method === "GET" && groupRoute) return send(response, 200, { threads: store.threads(groupRoute[1], membershipTiers, offset) });
+      if (method === "GET" && groupRoute) return send(response, 200, { threads: store.threads(groupRoute[1], membershipTiers, offset, searchParams.get("q") ?? "") });
       if (method === "POST" && groupRoute) return send(response, 201,
         store.create(actor, membershipTiers, groupRoute[1], await read(request, ["title", "body"])));
       if (method === "GET" && threadRoute && !threadRoute[2]) return send(response, 200, store.read(threadRoute[1], membershipTiers, offset));

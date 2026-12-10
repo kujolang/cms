@@ -247,10 +247,14 @@ export function openEvents({ path, now = Date.now }) {
         return view(get.get(registrationId));
       });
     },
-    roster(actor, eventId, offset) {
+    roster(actor, eventId, offset, attendance = "") {
       check(manager(actor), 403, "Events manager permission is required.");
       check(id(eventId) && Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000, 400, "Invalid roster filters.");
-      return db.prepare("SELECT * FROM registrations WHERE event_id=? ORDER BY registered_at,id LIMIT 100 OFFSET ?").all(eventId, offset);
+      check(["", "checked-in", "awaiting", "cancelled"].includes(attendance), 400, "Invalid attendance filter.");
+      return db.prepare(`SELECT * FROM registrations WHERE event_id=? AND
+        (?='' OR (?='cancelled' AND state='cancelled') OR (?='checked-in' AND state='registered' AND attended_at IS NOT NULL)
+          OR (?='awaiting' AND state='registered' AND attended_at IS NULL))
+        ORDER BY registered_at,id LIMIT 100 OFFSET ?`).all(eventId, attendance, attendance, attendance, attendance, offset);
     },
     stats() {
       return { registrations: db.prepare("SELECT count(*) AS n FROM registrations WHERE state='registered'").get().n };

@@ -141,11 +141,12 @@ export function openCommunity({ path, now = Date.now }) {
     groups(tiers) {
       return db.prepare("SELECT * FROM groups WHERE enabled=1 ORDER BY key").all().filter((row) => eligible(row, tiers)).map(publicGroup);
     },
-    threads(groupKey, tiers, skip) {
+    threads(groupKey, tiers, skip, search = "") {
       return tx(() => {
         visibleGroup(groupKey, tiers);
-        return db.prepare("SELECT * FROM threads WHERE group_key=? AND hidden=0 ORDER BY updated_at DESC,id LIMIT 50 OFFSET ?")
-          .all(groupKey, offset(skip)).map(publicThread);
+        const title = text(search, 120, "discussion search", true);
+        return db.prepare(`SELECT * FROM threads WHERE group_key=? AND hidden=0 AND (?='' OR instr(lower(title),lower(?))>0)
+          ORDER BY updated_at DESC,id LIMIT 50 OFFSET ?`).all(groupKey, title, title, offset(skip)).map(publicThread);
       }, false);
     },
     create(actor, tiers, groupKey, input) {

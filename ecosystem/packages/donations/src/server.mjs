@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { campaigns, credential, DonationError, donorSecret, fields, publicOrigin, uuid } from "./model.mjs";
+import { campaigns, credential, DonationError, donorSecret, fields, key, publicOrigin, uuid } from "./model.mjs";
 import { openDonations } from "./store.mjs";
 import { campaignPage, indexPage, receiptPage } from "./views.mjs";
 
@@ -193,7 +193,10 @@ export function createDonationsServer({
     if (method === "GET" && pathname === "/v1/admin/contributions") {
       const offset = Number(searchParams.get("offset") ?? "0");
       if (!Number.isInteger(offset) || offset < 0 || offset > 10_000 || offset % 25) throw new DonationError("Use a valid history offset.");
-      return reply(res, 200, { items: store.history(offset).map(privateContribution), offset });
+      const campaign = searchParams.get("campaign");
+      if (campaign !== null && !key.test(campaign)) throw new DonationError("Use a valid campaign key.");
+      const history = store.history(offset, campaign);
+      return reply(res, 200, { items: history.rows.map(privateContribution), offset, next_offset: history.next_offset });
     }
     const reference = /^\/v1\/integrations\/orders\/([a-f0-9-]{36})$/.exec(pathname);
     if (method === "GET" && reference && uuid.test(reference[1])) {

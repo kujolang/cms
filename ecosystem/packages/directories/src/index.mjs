@@ -79,14 +79,14 @@ function listingRow(row, model) {
   return { slug: row.slug, title: row.title, excerpt: typeof row.excerpt === "string" ? row.excerpt.slice(0, 500) : "", fields, terms };
 }
 
-export function searchListings(entries, configuration, { query = "", term = null, field = null, value = null, offset = 0, limit = 20 } = {}) {
+export function searchListings(entries, configuration, { query = "", term = null, field = null, value = null, offset = 0, limit = 20, sort = "input" } = {}) {
   const model = directoryModel(configuration);
   if (!Array.isArray(entries) || entries.length > 300 || !text(query, 100, 0) ||
       (term !== null && (!Number.isSafeInteger(term) || term < 1)) ||
       (field !== null && !Object.hasOwn(model.supports.custom_fields.fields, field)) ||
       (field === null && value !== null) || (field !== null && !["number", "string", "boolean"].includes(typeof value)) ||
       !Number.isSafeInteger(offset) || offset < 0 || offset > 300 ||
-      !Number.isSafeInteger(limit) || limit < 1 || limit > 100) fail("Invalid directory search query");
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !["input", "title"].includes(sort)) fail("Invalid directory search query");
   const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
   const result = entries.map(row => listingRow(row, model)).filter(Boolean).filter(item => {
     const label = [item.title, item.excerpt, ...Object.values(item.fields)].join(" ").toLowerCase();
@@ -94,5 +94,8 @@ export function searchListings(entries, configuration, { query = "", term = null
       (term === null || item.terms.some(group => group.id === term)) &&
       (field === null || item.fields[field] === value);
   });
-  return { items: result.slice(offset, offset + limit), total: result.length };
+  if (sort === "title") result.sort((left, right) => left.title.localeCompare(right.title, "en", { sensitivity: "base" }) ||
+    left.slug.localeCompare(right.slug, "en"));
+  return { items: result.slice(offset, offset + limit), total: result.length,
+    next_offset: offset + limit < result.length ? offset + limit : null };
 }

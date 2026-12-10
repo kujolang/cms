@@ -136,3 +136,18 @@ test("operator permission protects customer details and redaction preserves the 
   assert.deepEqual(app.store.retention(manager, { days: 90, apply: true }), { matched: 1, applied: true });
   assert.equal(app.store.list(manager, range).at(0).email, "");
 });
+
+test("a shift list includes overlapping bookings and filters staff and cancellation state", t => {
+  const { store, fields } = fixture(t);
+  const staff = { id: 1, permissions: ["bookings.manage"] };
+  const reservation = store.reserve(fields()).booking;
+  const from = Date.parse(reservation.starts_at) + 60_000;
+  const until = Date.parse(reservation.ends_at) + 60_000;
+  assert.deepEqual(store.list(staff, { from, until, staff: "mira", state: "confirmed" }).map(row => row.id), [reservation.id]);
+  assert.deepEqual(store.list(staff, { from, until, staff: "another-staffer" }), []);
+  assert.deepEqual(store.list(staff, { from: Date.parse(reservation.ends_at), until }), []);
+  assert.deepEqual(store.list(staff, { from, until, state: "cancelled" }), []);
+  store.cancelOperator(staff, reservation.id);
+  assert.deepEqual(store.list(staff, { from, until, state: "cancelled" }).map(row => row.id), [reservation.id]);
+  assert.throws(() => store.list(staff, { from, until, state: "unknown" }), { status: 400 });
+});

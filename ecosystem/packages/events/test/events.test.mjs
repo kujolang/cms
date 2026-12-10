@@ -37,6 +37,12 @@ test("capacity, idempotent registration, cancellation, and attendance are transa
   assert.ok(store.attendance(administrator, replacement.id, true).attended_at);
   assert.throws(() => store.cancel(other, replacement.id), { status: 409 });
   assert.equal(store.roster(administrator, event.id, 0).length, 2);
+  assert.deepEqual(store.roster(administrator, event.id, 0, "checked-in").map(row => row.id), [replacement.id]);
+  assert.deepEqual(store.roster(administrator, event.id, 0, "cancelled").map(row => row.id), [first.id]);
+  assert.deepEqual(store.roster(administrator, event.id, 0, "awaiting"), []);
+  assert.throws(() => store.roster(other, event.id, 0, "checked-in"), { status: 403 });
+  store.attendance(administrator, replacement.id, false);
+  assert.deepEqual(store.roster(administrator, event.id, 0, "awaiting").map(row => row.id), [replacement.id]);
   assert.equal(store.mine(user)[0].state, "cancelled");
   assert.equal(Object.hasOwn(store.mine(other)[0], "user_id"), false);
 });

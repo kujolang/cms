@@ -33,3 +33,5 @@ A patch supplies `expected_version` and may include `owner_id`, `state`, `follow
 Back up the private database with SQLite's backup facility. Preserve the receipt secret through upgrades and restore. Deactivation stops new intake and private operations while preserving records. The connector provides a public contact form, private API and CLI. A Studio workspace and outbound follow-up notifications are outside this release.
 
 To verify real Lead Manager-to-CRM storage without external effects, build CRM's ZIP as well as this plugin's ZIP and run `CMS_REPO=/path/to/cms npm run test:cms`.
+
+Lead lists accept `limit` from 1 to 100 and return an optional continuation cursor as `next_before`. Send that value as `before` with the same state and due filters. Newer leads do not shift an already visited page.

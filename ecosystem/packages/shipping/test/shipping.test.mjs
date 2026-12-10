@@ -32,3 +32,22 @@ test("fulfillment is ordered, versioned and idempotent on admission", () => {
     assert.equal(store.transition(id, "delivered", 3).state, "delivered");
   } finally { store.close(); }
 });
+
+test("shipment queue separates states, pages deterministically and omits tracking", t => {
+  const store = openFulfillment(":memory:");
+  t.after(store.close);
+  for (let index = 0; index < 51; index++) store.create(randomUUID(), "ground");
+  const shipped = randomUUID();
+  store.create(shipped, "ground");
+  store.transition(shipped, "packed", 1);
+  store.transition(shipped, "shipped", 2, "FIXTURE 10000");
+  const first = store.queue("pending", 0);
+  const second = store.queue("pending", first.next_offset);
+  assert.equal(first.shipments.length, 50);
+  assert.equal(second.shipments.length, 1);
+  assert.equal(second.next_offset, null);
+  assert.equal(new Set([...first.shipments, ...second.shipments].map(row => row.order_id)).size, 51);
+  assert.equal(store.queue("shipped", 0).shipments[0].order_id, shipped);
+  assert.equal(Object.hasOwn(store.queue("shipped", 0).shipments[0], "tracking"), false);
+  assert.throws(() => store.queue("all", 0), { status: 400 });
+});

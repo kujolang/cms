@@ -30,3 +30,5 @@ operator's private SQLite data with the same CMS instance for comment
 ownership and moderation history.
 
 Run `npm test` and `npm run package` under a supported Node version.
+
+Reply eligibility checks the target comment's full approved ancestry directly. Replies stay available when a valid parent falls outside the bounded public thread projection, while hidden ancestors and comments belonging to another post are rejected.

@@ -105,7 +105,7 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
         const offset = searchParams.get("offset") ?? "0";
         if (!/^\d{1,6}$/u.test(offset)) throw new AffiliateError(400, "Use a valid report offset");
         return send(response, 200, { from: new Date(from).toISOString(), until: new Date(until).toISOString(),
-          ...ledger.report(from, until, Number(offset)), disbursements: "not_enabled" });
+          ...ledger.report(from, until, Number(offset), searchParams.get("affiliate")), disbursements: "not_enabled" });
       }
       throw new AffiliateError(404, "Unknown referral route");
     } catch (error) {

@@ -210,7 +210,10 @@ export function openLearning({ path, now = Date.now }) {
         const lessons = snapshot(actor, course);
         const attempts = db.prepare(`SELECT id,lesson,lesson_version,score,passed,created_at FROM attempts WHERE course_id=? AND learner=?
           ORDER BY created_at DESC,rowid DESC LIMIT 100`).all(course.id, actor.id).map((item) => ({ ...item, passed: item.passed === 1 }));
-        return { lessons, attempts, completed: lessons.filter((item) => item.complete).length, total: lessons.length };
+        const completed = lessons.filter(item => item.complete).length;
+        return { lessons, attempts, completed, total: lessons.length,
+          next_lesson: lessons.find(item => item.available && !item.complete)?.key ?? null,
+          certificate_ready: lessons.length > 0 && completed === lessons.length };
       }, false);
     },
     issue(actor, course) {

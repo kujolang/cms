@@ -66,6 +66,13 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
       await active();
       if (method === "POST" && url === "/v1/quote") return send(response, 200, quote(await read(request)));
+      if (method === "GET" && /^\/v1\/shipments(?:\?|$)/u.test(url ?? "")) {
+        await operator(request);
+        const query = new URL(url, cms).searchParams;
+        const offset = query.get("offset") ?? "0";
+        if (!/^\d{1,5}$/u.test(offset)) throw new ShippingError(400, "Invalid shipment queue offset");
+        return send(response, 200, shipments.queue(query.get("state") ?? "pending", Number(offset)));
+      }
       const id = /^\/v1\/shipments\/([^/?]+)$/u.exec(url ?? "")?.[1];
       if (id && orderId.test(id)) {
         await operator(request);

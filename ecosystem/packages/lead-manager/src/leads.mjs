@@ -94,13 +94,15 @@ export function openLeads({ path, receiptSecret, crm, now = Date.now }) {
     get(actor, id) {
       return { lead: publicFields(visible(actor, id)), history: db.prepare("SELECT * FROM history WHERE lead_id=? ORDER BY id DESC LIMIT 100").all(id) };
     },
-    list(actor, { due = false, state = "" } = {}) {
+    list(actor, { due = false, state = "", before = null, limit = 100 } = {}) {
       const manager = allowed(actor, "leads.manage");
       require(manager || allowed(actor, "leads.read") || allowed(actor, "leads.write"), 403, "Lead permission is required.");
       require(state === "" || Object.hasOwn(transitions, state) || state === "receiving", 400, "Unknown lead state.");
+      require((before === null || positive(before)) && positive(limit) && limit <= 101, 400, "Invalid lead page.");
       return db.prepare(`SELECT * FROM leads WHERE (? OR owner_id=?) AND (?='' OR state=?)
-        AND (?=0 OR (follow_up IS NOT NULL AND follow_up<=? AND state NOT IN ('won','lost'))) ORDER BY id DESC LIMIT 100`)
-        .all(Number(manager), actor.id, state, state, Number(due), stamp()).map(publicFields);
+        AND (?=0 OR (follow_up IS NOT NULL AND follow_up<=? AND state NOT IN ('won','lost')))
+        AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?`)
+        .all(Number(manager), actor.id, state, state, Number(due), stamp(), before, before, limit).map(publicFields);
     },
     update(actor, id, input) {
       return tx(() => {

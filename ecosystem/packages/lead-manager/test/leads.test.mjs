@@ -56,3 +56,17 @@ test("owner visibility, qualification, notes, due dates and concurrency checks",
   store.update(writer, linked.id, { expected_version: qualified.version, state: "lost" });
   assert.deepEqual(store.list(writer, { due: true }), []);
 });
+
+test("lead continuation stays stable when filings arrive between pages and preserves ownership", async t => {
+  const { store } = fixture(t);
+  const older = await store.intake(submission());
+  const later = await store.intake(submission());
+  store.update(manager, older.lead_id, { expected_version: store.get(manager, older.lead_id).lead.version, owner_id: writer.id });
+  store.update(manager, later.lead_id, { expected_version: store.get(manager, later.lead_id).lead.version, owner_id: writer.id });
+  const [first] = store.list(writer, { limit: 1 });
+  assert.equal(first.id, later.lead_id);
+  await store.intake(submission());
+  assert.deepEqual(store.list(writer, { before: first.id }).map(row => row.id), [older.lead_id]);
+  assert.deepEqual(store.list(other, { before: first.id }), []);
+  assert.throws(() => store.list(manager, { before: 0 }), { status: 400 });
+});

@@ -89,7 +89,8 @@ export function createCrmServer({
       const actor = auth.user;
       await active();
       if (method === "GET" && pathname === "/v1/contacts") return send(response, 200, { contacts: store.list(actor,
-        { tag: searchParams.get("tag") ?? "", offset: Number(searchParams.get("offset") ?? 0) }) });
+        { tag: searchParams.get("tag") ?? "", offset: Number(searchParams.get("offset") ?? 0),
+          organization: searchParams.has("organization") ? Number(searchParams.get("organization")) : null }) });
       if (method === "POST" && pathname === "/v1/contacts") return send(response, 201, store.create(actor,
         await read(request, ["email", "name", "organization_id", "tags"])));
       if (method === "GET" && pathname === "/v1/organizations") return send(response, 200, { organizations: store.organizations(actor) });

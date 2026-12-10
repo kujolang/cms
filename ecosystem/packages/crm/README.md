@@ -33,3 +33,5 @@ Inbound integrations must collect and record opt-in before calling this private 
 Use `POST /v1/retention` with `{"days":90}` as a CRM manager to preview a batch of up to 100 aged, unassigned contacts. Add `"apply":true` to remove that batch and its communication history. Replay receipt tombstones remain to prevent old intake events from recreating deleted contacts. Keep the receipt secret across backups and upgrades. Back up using SQLite's backup facility. Deactivation stops CRM operations while keeping storage and installed settings. The connector provides a private API and CLI. A Studio CRM workspace is outside this release.
 
 Run `npm run package` then `CMS_REPO=/path/to/cms npm run test:cms` for isolated integration verification.
+
+Use `organization=ID` to review contacts for one organization. The filter can be combined with `tag` and uses the existing ownership scope and pagination.

@@ -35,3 +35,5 @@ fully refunded orders, partial refunds awaiting manual review, and unchecked
 conversions. Review the oldest check time and recheck orders after refunds.
 The connector creates no disbursements or payout instructions. Run
 `npm test` and `npm run package` to verify the archive.
+
+Use `affiliate=PARTNER_KEY` on the authorized payout report to narrow reconciliation to one affiliate, retaining the amount and settlement breakdown for each currency.

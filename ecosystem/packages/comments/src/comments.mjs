@@ -55,6 +55,15 @@ export function openComments(path, now = Date.now) {
       ORDER BY 4,1 LIMIT 200
     ) SELECT * FROM public_thread ORDER BY posted,id
   `);
+  const approvedParent = db.prepare(`
+    WITH RECURSIVE ancestry(id,parent,depth) AS (
+      SELECT id,parent,depth FROM comments WHERE id=? AND entry_id=? AND state='approved'
+      UNION ALL
+      SELECT c.id,c.parent,c.depth FROM comments c JOIN ancestry child ON child.parent=c.id
+        WHERE c.entry_id=? AND c.state='approved' AND c.depth=child.depth-1
+    )
+    SELECT depth FROM ancestry WHERE id=? AND EXISTS(SELECT 1 FROM ancestry WHERE parent IS NULL AND depth=0)
+  `);
   function atomic(apply) {
     db.exec("BEGIN IMMEDIATE");
     try { const result = apply(); db.exec("COMMIT"); return result; }
@@ -76,7 +85,7 @@ export function openComments(path, now = Date.now) {
         }
         const posted = now();
         if (recent.get(actor.id, posted - 1_800_000).count >= 5) throw new CommentError(429, "Please wait before commenting again");
-        const ancestor = parent ? publicComments(entry).find(row => row.id === parent) : null;
+        const ancestor = parent ? approvedParent.get(parent, entry, entry, parent) : null;
         if (parent && !ancestor) throw new CommentError(404, "Parent comment is unavailable");
         const depth = ancestor ? ancestor.depth + 1 : 0;
         if (depth > 4) throw new CommentError(409, "This thread has reached its maximum depth");

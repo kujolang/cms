@@ -30,6 +30,8 @@ test("enrollment, authored quiz and progress protect answer keys and versioned c
   assert.throws(() => store.lesson(student, spec, "introduction"), { status: 403 });
   store.enroll(student, spec);
   assert.equal(store.enroll(student, spec).reused, true);
+  assert.equal(store.progress(student, spec).next_lesson, "introduction");
+  assert.equal(store.progress(student, spec).certificate_ready, false);
   const first = store.lesson(student, spec, "introduction");
   assert.equal(Object.hasOwn(first.quiz.questions[0], "answer"), false);
   assert.throws(() => store.mark(student, spec, "introduction", 1), { status: 409 });
@@ -37,11 +39,16 @@ test("enrollment, authored quiz and progress protect answer keys and versioned c
   assert.equal(store.quiz(student, spec, "introduction", { expected_version: 1, answers: [0] }).passed, true);
   assert.equal(store.progress(student, spec).completed, 1);
   assert.throws(() => store.issue(student, spec), { status: 409 });
+  assert.equal(store.progress(student, spec).next_lesson, "reflection");
   store.mark(student, spec, "reflection", 1);
+  assert.equal(store.progress(student, spec).next_lesson, null);
+  assert.equal(store.progress(student, spec).certificate_ready, true);
   const earned = store.issue(student, spec).certificate;
   assert.equal(store.issue(student, spec).reused, true);
   assert.throws(() => store.certificate(other, earned.id), { status: 404 });
   store.author(admin, spec, "reflection", { expected_version: 1, body: "Updated reflection." });
+  assert.equal(store.progress(student, spec).next_lesson, "reflection");
+  assert.equal(store.progress(student, spec).certificate_ready, false);
   assert.equal(store.progress(student, spec).completed, 1);
   assert.throws(() => store.issue(student, spec), { status: 409 });
   assert.equal(store.certificate(student, earned.id).recipient, "Fixture student");

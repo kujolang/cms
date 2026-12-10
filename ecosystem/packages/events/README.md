@@ -59,3 +59,5 @@ Use Payments' explicit operator refund action to cancel a paid ticket. A
 confirmed full refund releases the place.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS fixture.
+
+Events managers can narrow the private roster with `attendance=checked-in`, `attendance=awaiting` or `attendance=cancelled`. Filters apply before the existing offset, so check-in has its own bounded roster.

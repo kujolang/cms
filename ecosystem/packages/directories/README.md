@@ -29,3 +29,5 @@ exact `field` / `value`, `offset` and `limit`.
 The ZIP registers the plugin, whose library is loaded by the chosen
 frontend adapter. Removing the adapter stops its interactions.
 Content, drafts and moderation history remain in CMS.
+
+Use `sort:"title"` for an alphabetical archive with slug tie-breaking. Omit sorting to keep upstream order. `next_offset` continues within the matching published listings from the same bounded scan.

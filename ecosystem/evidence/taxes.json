@@ -4,8 +4,8 @@
   "key": "taxes",
   "version": "1.0.0",
   "artifact": "taxes-1.0.0.zip",
-  "sha256": "42defdd0ab908d8177bed2965ac50c285c4f13f2246dd63afaec87390e7337c4",
-  "size_bytes": 16174,
+  "sha256": "42e75e8076dfeecd95dcc2ead3cbd2cc3c6af7fec190d882f65ec2f989741f12",
+  "size_bytes": 16912,
   "file_count": 15,
-  "expanded_bytes": 36462
+  "expanded_bytes": 38778
 }

@@ -19,11 +19,21 @@ export function openFulfillment(path) {
     order_id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('pending','packed','shipped','delivered')),
     version INTEGER NOT NULL, method TEXT NOT NULL, tracking TEXT, updated INTEGER NOT NULL
   ) WITHOUT ROWID`);
+  db.exec("CREATE INDEX IF NOT EXISTS shipments_queue ON shipments(state,updated DESC,order_id)");
   const get = db.prepare("SELECT * FROM shipments WHERE order_id=?");
+  const queue = db.prepare(`SELECT order_id,state,version,method,updated FROM shipments
+    WHERE state=? ORDER BY updated DESC,order_id LIMIT 51 OFFSET ?`);
   const create = db.prepare("INSERT OR IGNORE INTO shipments VALUES(?,'pending',1,?,NULL,?)");
   const change = db.prepare("UPDATE shipments SET state=?,version=version+1,tracking=?,updated=? WHERE order_id=? AND version=?");
   return {
     close: () => db.close(),
+    queue(state, offset) {
+      if (!phases.includes(state) || !Number.isSafeInteger(offset) || offset < 0 || offset > 50_000) {
+        throw new ShippingError(400, "Invalid shipment queue filter");
+      }
+      const rows = queue.all(state, offset);
+      return { shipments: rows.slice(0, 50), next_offset: rows.length > 50 && offset + 50 <= 50_000 ? offset + 50 : null };
+    },
     get(id) {
       const shipment = get.get(id);
       if (!shipment) throw new ShippingError(404, "Shipment is unavailable");

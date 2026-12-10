@@ -133,8 +133,16 @@ export function createLeadServer({
       const auth = await cms("/v1/auth/me", session);
       if (auth.authenticated !== true || !positive(auth.user?.id) || auth.user?.status !== "active") throw new LeadError(401, "The CMS session is inactive.");
       await active();
-      if (method === "GET" && pathname === "/v1/leads") return send(response, 200,
-        { leads: leads.list(auth.user, { due: searchParams.get("due") === "true", state: searchParams.get("state") ?? "" }) });
+      if (method === "GET" && pathname === "/v1/leads") {
+        const before = searchParams.get("before");
+        const pageSize = searchParams.get("limit") ?? "100";
+        if ((before !== null && !/^[1-9][0-9]{0,15}$/u.test(before)) || !/^[1-9][0-9]{0,2}$/u.test(pageSize) ||
+            Number(pageSize) > 100) throw new LeadError(400, "Invalid lead page.");
+        const limit = Number(pageSize);
+        const items = leads.list(auth.user, { due: searchParams.get("due") === "true", state: searchParams.get("state") ?? "",
+          before: before === null ? null : Number(before), limit: limit + 1 });
+        return send(response, 200, { leads: items.slice(0, limit), next_before: items.length > limit ? items[limit - 1].id : null });
+      }
       const match = /^\/v1\/leads\/([1-9][0-9]{0,14})$/u.exec(pathname);
       if (match && method === "GET") return send(response, 200, leads.get(auth.user, Number(match[1])));
       if (match && method === "PATCH") {

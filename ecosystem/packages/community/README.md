@@ -45,3 +45,5 @@ Users can report a visible post once per account. Supported reasons are spam, ha
 Back up the dedicated SQLite database using SQLite's backup facility. Keep operational audit data protected. Deactivation stops member discussions while retaining operator access and stored records. Community records are a separate data store and are outside any other connector's erasure scope.
 
 Run `npm run package` in this package and in Memberships, then `CMS_REPO=/path/to/cms npm run test:cms` to verify the two pinned ZIPs and genuine CMS sessions against a disposable instance.
+
+Add `q=TITLE_TEXT` to a group's thread list before paging. Search matches literal title text, folds ASCII case and respects the same membership, group availability and moderation rules as the unfiltered list.

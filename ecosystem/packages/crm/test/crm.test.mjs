@@ -45,6 +45,10 @@ test("organizations, tags, owner assignment and versioned communication history"
   assert.throws(() => store.record(sales, record.id, { expected_version: 1, kind: "call", details: "Old version" }), { status: 409 });
   store.record(sales, record.id, { expected_version: 2, kind: "call", details: "Asked about a second visit" });
   assert.equal(store.list(sales, { tag: "business" }).at(0).id, record.id);
+  assert.deepEqual(store.list(sales, { organization: organization.id, tag: "business" }).map(row => row.id), [record.id]);
+  assert.deepEqual(store.list(colleague, { organization: organization.id }), []);
+  assert.deepEqual(store.list(admin, { organization: organization.id + 1 }), []);
+  assert.throws(() => store.list(admin, { organization: -1 }), { status: 400 });
   assert.equal(store.get(sales, record.id).actions.at(0).kind, "call");
   store.update(admin, record.id, { expected_version: 3, owner_id: colleague.id });
   assert.throws(() => store.get(sales, record.id), { status: 404 });

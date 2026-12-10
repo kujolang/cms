@@ -231,7 +231,7 @@ export function createEventsServer({
       }
       const roster = /^\/v1\/admin\/events\/([1-9][0-9]{0,14})\/registrations$/u.exec(pathname);
       if (method === "GET" && roster) return send(response, 200, {
-        registrations: store.roster(actor, Number(roster[1]), Number(searchParams.get("offset") ?? 0)),
+        registrations: store.roster(actor, Number(roster[1]), Number(searchParams.get("offset") ?? 0), searchParams.get("attendance") ?? ""),
       });
       return send(response, 404, { error: "Unknown event operation." });
     } catch (error) {

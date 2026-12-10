@@ -121,13 +121,14 @@ export function openCrm({ path, receiptSecret, now = Date.now }) {
       const actions = db.prepare("SELECT id,actor,kind,details,at FROM actions WHERE contact_id=? ORDER BY id DESC LIMIT 100").all(id);
       return { contact: view(row), actions };
     },
-    list(actor, { tag = "", offset = 0 } = {}) {
+    list(actor, { tag = "", organization = null, offset = 0 } = {}) {
       check(canRead(actor), 403, "CRM read permission is required.");
-      check((tag === "" || slug.test(tag)) && Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000,
+      check((tag === "" || slug.test(tag)) && (organization === null || positive(organization)) && Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000,
         400, "Invalid contact filters.");
       return db.prepare(`SELECT * FROM contacts WHERE (? OR owner_id=?) AND
-        (?='' OR EXISTS(SELECT 1 FROM json_each(tags) WHERE value=?)) ORDER BY id LIMIT 100 OFFSET ?`)
-        .all(Number(manager(actor)), actor.id, tag, tag, offset).map(view);
+        (?='' OR EXISTS(SELECT 1 FROM json_each(tags) WHERE value=?))
+        AND (? IS NULL OR organization_id=?) ORDER BY id LIMIT 100 OFFSET ?`)
+        .all(Number(manager(actor)), actor.id, tag, tag, organization, organization, offset).map(view);
     },
     update(actor, id, input) {
       return tx(() => {
