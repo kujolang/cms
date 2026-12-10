@@ -125,6 +125,7 @@ test("private synthetic preview matches public rankings without recording visits
   assert.equal((await preview({ ...request, synthetic: false })).status, 400);
   assert.equal((await preview({ ...request, limit: 11 })).status, 400);
   assert.equal((await preview({ ...request, expected_top_id: "not-an-id" })).status, 400);
+  assert.equal((await preview({ ...request, within: 2, limit: 1 })).status, 400);
   assert.equal((await preview({ ...request, q: "x".repeat(2100) })).status, 413);
   const response = await preview(request);
   assert.equal(response.status, 200);
@@ -133,6 +134,11 @@ test("private synthetic preview matches public rankings without recording visits
   assert.deepEqual(Object.keys(result), ["results", "truncated", "top_hit", "expectation_met"]);
   assert.equal(result.top_hit, "article:good");
   assert.equal(result.expectation_met, true);
+  const topTwo = await preview({ ...request, expected_top_id: "article:best", within: 2 });
+  assert.equal(topTwo.status, 200);
+  const { expected_rank, expectation_met } = await topTwo.json();
+  assert.equal(expected_rank, 2);
+  assert.equal(expectation_met, true);
   assert.deepEqual(await metrics(), { days: [] });
   const publicResult = await app.query(request.q);
   assert.deepEqual(publicResult.results, result.results);

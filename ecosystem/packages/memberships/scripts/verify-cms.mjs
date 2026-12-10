@@ -142,6 +142,10 @@ try {
   const confidential = { key: "fixture-reading", title: "Members' handbook", summary: "Private",
     body: "Fictitious private member content", active: true, expected_version: 0, rule: { mode: "minimum_rank", rank: 3 } };
   await membership("/v1/admin/resources", { token: manager.token, body: confidential });
+  const inventory = await membership("/v1/admin/resources", { token: manager.token });
+  assert.deepEqual(inventory.data.resources.map(row => [row.key, row.version]), [[confidential.key, 1]]);
+  assert.ok(!JSON.stringify(inventory.data).includes(confidential.body));
+  await membership("/v1/admin/resources", { token: member.token, status: 403 });
 
   const date = (milliseconds) => new Date(milliseconds).toISOString();
   const grant = { subject: member.id, tier: "gold", request_id: "50a3a3ff-756f-4fb0-9b5f-b6e965c87b66",

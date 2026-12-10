@@ -77,6 +77,7 @@ public form host reads its own data store independently of CMS.
 | POST `/v1/forms/:key/submissions` | Send `{revision, values, website: ""}` |
 | GET `/v1/admin/templates` | Fetch reusable templates |
 | GET, POST `/v1/admin/forms` | List definitions or save `{key, revision, definition}` |
+| GET `/v1/admin/forms/:key/revisions/:revision` | Inspect the exact saved field definitions behind an older submission. The operator inbox can load these labels on demand. Requires the full operator bearer. |
 | GET `/v1/admin/summary` | Read site-wide form and pending submission totals |
 | GET `/v1/admin/overview` | Read counts grouped by form |
 | GET `/v1/admin/inbox?form=KEY&status=new&offset=0` | Read 25 submissions at a time |

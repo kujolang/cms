@@ -26,6 +26,10 @@ Send `PUT /v1/integrations/subscriptions/:subscription_id` with the subscription
 
 ## Private delivery
 
+Use `GET /v1/admin/resources?offset=0` with a membership manager session
+to find resource keys, rules and edit versions. This inventory omits
+resource bodies and returns a continuation offset when another page exists.
+
 Trusted server adapters can import `createMembershipClient` from `@kujolang/cms-memberships`. Set the connector origin in protected server configuration. Forward only the visiting user's current CMS session. The client uses a fixed HTTPS origin (or loopback HTTP for development), refuses redirects and requests uncached data.
 
 ```js

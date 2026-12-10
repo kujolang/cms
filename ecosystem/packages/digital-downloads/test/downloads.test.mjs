@@ -149,6 +149,19 @@ test("optional claims expire, stay with the buyer, recheck refunds and atomicall
   const expires = await issue();
   assert.equal(expires.expires_at, new Date(now + 30_000).toISOString());
   assert.deepEqual(await issue(), expires);
+  const unused = await issue(laterOrder);
+  const cancel = token => fetch(base + "/v1/claims/" + unused.claim_id, {
+    method: "DELETE", headers: { Authorization: "Bearer " + token },
+  });
+  const deniedCancellation = await cancel(outsider);
+  assert.equal(deniedCancellation.status, 404);
+  await deniedCancellation.body.cancel();
+  assert.deepEqual(await issue(laterOrder), unused);
+  assert.equal((await cancel(rotated)).status, 204);
+  await (await expect(unused.path, owner, 404)).body.cancel();
+  const replacement = await issue(laterOrder);
+  assert.notEqual(replacement.claim_id, unused.claim_id);
+  assert.equal(replacement.remaining, unused.remaining);
   const checksBefore = commerceReads;
   await (await expect(expires.path, outsider, 404)).body.cancel();
   await (await expect(expires.path, owner, 404, undefined, { Origin: "https://other.example.test" })).body.cancel();

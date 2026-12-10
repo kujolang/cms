@@ -269,10 +269,21 @@ function buildInbox(call, studio) {
       const row = element("fieldset");
       const move = chooser(statusValues.map((value) => [value, value]), item.status);
       const values = element("dl");
-      for (const [key, value] of Object.entries(item.values)) values.append(element("dt", key), element("dd", String(value)));
+      function renderValues(labels = new Map()) {
+        values.replaceChildren();
+        for (const [key, value] of Object.entries(item.values)) {
+          values.append(element("dt", labels.get(key) ?? key), element("dd", String(value)));
+        }
+      }
+      renderValues();
       row.append(
         element("legend", item.key + " · " + item.created_at),
         values,
+        button("Load labels from revision " + item.revision, async () => {
+          const snapshot = await call("forms/" + item.key + "/revisions/" + item.revision);
+          renderValues(new Map(snapshot.fields.map(field => [field.key, field.label])));
+          notice.textContent = "Showing field labels from the submitted revision.";
+        }, true),
         fieldLabel("Moderation status", move),
         element("p", "Notification " + item.notification),
         button("Save status", async () => {

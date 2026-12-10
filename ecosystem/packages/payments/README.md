@@ -43,6 +43,7 @@ exposes aggregate counts.
 | POST `/v1/admin/refunds` | Operator bearer | Reserve and submit a test refund with `{order_id,request_id,amount_minor}` |
 | POST `/v1/admin/reconcile-refund` | Operator bearer | Retrieve a test refund with `{request_id}` |
 | GET `/v1/admin/summary` | Operator bearer | Read aggregate reconciliation counts |
+| GET `/v1/admin/reconciliation?offset=0` | Operator bearer | List unresolved payment/refund references from the local store. Use `next_offset` to continue. This read contacts no provider. |
 
 A user-facing application authorizes its customer before calling the private
 integration route. Payments retrieves the held order from Commerce and uses

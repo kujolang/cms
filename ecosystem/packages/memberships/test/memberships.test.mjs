@@ -31,6 +31,11 @@ test("private resources require current qualifying grants and deny even unentitl
   const request = grant({ starts_at: iso(start + 100) });
   store.grant(manager, request);
   assert.deepEqual(store.listResources(user), []);
+  const inventory = store.manageResources(manager, 0);
+  assert.deepEqual(inventory.resources.map(row => [row.key, row.version]), [["bronze-only", 1], ["gold-reading", 1]]);
+  assert.ok(inventory.resources.every(row => !Object.hasOwn(row, "body")));
+  assert.equal(inventory.next_offset, null);
+  assert.throws(() => store.manageResources(user, 0), { status: 403 });
   assert.throws(() => store.readResource(manager, "gold-reading"), { status: 404 });
   travel(start + 100);
   assert.equal(store.readResource(user, "gold-reading").body, "Private member text");

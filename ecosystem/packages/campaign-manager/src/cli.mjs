@@ -43,7 +43,7 @@ async function cms(origin, path, options = {}) {
 }
 
 const usage = "Usage: npm run cli -- link CAMPAIGN.json SITE_ORIGIN | report CAMPAIGN.json ANALYTICS.json | save CAMPAIGN.json CMS_ORIGIN\n" +
-  "       npm run cli -- report-live CAMPAIGN.json [--from YYYY-MM-DD] [--to YYYY-MM-DD]";
+  "       npm run cli -- report-live CAMPAIGN.json [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--format json|csv]";
 const [command, file, ...options] = process.argv.slice(2);
 try {
   if (command === "--help" || command === "-h") {
@@ -61,13 +61,23 @@ try {
   } else if (command === "report-live") {
     const { values } = parseArgs({ args: options, options: {
       from: { type: "string", multiple: true }, to: { type: "string", multiple: true },
+      format: { type: "string", multiple: true },
     } });
-    if (values.from?.length > 1 || values.to?.length > 1) throw new Error("Supply each date at most once");
+    if (Object.values(values).some(entries => entries.length > 1)) throw new Error("Supply each report option at most once");
+    const format = values.format?.[0] ?? "json";
+    if (!["json", "csv"].includes(format)) throw new Error("Select report format json or csv");
     const origin = process.env.CAMPAIGN_ANALYTICS_ORIGIN;
     if (!origin) throw new Error("CAMPAIGN_ANALYTICS_ORIGIN is required");
     result = await liveCampaignReport(campaign, {
       origin, bearer: process.env.ANALYTICS_REPORT_BEARER, from: values.from?.[0], to: values.to?.[0],
     });
+    if (format === "csv") {
+      const scope = [result.campaign, result.from, result.to, result.available_from, result.truncated];
+      const totals = ["total", ...scope, "", result.landings, result.conversions];
+      const rows = result.days.map(row => ["day", ...scope, row.day, row.landings, row.conversions]);
+      result = ["kind,campaign,from,to,available_from,truncated,day,landings,conversions",
+        totals.join(","), ...rows.map(row => row.join(","))].join("\n");
+    }
   } else if (command === "save") {
     const origin = serviceOrigin(argument);
     const token = process.env.CMS_API_TOKEN;
@@ -89,7 +99,7 @@ try {
       result = { id: row.id, state: "created" };
     }
   } else throw new Error("Unknown campaign command");
-  console.log(JSON.stringify(result, null, 2));
+  console.log(typeof result === "string" ? result : JSON.stringify(result, null, 2));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

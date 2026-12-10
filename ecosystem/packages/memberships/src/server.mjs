@@ -125,6 +125,8 @@ export function createMembershipServer({
         store.revoke(actor, revocation[1], await read(request, ["expected_version"])));
       if (method === "POST" && pathname === "/v1/admin/resources") return send(response, 200, store.setResource(actor,
         await read(request, ["key", "title", "summary", "body", "rule", "active", "expected_version"])));
+      if (method === "GET" && pathname === "/v1/admin/resources") return send(response, 200,
+        store.manageResources(actor, Number(searchParams.get("offset") ?? 0)));
       const adminResource = /^\/v1\/admin\/resources\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
       if (method === "GET" && adminResource) return send(response, 200, store.inspectResource(actor, adminResource[1]));
       if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200,

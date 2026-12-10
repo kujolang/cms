@@ -24,7 +24,7 @@ Use `Authorization: Bearer $CMS_SESSION` and JSON request bodies. The same draft
 | Request | Operation |
 | --- | --- |
 | `POST /v1/admin/posts` | Create a draft with a `request_id` UUID, `text`, `warning`, `visibility` and `deliver_at` UTC timestamp, including milliseconds |
-| `GET /v1/admin/posts?offset=0` | List up to 25 visible posts |
+| `GET /v1/admin/posts?offset=0` | List up to 25 visible posts. Use `state=needs_review` or another exact queue state to filter within the caller's scope. |
 | `GET /v1/admin/posts/<id>` | Read the preview, revision, receipt and audit history |
 | `PATCH /v1/admin/posts/<id>` | Replace the draft fields with `expected_revision`; omit `request_id` |
 | `POST /v1/admin/posts/<id>/approve` | Submit `{"decision":"approve","expected_revision":1}` from a different reviewer session |

@@ -155,6 +155,11 @@ try {
   fixtureTime += 1500;
   const retry = await request("/v1/redeem", { token: integrationBearer, body: contenders[winnerIndex] });
   assert.deepEqual(retry.data, { ...winner, reused: true });
+  const lookup = "/v1/admin/redemptions/" + winner.order_id;
+  const recovered = await request(lookup, { token: manager });
+  assert.equal(recovered.status, 200);
+  assert.deepEqual({ ...recovered.data, reused: false }, winner);
+  assert.equal((await request(lookup, { token: outsider })).status, 403);
   const conflict = await request("/v1/redeem", {
     token: integrationBearer, body: { ...contenders[winnerIndex], lines: [{ sku: "harbor-shirt", quantity: 2, unit_minor: 3500 }] },
   });

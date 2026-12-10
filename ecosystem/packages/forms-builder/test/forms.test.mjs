@@ -75,6 +75,20 @@ test("published forms enforce typed and conditional fields on the server", async
   ] });
 });
 
+test("an operator can inspect the exact definition behind an older submission", async (t) => {
+  const reportingBearer = "test-forms-reporting-token-0123456789";
+  const { boot } = await fixture(t, { reportingBearer });
+  const { operator, request, save, submit } = await boot();
+  assert.equal((await save(0)).status, 200);
+  assert.equal((await submit({ email: "reader@example.test", topic: "General" })).status, 202);
+  assert.equal((await save(1, { ...definition, label: "Updated quote form" })).status, 200);
+  const historic = "forms/" + key + "/revisions/1";
+  assert.equal((await (await operator(historic)).json()).label, definition.label);
+  assert.equal((await (await operator("inbox")).json()).items[0].revision, 1);
+  assert.equal((await operator("forms/" + key + "/revisions/3")).status, 404);
+  assert.equal((await request("/v1/admin/" + historic, undefined, { bearer: reportingBearer })).status, 401);
+});
+
 test("a scoped reporter sees aggregate current notification failures and cannot access submissions or author forms", async (t) => {
   const reportingBearer = "forms-test-reporting-bearer-0123456789";
   const { boot } = await fixture(t, {

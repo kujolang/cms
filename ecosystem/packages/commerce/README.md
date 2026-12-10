@@ -2,6 +2,10 @@
 
 Commerce reads published CMS `product` entries with a `metadata.commerce` value matching `examples/product.json`. Use unique SKUs, three-letter currencies and integer minor-unit prices. The connector calculates totals from the current CMS product and stores a private copy of the ordered lines. Set initial inventory with version zero and use the current reported stock version for edits.
 
+A stock operator can use `GET /v1/admin/stock?sku=SKU` to retrieve the
+current available amount and edit version. The read reconciles expired
+reservations first and returns 404 until a stock record exists.
+
 Install the digest-pinned package with `scripts/cms-extensions.sh plugin:install-zip`, activate it in CMS and run `npm start` with these variables.
 
 | Variable | Value |

@@ -153,9 +153,11 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
       const claimed = claims && request.method === "GET" ?
         /^\/downloads\/claims\/([a-f0-9-]{36})$/u.exec(raw) : null;
       const issuance = claims && request.method === "POST" && raw === "/v1/claims";
+      const cancellation = claims && request.method === "DELETE" && /^\/v1\/claims\/([a-f0-9-]{36})$/u.exec(raw);
       const history = claims && request.method === "GET" && /^\/v1\/history(?:\?offset=[0-9]{1,6})?$/u.test(raw);
       if ((!direct || !idPattern.test(direct[1]) || !entries.has(direct[2])) &&
-          (!claimed || !idPattern.test(claimed[1])) && !issuance && !history) return unavailable(response);
+          (!claimed || !idPattern.test(claimed[1])) && (!cancellation || !idPattern.test(cancellation[1])) &&
+          !issuance && !history) return unavailable(response);
 
       const credential = request.headers.authorization ?? "";
       const session = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(credential)?.[1];
@@ -168,6 +170,10 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
       }
 
       const owner = await buyer(session);
+      if (cancellation) {
+        if (!claims.cancel(cancellation[1], owner)) return unavailable(response);
+        return response.writeHead(204, security).end();
+      }
       if (issuance) {
         const { order_id, file_key } = await claimRequest(request);
         const file = entries.get(file_key);

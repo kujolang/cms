@@ -44,6 +44,9 @@ test("double opt-in, segmentation, scheduling, reports, and unsubscribe", async 
   assert.equal(sent.length, 2);
   for (const mail of sent) assert.equal(store.confirm(getToken(mail)).subscribed, true);
   assert.equal(store.subscribers("general")[0].consent_version, "test-v1");
+  const draft = store.create({ subject: "Audience review", body: "Draft text", segment: "general" });
+  assert.deepEqual(store.preview(draft.id), { id: draft.id, subject: "Audience review", body: "Draft text", segment: "general", eligible: 1 });
+  assert.equal(store.stats().queued, 0);
   const id = schedule("general", app.now() + 3000);
   assert.equal((await store.work()).processed, 0);
   app.advance(3000);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
-import { safeLink, targets, validatePromotions } from "../src/config.mjs";
+import { previewPromotions, safeLink, targets, validatePromotions } from "../src/config.mjs";
 import { createPopupServer } from "../src/server.mjs";
 
 const starting = {
@@ -11,6 +11,16 @@ const starting = {
   trigger: { type: "button" }, cap: { mode: "document" }, requires_consent: false,
   starts_at: "2028-02-29T00:00:00Z", ends_at: "2028-03-01T00:00:00Z", link: { label: "Details", href: "/details" },
 };
+
+test("offline operator preview shares route and schedule rules and reports consent for rolling caps", () => {
+  const rolling = { ...starting, cap: { mode: "rolling", limit: 2, hours: 24 } };
+  assert.deepEqual(previewPromotions([rolling], "/shop/item/", rolling.starts_at), [{
+    id: rolling.id, campaign: rolling.campaign, trigger: rolling.trigger, cap: rolling.cap, requires_consent: true,
+  }]);
+  assert.deepEqual(previewPromotions([rolling], "/shopper", rolling.starts_at), []);
+  assert.deepEqual(previewPromotions([rolling], "/shop", rolling.ends_at), []);
+  assert.throws(() => previewPromotions([rolling], "/shop?visitor=example", rolling.starts_at), /pathname/);
+});
 
 test("Validates the exact operator contract and canonical date range", () => {
   const [promotion] = validatePromotions([starting]);

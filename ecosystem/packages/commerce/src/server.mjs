@@ -198,10 +198,18 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       if (identity.authenticated !== true || actor?.status !== "active" || !Number.isSafeInteger(actor.id)) {
         throw new CheckoutError(401, "CMS session is inactive");
       }
-      if (method === "POST" && pathname === "/v1/admin/stock") {
+      if (["GET", "POST"].includes(method) && pathname === "/v1/admin/stock") {
         await active();
         if (!actor.permissions?.some(permission => ["*", "admin.*", "admin.settings"].includes(permission))) {
           throw new CheckoutError(403, "Stock management permission is required");
+        }
+        if (method === "GET") {
+          const sku = searchParams.get("sku");
+          if (!sku || !key.test(sku) || searchParams.size !== 1) throw new CheckoutError(400, "Select one valid inventory SKU");
+          store.expire();
+          const inventory = store.stock(sku);
+          if (!inventory) throw new CheckoutError(404, "Stock record not found");
+          return reply(response, 200, inventory);
         }
         const value = await readJson(request, 8192);
         fields(value, ["sku", "available", "version"]);

@@ -4,8 +4,8 @@
   "key": "search",
   "version": "1.0.0",
   "artifact": "search-1.0.0.zip",
-  "sha256": "4a9c2d06c477fa16187b4b1cf61a3771eefc4d591b5657a476340ed68c267675",
-  "size_bytes": 25238,
+  "sha256": "0c5a67d4af7e76613a824b59260876f597d500106f0e2c9d8d311f08e91c791e",
+  "size_bytes": 25518,
   "file_count": 15,
-  "expanded_bytes": 66133
+  "expanded_bytes": 67249
 }

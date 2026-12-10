@@ -123,7 +123,7 @@ function buildInbox(operator, workspace) {
         element("p", `${item.author} · ${item.rating} out of 5${item.verified ? " · Verified via " + item.issuer : ""}`),
         label("Moderation status", status), label("Feature in testimonial collection", testimonial),
         button("Save moderation", async () => {
-          await operator("inbox/" + item.id, { status: status.value, testimonial: testimonial.checked });
+          await operator("inbox/" + item.id, { status: status.value, testimonial: testimonial.checked, expected_revision: item.revision });
           notice.textContent = "Moderation saved.";
           await load();
         }));

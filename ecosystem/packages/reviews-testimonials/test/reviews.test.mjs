@@ -63,6 +63,7 @@ test("operator moderation exposes only approved, escaped reviews and author-cons
   assert.equal((await operator("inbox/" + withheld.id, { status: "approved", testimonial: true })).status, 422);
   assert.equal((await operator("inbox/" + honest.id, { status: "approved", testimonial: true, verified: true })).status, 400);
   assert.equal((await operator("inbox/" + honest.id, { status: "approved", testimonial: true })).status, 200);
+  assert.equal((await operator("inbox/" + honest.id, { status: "spam", testimonial: false, expected_revision: 0 })).status, 409);
   const html = await (await api("/testimonials/roofing")).text();
   assert.match(html, /&lt;A helpful consultation&gt;/);
   assert.ok(!html.includes(quoted.title) && !html.includes("Verified customer"));

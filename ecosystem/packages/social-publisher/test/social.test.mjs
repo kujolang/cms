@@ -142,6 +142,10 @@ test("private draft preview requires separate approval, binds reviewed version a
   const canceledPath = route + "/" + canceled.request_id;
   await f.call(canceledPath + "/approve", { actor: reviewer, body: approved });
   assert.equal((await f.call(canceledPath + "/cancel", { body: { expected_revision: 1 } })).state, "canceled");
+  const canceledList = route + "?state=canceled";
+  assert.deepEqual((await f.call(canceledList, { actor: reviewer })).items.map(item => item.id), [canceled.request_id]);
+  assert.deepEqual((await f.call(canceledList, { actor: other })).items, []);
+  await f.call(route + "?state=canceled&state=draft", { expected: 400 });
   f.advance(60_001);
   await f.restart();
   const delivered = (await process(f)).processed;

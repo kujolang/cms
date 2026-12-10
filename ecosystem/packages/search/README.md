@@ -76,6 +76,11 @@ The response contains ranked `results`, `truncated`, and `top_hit` (an ID or `nu
 
 `SEARCH_WEIGHTS` is four comma-separated numbers in title, description, summary and taxonomy order. Defaults are `5,2,1,2`. Values must be 0.1–20. Change them in the service environment and restart. Source text is limited to the WebMCP projection, including truncated summaries. It does not ingest whole documents or protected CMS content.
 
+In a synthetic relevance preview, set `expected_top_id` to a record identifier
+and `within` to a rank limit, such as `3`. The result reports
+`expected_rank` when the record appears and fails the CLI expectation if
+the verified public record ranks below that limit.
+
 The index refreshes every 300 seconds by default. Set `SEARCH_REFRESH_SECONDS` within 60–3,600 and `SEARCH_MAX_DOCUMENTS` within 1–2,000. A failed refresh leaves the existing snapshot intact and sets `degraded` in operator status. The public route requires a live CMS response and never serves an unchecked cached hit. Changing CMS activation to inactive turns off the public query route.
 
 The index exists in memory only and rebuilds on restart. The connector persists only UTC day, completed-query count and empty-result count in the SQLite database specified by `SEARCH_METRICS_PATH`. Expired rows are pruned at startup and during queries and reporting. There are no raw queries, IP addresses, access tokens or result histories in that database. This is a separate database per site. Keep it with the deployment's protected storage, take a SQLite backup before updating, and restore the previous ZIP and backup together if rolling back. Deactivation leaves the aggregate database intact.

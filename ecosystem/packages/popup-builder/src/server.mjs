@@ -1,16 +1,35 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { validatePromotions } from "./config.mjs";
+import { previewPromotions, validatePromotions } from "./config.mjs";
 
 const route = "/popup/v1/promotions";
 const limit = 4 * 1024 * 1024;
+const configLimit = 64 * 1024;
 const paths = {
   "/popup/client.mjs": ["client.mjs", "text/javascript; charset=utf-8"],
   "/popup/config.mjs": ["config.mjs", "text/javascript; charset=utf-8"],
   "/popup/style.css": ["style.css", "text/css; charset=utf-8"],
 };
+
+async function loadConfig(path) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size > configLimit) throw new Error("Set a regular configuration file up to 64 KiB");
+    const bytes = Buffer.alloc(configLimit + 1);
+    let length = 0;
+    while (length < bytes.length) {
+      const { bytesRead } = await file.read(bytes, length, bytes.length - length, length);
+      if (!bytesRead) break;
+      length += bytesRead;
+    }
+    if (length > configLimit) throw new Error("Set a configuration up to 64 KiB");
+    return JSON.parse(bytes.subarray(0, length));
+  } finally { await file.close(); }
+}
 function origin(value) {
   const parsed = new URL(value);
   if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password ||
@@ -67,11 +86,15 @@ export async function createPopupServer({ cmsOrigin, config = [], fetcher = fetc
   });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const file = process.env.POPUP_CONFIG;
-  const port = Number(process.env.POPUP_PORT || 4316);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid POPUP_PORT");
-  const config = file ? await readFile(file) : Buffer.from("[]");
-  if (config.length > 64 * 1024) throw new Error("Set a configuration below 64 KiB");
-  const server = await createPopupServer({ cmsOrigin: process.env.CMS_ORIGIN, config: JSON.parse(config) });
-  server.listen(port, process.env.POPUP_HOST || "127.0.0.1", () => console.log("Popup Builder listening on port " + port));
+  if (process.argv[2] === "--preview") {
+    const [, , , file, pathname, instant, ...extra] = process.argv;
+    if (!file || !pathname || !instant || extra.length) throw new Error("Use preview CONFIG.json PATH UTC_INSTANT");
+    console.log(JSON.stringify(previewPromotions(await loadConfig(file), pathname, instant)));
+  } else {
+    const file = process.env.POPUP_CONFIG;
+    const port = Number(process.env.POPUP_PORT || 4316);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid POPUP_PORT");
+    const server = await createPopupServer({ cmsOrigin: process.env.CMS_ORIGIN, config: file ? await loadConfig(file) : [] });
+    server.listen(port, process.env.POPUP_HOST || "127.0.0.1", () => console.log("Popup Builder listening on port " + port));
+  }
 }

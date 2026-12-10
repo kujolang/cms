@@ -49,6 +49,8 @@ aggregate, or incomplete scoped response fails the report. Active
 collection can change between the two aggregate reads. The result
 contains only sparse daily totals for retained consented events.
 Use the existing `report` command for a saved aggregate export.
+Add `--format csv` to export the scoped total and daily rows to a
+spreadsheet. Every row carries the requested dates and retention coverage.
 
 To run the local companion fixture, set `CAMPAIGN_ANALYTICS_PACKAGE` to the
 reviewed Analytics package directory and run `npm test`. The fixture

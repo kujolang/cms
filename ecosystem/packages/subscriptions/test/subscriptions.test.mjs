@@ -145,12 +145,18 @@ test("paid, failed, recovered, plan-changed and canceled events preserve verifie
   f.failMemberships(true);
   await f.webhook(f.stripe.signed("invoice.paid", first));
   assert.equal((await f.api(f.status)).membership_delivery, "pending");
+  const pendingRoute = "/v1/admin/pending-entitlements";
+  await f.api(pendingRoute, { auth: false, expected: 401 });
+  const pending = await f.api(pendingRoute);
+  assert.deepEqual(pending, { items: [{ id: f.attempt.request_id, plan: plans[0].key, provider_state: "active",
+    paid_tier: "silver", active_until: new Date(firstEnd * 1000).toISOString(), revision: 1 }], next_offset: null });
   assert.equal(f.delivered.length, 0);
   await f.restart();
   f.failMemberships(false);
   const initial = await f.api(f.status + "/reconcile", { body: {} });
   assert.equal(initial.entitled_tier, "silver");
   assert.equal(initial.membership_delivery, "delivered");
+  assert.deepEqual(await f.api(pendingRoute), { items: [], next_offset: null });
   assert.deepEqual(f.delivered[0], { subject: 22, tier: "silver", revision: 1, active_until: new Date(firstEnd * 1000).toISOString() });
   assert.equal((await f.webhook(completion)).replay, true);
   assert.equal(f.delivered.length, 1);

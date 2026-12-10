@@ -12,6 +12,11 @@ A button-triggered promotion uses a native `<button type="button" data-promotion
 
 ## Campaigns and consent
 
+Preview scheduled matches before deployment with
+`npm run --silent preview -- examples/promotions.json /shop 2027-06-15T12:00:00Z`.
+The command runs offline and lists the matched IDs, trigger, cap and consent
+requirement. Visitor consent, visibility and browser history are checked at display time.
+
 Use `examples/promotions.json` to see the fields, ISO UTC schedule boundaries, required campaign identifiers and frequency controls. Operator-approved messages render as text. A card may link to a site-relative or HTTPS destination. The campaign identifier is exposed on the open dialog as `data-campaign` for first-party associations. The package does not track impressions, conversions or visitor identities.
 
 Set `requires_consent` to true when even a memory-only dialog needs explicit permission. Pass `mountPromotions({ hasConsent: () => yourConsentManagerAllowsPromotions() })` and dispatch `new Event("kujo:promotional-consent")` on `window` when the value changes. The callback must return the literal boolean `true` to grant consent. Withdrawing consent closes a dialog that depended on it and prevents further storage access.

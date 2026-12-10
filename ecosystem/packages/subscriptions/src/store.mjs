@@ -66,6 +66,8 @@ export function subscriptionStore(databasePath) {
       COALESCE(SUM(provider_state='active'),0) AS active,
       COALESCE(SUM(provider_state='past_due'),0) AS past_due,
       COALESCE(SUM(revision>delivered),0) AS pending_delivery FROM subscriptions`,
+    pendingDelivery: `SELECT id,plan,provider_state,paid_tier,active_until,revision FROM subscriptions
+      WHERE revision>delivered ORDER BY created_at,id LIMIT 26 OFFSET ?`,
   }).map(([key, query]) => [key, db.prepare(query)]));
   function transaction(run) {
     db.exec("BEGIN IMMEDIATE");
@@ -88,6 +90,7 @@ export function subscriptionStore(databasePath) {
     get: (id) => rows.get.get(id),
     byProvider: (id) => rows.provider.get(id),
     summary: () => rows.summary.get(),
+    pendingDelivery: offset => rows.pendingDelivery.all(offset),
     close: () => db.close(),
     event: (id) => rows.event.get(id),
     enrollment,

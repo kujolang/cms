@@ -24,6 +24,7 @@ Use `Authorization: Bearer $SUBSCRIPTIONS_ADMIN_BEARER` and `Content-Type: appli
 | `GET /v1/admin/enrollments/<UUID>` | Read the current generation at the stable account and plan reference |
 | `POST /v1/admin/enrollments/<UUID>/checkout` | `{"subject":22,"plan":"silver-monthly","generation":1}` |
 | `GET /v1/admin/subscriptions/<UUID>` | The Checkout request UUID identifies the local subscription |
+| `GET /v1/admin/pending-entitlements?offset=0` | Find unapplied Memberships revisions and their stored paid-through date. Use `next_offset` to continue. The read does not run reconciliation. |
 | `POST /v1/admin/subscriptions/<UUID>/reconcile` | `{}` |
 | `POST /v1/admin/subscriptions/<UUID>/change-plan` | `{"plan":"gold-monthly","request_id":"<new UUID>"}` |
 | `POST /v1/admin/subscriptions/<UUID>/cancel` | `{"request_id":"<new UUID>"}` |

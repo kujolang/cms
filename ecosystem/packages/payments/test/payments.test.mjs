@@ -213,9 +213,17 @@ test("an interrupted checkout and failed Commerce delivery recover the same rese
   f.failCallback();
   assert.equal((await request("/webhooks/stripe", signed(f.event("outbox")))).status, 200);
   assert.equal((await (await operator("summary")).json()).undelivered, 1);
+  const beforeReport = f.calls.length;
+  const queue = await (await operator("reconciliation")).json();
+  assert.equal(f.calls.length, beforeReport);
+  assert.deepEqual(queue.items.map(({ kind, reference, status, delivery }) => ({ kind, reference, status, delivery })), [
+    { kind: "payment", reference: orderId, status: "paid", delivery: "pending" },
+  ]);
+  assert.equal((await request("/v1/admin/reconciliation")).status, 401);
   f.restoreCallback();
   const recovered = await (await operator("reconcile", { order_id: orderId })).json();
   assert.equal(recovered.commerce_delivery, "paid");
+  assert.deepEqual(await (await operator("reconciliation")).json(), { items: [], next_offset: null });
   assert.equal(f.actions.length, 2);
   assert.equal(f.actions[0].event_id, f.actions[1].event_id);
 });

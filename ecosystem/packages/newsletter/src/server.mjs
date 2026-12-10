@@ -212,9 +212,10 @@ export function createNewsletterServer({
         const { value } = await parse(request, ["subject", "body", "segment"]);
         return send(response, 201, store.create(value));
       }
-      const campaign = /^\/v1\/campaigns\/([a-f0-9-]{36})(\/schedule)?$/u.exec(pathname);
+      const campaign = /^\/v1\/campaigns\/([a-f0-9-]{36})(?:\/(schedule|preview))?$/u.exec(pathname);
       if (campaign && method === "GET" && !campaign[2]) return send(response, 200, store.report(campaign[1]));
-      if (campaign && method === "POST" && campaign[2]) {
+      if (campaign && method === "GET" && campaign[2] === "preview") return send(response, 200, store.preview(campaign[1]));
+      if (campaign && method === "POST" && campaign[2] === "schedule") {
         const { value } = await parse(request, ["at"]);
         return send(response, 200, store.schedule(campaign[1], value.at));
       }

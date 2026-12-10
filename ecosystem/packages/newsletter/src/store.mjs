@@ -58,6 +58,9 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
   const byId = db.prepare("SELECT * FROM subscribers WHERE id=?");
   const byEmail = db.prepare("SELECT * FROM subscribers WHERE email=?");
   const campaign = db.prepare("SELECT * FROM campaigns WHERE id=?");
+  const audienceFilter = "FROM subscribers WHERE state='active' AND (?='all' OR segment=?)";
+  const campaignAudience = db.prepare(`SELECT id,generation ${audienceFilter} ORDER BY id`);
+  const audienceCount = db.prepare(`SELECT count(*) AS total ${audienceFilter}`);
   const newJob = db.prepare("INSERT INTO outbox(id,kind,subscriber_id,generation,campaign_id,state,due) VALUES(?,?,?,?,?,'pending',?)");
   const acceptedMail = db.prepare(`
     SELECT o.id,o.first_attempt,s.email FROM outbox o JOIN subscribers s ON s.id=o.subscriber_id
@@ -211,6 +214,13 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       db.prepare("INSERT INTO campaigns VALUES(?,?,?,?,'draft',NULL,?)").run(id, subject.trim(), body, segment, now());
       return campaign.get(id);
     },
+    preview(id) {
+      const item = campaign.get(id);
+      check(item, 404, "Campaign was not found.");
+      check(item.state === "draft", 409, "An unscheduled campaign draft is required.");
+      return { id, subject: item.subject, body: item.body, segment: item.segment,
+        eligible: audienceCount.get(item.segment, item.segment).total };
+    },
     schedule(id, at) {
       check(uuid.test(id) && typeof at === "string", 400, "Campaign ID and schedule time are required.");
       const planned = Date.parse(at);
@@ -218,8 +228,7 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       return transaction(() => {
         const item = campaign.get(id);
         check(item?.state === "draft", 409, "An unscheduled campaign draft is required.");
-        const audience = db.prepare("SELECT id,generation FROM subscribers WHERE state='active' AND (?='all' OR segment=?) ORDER BY id")
-          .all(item.segment, item.segment);
+        const audience = campaignAudience.all(item.segment, item.segment);
         check(audience.length > 0, 409, "The segment has no confirmed subscribers.");
         db.prepare("UPDATE campaigns SET state='scheduled',run_at=? WHERE id=?").run(planned, id);
         for (const row of audience) newJob.run(randomUUID(), "campaign", row.id, row.generation, id, planned);

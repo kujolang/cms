@@ -77,7 +77,12 @@ export function createSocialPublisher({
       if (method === "GET") {
         const offset = Number(searchParams.get("offset") ?? 0);
         if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % 25) throw new SocialError(400, "Use an offset in multiples of 25.");
-        return reply(response, 200, { items: social.list(actor, offset), offset });
+        const state = searchParams.get("state");
+        if (searchParams.getAll("state").length > 1 ||
+            (state !== null && !["draft", "approved", "retry", "delivering", "delivered", "needs_review", "canceled", "failed"].includes(state))) {
+          throw new SocialError(400, "Use one supported post state.");
+        }
+        return reply(response, 200, { items: social.list(actor, offset, state), offset });
       }
     }
     const post = /^\/v1\/admin\/posts\/([a-f0-9-]{36})(?:\/(approve|cancel|reconcile))?$/.exec(pathname);

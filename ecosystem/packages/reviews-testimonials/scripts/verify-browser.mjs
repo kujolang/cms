@@ -35,6 +35,7 @@ const chromeData = join(folder, "chrome");
 const chrome = spawn(chromePath, [
   "--headless=new", "--disable-background-networking", "--disable-component-update", "--no-first-run",
   "--no-default-browser-check", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
   "--user-data-dir=" + chromeData, "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] });
 let startupLog = "";
@@ -71,6 +72,7 @@ try {
   const click = (name) => evaluate(`Array.from(document.querySelectorAll("button")).find((button) => button.textContent === ${JSON.stringify(name)}).click()`);
   const waitText = (value) => eventually(() => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`));
   async function unlock() {
+    await eventually(() => evaluate('document.readyState === "complete" && location.pathname === "/admin"'));
     await waitText("Administration bearer");
     await evaluate(`document.querySelector("input[type=password]").value = ${JSON.stringify(bearer)}`);
     await click("Open workspace");
@@ -90,13 +92,26 @@ try {
   await unlock();
   await click("Load reviews");
   await waitText("Helpful fixture service");
+  const operatorHeaders = { authorization: "Bearer " + bearer, "content-type": "application/json" };
+  const { items: [pending] } = await (await fetch(origin + "/v1/admin/inbox", { headers: operatorHeaders })).json();
+  const moderate = (status, expected_revision) => fetch(origin + "/v1/admin/inbox/" + pending.id, {
+    method: "POST", headers: operatorHeaders, body: JSON.stringify({ status, testimonial: false, expected_revision }),
+  });
+  assert.equal((await moderate("rejected", pending.revision)).status, 200);
+  await click("Save moderation");
+  await waitText("The review changed. Reload the moderation inbox.");
+  const { items: [changed] } = await (await fetch(origin + "/v1/admin/inbox", { headers: operatorHeaders })).json();
+  assert.equal(changed.status, "rejected");
+  assert.equal((await moderate("pending", changed.revision)).status, 200);
+  await click("Load reviews");
+  await waitText("Helpful fixture service");
   await evaluate(`const review = document.querySelector("#workspace article"); review.querySelector("select").value = "approved"; review.querySelector("input[type=checkbox]").click();`);
   await click("Save moderation");
   await waitText("Moderation saved.");
   await send("Page.navigate", { url: origin + "/testimonials/roofing" });
   await waitText("Helpful fixture service");
   assert.equal(await evaluate(`document.body.innerText.includes("Verified customer")`), false);
-  console.log("Chromium verified collection creation, consented review submission, moderation and public testimonial rendering.");
+  console.log("Chromium verified consented review submission, stale moderation rejection and public testimonial rendering.");
 } catch (error) {
   const message = startupLog.trim();
   if (message) console.error(message);

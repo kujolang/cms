@@ -52,6 +52,13 @@ test("the live CLI requests only two scoped aggregates and discloses incomplete 
     request({ ...required, event: "page_view", path: sample.landing }),
     request({ ...required, event: sample.conversion_event }),
   ]);
+  const csv = await run(origin, ["--from", from, "--to", to, "--format", "csv"]);
+  assert.deepEqual(csv.stdout.trim().split("\n"), [
+    "kind,campaign,from,to,available_from,truncated,day,landings,conversions",
+    "total,spring-open-house,2026-02-01,2026-02-03,2026-02-02,true,,3,7",
+    "day,spring-open-house,2026-02-01,2026-02-03,2026-02-02,true,2026-02-02,0,7",
+    "day,spring-open-house,2026-02-01,2026-02-03,2026-02-02,true,2026-02-03,3,0",
+  ]);
 });
 
 test("the live CLI rejects unknown scope, inconsistent totals and ambiguous dates", async t => {

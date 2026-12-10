@@ -74,3 +74,15 @@ export function targets(promotion, pathname, now = Date.now()) {
     promotion.routes.some((route) => path === route.path ||
       (route.match === "prefix" && path.startsWith(route.path === "/" ? "/" : route.path + "/")));
 }
+
+export function previewPromotions(input, pathname, at) {
+  const path = typeof pathname === "string" && pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  const now = timestamp(at);
+  if (typeof path !== "string" || path.length > 120 || !pathPattern.test(path) || !Number.isFinite(now)) {
+    throw new Error("Supply a site pathname and a UTC instant in YYYY-MM-DDTHH:MM:SSZ format");
+  }
+  return validatePromotions(input).filter(promotion => targets(promotion, pathname, now))
+    .map(({ id, campaign, trigger, cap, requires_consent }) => ({
+      id, campaign, trigger, cap, requires_consent: requires_consent || cap.mode === "rolling",
+    }));
+}

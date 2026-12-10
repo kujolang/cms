@@ -19,11 +19,16 @@ Write a campaign definition such as `{"subject":"Field notes for December","body
 ```sh
 npm run --silent cli -- subscribers general
 npm run --silent cli -- draft campaign.json
+npm run --silent cli -- preview <campaign-id>
 npm run --silent cli -- schedule <campaign-id> <ISO-time>
 npm run --silent cli -- report <campaign-id>
 ```
 
 Use `all` to select all configured segments. Scheduling is an explicit operator action. The service snapshots confirmed subscriptions for that segment and checks each address's current consent before dispatch. The worker handles at most ten messages per pass. The default interval is 30 seconds. Set `NEWSLETTER_WORK_SECONDS=0` for explicit `npm run --silent cli -- work` invocations. A campaign is immutable after scheduling.
+
+The protected `GET /v1/campaigns/:id/preview` returns the unscheduled draft text,
+segment and current eligible count. Preview leaves the outbox untouched and
+contains no subscriber addresses. Scheduling recomputes the audience.
 
 | Method and path | Access | Operation |
 | --- | --- | --- |

@@ -67,6 +67,13 @@ export function openPayments(path, recurring = false) {
     queueRefund: "INSERT OR IGNORE INTO refund_outbox (request_id) VALUES (?)",
     refundDelivery: "SELECT delivery FROM refund_outbox WHERE request_id=?",
     refundDelivered: "UPDATE refund_outbox SET delivery='delivered' WHERE request_id=? AND delivery='pending'",
+    reconciliation: `SELECT 'payment' AS kind, p.order_id AS reference, p.order_id, p.status,
+      o.delivery, p.created_at FROM payments p LEFT JOIN paid_outbox o ON o.checkout_id=p.checkout_id
+      WHERE p.status IN ('creating','pending') OR o.delivery IN ('pending','payment_review')
+      UNION ALL SELECT 'refund', r.request_id, r.order_id, r.status, o.delivery, r.created_at
+      FROM refunds r LEFT JOIN refund_outbox o ON o.request_id=r.request_id
+      WHERE r.status IN ('creating','pending','requires_action') OR o.delivery='pending'
+      ORDER BY created_at, kind, reference LIMIT 26 OFFSET ?`,
     scope: `SELECT
       (SELECT COUNT(*) FROM payments WHERE status NOT IN ('paid','expired')) AS incomplete,
       (SELECT COUNT(*) FROM payments WHERE status='paid') AS paid,
@@ -103,6 +110,7 @@ export function openPayments(path, recurring = false) {
     outbox: (id) => queries.outbox.get(id),
     delivered: (id, state) => queries.delivered.run(state, id),
     summary: () => queries.scope.get(),
+    reconciliation: offset => queries.reconciliation.all(offset),
     refund: (id) => queries.refund.get(id),
     refundDelivery: (id) => queries.refundDelivery.get(id)?.delivery,
     refundDelivered: (id) => queries.refundDelivered.run(id),

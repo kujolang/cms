@@ -9,6 +9,7 @@
   "exports": "./src/client.mjs",
   "scripts": {
     "start": "node src/server.mjs",
+    "preview": "node src/server.mjs --preview",
     "test": "node --test",
     "package": "python3 scripts/package.py",
     "test:browser": "python3 scripts/test-browser.py"

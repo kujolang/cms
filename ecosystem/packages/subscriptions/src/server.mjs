@@ -53,7 +53,7 @@ export function createSubscriptionsServer({
     if (!target.startsWith("/") || target.startsWith("//") || target.includes("\\") || target.length > 2048) {
       throw new SubscriptionError("Invalid request path.");
     }
-    const { pathname } = new URL(target, "http://127.0.0.1");
+    const { pathname, searchParams } = new URL(target, "http://127.0.0.1");
     const { method } = request;
     if (method === "GET" && pathname === "/health") {
       store.summary();
@@ -68,6 +68,17 @@ export function createSubscriptionsServer({
       throw new SubscriptionError("Trusted operator credentials required.", 401);
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return send(response, 200, store.summary());
+    if (method === "GET" && pathname === "/v1/admin/pending-entitlements") {
+      const offset = searchParams.get("offset") ?? "0";
+      if (!/^(0|[1-9][0-9]{0,14})$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
+        throw new SubscriptionError("Use one valid pending entitlement offset.");
+      }
+      const rows = store.pendingDelivery(Number(offset));
+      const items = rows.slice(0, 25).map(({ active_until, ...row }) => ({
+        ...row, active_until: active_until === null ? null : new Date(active_until).toISOString(),
+      }));
+      return send(response, 200, { items, next_offset: rows.length === 26 ? Number(offset) + 25 : null });
+    }
     if (method === "POST" && pathname === "/v1/admin/checkout") {
       return send(response, 200, await billing.start(await json(request, ["subject", "plan", "request_id"])));
     }

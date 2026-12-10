@@ -3,7 +3,7 @@ import { fetchJson, origin } from "./http.mjs";
 
 const [command, first, second] = process.argv.slice(2);
 const usage = "Usage: npm run --silent cli -- status | subscribers [segment] [offset] | " +
-  "draft <campaign.json> | schedule <campaign-id> <ISO-time> | report <campaign-id> | work";
+  "draft <campaign.json> | preview <campaign-id> | schedule <campaign-id> <ISO-time> | report <campaign-id> | work";
 
 async function readFile(path) {
   if (!path) throw new Error(usage);
@@ -36,6 +36,7 @@ async function run() {
     case "status": path = "/v1/status"; break;
     case "subscribers": path = "/v1/subscribers?" + new URLSearchParams({ segment: first ?? "all", offset: second ?? "0" }); break;
     case "draft": path = "/v1/campaigns"; body = await readFile(first); break;
+    case "preview": path = campaign(first) + "/preview"; break;
     case "schedule": path = campaign(first) + "/schedule"; body = { at: second }; break;
     case "report": path = campaign(first); break;
     case "work": path = "/v1/work"; body = {}; break;

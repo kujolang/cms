@@ -68,7 +68,7 @@ export function createPaymentsServer({
     if (!rawPath.startsWith("/") || rawPath.startsWith("//") || rawPath.includes("\\") || rawPath.length > 2048) {
       throw new PaymentError("Invalid request path.");
     }
-    const { pathname } = new URL(rawPath, "http://127.0.0.1");
+    const { pathname, searchParams } = new URL(rawPath, "http://127.0.0.1");
     const { method } = request;
     if (method === "GET" && pathname === "/health") {
       store.summary();
@@ -84,6 +84,14 @@ export function createPaymentsServer({
       throw new PaymentError("Trusted service credentials required.", 401);
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return reply(response, 200, store.summary());
+    if (method === "GET" && pathname === "/v1/admin/reconciliation") {
+      const offset = searchParams.get("offset") ?? "0";
+      if (!/^(0|[1-9][0-9]{0,14})$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
+        throw new PaymentError("Use one valid reconciliation offset.", 400);
+      }
+      const items = store.reconciliation(Number(offset));
+      return reply(response, 200, { items: items.slice(0, 25), next_offset: items.length === 26 ? Number(offset) + 25 : null });
+    }
     const status = /^\/v1\/integrations\/orders\/([A-Za-z0-9_-]{2,80})$/.exec(pathname);
     if (method === "GET" && status) return reply(response, 200, service.status(status[1]));
     if (method === "POST" && pathname === "/v1/integrations/checkout") {

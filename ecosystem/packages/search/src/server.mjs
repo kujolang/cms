@@ -143,7 +143,7 @@ export function createSearchServer({
         let body;
         try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
         catch { throw new InvalidSearch("Malformed synthetic search JSON."); }
-        const { input, expectedTopId } = previewInput(body);
+        const { input, expectedTopId, within } = previewInput(body);
         const current = Math.floor(now() / MINUTE);
         if (current !== previewMinute) { previewMinute = current; previewsIssued = 0; }
         if (previewsIssued >= 6 || previewPending) {
@@ -156,9 +156,11 @@ export function createSearchServer({
           const result = await queryActiveIndex(input);
           if (!result) return send(response, 404, { error: "Search is inactive." });
           const topHit = result.results[0]?.id ?? null;
+          const rank = within !== undefined ? result.results.findIndex(item => item.id === expectedTopId) + 1 : 0;
           return send(response, 200, {
             ...result, top_hit: topHit,
-            ...(expectedTopId !== undefined ? { expectation_met: expectedTopId === topHit } : {}),
+            ...(within !== undefined ? { expected_rank: rank || null, expectation_met: rank > 0 && rank <= within } :
+              expectedTopId !== undefined ? { expectation_met: expectedTopId === topHit } : {}),
           });
         } finally {
           previewPending = false;

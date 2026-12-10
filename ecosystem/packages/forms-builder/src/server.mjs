@@ -154,6 +154,7 @@ export function createFormsServer({
     list: "SELECT key, revision, definition FROM forms ORDER BY key LIMIT 100",
     save: "INSERT INTO forms(key,revision,definition) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET revision=excluded.revision, definition=excluded.definition",
     snapshot: "INSERT INTO form_revisions(key,revision,definition) VALUES(?,?,?)",
+    revision: "SELECT definition FROM form_revisions WHERE key=? AND revision=?",
     insert: "INSERT INTO submissions VALUES(?,?,?,?,?,?,?)",
     summaries: "SELECT (SELECT COUNT(*) FROM forms) AS forms, (SELECT COUNT(*) FROM submissions WHERE status='new') AS pending",
     overview: `SELECT f.key, f.revision, json_extract(f.definition, '$.published') AS published,
@@ -315,6 +316,14 @@ export function createFormsServer({
     if (method === "GET" && pathname === "/v1/admin/templates") return send(response, 200, { items: templates });
     if (method === "GET" && pathname === "/v1/admin/forms") {
       return send(response, 200, { items: sql.list.all().map((row) => ({ key: row.key, revision: row.revision, ...JSON.parse(row.definition) })) });
+    }
+    const versionPath = /^\/v1\/admin\/forms\/([a-z][a-z0-9_-]{1,47})\/revisions\/([1-9][0-9]{0,14})$/u.exec(pathname);
+    if (method === "GET" && versionPath) {
+      const [, key, version] = versionPath;
+      const revision = Number(version);
+      const row = sql.revision.get(key, revision);
+      if (!row) throw new FormError("Form revision not found.", 404);
+      return send(response, 200, { key, revision, ...JSON.parse(row.definition) });
     }
     if (method === "POST" && pathname === "/v1/admin/forms") {
       const body = await requestBody(request);

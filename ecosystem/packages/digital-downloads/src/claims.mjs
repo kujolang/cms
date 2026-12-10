@@ -59,6 +59,7 @@ export function claimStore(configuration, identity, now = Date.now) {
     delivered: "SELECT COUNT(*) AS total FROM claims WHERE buyer=? AND order_id=? AND file_key=? AND delivered_at IS NOT NULL",
     create: "INSERT INTO claims VALUES (?,?,?,?,?,?,NULL)",
     consume: "UPDATE claims SET delivered_at=? WHERE id=? AND delivered_at IS NULL",
+    cancel: "DELETE FROM claims WHERE id=? AND buyer=? AND expiry>? AND delivered_at IS NULL",
     history: `SELECT id AS claim_id,order_id,file_key,delivered_at FROM claims
       WHERE buyer=? AND delivered_at IS NOT NULL ORDER BY delivered_at DESC,id LIMIT 25 OFFSET ?`,
   }).map(([name, sql]) => [name, database.prepare(sql)]));
@@ -80,6 +81,7 @@ export function claimStore(configuration, identity, now = Date.now) {
     close: () => database.close(),
     history: (buyer, offset) => statements.history.all(buyer, offset),
     find: (id, buyer) => statements.find.get(id, buyer, now()),
+    cancel: (id, buyer) => statements.cancel.run(id, buyer, now()).changes === 1,
     issue(buyer, order, file, fingerprint) {
       return transaction(() => {
         const time = now();

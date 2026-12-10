@@ -105,14 +105,26 @@ try {
   assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), false);
   await evaluate(`document.querySelector("[name=email]").value = "reader@example.test"; document.querySelector("[name=postcode]").value = "12345"; document.querySelector("[name=message]").value = "Please send a quote."; document.querySelector("button[type=submit]").click();`);
   await waitText("Your response was received.");
+  const saved = items.find((item) => item.key === "service-inquiry");
+  const edit = await fetch(origin + "/v1/admin/forms", { method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + bearer },
+    body: JSON.stringify({ key: saved.key, revision: saved.revision, definition: {
+      label: saved.label, published: saved.published,
+      fields: saved.fields.map(field => field.key === "postcode" ? { ...field, label: "Updated postcode label" } : field),
+    } }),
+  });
+  assert.equal((await edit.json()).revision, 2);
   await send("Page.navigate", { url: origin + "/admin" });
   await unlock();
   await click("Load inbox");
   await waitText("Please send a quote.");
+  await click("Load labels from revision 1");
+  await waitText("Showing field labels from the submitted revision.");
+  assert.ok(await evaluate(`[...document.querySelectorAll("dt")].some(term => term.textContent === "Postal code")`));
   await evaluate(`const status = document.querySelector("fieldset select"); status.value = "reviewed";`);
   await click("Save status");
   await waitText("Moderation status saved.");
-  console.log("Chromium verified draft preview, template editing, draft duplication, conditional display, public submission and inbox moderation.");
+  console.log("Chromium verified draft preview, template editing, conditional submission and revision-backed inbox moderation.");
 } finally {
   socket?.close();
   chrome.kill();

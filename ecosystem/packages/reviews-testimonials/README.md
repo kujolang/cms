@@ -79,7 +79,7 @@ routing and shutdown controls.
 | POST `/v1/reviews/:key` | Submit `{author,title,body,rating,proof?,publishConsent,testimonialConsent,website:""}` |
 | GET, POST `/v1/admin/collections` | List or create a `{key,label}` collection |
 | GET `/v1/admin/inbox?status=pending&offset=0` | List private moderation records |
-| POST `/v1/admin/inbox/:id` | Set `{status,testimonial}` |
+| POST `/v1/admin/inbox/:id` | Set `{status,testimonial,expected_revision}`. The browser sends the inbox revision and asks the operator to reload on conflict. Older API clients may omit it. |
 | GET `/v1/admin/inbox/:id/history` | Read status and curation history |
 | GET `/v1/admin/summary` | Read aggregate moderation counts |
 

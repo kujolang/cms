@@ -92,7 +92,11 @@ test("published variants and exact server price survive checkout replays", async
 
 test("reservation is atomic when stock is insufficient and on simultaneous checkouts", async t => {
   const { call } = await fixture(t);
+  await call("/v1/admin/stock?sku=moss-l", admin, undefined, 404);
   await call("/v1/admin/stock", admin, stock("moss-l", 1));
+  const confirmedStock = await call("/v1/admin/stock?sku=moss-l", admin);
+  assert.deepEqual(confirmedStock, stock("moss-l", 1, 1));
+  await call("/v1/admin/stock?sku=moss-l", buyer, undefined, 403);
   await call("/v1/admin/stock", admin, stock("moss-l", 1), 409);
   await call("/v1/orders", buyer, cart("moss-l", "moss-m"), 409);
   const race = await Promise.allSettled([

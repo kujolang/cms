@@ -89,6 +89,8 @@ export function createDiscountServer({
       if (method === "GET" && pathname === "/v1/admin/coupons") return send(response, 200, {
         coupons: store.list(actor, Number(searchParams.get("offset") ?? 0)),
       });
+      const redemption = /^\/v1\/admin\/redemptions\/([a-z0-9][a-z0-9_.:-]{0,127})$/iu.exec(pathname);
+      if (method === "GET" && redemption) return send(response, 200, store.receipt(actor, redemption[1]));
       if (method === "POST" && pathname === "/v1/admin/coupons") return send(response, 200, store.setCoupon(actor,
         await read(request, ["code", "mode", "fixed_minor", "basis_points", "currencies", "eligible_skus", "minimum_by_currency",
           "starts_at", "ends_at", "usage_limit", "active", "expected_version"])));

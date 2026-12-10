@@ -28,6 +28,10 @@ At the order's final coupon commitment, call `POST /v1/redeem` with the same dat
 
 The connector does not create orders or take payments. The remote redemption and a Commerce order write are independent transactions. Use stable order IDs and retain the redemption receipt through retries and recovery.
 
+Use `GET /v1/admin/redemptions/:order_id` with a `discounts.manage`
+session to recover the exact committed calculation, even after the coupon
+expires. The lookup leaves quota unchanged.
+
 ## Verify and maintain
 
 ```sh

@@ -167,6 +167,12 @@ try {
   assert.equal(counts.result.active, 1);
   const created = await newsletter("/v1/campaigns", { body: { subject: "Fixture issue", body: "A sandbox campaign.", segment: "general" },
     token: adminBearer, status: 201 });
+  const previewPath = "/v1/campaigns/" + created.id + "/preview";
+  await newsletter(previewPath, { status: 401 });
+  assert.deepEqual(await newsletter(previewPath, { token: adminBearer }), {
+    id: created.id, subject: "Fixture issue", body: "A sandbox campaign.", segment: "general", eligible: 1,
+  });
+  assert.deepEqual((await newsletter("/v1/campaigns/" + created.id, { token: adminBearer })).deliveries, {});
   await newsletter("/v1/campaigns/" + created.id + "/schedule",
     { body: { at: new Date(Date.now() + 100).toISOString() }, token: adminBearer });
   await setTimeout(150);

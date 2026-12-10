@@ -257,6 +257,13 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
       check(row, 404, "Membership resource was not found.");
       return { ...row, rule: JSON.parse(row.rule), active: row.active === 1 };
     },
+    manageResources(actor, offset) {
+      manage(actor);
+      check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 1000, 400, "Invalid resource offset.");
+      const rows = db.prepare("SELECT key,title,summary,rule,active,version,updated_at FROM resources ORDER BY key LIMIT 101 OFFSET ?").all(offset);
+      return { resources: rows.slice(0, 100).map(row => ({ ...row, rule: JSON.parse(row.rule), active: row.active === 1 })),
+        next_offset: rows.length === 101 ? offset + 100 : null };
+    },
     audit(actor, offset) {
       manage(actor);
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 10_000, 400, "Invalid audit offset.");

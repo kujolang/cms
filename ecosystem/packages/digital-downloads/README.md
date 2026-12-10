@@ -39,6 +39,7 @@ use the buyer's current CMS session as the Authorization bearer:
 | --- | --- |
 | `POST /v1/claims` with `{"order_id":"ORDER_UUID","file_key":"FILE_KEY"}` | Check current ownership and entitlement, then return a short-lived path and remaining deliveries. |
 | `GET /downloads/claims/CLAIM_UUID` | Redeem a single delivery using the same active CMS buyer account. |
+| `DELETE /v1/claims/CLAIM_UUID` | Cancel an unused link as the same buyer. A canceled link consumes no delivery allowance. |
 | `GET /v1/history?offset=0` | Return 25 recorded deliveries at a time, only for the current buyer. |
 
 The returned path holds a reference with no session or bearer credential. It

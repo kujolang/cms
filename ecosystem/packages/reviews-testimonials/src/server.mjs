@@ -126,10 +126,12 @@ export function createReviewsServer({
     collections: "SELECT * FROM collections ORDER BY key LIMIT 100",
     write: "INSERT INTO reviews(id,collection,author,title,body,rating,consent,evidence,issuer,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
     public: "SELECT * FROM reviews WHERE collection=? AND status='approved' AND (?=0 OR testimonial=1) ORDER BY created_at DESC,id DESC LIMIT 12 OFFSET ?",
-    inbox: "SELECT * FROM reviews WHERE (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
+    inbox: `SELECT r.*, COALESCE((SELECT MAX(sequence) FROM moderation WHERE review_id=r.id), 0) AS revision
+      FROM reviews r WHERE (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?`,
     review: "SELECT * FROM reviews WHERE id=?",
     moderate: "UPDATE reviews SET status=?,testimonial=? WHERE id=? RETURNING *",
     record: "INSERT INTO moderation(review_id,prior_status,status,testimonial,changed_at) VALUES(?,?,?,?,?)",
+    revision: "SELECT COALESCE(MAX(sequence),0) AS value FROM moderation WHERE review_id=?",
     history: "SELECT prior_status,status,testimonial,changed_at FROM moderation WHERE review_id=? ORDER BY sequence DESC LIMIT 50",
     stats: "SELECT (SELECT COUNT(*) FROM collections) AS collections, (SELECT COUNT(*) FROM reviews WHERE status='pending') AS pending, (SELECT COUNT(*) FROM reviews WHERE status='approved') AS public_reviews",
   }).map(([name, statement]) => [name, database.prepare(statement)]));
@@ -273,7 +275,7 @@ export function createReviewsServer({
       const offset = pagination(searchParams, 25);
       const items = sql.inbox.all(status, status, offset).map((review) => ({
         ...projection(review), id: review.id, collection: review.collection, status: review.status,
-        testimonial_consent: Boolean(review.consent), testimonial: Boolean(review.testimonial), issuer: review.issuer,
+        testimonial_consent: Boolean(review.consent), testimonial: Boolean(review.testimonial), issuer: review.issuer, revision: review.revision,
       }));
       return send(response, 200, { items, offset });
     }
@@ -285,16 +287,22 @@ export function createReviewsServer({
     const moderation = /^\/v1\/admin\/inbox\/([0-9a-f-]{36})$/.exec(pathname);
     if (moderation && method === "POST") {
       const input = await parse(request);
-      shape(input, ["status", "testimonial"]);
-      if (!states.includes(input.status) || typeof input.testimonial !== "boolean") throw new InputError("Invalid moderation request.");
-      const review = sql.review.get(moderation[1]);
-      if (!review) throw new InputError("Review not found.", 404);
-      if (input.testimonial && (!review.consent || input.status !== "approved")) {
-        throw new InputError("Only approved reviews with author consent can be featured as testimonials.", 422);
+      shape(input, ["status", "testimonial", "expected_revision"]);
+      if (!states.includes(input.status) || typeof input.testimonial !== "boolean" ||
+          (input.expected_revision !== undefined && (!Number.isSafeInteger(input.expected_revision) || input.expected_revision < 0))) {
+        throw new InputError("Invalid moderation request.");
       }
       let edited;
       database.exec("BEGIN IMMEDIATE");
       try {
+        const review = sql.review.get(moderation[1]);
+        if (!review) throw new InputError("Review not found.", 404);
+        if (input.expected_revision !== undefined && input.expected_revision !== sql.revision.get(review.id).value) {
+          throw new InputError("The review changed. Reload the moderation inbox.", 409);
+        }
+        if (input.testimonial && (!review.consent || input.status !== "approved")) {
+          throw new InputError("Only approved reviews with author consent can be featured as testimonials.", 422);
+        }
         edited = sql.moderate.get(input.status, Number(input.testimonial), review.id);
         if (review.status !== edited.status || review.testimonial !== edited.testimonial) {
           sql.record.run(review.id, review.status, edited.status, edited.testimonial, new Date(now()).toISOString());

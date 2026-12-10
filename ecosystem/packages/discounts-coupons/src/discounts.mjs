@@ -171,6 +171,13 @@ export function openDiscounts({ path, now = Date.now }) {
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 10_000, 400, "Invalid offset.");
       return db.prepare("SELECT * FROM coupons ORDER BY code LIMIT 100 OFFSET ?").all(offset).map(rowTerms);
     },
+    receipt(actor, orderId) {
+      manage(actor);
+      check(typeof orderId === "string" && orderKey.test(orderId), 400, "Provide a stable order ID.");
+      const row = orderRecord.get(orderId);
+      check(row, 404, "Redemption receipt was not found.");
+      return JSON.parse(row.receipt);
+    },
     preview(input) {
       const order = prepareOrder(input, false);
       return tx(() => {
