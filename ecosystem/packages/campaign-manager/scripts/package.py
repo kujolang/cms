@@ -13,7 +13,7 @@ if package["version"] != manifest["version"]:
     raise SystemExit("Manifest and package versions must match")
 files = [
     "CHANGELOG.md", "LICENSE", "README.md", "kujo-plugin.json", "package.json",
-    "scripts/package.py", "src/index.mjs", "src/cli.mjs",
+    "scripts/package.py", "src/index.mjs", "src/cli.mjs", "src/http.mjs",
     "test/campaigns.test.mjs", "examples/spring.json",
 ]
 dist = root / "dist"

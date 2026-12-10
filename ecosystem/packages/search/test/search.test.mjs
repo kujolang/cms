@@ -36,6 +36,7 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   let failure = "";
   let indexGate;
   let indexReads = 0;
+  let recordReads = 0;
   const cms = createServer(async (request, response) => {
     assert.equal(request.headers.authorization, undefined);
     const url = new URL(request.url, "http://cms");
@@ -59,6 +60,7 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
       });
     }
     if (url.pathname === "/v1/webmcp/record") {
+      recordReads += 1;
       if (failure === "record") return payload(500, { error: "Unavailable" });
       const current = published.get(url.searchParams.get("id"));
       return current ? payload(200, { ok: true, data: current }) : payload(404, { error: "Missing" });
@@ -77,7 +79,7 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   return {
     origin: serviceOrigin, index, published, operate, query: createSearchClient(serviceOrigin),
     activate(on) { active = on; }, fail(operation) { failure = operation; },
-    indexReads: () => indexReads,
+    indexReads: () => indexReads, recordReads: () => recordReads,
     pauseIndex() {
       let release;
       indexGate = new Promise(resolve => { release = resolve; });
@@ -106,6 +108,15 @@ test("weight configuration and bounded candidate coverage affect results", async
   const result = await query("walking");
   assert.equal(result.results[0].id, "article:good");
   assert.equal(result.truncated, true);
+});
+
+test("small pages check only requested candidates unless a stale hit needs a replacement", async t => {
+  const { query, published, recordReads } = await fixture(t);
+  assert.equal((await query("walking", { limit: 1 })).results[0].id, "article:best");
+  assert.equal(recordReads(), 1);
+  published.delete("article:best");
+  assert.equal((await query("walking", { limit: 1 })).results[0].id, "article:good");
+  assert.equal(recordReads(), 3);
 });
 
 test("CMS draft and exclusion changes suppress stale hits before rebuilding", async (t) => {

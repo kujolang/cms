@@ -4,8 +4,8 @@
   "key": "content_models",
   "version": "1.0.0",
   "artifact": "content-models-1.0.0.zip",
-  "sha256": "e5e84144ff1358d2db289f3dc0c30cfb1285fa7d952df5ae44c0c3ddb8d0b83b",
-  "size_bytes": 23372,
+  "sha256": "6b3b0ef06dae3eed187d00b10e18feb1abf2e173dbe4f2de4c5cdd79e6a567e3",
+  "size_bytes": 23388,
   "file_count": 15,
-  "expanded_bytes": 61134
+  "expanded_bytes": 61195
 }

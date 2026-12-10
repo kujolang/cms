@@ -86,8 +86,11 @@ export async function createClientPortal({
       const upstream = await fetcher(cms + path, {
         headers, credentials: "omit", redirect: "error", signal: AbortSignal.timeout(4500),
       });
-      if (token && [401,403].includes(upstream.status)) throw new PortalError(401, "Sign in to access the portal");
-      if (!upstream.ok || !upstream.body) throw new Error("CMS is unavailable");
+      if (!upstream.ok || !upstream.body) {
+        await upstream.body?.cancel();
+        if (token && [401,403].includes(upstream.status)) throw new PortalError(401, "Sign in to access the portal");
+        throw new Error("CMS is unavailable");
+      }
       const { ok, data } = await readBody(upstream.body, maxCmsResponse);
       if (ok !== true || !data) throw new Error("CMS response could not be verified");
       return data;

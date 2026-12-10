@@ -4,8 +4,8 @@
   "key": "events",
   "version": "1.0.0",
   "artifact": "events-1.0.0.zip",
-  "sha256": "2db7003182a27d73f8b83fbb08201d019cd8fa89e047c19b923715b78d80fadf",
-  "size_bytes": 22729,
+  "sha256": "178f74bc8b61aa173362af566c5d1313524527b2c954d613df645e7360c4313e",
+  "size_bytes": 22745,
   "file_count": 14,
-  "expanded_bytes": 60368
+  "expanded_bytes": 60429
 }

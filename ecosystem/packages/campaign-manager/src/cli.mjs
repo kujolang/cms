@@ -3,6 +3,7 @@ import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { campaignLink, campaignReport, serviceOrigin, validateCampaign } from "./index.mjs";
+import { fetchJson } from "./http.mjs";
 
 async function read(path, maximum) {
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -28,17 +29,15 @@ async function cms(origin, path, options = {}) {
     headers["Content-Type"] = "application/json";
     headers["Idempotency-Key"] = "campaign-" + createHash("sha256").update(JSON.stringify([path, body])).digest("hex");
   }
-  const response = await fetch(origin + path, {
+  const { status, data: result } = await fetchJson(origin + path, {
     method: body ? "POST" : "GET", headers, ...(body && { body: JSON.stringify(body) }),
-    redirect: "error", signal: AbortSignal.timeout(10000),
+    maxBytes: 4 * 1024 * 1024, signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) {
-    await response.body?.cancel();
-    if (missing && response.status === 404) return null;
-    throw new Error(`CMS returned HTTP ${response.status}`);
+  if (status < 200 || status >= 300) {
+    if (missing && status === 404) return null;
+    throw new Error(`CMS returned HTTP ${status}`);
   }
-  const result = await response.json();
-  if (result.ok !== true || !result.data) throw new Error("Invalid CMS response");
+  if (result?.ok !== true || !result.data) throw new Error("Invalid CMS response");
   return result.data;
 }
 

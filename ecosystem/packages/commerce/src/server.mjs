@@ -13,13 +13,15 @@ function origin(value) {
 }
 
 async function readJson(message, limit) {
+  if (!message) throw new CheckoutError(400, "Expected JSON");
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   let text = "";
-  for await (const chunk of message) {
+  for await (const chunk of (message.iterator?.({ destroyOnReturn: false }) ?? message)) {
     size += chunk.length;
     if (size > limit) throw new CheckoutError(413, "Commerce payload is too large");
-    text += decoder.decode(chunk, { stream: true });
+    try { text += decoder.decode(chunk, { stream: true }); }
+    catch { throw new CheckoutError(400, "Expected JSON"); }
   }
   try { return JSON.parse(text + decoder.decode()); }
   catch { throw new CheckoutError(400, "Expected JSON"); }
@@ -30,6 +32,7 @@ function reply(response, status, value) {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
+    ...(status === 413 ? { Connection: "close" } : {}),
   }).end(JSON.stringify(value));
 }
 

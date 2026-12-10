@@ -53,7 +53,10 @@ export async function createPopupServer({ cmsOrigin, config = [], fetcher = fetc
       const result = await fetcher(cms + "/v1/extensions/catalog", {
         redirect: "error", credentials: "omit", signal: AbortSignal.timeout(3500), headers: { Accept: "application/json" },
       });
-      if (!result.ok || !result.body) throw new Error("CMS catalog unavailable");
+      if (!result.ok || !result.body) {
+        await result.body?.cancel();
+        throw new Error("CMS catalog unavailable");
+      }
       const { ok, data } = await readBounded(result);
       if (ok !== true || !Array.isArray(data?.plugins)) throw new Error("Invalid CMS catalog");
       const enabled = data.plugins.some((plugin) => plugin?.status === "active" && plugin.manifest?.key === "popup-builder");

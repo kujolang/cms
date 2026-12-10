@@ -51,11 +51,23 @@ async function fixture(t) {
     assert.equal(response.status, expected, JSON.stringify(result));
     return result;
   }
-  return { call, advance: () => { clock += 31 * 60 * 1000; }, deactivate: () => { active = false; } };
+  return { base, call, advance: () => { clock += 31 * 60 * 1000; }, deactivate: () => { active = false; } };
 }
 const cart = (...skus) => ({ request_id: randomUUID(), items: skus.map(sku => ({ product: "moss-shirt", sku, quantity: 1 })) });
 const stock = (sku, available, version = 0) => ({ sku, available, version });
 const receipt = order_id => ({ event_id: "sandbox_event_1", order_id, amount_minor: 9200, currency: "USD", status: "paid" });
+
+test("checkout reports invalid encoding as an input error and accepts a corrected request", async t => {
+  const { base, call } = await fixture(t);
+  const invalid = await fetch(base + "/v1/orders", {
+    method: "POST", headers: { Authorization: "Bearer " + buyer, "Content-Type": "application/json" },
+    body: Uint8Array.of(0xff),
+  });
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(await invalid.json(), { error: "Expected JSON" });
+  await call("/v1/admin/stock", admin, stock("moss-m", 1));
+  assert.equal((await call("/v1/orders", buyer, cart("moss-m"), 201)).total_minor, 9200);
+});
 
 test("published variants and exact server price survive checkout replays", async t => {
   const { call } = await fixture(t);

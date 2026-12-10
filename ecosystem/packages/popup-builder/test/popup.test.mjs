@@ -41,11 +41,12 @@ test("Validates the exact operator contract and canonical date range", () => {
 test("Service delivers explicit config only while the CMS catalog confirms activation", async (t) => {
   let active = false, failure = false;
   let source;
+  let discarded = false;
   const server = await createPopupServer({
     cmsOrigin: "https://cms.example", config: [starting],
     fetcher: async (url, options) => {
       source = { url, options };
-      if (failure) return new Response(null, { status: 503 });
+      if (failure) return new Response(new ReadableStream({ cancel() { discarded = true; } }), { status: 503 });
       return Response.json({ ok: true, data: { plugins: [{ status: active ? "active" : "inactive", manifest: { key: "popup-builder" } }] } });
     },
   });
@@ -72,4 +73,5 @@ test("Service delivers explicit config only while the CMS catalog confirms activ
   const unavailable = await fetch(endpoint);
   assert.equal(unavailable.status, 503);
   assert.doesNotMatch(await unavailable.text(), /A promotion/u);
+  assert.equal(discarded, true);
 });

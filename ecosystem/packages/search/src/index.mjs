@@ -173,8 +173,11 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
       const { expression, type, lang, taxonomy, term, limit } = input;
       const results = [];
       const snapshot = search.all(expression, type, type, lang, lang, taxonomy, taxonomy, term, ...weights, MAX_RANKED);
-      for (let offset = 0; offset < snapshot.length && results.length < limit; offset += VERIFY_CONCURRENCY) {
-        const batch = await Promise.all(snapshot.slice(offset, offset + VERIFY_CONCURRENCY).map(async (candidate) => {
+      let sawStale = false;
+      for (let offset = 0; offset < snapshot.length && results.length < limit;) {
+        const width = sawStale ? VERIFY_CONCURRENCY : Math.min(VERIFY_CONCURRENCY, limit - results.length);
+        const candidates = snapshot.slice(offset, offset + width);
+        const batch = await Promise.all(candidates.map(async (candidate) => {
           const { status, data } = await fetchJson(cms + "/v1/webmcp/record?" + new URLSearchParams({ id: candidate.id }),
             { maxBytes: 128 * 1024, signal });
           if (status === 404) return null;
@@ -184,6 +187,8 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
           return { id: current.id, type: current.type, url: current.url, title: current.title,
             description: current.description, language: current.language };
         }));
+        offset += candidates.length;
+        sawStale ||= batch.includes(null);
         results.push(...batch.filter(Boolean));
       }
       return { results: results.slice(0, limit), truncated: state.truncated || snapshot.length === MAX_RANKED };

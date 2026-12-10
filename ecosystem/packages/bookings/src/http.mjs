@@ -8,11 +8,13 @@ export function origin(value) {
 }
 
 export async function fetchJson(url, { maxBytes = 32768, signal = AbortSignal.timeout(4000), ...options } = {}) {
+  const headers = new Headers(options.headers);
+  headers.set("accept", "application/json");
   const response = await fetch(url, {
     ...options, signal, redirect: "error", credentials: "omit",
-    headers: { ...options.headers, accept: "application/json" },
+    headers,
   });
-  if (!response.ok) {
+  if (!response.ok || !response.body) {
     await response.body?.cancel();
     return { status: response.status, data: null };
   }
@@ -21,7 +23,7 @@ export async function fetchJson(url, { maxBytes = 32768, signal = AbortSignal.ti
   let text = "";
   for await (const chunk of response.body) {
     bytes += chunk.length;
-    if (bytes > maxBytes) throw new Error("Response exceeds the configured search limit.");
+    if (bytes > maxBytes) throw new Error("Response exceeds the configured response limit.");
     text += decoder.decode(chunk, { stream: true });
   }
   return { status: response.status, data: JSON.parse(text + decoder.decode()) };

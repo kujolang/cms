@@ -4,8 +4,8 @@
   "key": "privacy_manager",
   "version": "1.0.0",
   "artifact": "privacy-manager-1.0.0.zip",
-  "sha256": "318b0ff8b9f71bc57f3f10bba5e27af586490cb60da747a38535a7be8310b37e",
-  "size_bytes": 20143,
+  "sha256": "9b3b8fb397e4b31d0dd403adf7bd75ef8f346dd2844f8a46368d9367fc9b427c",
+  "size_bytes": 20159,
   "file_count": 14,
-  "expanded_bytes": 54139
+  "expanded_bytes": 54200
 }
