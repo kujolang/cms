@@ -52,3 +52,8 @@ allowance, even if the recipient disconnects while receiving the file.
 
 With policy unset, the trusted direct route continues to work. Run
 `npm test` and `npm run package` under a supported Node version.
+
+Download history can be filtered by exact `order_id`, `file_key`,
+inclusive UTC `from` and exclusive `before`. Continue with the returned
+`next_offset` until it is null. Filters only select from the current
+buyer's own delivered records.

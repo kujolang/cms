@@ -205,11 +205,25 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         }
         if (method === "GET") {
           const sku = searchParams.get("sku");
-          if (!sku || !key.test(sku) || searchParams.size !== 1) throw new CheckoutError(400, "Select one valid inventory SKU");
+          if (sku !== null) {
+            if (!key.test(sku) || searchParams.size !== 1) throw new CheckoutError(400, "Select one valid inventory SKU");
+            store.expire();
+            const inventory = store.stock(sku);
+            if (!inventory) throw new CheckoutError(404, "Stock record not found");
+            return reply(response, 200, inventory);
+          }
+          const params = Object.fromEntries(searchParams);
+          const { prefix = null, maximum = null, order = "sku", offset = "0" } = params;
+          if (Object.keys(params).length !== searchParams.size ||
+              Object.keys(params).some(key => !["prefix", "maximum", "order", "offset"].includes(key)) ||
+              (prefix !== null && !key.test(prefix)) || (maximum !== null && !/^(0|[1-9][0-9]{0,6}|10000000)$/u.test(maximum)) ||
+              !["sku", "low_first"].includes(order) || !/^(0|[1-9][0-9]{0,14})$/u.test(offset)) {
+            throw new CheckoutError(400, "Invalid inventory list filters");
+          }
           store.expire();
-          const inventory = store.stock(sku);
-          if (!inventory) throw new CheckoutError(404, "Stock record not found");
-          return reply(response, 200, inventory);
+          return reply(response, 200, store.listStock({
+            prefix, maximum: maximum === null ? null : Number(maximum), lowFirst: order === "low_first", offset: Number(offset),
+          }));
         }
         const value = await readJson(request, 8192);
         fields(value, ["sku", "available", "version"]);

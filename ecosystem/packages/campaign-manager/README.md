@@ -61,3 +61,9 @@ links and summarize data without sending requests. Install Analytics when
 collecting events. Stop including a campaign in the consented tracker to
 retire it. CMS drafts and analytics retention remain governed by their
 respective operator procedures.
+
+Use `compare-live CAMPAIGN.json --from DAY --to DAY --compare-from DAY
+--compare-to DAY` to compare two equal UTC windows. Choose an earlier
+nonoverlapping comparison window. The report presents each period and
+absolute changes in landings and conversions. A change is withheld
+if either period extends beyond retention.

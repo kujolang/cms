@@ -49,6 +49,11 @@ export function ordersStore(path, now = Date.now) {
   `);
   const sql = Object.fromEntries(Object.entries({
     stock: "SELECT sku,available,version FROM stock WHERE sku=?",
+    stockList: `SELECT sku,available,version FROM stock
+      WHERE (? IS NULL OR substr(sku,1,length(?))=?) AND (? IS NULL OR available<=?)
+      ORDER BY CASE WHEN ? THEN available END, sku LIMIT 26 OFFSET ?`,
+    stockTotals: `SELECT count(*) AS records, COUNT(CASE WHEN available=0 THEN 1 END) AS unavailable
+      FROM stock WHERE (? IS NULL OR substr(sku,1,length(?))=?) AND (? IS NULL OR available<=?)`,
     replaceStock: `INSERT INTO stock(sku,available,version) SELECT ?,?,1 WHERE ?=0 OR EXISTS(SELECT 1 FROM stock WHERE sku=?)
       ON CONFLICT(sku) DO UPDATE SET available=excluded.available,version=version+1 WHERE version=?`,
     reserve: "UPDATE stock SET available=available-?,version=version+1 WHERE sku=? AND available>=?",
@@ -104,6 +109,14 @@ export function ordersStore(path, now = Date.now) {
   return {
     close: () => db.close(),
     stock(sku) { return sql.stock.get(sku); },
+    listStock({ prefix, maximum, lowFirst, offset }) {
+      const filters = [prefix, prefix, prefix, maximum, maximum];
+      return transaction(() => {
+        const rows = sql.stockList.all(...filters, Number(lowFirst), offset);
+        return { items: rows.slice(0, 25), ...sql.stockTotals.get(...filters),
+          next_offset: rows.length === 26 ? offset + 25 : null };
+      });
+    },
     setStock(sku, available, expectedVersion) {
       if (!sql.replaceStock.run(sku, available, expectedVersion, sku, expectedVersion).changes) {
         throw new CheckoutError(409, "Stock changed; reload before editing");

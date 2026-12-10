@@ -144,3 +144,18 @@ test("legacy shipping evidence comes from confirmed checkout records", t => {
     order_id: confirmed, status: "paid", has_physical_items: true, shipping_method: "ground", fully_refunded: false,
   });
 });
+
+test("stock operators have a protected, paged low-inventory report with exact SKU-prefix scope", async t => {
+  const { call } = await fixture(t);
+  await call("/v1/admin/stock", admin, stock("moss-a", 4));
+  await call("/v1/admin/stock", admin, stock("moss-z", 0));
+  await call("/v1/admin/stock", admin, stock("pine-z", 0));
+  const low = await call("/v1/admin/stock?prefix=moss&maximum=4&order=low_first", admin);
+  assert.deepEqual(low, { items: [stock("moss-z", 0, 1), stock("moss-a", 4, 1)], records: 2, unavailable: 1, next_offset: null });
+  assert.deepEqual((await call("/v1/admin/stock?maximum=0", admin)).items.map(row => row.sku), ["moss-z", "pine-z"]);
+  for (let i = 0; i < 25; i++) await call("/v1/admin/stock", admin, stock("moss-" + i, 2));
+  const first = await call("/v1/admin/stock?prefix=moss", admin);
+  assert.equal(first.next_offset, 25);
+  assert.equal((await call("/v1/admin/stock?prefix=moss&offset=25", admin)).items.length, 2);
+  await call("/v1/admin/stock?prefix=moss", buyer, undefined, 403);
+});

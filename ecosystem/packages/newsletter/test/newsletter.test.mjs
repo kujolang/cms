@@ -158,3 +158,22 @@ test("campaign outcomes survive restart and reject older and repeated observatio
     assert.deepEqual(store.report(campaign.id).provider_outcomes, { delivered: 0, bounced: 1 });
   } finally { store.close(); }
 });
+
+test("operator campaign inventory filters current state, segment and date, pages, and omits message text", t => {
+  const { store, advance, now } = fixture(t);
+  const older = store.create({ subject: "Previous draft", body: "private copy", segment: "editors" });
+  advance(1);
+  const recent = store.create({ subject: "All subscribers", body: "private copy", segment: "all" });
+  assert.deepEqual(store.campaigns({ segment: "editors" }).items.map(row => row.id), [older.id]);
+  assert.deepEqual(store.campaigns({ segment: "all" }).items.map(row => row.id), [recent.id]);
+  assert.deepEqual(store.campaigns({ since: now() }).items.map(row => row.id), [recent.id]);
+  assert.deepEqual(store.campaigns({ state: "completed" }).items, []);
+  for (let i = 0; i < 30; i++) store.create({ subject: "Archive " + i, body: "hidden", segment: "general" });
+  const first = store.campaigns({ state: "draft" }), second = store.campaigns({ offset: first.next_offset });
+  assert.equal(first.items.length, 25);
+  assert.equal(second.items.length, 7);
+  assert.equal(second.next_offset, null);
+  assert.equal(new Set([...first.items, ...second.items].map(row => row.id)).size, 32);
+  assert.ok(first.items.every(row => !Object.hasOwn(row, "body")));
+  assert.throws(() => store.campaigns({ state: "bad" }), { status: 400 });
+});

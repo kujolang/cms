@@ -59,7 +59,7 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
 
   return {
     get: (id, actor) => ({ ...view(read(id, actor)), history: store.history(id) }),
-    list: (actor, offset, state) => store.list(actor, offset, state).map((row) => ({
+    list: (actor, offset, filters) => store.list(actor, offset, filters).map((row) => ({
       ...row, deliver_at: new Date(row.deliver_at).toISOString(),
     })),
     create(value, actor) {

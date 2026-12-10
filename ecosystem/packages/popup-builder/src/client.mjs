@@ -1,4 +1,4 @@
-import { targets, validatePromotions } from "./config.mjs";
+import { delayFitsWindow, targets, validatePromotions } from "./config.mjs";
 
 const consentEvent = "kujo:promotional-consent";
 const shown = new Set();
@@ -146,7 +146,8 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
   function schedule() {
     for (const promotion of configured) {
       if (promotion.trigger.type !== "delay" || timers.has(promotion.id) || shown.has(promotion.id) ||
-          document.visibilityState !== "visible" || !targets(promotion, window.location.pathname) || !allowed(promotion)) continue;
+          document.visibilityState !== "visible" || !targets(promotion, window.location.pathname) ||
+          !delayFitsWindow(promotion, Date.now()) || !allowed(promotion)) continue;
       const timer = setTimeout(() => {
         timers.delete(promotion.id);
         open(promotion);

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { InvalidSearch, openIndex, previewInput, searchInput } from "./index.mjs";
+import { InvalidSearch, openIndex, previewChecks, previewInput, searchInput } from "./index.mjs";
 import { readPreviewBody } from "./preview.mjs";
 
 const MINUTE = 60_000;
@@ -143,7 +143,7 @@ export function createSearchServer({
         let body;
         try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
         catch { throw new InvalidSearch("Malformed synthetic search JSON."); }
-        const { input, expectedTopId, within } = previewInput(body);
+        const { input, expectedTopId, within, constraints } = previewInput(body);
         const current = Math.floor(now() / MINUTE);
         if (current !== previewMinute) { previewMinute = current; previewsIssued = 0; }
         if (previewsIssued >= 6 || previewPending) {
@@ -153,14 +153,25 @@ export function createSearchServer({
         previewsIssued += 1;
         previewPending = true;
         try {
-          const result = await queryActiveIndex(input);
-          if (!result) return send(response, 404, { error: "Search is inactive." });
-          const topHit = result.results[0]?.id ?? null;
+          const needsLookahead = constraints.require_complete || constraints.max_results === input.limit;
+          const inspected = await queryActiveIndex(needsLookahead ? { ...input, limit: input.limit + 1 } : input);
+          if (!inspected) return send(response, 404, { error: "Search is inactive." });
+          const topHit = inspected.results[0]?.id ?? null;
+          const result = {
+            results: inspected.results.slice(0, input.limit),
+            truncated: inspected.truncated || inspected.results.length > input.limit,
+          };
           const rank = within !== undefined ? result.results.findIndex(item => item.id === expectedTopId) + 1 : 0;
+          const checks = previewChecks(result, constraints);
+          if (checks.maximum_met && (inspected.truncated || inspected.results.length > constraints.max_results)) checks.maximum_met = false;
+          const hasChecks = Object.keys(checks).length > 0;
+          const rankMet = within !== undefined ? rank > 0 && rank <= within :
+            expectedTopId === undefined || expectedTopId === topHit;
           return send(response, 200, {
             ...result, top_hit: topHit,
-            ...(within !== undefined ? { expected_rank: rank || null, expectation_met: rank > 0 && rank <= within } :
-              expectedTopId !== undefined ? { expectation_met: expectedTopId === topHit } : {}),
+            ...(within !== undefined && { expected_rank: rank || null }),
+            ...(hasChecks && { checks }),
+            ...(hasChecks || expectedTopId !== undefined ? { expectation_met: rankMet && Object.values(checks).every(Boolean) } : {}),
           });
         } finally {
           previewPending = false;

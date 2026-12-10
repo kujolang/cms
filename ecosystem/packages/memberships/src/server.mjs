@@ -125,8 +125,20 @@ export function createMembershipServer({
         store.revoke(actor, revocation[1], await read(request, ["expected_version"])));
       if (method === "POST" && pathname === "/v1/admin/resources") return send(response, 200, store.setResource(actor,
         await read(request, ["key", "title", "summary", "body", "rule", "active", "expected_version"])));
-      if (method === "GET" && pathname === "/v1/admin/resources") return send(response, 200,
-        store.manageResources(actor, Number(searchParams.get("offset") ?? 0)));
+      if (method === "GET" && pathname === "/v1/admin/resources") {
+        const params = Object.fromEntries(searchParams);
+        if (searchParams.size !== Object.keys(params).length ||
+            Object.keys(params).some(key => !["offset", "active", "mode", "tier", "maximum_rank", "q"].includes(key)) ||
+            (params.active !== undefined && !["true", "false"].includes(params.active)) ||
+            (params.maximum_rank !== undefined && !/^(0|[1-9][0-9]{0,3})$/u.test(params.maximum_rank))) {
+          throw new MembershipError(400, "Invalid resource filters.");
+        }
+        const { offset = "0", active, maximum_rank, ...filters } = params;
+        return send(response, 200, store.manageResources(actor, Number(offset), { ...filters,
+          ...(active !== undefined && { active: active === "true" }),
+          ...(maximum_rank !== undefined && { maximum_rank: Number(maximum_rank) }),
+        }));
+      }
       const adminResource = /^\/v1\/admin\/resources\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
       if (method === "GET" && adminResource) return send(response, 200, store.inspectResource(actor, adminResource[1]));
       if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200,

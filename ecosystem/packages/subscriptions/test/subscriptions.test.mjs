@@ -150,6 +150,14 @@ test("paid, failed, recovered, plan-changed and canceled events preserve verifie
   const pending = await f.api(pendingRoute);
   assert.deepEqual(pending, { items: [{ id: f.attempt.request_id, plan: plans[0].key, provider_state: "active",
     paid_tier: "silver", active_until: new Date(firstEnd * 1000).toISOString(), revision: 1 }], next_offset: null });
+  const scoped = new URLSearchParams({ plan: plans[0].key, state: "active", action: "grant", order: "expiring",
+    before: new Date(firstEnd * 1000 + 1).toISOString() });
+  assert.deepEqual(await f.api(pendingRoute + "?" + scoped), pending);
+  for (const selector of ["action=revoke", "plan=" + plans[1].key, "state=past_due",
+    "before=" + encodeURIComponent(new Date(firstEnd * 1000).toISOString())]) {
+    assert.equal((await f.api(pendingRoute + "?" + selector)).items.length, 0);
+  }
+  await f.api(pendingRoute + "?order=unknown", { expected: 400 });
   assert.equal(f.delivered.length, 0);
   await f.restart();
   f.failMemberships(false);
@@ -208,4 +216,25 @@ test("an unknown or changed provider subject cannot deliver an entitlement", asy
   f.stripe.subscription.metadata.kujo_subscription = randomUUID();
   await f.webhook(f.stripe.signed("checkout.session.completed", f.stripe.checkout), 409);
   assert.equal(f.delivered.length, 0);
+});
+
+test("expiry priority puts dated grants first and matches revocation even with a retained paid tier", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "subscriptions-expiry-priority-"));
+  const store = subscriptionStore(join(dir, "state.sqlite"));
+  t.after(async () => { store.close(); await rm(dir, { recursive: true, force: true }); });
+  const now = Date.UTC(2026, 11, 9), end = now / 1000;
+  const earlier = randomUUID(), later = randomUUID(), revoked = randomUUID();
+  const plan = plans[0];
+  for (const [id, createdOffset, expiresOffset] of [[later, 0, 100], [revoked, 1, 80], [earlier, 2, 50]]) {
+    store.attempt({ request_id: id, subject: createdOffset + 1, plan: plan.key }, now + createdOffset);
+    store.observe(id, { id: "sub_" + id, state: "active", canceling: false, plan, end: end + expiresOffset }, true);
+  }
+  store.observe(revoked, { id: "sub_" + revoked, state: "canceled", canceling: false, plan, end }, false);
+  const selected = { offset: 0, plan: null, state: null, before: null };
+  const list = (byExpiry, revocation) => store.pendingDelivery({ ...selected, byExpiry, revocation }).map(row => row.id);
+  assert.deepEqual(list(false, null), [later, revoked, earlier]);
+  assert.deepEqual(list(true, null), [earlier, later, revoked]);
+  assert.deepEqual(list(true, 1), [revoked]);
+  assert.deepEqual(list(true, 0), [earlier, later]);
+  assert.equal(store.get(revoked).paid_tier, plan.tier);
 });

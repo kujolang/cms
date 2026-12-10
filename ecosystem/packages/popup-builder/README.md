@@ -26,3 +26,8 @@ The `document` cap allows one display of each promotion per loaded document and 
 Dialogs use native modal focus behavior, Escape handling, a close button, accessible text labels and focus restoration. They use no animation. This package does not inject a global consent UI and does not need CMS bearer credentials. Review the example before enabling it on a live site.
 
 Run optional `npm run test:browser` with Python Playwright and its installed Chromium (or set `POPUP_CHROMIUM` to a compatible executable) to verify keyboard focus, route targeting, consent and frequency end to end.
+
+A promotion can declare exclusion rules in `exclude`. Optional integer
+`priority` (0–100) breaks scheduling ties. Delay rules whose timers would
+finish outside the schedule are skipped. Add `--explain` to the offline
+preview to list route and schedule decisions and whether each delay fits.

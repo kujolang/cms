@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createPaymentsServer } from "../src/server.mjs";
 
+import { openPayments } from "../src/store.mjs";
+
 const adminBearer = "admin-fixture-bearer-0123456789012345";
 const integrationBearer = "integration-fixture-bearer-0123456789";
 const commerceBearer = "commerce-fixture-bearer-0123456789012";
@@ -216,6 +218,13 @@ test("an interrupted checkout and failed Commerce delivery recover the same rese
   const beforeReport = f.calls.length;
   const queue = await (await operator("reconciliation")).json();
   assert.equal(f.calls.length, beforeReport);
+  for (const filter of ["kind=refund", "order_id=unrelated-order", "delivery=payment_review",
+    "before=" + encodeURIComponent(new Date(queue.items[0].created_at).toISOString())]) {
+    assert.deepEqual((await (await operator("reconciliation?" + filter)).json()).items, []);
+  }
+  const scope = new URLSearchParams({ kind: "payment", order_id: orderId, delivery: "pending", order: "latest" });
+  assert.deepEqual((await (await operator("reconciliation?" + scope)).json()).items, queue.items);
+  assert.equal((await operator("reconciliation?order=unknown")).status, 400);
   assert.deepEqual(queue.items.map(({ kind, reference, status, delivery }) => ({ kind, reference, status, delivery })), [
     { kind: "payment", reference: orderId, status: "paid", delivery: "pending" },
   ]);
@@ -268,4 +277,18 @@ test("startup rejects live credentials before starting any payment operation", (
     siteUrl: "https://payments.example.test", stripeKey: "sk_live_nonCredentialFixture",
     webhookSecret, commerceOrigin: commerce, commerceBearer, integrationBearer, adminBearer,
   }), /Stripe test-mode API key/);
+});
+
+test("local reconciliation can put the latest unsettled payment first without touching stored state", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "payments-reconciliation-order-"));
+  const store = openPayments(join(folder, "state.sqlite"));
+  t.after(async () => { store.close(); await rm(folder, { recursive: true, force: true }); });
+  const at = Date.UTC(2026, 11, 9);
+  store.reserveOrder("older", 1000, "USD", at);
+  store.reserveOrder("newer", 1000, "USD", at + 10);
+  const scope = { offset: 0, kind: "payment", orderId: null, delivery: null, before: null };
+  const references = latest => store.reconciliation({ ...scope, latest }).map(row => row.reference);
+  assert.deepEqual(references(false), ["older", "newer"]);
+  assert.deepEqual(references(true), ["newer", "older"]);
+  assert.equal(store.summary().incomplete, 2);
 });

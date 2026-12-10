@@ -41,11 +41,15 @@ export function validatePromotions(input) {
   const seen = new Set();
   return input.map((item, index) => {
     const fail = () => { throw new Error("Invalid promotion at index " + index); };
-    if (!record(item, ["id", "campaign", "title", "description", "routes", "trigger", "cap", "starts_at", "ends_at", "requires_consent", "link"])) fail();
+    if (!record(item, ["id", "campaign", "title", "description", "routes", "trigger", "cap", "starts_at", "ends_at", "requires_consent", "link", "exclude", "priority"])) fail();
     if (typeof item.id !== "string" || !keyPattern.test(item.id) || seen.has(item.id) ||
         typeof item.campaign !== "string" || !keyPattern.test(item.campaign) ||
         !text(item.title, 100) || !text(item.description, 600) || typeof item.requires_consent !== "boolean") fail();
     const { routes, trigger } = item;
+    if ((item.exclude !== undefined && (!Array.isArray(item.exclude) || item.exclude.length > 10 ||
+        item.exclude.some(route => !record(route, ["path", "match"]) || typeof route.path !== "string" ||
+          route.path.length > 120 || !pathPattern.test(route.path) || !["exact", "prefix"].includes(route.match)))) ||
+        (item.priority !== undefined && (!Number.isInteger(item.priority) || item.priority < 0 || item.priority > 100))) fail();
     if (!Array.isArray(routes) || routes.length < 1 || routes.length > 10 ||
         routes.some((route) => !record(route, ["path", "match"]) || typeof route.path !== "string" ||
           route.path.length > 120 || !pathPattern.test(route.path) || !["exact", "prefix"].includes(route.match))) fail();
@@ -59,30 +63,52 @@ export function validatePromotions(input) {
       routes: routes.map(({ path, match }) => ({ path, match })), trigger: { ...trigger }, cap: frequency,
       starts_at: item.starts_at, ends_at: item.ends_at, requires_consent: item.requires_consent,
     };
+    if (item.exclude !== undefined) result.exclude = item.exclude.map(({ path, match }) => ({ path, match }));
+    if (item.priority !== undefined) result.priority = item.priority;
     if (Object.hasOwn(item, "link")) {
       if (!record(item.link, ["label", "href"]) || !text(item.link.label, 80) || !safeLink(item.link.href)) fail();
       result.link = { label: item.link.label.trim(), href: safeLink(item.link.href) };
     }
     seen.add(item.id);
     return result;
-  });
+  }).sort((first, second) => (second.priority ?? 0) - (first.priority ?? 0));
+}
+
+function matchPath(routes, path) {
+  return routes.some(route => path === route.path ||
+    (route.match === "prefix" && path.startsWith(route.path === "/" ? "/" : route.path + "/")));
+}
+
+export function promotionStatus(promotion, pathname, now) {
+  const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (!matchPath(promotion.routes, path)) return "route_mismatch";
+  if (promotion.exclude && matchPath(promotion.exclude, path)) return "excluded";
+  if (now < Date.parse(promotion.starts_at)) return "not_started";
+  if (now >= Date.parse(promotion.ends_at)) return "expired";
+  return "eligible";
 }
 
 export function targets(promotion, pathname, now = Date.now()) {
-  const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-  return now >= Date.parse(promotion.starts_at) && now < Date.parse(promotion.ends_at) &&
-    promotion.routes.some((route) => path === route.path ||
-      (route.match === "prefix" && path.startsWith(route.path === "/" ? "/" : route.path + "/")));
+  return promotionStatus(promotion, pathname, now) === "eligible";
 }
 
-export function previewPromotions(input, pathname, at) {
+export function delayFitsWindow(promotion, now) {
+  return now + promotion.trigger.milliseconds < Date.parse(promotion.ends_at);
+}
+
+export function previewPromotions(input, pathname, at, { explain = false } = {}) {
   const path = typeof pathname === "string" && pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   const now = timestamp(at);
   if (typeof path !== "string" || path.length > 120 || !pathPattern.test(path) || !Number.isFinite(now)) {
     throw new Error("Supply a site pathname and a UTC instant in YYYY-MM-DDTHH:MM:SSZ format");
   }
-  return validatePromotions(input).filter(promotion => targets(promotion, pathname, now))
-    .map(({ id, campaign, trigger, cap, requires_consent }) => ({
-      id, campaign, trigger, cap, requires_consent: requires_consent || cap.mode === "rolling",
-    }));
+  return validatePromotions(input).flatMap(promotion => {
+    const { id, campaign, trigger, cap, requires_consent } = promotion;
+    const status = promotionStatus(promotion, pathname, now);
+    if (!explain && status !== "eligible") return [];
+    return [{ id, campaign, trigger, cap, requires_consent: requires_consent || cap.mode === "rolling",
+      ...(explain && { status, priority: promotion.priority ?? 0,
+        ...(trigger.type === "delay" && { delay_fits_window: status === "eligible" && delayFitsWindow(promotion, now) }) }),
+    }];
+  });
 }

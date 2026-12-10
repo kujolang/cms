@@ -261,3 +261,25 @@ test("rejects excess search requests without recording additional query metrics"
   const successful = await (await app.operate("/v1/metrics")).json();
   assert.equal(successful.days[0].queries, 1);
 });
+
+test("synthetic relevance checks required and blocked hits, minimum and maximum results, and completeness", async t => {
+  const { previewChecks } = await import("../src/index.mjs");
+  const app = await fixture(t);
+  const options = { synthetic: true, q: "walking", required_ids: ["article:good"], blocked_ids: ["article:best"],
+    min_results: 2, max_results: 1, require_complete: true };
+  const check = async body => app.operate("/v1/index/preview", "POST", { "content-type": "application/json" }, JSON.stringify(body));
+  assert.equal((await check(options)).status, 400);
+  const first = await (await check({ ...options, max_results: 2 })).json();
+  assert.deepEqual(first.checks, { required_present: true, blocked_absent: false, minimum_met: true, maximum_met: true, complete: true });
+  assert.equal(first.expectation_met, false);
+  const limited = await (await check({ synthetic: true, q: "walking", limit: 1, max_results: 1, require_complete: true })).json();
+  assert.equal(limited.results.length, 1);
+  assert.equal(limited.truncated, true);
+  assert.deepEqual(limited.checks, { maximum_met: false, complete: false });
+  app.published.delete("article:best");
+  const next = await (await check({ ...options, min_results: 1 })).json();
+  assert.equal(next.expectation_met, true);
+  const result = { results: [{ id: "article:good" }], truncated: true };
+  const limits = previewChecks(result, { required_ids: ["article:best"], min_results: 2, max_results: 0, require_complete: true });
+  assert.deepEqual(limits, { required_present: false, minimum_met: false, maximum_met: false, complete: false });
+});

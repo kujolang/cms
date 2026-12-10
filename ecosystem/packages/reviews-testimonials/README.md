@@ -105,3 +105,7 @@ certificate and fictional transaction fixture. Browser verification creates a
 review and moderates it in disposable state. The CMS run uses a disposable
 database and checks installation, activation, health, scoped Ability discovery
 and deactivation.
+
+Moderators can narrow the inbox by exact `collection`, boolean
+`verified`/ `testimonial`, or `minimum_rating` (1–5). The protected
+response returns `next_offset` when there are more matching reviews.

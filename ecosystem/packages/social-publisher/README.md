@@ -45,3 +45,7 @@ Run `npm run package`, upload the ZIP to CMS Extensions and configure `service_u
 Run `npm test` for private preview, separate approval, scheduling, verified local provider account, retry, ambiguous outcomes and source reconciliation. After packaging, set `CMS_REPO` and run `npm run test:cms` for digest-pinned installation, actual CMS identities and scoped roles, aggregate Ability and deactivation. No verification command accesses a real provider account.
 
 [Mastodon status creation and idempotency](https://docs.joinmastodon.org/methods/statuses/#create) · [Mastodon account credentials](https://docs.joinmastodon.org/methods/accounts/#verify_credentials) · [Bluesky post schema](https://github.com/bluesky-social/atproto/blob/main/packages/api/lexicons/app/bsky/feed/post.json) · [AT Protocol TIDs](https://atproto.com/specs/tid) · [Bluesky PDS rate limits](https://github.com/bluesky-social/bsky-docs/blob/main/docs/advanced-guides/rate-limits.md)
+
+The operator queue accepts exact `visibility`, inclusive ISO UTC `from` and
+exclusive `before` delivery timestamps. Use `order=scheduled` to see the
+earliest delivery first. `next_offset` continues with the same filters.

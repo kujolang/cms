@@ -103,11 +103,14 @@ try {
   const { items: [changed] } = await (await fetch(origin + "/v1/admin/inbox", { headers: operatorHeaders })).json();
   assert.equal(changed.status, "rejected");
   assert.equal((await moderate("pending", changed.revision)).status, 200);
+  await evaluate('globalThis.reviewBeforeReload = document.querySelector("#workspace article");');
   await click("Load reviews");
-  await waitText("Helpful fixture service");
+  await eventually(() => evaluate('(() => { const article = document.querySelector("#workspace article"); return article && article !== globalThis.reviewBeforeReload && article.querySelector("select").value === "pending"; })()'));
   await evaluate(`const review = document.querySelector("#workspace article"); review.querySelector("select").value = "approved"; review.querySelector("input[type=checkbox]").click();`);
   await click("Save moderation");
   await waitText("Moderation saved.");
+  const { items: featured } = await (await fetch(origin + "/v1/testimonials/roofing")).json();
+  assert.equal(featured[0]?.title, "Helpful fixture service");
   await send("Page.navigate", { url: origin + "/testimonials/roofing" });
   await waitText("Helpful fixture service");
   assert.equal(await evaluate(`document.body.innerText.includes("Verified customer")`), false);

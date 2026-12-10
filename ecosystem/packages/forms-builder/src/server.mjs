@@ -162,7 +162,10 @@ export function createFormsServer({
       COUNT(CASE WHEN s.status = 'new' THEN 1 END) AS pending,
       COUNT(CASE WHEN s.notification = 'failed' THEN 1 END) AS notification_failures
       FROM forms f LEFT JOIN submissions s ON s.key = f.key GROUP BY f.key ORDER BY f.key LIMIT 100`,
-    inbox: "SELECT * FROM submissions WHERE (?='' OR key=?) AND (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?",
+    inbox: `SELECT * FROM submissions WHERE (?='' OR key=?) AND (?='' OR status=?)
+      AND (? IS NULL OR notification=?) AND (? IS NULL OR revision=?)
+      AND (? IS NULL OR created_at>=?) AND (? IS NULL OR created_at<?)
+      ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?`,
     moderate: "UPDATE submissions SET status=? WHERE id=?",
     notification: "SELECT id,key,revision,notification,created_at FROM submissions WHERE id=?",
     project: "SELECT key,revision,status,values_json,created_at FROM submissions WHERE id=?",
@@ -356,8 +359,24 @@ export function createFormsServer({
       if (key && !keyPattern.test(key) || status && !statusValues.includes(status) || !Number.isInteger(offset) || offset < 0 || offset > 10_000) {
         throw new FormError("Invalid inbox filters.");
       }
-      const rows = sql.inbox.all(key, key, status, status, offset);
-      return send(response, 200, { items: rows.map(({ values_json, ...row }) => ({ ...row, values: JSON.parse(values_json) })) });
+      const filters = Object.fromEntries(searchParams);
+      if (Object.keys(filters).length !== searchParams.size ||
+          Object.keys(filters).some(name => !["form", "status", "offset", "notification", "revision", "from", "before"].includes(name))) {
+        throw new FormError("Use each supported inbox filter at most once.");
+      }
+      const { notification = null, from = null, before = null } = filters;
+      const revision = filters.revision === undefined ? null : Number(filters.revision);
+      const canonical = value => value === null || (Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value);
+      if ((notification !== null && !["off", "pending", "sent", "failed"].includes(notification)) ||
+          (revision !== null && !/^[1-9][0-9]{0,14}$/u.test(filters.revision)) ||
+          !canonical(from) || !canonical(before) || (from !== null && before !== null && from >= before)) {
+        throw new FormError("Invalid inbox filters.");
+      }
+      const rows = sql.inbox.all(key, key, status, status, notification, notification, revision, revision, from, from, before, before, offset);
+      const items = rows.slice(0, 25).map(({ values_json, ...row }) => ({ ...row, values: JSON.parse(values_json) }));
+      const next = rows.length === 26 ? offset + 25 : null;
+      return send(response, 200, { items, next_offset: next !== null && next <= 10000 ? next : null,
+        ...(next !== null && next > 10000 && { truncated: true }) });
     }
     if (method === "POST" && pathname === "/v1/admin/prune") {
       const body = await requestBody(request);

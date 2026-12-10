@@ -49,7 +49,10 @@ export function socialStore(databasePath, now) {
     knownReceipt: "SELECT id FROM posts WHERE provider_id=?",
     note: "INSERT INTO history(post_id,state,revision,actor,reason,at) VALUES(?,?,?,?,?,?)",
     history: "SELECT state,revision,actor,reason,at FROM history WHERE post_id=? ORDER BY id DESC LIMIT 100",
-    list: "SELECT id,revision,state,author,approver,deliver_at,provider_id FROM posts WHERE (author=? OR ?) AND (? IS NULL OR state=?) ORDER BY created_at DESC,id LIMIT 25 OFFSET ?",
+    list: `SELECT id,revision,state,author,approver,deliver_at,provider_id FROM posts
+      WHERE (author=? OR ?) AND (? IS NULL OR state=?) AND (? IS NULL OR visibility=?)
+        AND (? IS NULL OR deliver_at>=?) AND (? IS NULL OR deliver_at<?)
+      ORDER BY CASE WHEN ? THEN deliver_at END, created_at DESC,id LIMIT 26 OFFSET ?`,
     summary: `SELECT COALESCE(SUM(state='draft'),0) AS drafts,
       COALESCE(SUM(state IN ('approved','retry','delivering')),0) AS scheduled,
       COALESCE(SUM(state='delivered'),0) AS delivered,
@@ -84,7 +87,8 @@ export function socialStore(databasePath, now) {
   return {
     get,
     history: (id) => query.history.all(id),
-    list: (actor, offset, state = null) => query.list.all(actor.id, Number(actor.approve), state, state, offset),
+    list: (actor, offset, { state, visibility, from, before, scheduled }) =>
+      query.list.all(actor.id, Number(actor.approve), state, state, visibility, visibility, from, from, before, before, Number(scheduled), offset),
     summary: () => query.summary.get(),
     hasWork: () => Boolean(query.due.get(now()) || query.expired.get(now())),
     close: () => db.close(),

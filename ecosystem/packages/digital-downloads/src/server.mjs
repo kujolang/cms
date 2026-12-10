@@ -154,7 +154,7 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
         /^\/downloads\/claims\/([a-f0-9-]{36})$/u.exec(raw) : null;
       const issuance = claims && request.method === "POST" && raw === "/v1/claims";
       const cancellation = claims && request.method === "DELETE" && /^\/v1\/claims\/([a-f0-9-]{36})$/u.exec(raw);
-      const history = claims && request.method === "GET" && /^\/v1\/history(?:\?offset=[0-9]{1,6})?$/u.test(raw);
+      const history = claims && request.method === "GET" && raw.split("?", 1)[0] === "/v1/history";
       if ((!direct || !idPattern.test(direct[1]) || !entries.has(direct[2])) &&
           (!claimed || !idPattern.test(claimed[1])) && (!cancellation || !idPattern.test(cancellation[1])) &&
           !issuance && !history) return unavailable(response);
@@ -183,10 +183,25 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
           expires_at: new Date(grant.expiry).toISOString(), remaining: grant.remaining });
       }
       if (history) {
-        const offset = Number(new URL(raw, cms).searchParams.get("offset") ?? 0);
-        if (offset > 100000 || offset % 25 !== 0) throw new ClaimError(400, "Use an offset in multiples of 25");
-        const items = claims.history(owner, offset).map(item => ({ ...item, delivered_at: new Date(item.delivered_at).toISOString() }));
-        return data(response, 200, { items, offset });
+        const params = new URL(raw, cms).searchParams;
+        const filters = Object.fromEntries(params);
+        const { order_id: orderId = null, file_key: fileKey = null, offset: rawOffset = "0" } = filters;
+        const from = filters.from === undefined ? null : Date.parse(filters.from);
+        const before = filters.before === undefined ? null : Date.parse(filters.before);
+        const valid = (value, raw) => value === null || Number.isFinite(value) && new Date(value).toISOString() === raw;
+        const offset = Number(rawOffset);
+        if (params.size !== Object.keys(filters).length ||
+            Object.keys(filters).some(key => !["order_id", "file_key", "from", "before", "offset"].includes(key)) ||
+            (orderId !== null && !idPattern.test(orderId)) || (fileKey !== null && !/^[a-z0-9_-]{2,64}$/u.test(fileKey)) ||
+            !valid(from, filters.from) || !valid(before, filters.before) || (from !== null && before !== null && from >= before) ||
+            !/^\d{1,6}$/u.test(rawOffset) || offset > 100000 || offset % 25 !== 0) {
+          throw new ClaimError(400, "Use exact download history filters and an offset in multiples of 25");
+        }
+        const page = claims.history(owner, offset, { orderId, fileKey, from, before });
+        const items = page.slice(0, 25).map(item => ({ ...item, delivered_at: new Date(item.delivered_at).toISOString() }));
+        const next = page.length === 26 ? offset + 25 : null;
+        return data(response, 200, { items, offset, next_offset: next !== null && next <= 100_000 ? next : null,
+          ...(next !== null && next > 100_000 && { truncated: true }) });
       }
       const reference = claims.find(claimed[1], owner);
       const file = reference && entries.get(reference.file_key);

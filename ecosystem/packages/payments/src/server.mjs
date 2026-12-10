@@ -85,11 +85,18 @@ export function createPaymentsServer({
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return reply(response, 200, store.summary());
     if (method === "GET" && pathname === "/v1/admin/reconciliation") {
-      const offset = searchParams.get("offset") ?? "0";
-      if (!/^(0|[1-9][0-9]{0,14})$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
-        throw new PaymentError("Use one valid reconciliation offset.", 400);
+      const params = Object.fromEntries(searchParams);
+      const { offset = "0", kind = null, order_id: orderId = null, delivery = null, order = "oldest" } = params;
+      const before = params.before === undefined ? null : Date.parse(params.before);
+      if (searchParams.size !== Object.keys(params).length ||
+          Object.keys(params).some(key => !["offset", "kind", "order_id", "delivery", "order", "before"].includes(key)) ||
+          !/^(0|[1-9][0-9]{0,14})$/u.test(offset) ||
+          (kind !== null && !["payment", "refund"].includes(kind)) || (orderId !== null && !/^[A-Za-z0-9_-]{2,80}$/u.test(orderId)) ||
+          (delivery !== null && !["pending", "payment_review"].includes(delivery)) || !["oldest", "latest"].includes(order) ||
+          (before !== null && (!Number.isFinite(before) || new Date(before).toISOString() !== params.before))) {
+        throw new PaymentError("Use supported reconciliation filters and a valid offset.", 400);
       }
-      const items = store.reconciliation(Number(offset));
+      const items = store.reconciliation({ offset: Number(offset), kind, orderId, delivery, before, latest: order === "latest" });
       return reply(response, 200, { items: items.slice(0, 25), next_offset: items.length === 26 ? Number(offset) + 25 : null });
     }
     const status = /^\/v1\/integrations\/orders\/([A-Za-z0-9_-]{2,80})$/.exec(pathname);

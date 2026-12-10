@@ -88,3 +88,9 @@ The index exists in memory only and rebuilds on restart. The connector persists 
 ## Verify
 
 Run `npm test` for search ranking, filtering, publication revalidation, refresh, and boundary checks. Run `npm run package` and then `CMS_REPO=/path/to/cms npm run test:cms` for live installation, draft exclusion and deactivation on a disposable CMS instance. Set `KUJO_BIN` when the runtime is outside PATH.
+
+A synthetic preview can require or block reviewed IDs using
+`required_ids` and `blocked_ids`, assert `min_results` or `max_results`,
+and reject truncated results with `require_complete`. Each assertion
+has a separate result under `checks`. The CLI exits nonzero if an
+assertion fails.

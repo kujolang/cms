@@ -82,7 +82,22 @@ export function createSocialPublisher({
             (state !== null && !["draft", "approved", "retry", "delivering", "delivered", "needs_review", "canceled", "failed"].includes(state))) {
           throw new SocialError(400, "Use one supported post state.");
         }
-        return reply(response, 200, { items: social.list(actor, offset, state), offset });
+        const params = Object.fromEntries(searchParams);
+        if (searchParams.size !== Object.keys(params).length ||
+            Object.keys(params).some(key => !["offset", "state", "visibility", "from", "before", "order"].includes(key))) {
+          throw new SocialError(400, "Use each supported post filter at most once.");
+        }
+        const { visibility = null, order = "recent" } = params;
+        const time = value => value === undefined ? null : Date.parse(value);
+        const from = time(params.from), before = time(params.before);
+        const valid = (value, logical) => value === null || Number.isFinite(value) && new Date(value).toISOString() === logical;
+        if ((visibility !== null && !["public", "unlisted", "private"].includes(visibility)) ||
+            !["recent", "scheduled"].includes(order) || !valid(from, params.from) || !valid(before, params.before) ||
+            (from !== null && before !== null && from >= before)) throw new SocialError(400, "Invalid queue filters.");
+        const rows = social.list(actor, offset, { state, visibility, from, before, scheduled: order === "scheduled" });
+        const next = rows.length === 26 ? offset + 25 : null;
+        return reply(response, 200, { items: rows.slice(0, 25), offset, next_offset: next !== null && next <= 100_000 ? next : null,
+          ...(next !== null && next > 100_000 && { truncated: true }) });
       }
     }
     const post = /^\/v1\/admin\/posts\/([a-f0-9-]{36})(?:\/(approve|cancel|reconcile))?$/.exec(pathname);

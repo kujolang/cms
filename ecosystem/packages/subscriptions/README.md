@@ -40,3 +40,8 @@ Run `npm run package` to produce a deterministic ZIP and detached digest report.
 Run `npm test` for local HTTP and Stripe protocol fixtures. Run `MEMBERSHIPS_SOURCE=/path/to/memberships/src/server.mjs npm run test:memberships` to exercise the real Memberships service and protected content. With the package built, run `CMS_REPO=/path/to/cms npm run test:cms` for pinned install, activation, health, Ability and deactivation. The fixtures send no traffic to Stripe and move no money.
 
 [Stripe Checkout Sessions](https://docs.stripe.com/api/checkout/sessions/create) · [Stripe subscription webhooks](https://docs.stripe.com/billing/subscriptions/webhooks) · [Stripe subscription object](https://docs.stripe.com/api/subscriptions/object)
+
+Filter the pending entitlement queue by `plan`, provider `state`,
+`action=grant|revoke`, or exclusive expiry `before` (UTC ISO).
+Use `order=expiring` to prioritize dated expirations ahead of
+entries with no paid-through instant.

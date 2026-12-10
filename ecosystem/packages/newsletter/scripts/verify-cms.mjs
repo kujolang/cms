@@ -167,6 +167,11 @@ try {
   assert.equal(counts.result.active, 1);
   const created = await newsletter("/v1/campaigns", { body: { subject: "Fixture issue", body: "A sandbox campaign.", segment: "general" },
     token: adminBearer, status: 201 });
+  const inventoryPath = "/v1/campaigns?segment=general&state=draft";
+  await newsletter(inventoryPath, { status: 401 });
+  const inventory = await newsletter(inventoryPath, { token: adminBearer });
+  assert.deepEqual(inventory.items.map(row => row.id), [created.id]);
+  assert.ok(!Object.hasOwn(inventory.items[0], "body"));
   const previewPath = "/v1/campaigns/" + created.id + "/preview";
   await newsletter(previewPath, { status: 401 });
   assert.deepEqual(await newsletter(previewPath, { token: adminBearer }), {

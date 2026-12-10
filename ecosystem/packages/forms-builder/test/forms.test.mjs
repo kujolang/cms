@@ -195,3 +195,35 @@ test("rate admission is bounded and retention can be previewed before deleting",
   assert.equal((await (await operator("inbox")).json()).items.length, 0);
   assert.equal((await submit(values)).status, 202);
 });
+
+test("the authenticated inbox filters notification, historic revision, and UTC window, and returns pagination", async t => {
+  let time = Date.UTC(2026, 11, 9);
+  const { boot } = await fixture(t, { now: () => time });
+  const { save, submit, operator, request } = await boot();
+  await save(0);
+  await submit({ email: "reader@example.test", topic: "General" });
+  time += 1000;
+  await save(1);
+  await submit({ email: "new@example.test", topic: "General" }, 2);
+  const find = async query => (await (await operator("inbox?" + query)).json());
+  assert.equal((await find("notification=off")).items.length, 2);
+  assert.equal((await find("notification=failed")).items.length, 0);
+  assert.equal((await find("revision=1")).items[0].revision, 1);
+  const current = encodeURIComponent(new Date(time).toISOString());
+  assert.equal((await find("from=" + current)).items[0].revision, 2);
+  const earlier = await find("before=" + current);
+  assert.equal(earlier.items[0].revision, 1);
+  assert.equal(earlier.next_offset, null);
+  assert.equal((await operator("inbox?revision=1&revision=2")).status, 400);
+  assert.equal((await request("/v1/admin/inbox?notification=off")).status, 401);
+  for (let i = 0; i < 25; i++) {
+    time += 60_001;
+    assert.equal((await submit({ email: "fixture-" + i + "@example.test", topic: "General" }, 2)).status, 202);
+  }
+  const page = await find("revision=2");
+  assert.equal(page.items.length, 25);
+  assert.equal(page.next_offset, 25);
+  const final = await find("revision=2&offset=" + page.next_offset);
+  assert.equal(final.items.length, 1);
+  assert.equal(final.next_offset, null);
+});

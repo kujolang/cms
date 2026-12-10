@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
-import { previewPromotions, safeLink, targets, validatePromotions } from "../src/config.mjs";
+import { delayFitsWindow, previewPromotions, safeLink, targets, validatePromotions } from "../src/config.mjs";
 import { createPopupServer } from "../src/server.mjs";
 
 const starting = {
@@ -84,4 +84,20 @@ test("Service delivers explicit config only while the CMS catalog confirms activ
   assert.equal(unavailable.status, 503);
   assert.doesNotMatch(await unavailable.text(), /A promotion/u);
   assert.equal(discarded, true);
+});
+
+test("campaign exceptions, ordering, and preview timing use the browser eligibility rules", () => {
+  const delayed = { ...starting, trigger: { type: "delay", milliseconds: 1500 },
+    exclude: [{ path: "/shop/account", match: "prefix" }] };
+  const [promotion] = validatePromotions([delayed]);
+  assert.equal(targets(promotion, "/shop/account/edit", Date.parse(starting.starts_at)), false);
+  assert.equal(targets(promotion, "/shop/accounts", Date.parse(starting.starts_at)), true);
+  const high = { ...starting, id: "high-priority", priority: 10 };
+  assert.deepEqual(previewPromotions([delayed, high], "/shop", starting.starts_at).map(row => row.id), [high.id, delayed.id]);
+  const explain = (path, at) => previewPromotions([delayed], path, at, { explain: true })[0];
+  assert.equal(explain("/shop/account", starting.starts_at).status, "excluded");
+  assert.equal(explain("/shop", "2028-02-28T00:00:00Z").status, "not_started");
+  assert.equal(explain("/shop", starting.ends_at).status, "expired");
+  assert.equal(explain("/shop", "2028-02-29T23:59:59Z").delay_fits_window, false);
+  assert.equal(delayFitsWindow(promotion, Date.parse(starting.starts_at)), true);
 });

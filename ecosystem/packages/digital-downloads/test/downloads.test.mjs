@@ -1,3 +1,4 @@
+import { claimStore } from "../src/claims.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, rm, symlink, unlink, writeFile } from "node:fs/promises";
@@ -195,7 +196,34 @@ test("optional claims expire, stay with the buyer, recheck refunds and atomicall
   const history = await (await expect("/v1/history", rotated, 200)).json();
   assert.deepEqual(history.items.map(item => item.claim_id).sort(), [one.claim_id, two.claim_id].sort());
   assert.ok(history.items.every(item => item.order_id === firstOrder && item.file_key === "guide"));
+  assert.equal(history.next_offset, null);
+  const find = async (query, actor = rotated) => (await (await expect("/v1/history?" + query, actor, 200)).json()).items;
+  assert.equal((await find("order_id=" + firstOrder)).length, 2);
+  assert.deepEqual(await find("order_id=" + laterOrder), []);
+  assert.deepEqual(await find("file_key=missing"), []);
+  const delivered = encodeURIComponent(history.items[0].delivered_at);
+  assert.equal((await find("from=" + delivered)).length, 2);
+  assert.deepEqual(await find("before=" + delivered), []);
+  assert.deepEqual(await find("order_id=" + firstOrder, outsider), []);
+  await (await expect("/v1/history?file_key=guide&file_key=other", owner, 400)).body.cancel();
   assert.deepEqual((await (await expect("/v1/history", outsider, 200)).json()).items, []);
   assert.deepEqual((await (await expect("/v1/history?offset=25", owner, 200)).json()).items, []);
   assert.ok(cmsReads > 0);
+});
+
+test("filtered delivery history has enough lookahead for real continuation", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "download-history-pagination-"));
+  const now = Date.UTC(2026, 11, 10);
+  const claims = claimStore({ database_path: join(folder, "history.sqlite"), ttl_seconds: 60, max_downloads: 30 }, "fixture", () => now);
+  t.after(async () => { claims.close(); await rm(folder, { recursive: true, force: true }); });
+  const orderId = randomUUID();
+  for (let i = 0; i < 26; i++) {
+    const claim = claims.issue(11, orderId, "guide", "digest-test");
+    claims.consume(claim.id, 11, "digest-test");
+  }
+  const filters = { orderId, fileKey: "guide", from: now, before: now + 1 };
+  const page = claims.history(11, 0, filters);
+  assert.equal(page.length, 26);
+  assert.equal(claims.history(11, 25, filters)[0].claim_id, page[25].claim_id);
+  assert.deepEqual(claims.history(12, 0, filters), []);
 });

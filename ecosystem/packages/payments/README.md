@@ -138,3 +138,8 @@ payment service through its ingress and process manager.
 [Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment?ui=full-page) ·
 [Stripe webhook signature handling](https://docs.stripe.com/events/manage-webhook-endpoints) ·
 [Stripe partial refunds](https://docs.stripe.com/api/refunds/create)
+
+Narrow the reconciliation queue using `kind`, exact `order_id`,
+`delivery`, or an exclusive UTC `before` timestamp. Use `order=latest`
+to reverse the default age order. These reads use persisted local state
+and do not contact the payment provider.

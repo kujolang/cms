@@ -177,3 +177,7 @@ uses its separate bearer to read the consented email projection at
 `GET /v1/integrations/newsletter/:id`. Unmapped, declined, spam and archived
 submissions have no projection. If also forwarding notifications to Lead
 Manager, route the signed notification through your trusted dispatcher.
+
+For inbox review, combine exact `notification` and `revision` filters with
+an inclusive `from` and exclusive `before` canonical UTC timestamp.
+The protected response includes `next_offset` for the next 25 matches.

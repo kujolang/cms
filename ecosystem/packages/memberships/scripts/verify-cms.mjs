@@ -146,6 +146,8 @@ try {
   assert.deepEqual(inventory.data.resources.map(row => [row.key, row.version]), [[confidential.key, 1]]);
   assert.ok(!JSON.stringify(inventory.data).includes(confidential.body));
   await membership("/v1/admin/resources", { token: member.token, status: 403 });
+  const filtered = await membership("/v1/admin/resources?active=true&mode=minimum_rank&maximum_rank=3&q=handbook", { token: manager.token });
+  assert.deepEqual(filtered.data.resources.map(row => row.key), [confidential.key]);
 
   const date = (milliseconds) => new Date(milliseconds).toISOString();
   const grant = { subject: member.id, tier: "gold", request_id: "50a3a3ff-756f-4fb0-9b5f-b6e965c87b66",

@@ -4,8 +4,8 @@
   "key": "subscriptions",
   "version": "1.0.0",
   "artifact": "subscriptions-1.0.0.zip",
-  "sha256": "6a364843e3317c11f8e020dda1bbcd787490558bde820d4eb466717af91466d5",
-  "size_bytes": 30730,
+  "sha256": "d7081dd462857b881d8d2ec5cb0815531e7ddbcbd25ebbb02e882423808a68dd",
+  "size_bytes": 31770,
   "file_count": 18,
-  "expanded_bytes": 85344
+  "expanded_bytes": 88749
 }

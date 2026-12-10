@@ -69,11 +69,19 @@ export function createSubscriptionsServer({
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return send(response, 200, store.summary());
     if (method === "GET" && pathname === "/v1/admin/pending-entitlements") {
-      const offset = searchParams.get("offset") ?? "0";
-      if (!/^(0|[1-9][0-9]{0,14})$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
-        throw new SubscriptionError("Use one valid pending entitlement offset.");
+      const params = Object.fromEntries(searchParams);
+      const { offset = "0", plan = null, state = null, action = null, order = "created" } = params;
+      const before = params.before === undefined ? null : Date.parse(params.before);
+      if (searchParams.size !== Object.keys(params).length ||
+          Object.keys(params).some(key => !["offset", "plan", "state", "action", "order", "before"].includes(key)) ||
+          !/^(0|[1-9][0-9]{0,14})$/u.test(offset) || (plan !== null && !/^[a-z0-9_-]{1,64}$/u.test(plan)) ||
+          (state !== null && !/^[a-z][a-z_]{0,39}$/u.test(state)) ||
+          (action !== null && !["grant", "revoke"].includes(action)) || !["created", "expiring"].includes(order) ||
+          (before !== null && (!Number.isFinite(before) || new Date(before).toISOString() !== params.before))) {
+        throw new SubscriptionError("Invalid pending entitlement filters.");
       }
-      const rows = store.pendingDelivery(Number(offset));
+      const rows = store.pendingDelivery({ offset: Number(offset), plan, state, before, byExpiry: order === "expiring",
+        revocation: action === null ? null : Number(action === "revoke") });
       const items = rows.slice(0, 25).map(({ active_until, ...row }) => ({
         ...row, active_until: active_until === null ? null : new Date(active_until).toISOString(),
       }));

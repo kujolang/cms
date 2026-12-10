@@ -88,8 +88,10 @@ export async function createPopupServer({ cmsOrigin, config = [], fetcher = fetc
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (process.argv[2] === "--preview") {
     const [, , , file, pathname, instant, ...extra] = process.argv;
-    if (!file || !pathname || !instant || extra.length) throw new Error("Use preview CONFIG.json PATH UTC_INSTANT");
-    console.log(JSON.stringify(previewPromotions(await loadConfig(file), pathname, instant)));
+    if (!file || !pathname || !instant || extra.length > 1 || (extra.length === 1 && extra[0] !== "--explain")) {
+      throw new Error("Use preview CONFIG.json PATH UTC_INSTANT [--explain]");
+    }
+    console.log(JSON.stringify(previewPromotions(await loadConfig(file), pathname, instant, { explain: extra.length === 1 })));
   } else {
     const file = process.env.POPUP_CONFIG;
     const port = Number(process.env.POPUP_PORT || 4316);

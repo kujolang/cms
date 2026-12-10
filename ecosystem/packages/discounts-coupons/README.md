@@ -43,3 +43,8 @@ npm run --silent cli -- POST /v1/redeem examples/order.json
 The CLI uses `CMS_SESSION_TOKEN` for manager actions and the dedicated integration credential for quotes and redemptions. The protected SQLite store belongs to one site. Keep the database and detached release receipt with your upgrade and backup records. Deactivation stops new previews and redemptions while preserving stored coupon definitions and receipts. A Studio coupon workspace is outside this release.
 
 Build the archive and then run `CMS_REPO=/path/to/cms npm run test:cms` for digest-pinned installation and real CMS authorization checks with fictional orders.
+
+Use the same manager session with `GET /v1/admin/redemptions` to
+review compact order-level receipt evidence. Filter by `code`,
+`currency`, inclusive `minimum` discount in minor units, inclusive
+UTC `from`, and exclusive `before`. Continue through `next_offset`.

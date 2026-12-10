@@ -62,3 +62,8 @@ method stored in a confirmed quote and whether the order was fully
 refunded. A checkout without a confirmed method cannot authorize an
 automatic shipment. A legacy order with no physical-item evidence
 returns an unknown value rather than consulting a mutable catalog.
+
+A stock manager can omit `sku` to list inventory, optionally filtered by
+`prefix` and inclusive `maximum` available units. Use `order=low_first`
+to prioritize shortages. The response includes matching and zero-stock
+totals and `next_offset` for pages of 25.

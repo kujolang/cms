@@ -160,6 +160,13 @@ try {
   assert.equal(recovered.status, 200);
   assert.deepEqual({ ...recovered.data, reused: false }, winner);
   assert.equal((await request(lookup, { token: outsider })).status, 403);
+  const scoped = "/v1/admin/redemptions?" + new URLSearchParams({
+    code: winner.code, currency: winner.currency, minimum: String(winner.discount_minor), from: new Date(winner.redeemed_at).toISOString(),
+  });
+  const report = await request(scoped, { token: manager });
+  assert.equal(report.status, 200);
+  assert.deepEqual(report.data.items.map(row => row.order_id), [winner.order_id]);
+  assert.equal((await request(scoped, { token: outsider })).status, 403);
   const conflict = await request("/v1/redeem", {
     token: integrationBearer, body: { ...contenders[winnerIndex], lines: [{ sku: "harbor-shirt", quantity: 2, unit_minor: 3500 }] },
   });

@@ -58,3 +58,7 @@ An unauthorized, expired or disabled resource returns no content. Transport unce
 Set `MEMBERSHIPS_URL` and `CMS_SESSION_TOKEN` for CLI access. Deactivation stops all member delivery immediately while preserving the private store and authorized management. Store SQLite backups and logs privately. Preserve the database when rolling back the application. A browser operator workspace is outside this release.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a pinned archive and private access flow with fictitious identities.
+
+Membership managers can filter the body-free resource inventory by
+`active`, rule `mode`, an exact `tier`, `maximum_rank` for minimum-rank
+rules, or a ASCII case-insensitive title substring `q`.

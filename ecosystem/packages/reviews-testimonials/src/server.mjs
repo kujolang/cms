@@ -127,7 +127,9 @@ export function createReviewsServer({
     write: "INSERT INTO reviews(id,collection,author,title,body,rating,consent,evidence,issuer,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
     public: "SELECT * FROM reviews WHERE collection=? AND status='approved' AND (?=0 OR testimonial=1) ORDER BY created_at DESC,id DESC LIMIT 12 OFFSET ?",
     inbox: `SELECT r.*, COALESCE((SELECT MAX(sequence) FROM moderation WHERE review_id=r.id), 0) AS revision
-      FROM reviews r WHERE (?='' OR status=?) ORDER BY created_at DESC,id DESC LIMIT 25 OFFSET ?`,
+      FROM reviews r WHERE (?='' OR status=?) AND (? IS NULL OR collection=?)
+        AND (? IS NULL OR (evidence IS NOT NULL)=?) AND (? IS NULL OR testimonial=?)
+        AND (? IS NULL OR rating>=?) ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?`,
     review: "SELECT * FROM reviews WHERE id=?",
     moderate: "UPDATE reviews SET status=?,testimonial=? WHERE id=? RETURNING *",
     record: "INSERT INTO moderation(review_id,prior_status,status,testimonial,changed_at) VALUES(?,?,?,?,?)",
@@ -272,12 +274,26 @@ export function createReviewsServer({
     if (method === "GET" && pathname === "/v1/admin/inbox") {
       const status = searchParams.get("status") ?? "";
       if (status && !states.includes(status)) throw new InputError("Invalid moderation status.");
+      const params = Object.fromEntries(searchParams);
+      if (searchParams.size !== Object.keys(params).length ||
+          Object.keys(params).some(key => !["status", "offset", "collection", "verified", "testimonial", "minimum_rating"].includes(key))) {
+        throw new InputError("Use each available inbox filter at most once.");
+      }
+      const selection = value => value === undefined ? null : value === "true" ? 1 : value === "false" ? 0 : NaN;
+      const { collection = null } = params;
+      const verified = selection(params.verified), testimonial = selection(params.testimonial);
+      const rating = params.minimum_rating === undefined ? null : Number(params.minimum_rating);
+      if ((collection !== null && !slug.test(collection)) || Number.isNaN(verified) || Number.isNaN(testimonial) ||
+          (rating !== null && !/^[1-5]$/u.test(params.minimum_rating))) throw new InputError("Invalid inbox filters.");
       const offset = pagination(searchParams, 25);
-      const items = sql.inbox.all(status, status, offset).map((review) => ({
+      const page = sql.inbox.all(status, status, collection, collection, verified, verified, testimonial, testimonial, rating, rating, offset);
+      const items = page.slice(0, 25).map((review) => ({
         ...projection(review), id: review.id, collection: review.collection, status: review.status,
         testimonial_consent: Boolean(review.consent), testimonial: Boolean(review.testimonial), issuer: review.issuer, revision: review.revision,
       }));
-      return send(response, 200, { items, offset });
+      const next = page.length === 26 ? offset + 25 : null;
+      return send(response, 200, { items, offset, next_offset: next !== null && next <= 12_000 ? next : null,
+        ...(next !== null && next > 12_000 && { truncated: true }) });
     }
     const history = /^\/v1\/admin\/inbox\/([0-9a-f-]{36})\/history$/.exec(pathname);
     if (history && method === "GET") {

@@ -88,3 +88,10 @@ Open and click tracking is outside the connector's reporting contract.
 Use one connector process per database. Back up SQLite through its backup facility. Switching package versions preserves subscribers and campaigns. Deactivation stops new signups and queue processing while keeping already-issued confirmation and unsubscribe links available. Stop the connector separately if ending service. Store no subscriber email addresses in package files or CMS configuration. Direct operator commands and public forms are provided. A CMS Studio campaign workspace is outside this release.
 
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for disposable CMS verification using a local Resend protocol fixture. It performs no external sends or account operations.
+
+### Find campaigns
+
+The protected `GET /v1/campaigns` reports subject, segment, state and schedule
+without message bodies. Filter exact `segment` or `state`, or provide
+an inclusive `since` UTC instant. Pass `next_offset` until it is null.
+For a terminal review, run `npm run --silent cli -- campaigns general draft`.

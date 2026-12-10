@@ -3,7 +3,7 @@ import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { campaignLink, campaignReport, serviceOrigin, validateCampaign } from "./index.mjs";
-import { liveCampaignReport } from "./analytics.mjs";
+import { compareCampaignReports, liveCampaignReport } from "./analytics.mjs";
 import { fetchJson } from "./http.mjs";
 
 async function read(path, maximum) {
@@ -43,14 +43,15 @@ async function cms(origin, path, options = {}) {
 }
 
 const usage = "Usage: npm run cli -- link CAMPAIGN.json SITE_ORIGIN | report CAMPAIGN.json ANALYTICS.json | save CAMPAIGN.json CMS_ORIGIN\n" +
-  "       npm run cli -- report-live CAMPAIGN.json [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--format json|csv]";
+  "       npm run cli -- report-live CAMPAIGN.json [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--format json|csv]\n" +
+  "       npm run cli -- compare-live CAMPAIGN.json --from DAY --to DAY --compare-from DAY --compare-to DAY";
 const [command, file, ...options] = process.argv.slice(2);
 try {
   if (command === "--help" || command === "-h") {
     console.log(usage);
     process.exit(0);
   }
-  if (!file || (command !== "report-live" && options.length !== 1)) throw new Error(usage);
+  if (!file || (!["report-live", "compare-live"].includes(command) && options.length !== 1)) throw new Error(usage);
   const [argument] = options;
   const campaign = validateCampaign(await read(file, 65536));
   let result;
@@ -58,19 +59,23 @@ try {
     result = { url: campaignLink(campaign, argument) };
   } else if (command === "report") {
     result = campaignReport(campaign, await read(argument, 1024 * 1024));
-  } else if (command === "report-live") {
+  } else if (command === "report-live" || command === "compare-live") {
+    const comparison = command === "compare-live";
+    const shared = { type: "string", multiple: true };
     const { values } = parseArgs({ args: options, options: {
-      from: { type: "string", multiple: true }, to: { type: "string", multiple: true },
-      format: { type: "string", multiple: true },
+      from: shared, to: shared, ...(comparison ? { "compare-from": shared, "compare-to": shared } : { format: shared }),
     } });
     if (Object.values(values).some(entries => entries.length > 1)) throw new Error("Supply each report option at most once");
     const format = values.format?.[0] ?? "json";
     if (!["json", "csv"].includes(format)) throw new Error("Select report format json or csv");
     const origin = process.env.CAMPAIGN_ANALYTICS_ORIGIN;
     if (!origin) throw new Error("CAMPAIGN_ANALYTICS_ORIGIN is required");
-    result = await liveCampaignReport(campaign, {
+    const scope = {
       origin, bearer: process.env.ANALYTICS_REPORT_BEARER, from: values.from?.[0], to: values.to?.[0],
-    });
+    };
+    result = comparison ? await compareCampaignReports(campaign, {
+      ...scope, compareFrom: values["compare-from"]?.[0], compareTo: values["compare-to"]?.[0],
+    }) : await liveCampaignReport(campaign, scope);
     if (format === "csv") {
       const scope = [result.campaign, result.from, result.to, result.available_from, result.truncated];
       const totals = ["total", ...scope, "", result.landings, result.conversions];

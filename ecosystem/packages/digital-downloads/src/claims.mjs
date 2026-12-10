@@ -61,7 +61,8 @@ export function claimStore(configuration, identity, now = Date.now) {
     consume: "UPDATE claims SET delivered_at=? WHERE id=? AND delivered_at IS NULL",
     cancel: "DELETE FROM claims WHERE id=? AND buyer=? AND expiry>? AND delivered_at IS NULL",
     history: `SELECT id AS claim_id,order_id,file_key,delivered_at FROM claims
-      WHERE buyer=? AND delivered_at IS NOT NULL ORDER BY delivered_at DESC,id LIMIT 25 OFFSET ?`,
+      WHERE buyer=? AND delivered_at IS NOT NULL AND (? IS NULL OR order_id=?) AND (? IS NULL OR file_key=?)
+        AND (? IS NULL OR delivered_at>=?) AND (? IS NULL OR delivered_at<?) ORDER BY delivered_at DESC,id LIMIT 26 OFFSET ?`,
   }).map(([name, sql]) => [name, database.prepare(sql)]));
   function transaction(run) {
     database.exec("BEGIN IMMEDIATE");
@@ -79,7 +80,8 @@ export function claimStore(configuration, identity, now = Date.now) {
   }
   return {
     close: () => database.close(),
-    history: (buyer, offset) => statements.history.all(buyer, offset),
+    history: (buyer, offset, { orderId, fileKey, from, before }) =>
+      statements.history.all(buyer, orderId, orderId, fileKey, fileKey, from, from, before, before, offset),
     find: (id, buyer) => statements.find.get(id, buyer, now()),
     cancel: (id, buyer) => statements.cancel.run(id, buyer, now()).changes === 1,
     issue(buyer, order, file, fingerprint) {

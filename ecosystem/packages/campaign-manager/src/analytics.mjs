@@ -46,6 +46,26 @@ async function breakdown(origin, bearer, range, filters) {
   return { from: data.from, to: data.to, available_from: data.available_from, counts, total };
 }
 
+export async function compareCampaignReports(campaign, { origin, bearer, from, to, compareFrom, compareTo }) {
+  const current = [utcDay(from), utcDay(to)];
+  const previous = [utcDay(compareFrom), utcDay(compareTo)];
+  if (![...current, ...previous].every(Number.isInteger) || previous[1] >= current[0] ||
+      current[1] - current[0] < 0 || current[1] - current[0] >= windowDays ||
+      current[1] - current[0] !== previous[1] - previous[0]) {
+    throw new Error("Select two equal, nonoverlapping UTC windows of at most 90 days, with comparison ending first");
+  }
+  const [report, comparison] = await Promise.all([
+    liveCampaignReport(campaign, { origin, bearer, from, to }),
+    liveCampaignReport(campaign, { origin, bearer, from: compareFrom, to: compareTo }),
+  ]);
+  if (report.available_from !== comparison.available_from) throw new Error("Analytics retention boundary changed; retry the comparison");
+  const complete = !report.truncated && !comparison.truncated;
+  const metrics = complete ? {
+    landings: report.landings - comparison.landings, conversions: report.conversions - comparison.conversions,
+  } : null;
+  return { campaign: report.campaign, report, comparison, complete, change: metrics };
+}
+
 export async function liveCampaignReport(rawCampaign, { origin, bearer, from, to }) {
   const campaign = validateCampaign(rawCampaign);
   const base = serviceOrigin(origin);

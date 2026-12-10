@@ -48,7 +48,14 @@ export function previewInput(body) {
   if (!body || typeof body !== "object" || Array.isArray(body) || body.synthetic !== true) {
     throw new InvalidSearch("Supply a JSON search marked synthetic.");
   }
-  const { synthetic, expected_top_id, within, ...query } = body;
+  const { synthetic, expected_top_id, within, required_ids, blocked_ids, min_results, max_results, require_complete, ...query } = body;
+  const id = /^[a-z0-9_-]{1,128}:[a-z0-9_-]{1,128}$/u;
+  const validIds = values => values === undefined || (Array.isArray(values) && values.length > 0 && values.length <= 10 &&
+    values.every(value => typeof value === "string" && id.test(value)) && new Set(values).size === values.length);
+  if (!validIds(required_ids) || !validIds(blocked_ids) || required_ids?.some(value => blocked_ids?.includes(value)) ||
+      (require_complete !== undefined && typeof require_complete !== "boolean")) {
+    throw new InvalidSearch("Supply disjoint, unique preview ID lists and a boolean completeness setting.");
+  }
   if (expected_top_id !== undefined && expected_top_id !== null &&
       (typeof expected_top_id !== "string" || !/^[a-z0-9_-]{1,128}:[a-z0-9_-]{1,128}$/u.test(expected_top_id))) {
     throw new InvalidSearch("Expected top ID must be a type:slug identifier or null.");
@@ -62,7 +69,23 @@ export function previewInput(body) {
   const input = searchInput(params);
   if (within !== undefined && (typeof expected_top_id !== "string" || !Number.isInteger(within) ||
       within < 1 || within > input.limit)) throw new InvalidSearch("Use within from 1 to the preview limit with an expected ID.");
-  return { input, expectedTopId: expected_top_id, within };
+  const validCount = value => value === undefined || (Number.isInteger(value) && value >= 0 && value <= input.limit);
+  if (!validCount(min_results) || !validCount(max_results) ||
+      (max_results !== undefined && min_results !== undefined && max_results < min_results) ||
+      (required_ids?.length ?? 0) > (max_results ?? input.limit)) throw new InvalidSearch("Preview result bounds conflict with the requested limit or ID list.");
+  return { input, expectedTopId: expected_top_id, within,
+    constraints: { required_ids, blocked_ids, min_results, max_results, require_complete } };
+}
+
+export function previewChecks(result, { required_ids, blocked_ids, min_results, max_results, require_complete }) {
+  const ids = new Set(result.results.map(item => item.id));
+  return {
+    ...(required_ids && { required_present: required_ids.every(id => ids.has(id)) }),
+    ...(blocked_ids && { blocked_absent: blocked_ids.every(id => !ids.has(id)) }),
+    ...(min_results !== undefined && { minimum_met: ids.size >= min_results }),
+    ...(max_results !== undefined && { maximum_met: ids.size <= max_results }),
+    ...(require_complete && { complete: !result.truncated }),
+  };
 }
 
 function project(record, siteOrigin) {

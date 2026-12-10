@@ -49,6 +49,13 @@ test("one order consumes quota once; replay remains consistent after expiry", (t
   assert.throws(() => store.redeem({ ...order, order_id: "fixture-order-2" }), { status: 409 });
   setTime(current + 3000);
   assert.deepEqual({ ...store.receipt(owner, order.order_id), reused: false }, initial);
+  const report = store.redemptionReport(owner, { code: base.code, currency: "USD", minimum: initial.discount_minor,
+    from: initial.redeemed_at, before: initial.redeemed_at + 1 });
+  assert.deepEqual(report.items.map(row => [row.order_id, row.discount_minor]), [[order.order_id, initial.discount_minor]]);
+  for (const filter of [{ code: "unrelated" }, { currency: "CAD" }, { minimum: initial.discount_minor + 1 },
+    { from: initial.redeemed_at + 1 }, { before: initial.redeemed_at }]) assert.deepEqual(store.redemptionReport(owner, filter).items, []);
+  assert.equal(report.next_offset, null);
+  assert.throws(() => store.redemptionReport({ id: 2, permissions: [] }), { status: 403 });
   assert.throws(() => store.receipt({ id: 2, permissions: [] }, order.order_id), { status: 403 });
   assert.throws(() => store.receipt(owner, "unknown-order"), { status: 404 });
   assert.deepEqual(store.redeem({ ...order, lines: [...order.lines].reverse() }), { ...initial, reused: true });

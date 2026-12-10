@@ -112,3 +112,36 @@ test("the CLI reads real Analytics allowlisted events and retains only its campa
     landings: 1, conversions: 1, truncated: true, days: [{ day: to, landings: 1, conversions: 1 }],
   });
 });
+
+test("period comparison joins landed and converted changes and suppresses deltas for incomplete retention", async t => {
+  const { compareCampaignReports } = await import("../src/analytics.mjs");
+  let retained = "2026-01-01";
+  let requests = 0;
+  const origin = await start(t, createServer((request, reply) => {
+    const { from, to, event, path, campaign } = Object.fromEntries(new URL(request.url, site).searchParams);
+    requests++;
+    const total = from === "2026-02-01" ? (path ? 9 : 4) : (path ? 3 : 6);
+    reply.writeHead(200, { "content-type": "application/json" });
+    reply.end(JSON.stringify({ from, to, available_from: retained, group: "day",
+      filters: { event, campaign, ...(path && { path }) }, total, rows: [{ value: to, count: total }] }));
+  }));
+  const options = { origin, bearer, from, to, compareFrom: "2026-01-27", compareTo: "2026-01-29" };
+  const compared = await compareCampaignReports(sample, options);
+  assert.equal(compared.report.landings, 9);
+  assert.equal(compared.comparison.conversions, 6);
+  assert.deepEqual(compared.change, { landings: 6, conversions: -2 });
+  assert.equal(compared.complete, true);
+  retained = "2026-01-28";
+  const partial = await compareCampaignReports(sample, options);
+  assert.equal(partial.complete, false);
+  assert.equal(partial.change, null);
+  const before = requests;
+  await assert.rejects(compareCampaignReports(sample, { ...options, compareTo: "2026-01-30" }), /equal/);
+  await assert.rejects(compareCampaignReports(sample, { ...options, compareFrom: from, compareTo: to }), /nonoverlapping/);
+  assert.equal(requests, before);
+  const { stdout } = await launch(process.execPath, [cli, "compare-live", definition, "--from", from, "--to", to,
+    "--compare-from", options.compareFrom, "--compare-to", options.compareTo], {
+    env: { ...process.env, CAMPAIGN_ANALYTICS_ORIGIN: origin, ANALYTICS_REPORT_BEARER: bearer },
+  });
+  assert.deepEqual(JSON.parse(stdout), partial);
+});

@@ -257,10 +257,19 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
       check(row, 404, "Membership resource was not found.");
       return { ...row, rule: JSON.parse(row.rule), active: row.active === 1 };
     },
-    manageResources(actor, offset) {
+    manageResources(actor, offset, { active = null, mode = null, tier = null, maximum_rank: maximumRank = null, q = null } = {}) {
       manage(actor);
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 1000, 400, "Invalid resource offset.");
-      const rows = db.prepare("SELECT key,title,summary,rule,active,version,updated_at FROM resources ORDER BY key LIMIT 101 OFFSET ?").all(offset);
+      check((active === null || typeof active === "boolean") && (mode === null || ["minimum_rank", "tiers"].includes(mode)) &&
+        (tier === null || validKey(tier)) && (maximumRank === null || Number.isSafeInteger(maximumRank) && maximumRank >= 0 && maximumRank <= 1000) &&
+        (q === null || typeof q === "string" && q.length <= 100 && q.trim() && !/[\u0000-\u001f\u007f]/u.test(q)),
+        400, "Invalid resource filters.");
+      const rows = db.prepare(`SELECT key,title,summary,rule,active,version,updated_at FROM resources
+        WHERE (? IS NULL OR active=?) AND (? IS NULL OR json_extract(rule,'$.mode')=?)
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM json_each(resources.rule,'$.keys') WHERE value=?))
+          AND (? IS NULL OR json_extract(rule,'$.rank')<=?)
+          AND (? IS NULL OR instr(lower(title),lower(?))>0) ORDER BY key LIMIT 101 OFFSET ?`)
+        .all(active === null ? null : Number(active), active === null ? null : Number(active), mode, mode, tier, tier, maximumRank, maximumRank, q, q, offset);
       return { resources: rows.slice(0, 100).map(row => ({ ...row, rule: JSON.parse(row.rule), active: row.active === 1 })),
         next_offset: rows.length === 101 ? offset + 100 : null };
     },

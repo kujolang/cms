@@ -208,6 +208,20 @@ export function createNewsletterServer({
       if (method === "GET" && pathname === "/v1/status") return send(response, 200, store.stats());
       if (method === "GET" && pathname === "/v1/subscribers") return send(response, 200,
         { subscribers: store.subscribers(searchParams.get("segment") ?? "all", Number(searchParams.get("offset") ?? 0)) });
+      if (method === "GET" && pathname === "/v1/campaigns") {
+        const filters = Object.fromEntries(searchParams);
+        if (searchParams.size !== Object.keys(filters).length ||
+            Object.keys(filters).some(key => !["segment", "state", "since", "offset"].includes(key))) {
+          throw new NewsletterError(400, "Use each supported campaign filter at most once.");
+        }
+        const { segment, state, since, offset } = filters;
+        const instant = since === undefined ? null : Date.parse(since);
+        if (since !== undefined && (!Number.isFinite(instant) || new Date(instant).toISOString() !== since) ||
+            offset !== undefined && !/^(0|[1-9][0-9]{0,14})$/u.test(offset)) {
+          throw new NewsletterError(400, "Use a canonical UTC time and a valid offset.");
+        }
+        return send(response, 200, store.campaigns({ segment, state, since: instant, offset: Number(offset ?? 0) }));
+      }
       if (method === "POST" && pathname === "/v1/campaigns") {
         const { value } = await parse(request, ["subject", "body", "segment"]);
         return send(response, 201, store.create(value));

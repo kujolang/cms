@@ -135,6 +135,14 @@ export function openDiscounts({ path, now = Date.now }) {
   const coupon = db.prepare("SELECT * FROM coupons WHERE code=?");
   const usage = db.prepare("SELECT count(*) AS n FROM redemptions WHERE code=?");
   const orderRecord = db.prepare("SELECT * FROM redemptions WHERE order_id=?");
+  const redemptionReport = db.prepare(`WITH projected AS (
+    SELECT order_id,code,json_extract(receipt,'$.currency') AS currency,
+      json_extract(receipt,'$.discount_minor') AS discount_minor,
+      json_extract(receipt,'$.coupon_version') AS coupon_version,
+      json_extract(receipt,'$.redeemed_at') AS redeemed_at FROM redemptions)
+    SELECT * FROM projected WHERE (? IS NULL OR code=?) AND (? IS NULL OR currency=?)
+      AND (? IS NULL OR discount_minor>=?) AND (? IS NULL OR redeemed_at>=?) AND (? IS NULL OR redeemed_at<?)
+    ORDER BY redeemed_at DESC,order_id LIMIT 26 OFFSET ?`);
   const rowTerms = (row) => ({ ...JSON.parse(row.definition), version: row.version, updated_at: row.updated_at });
   function manage(actor) { check(permits(actor, "discounts.manage"), 403, "Discount manager permission is required."); }
   function tx(operation, write = true) {
@@ -170,6 +178,15 @@ export function openDiscounts({ path, now = Date.now }) {
       manage(actor);
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 10_000, 400, "Invalid offset.");
       return db.prepare("SELECT * FROM coupons ORDER BY code LIMIT 100 OFFSET ?").all(offset).map(rowTerms);
+    },
+    redemptionReport(actor, { code = null, currency = null, minimum = null, from = null, before = null, offset = 0 } = {}) {
+      manage(actor);
+      check((currency === null || typeof currency === "string" && currencyCode.test(currency)) &&
+        (minimum === null || amount(minimum)) && (from === null || amount(from)) && (before === null || amount(before)) &&
+        (from === null || before === null || from < before) && amount(offset), 400, "Invalid redemption report filters.");
+      const normalized = code === null ? null : couponCode(code);
+      const rows = redemptionReport.all(normalized, normalized, currency, currency, minimum, minimum, from, from, before, before, offset);
+      return { items: rows.slice(0, 25), next_offset: rows.length === 26 ? offset + 25 : null };
     },
     receipt(actor, orderId) {
       manage(actor);

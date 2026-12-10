@@ -143,6 +143,14 @@ test("private draft preview requires separate approval, binds reviewed version a
   await f.call(canceledPath + "/approve", { actor: reviewer, body: approved });
   assert.equal((await f.call(canceledPath + "/cancel", { body: { expected_revision: 1 } })).state, "canceled");
   const canceledList = route + "?state=canceled";
+  assert.deepEqual((await f.call(route + "?visibility=private", { actor: reviewer })).items.map(item => item.id), [input.request_id]);
+  const window = new URLSearchParams({ from: input.deliver_at, order: "scheduled" });
+  assert.equal((await f.call(route + "?" + window, { actor: reviewer })).items.length, 2);
+  window.delete("from");
+  window.set("before", input.deliver_at);
+  assert.equal((await f.call(route + "?" + window, { actor: reviewer })).items.length, 0);
+  assert.equal((await f.call(route)).next_offset, null);
+  await f.call(route + "?order=unknown", { expected: 400 });
   assert.deepEqual((await f.call(canceledList, { actor: reviewer })).items.map(item => item.id), [canceled.request_id]);
   assert.deepEqual((await f.call(canceledList, { actor: other })).items, []);
   await f.call(route + "?state=canceled&state=draft", { expected: 400 });
@@ -232,4 +240,24 @@ test("delivery fails closed at CMS deactivation, catalog failure, and mid-attemp
   f.activation("active");
   assert.equal((await process(f)).processed.state, "delivered");
   assert.equal(f.posted.length, 1);
+});
+
+test("the scheduled queue orders by delivery and paginates only authorized rows", async t => {
+  const f = await fixture(t);
+  const now = Date.parse(f.future());
+  const first = f.newDraft({ deliver_at: new Date(now + 5000).toISOString() });
+  await f.call(route, { body: first, expected: 201 });
+  const second = f.newDraft({ deliver_at: new Date(now + 2000).toISOString() });
+  await f.call(route, { body: second, expected: 201 });
+  const foreign = f.newDraft({ deliver_at: new Date(now + 1000).toISOString() });
+  await f.call(route, { body: foreign, actor: other, expected: 201 });
+  for (let i = 0; i < 24; i++) {
+    await f.call(route, { body: f.newDraft({ deliver_at: new Date(now + 10000 + i).toISOString() }), expected: 201 });
+  }
+  const page = await f.call(route + "?order=scheduled", { actor: reviewer });
+  assert.deepEqual(page.items.slice(0, 3).map(row => row.id), [foreign.request_id, second.request_id, first.request_id]);
+  assert.equal(page.next_offset, 25);
+  assert.equal((await f.call(route + "?order=scheduled&offset=" + page.next_offset, { actor: reviewer })).items.length, 2);
+  assert.deepEqual((await f.call(route + "?order=scheduled", { actor: other })).items.map(row => row.id), [foreign.request_id]);
+  assert.equal(f.posted.length, 0);
 });

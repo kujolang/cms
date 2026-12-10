@@ -63,6 +63,15 @@ test("operator moderation exposes only approved, escaped reviews and author-cons
   assert.equal((await operator("inbox/" + withheld.id, { status: "approved", testimonial: true })).status, 422);
   assert.equal((await operator("inbox/" + honest.id, { status: "approved", testimonial: true, verified: true })).status, 400);
   assert.equal((await operator("inbox/" + honest.id, { status: "approved", testimonial: true })).status, 200);
+  const find = async search => (await (await operator("inbox?" + search)).json());
+  assert.deepEqual((await find("testimonial=true")).items.map(row => row.id), [honest.id]);
+  assert.deepEqual((await find("verified=true")).items, []);
+  assert.equal((await find("collection=unknown")).items.length, 0);
+  const highest = (await find("minimum_rating=5")).items;
+  assert.deepEqual(highest.map(row => row.id).sort(), [honest.id, withheld.id].sort());
+  assert.ok(highest.every(row => row.rating === 5));
+  assert.equal((await find("testimonial=true")).next_offset, null);
+  assert.equal((await operator("inbox?minimum_rating=9")).status, 400);
   assert.equal((await operator("inbox/" + honest.id, { status: "spam", testimonial: false, expected_revision: 0 })).status, 409);
   const html = await (await api("/testimonials/roofing")).text();
   assert.match(html, /&lt;A helpful consultation&gt;/);
@@ -125,6 +134,8 @@ test("a trusted local HTTPS evidence issuer verifies a review exactly once", asy
   assert.equal(items.length, 1);
   assert.equal(items[0].verified, true);
   assert.ok(!JSON.stringify(items).includes("local-order-fixture"));
+  const verified = (await (await operator("inbox?verified=true&collection=roofing")).json()).items;
+  assert.deepEqual(verified.map(row => row.id), [items[0].id]);
   await operator("inbox/" + items[0].id, { status: "approved", testimonial: true });
   const html = await (await api("/testimonials/roofing")).text();
   assert.match(html, /Verified customer/);
@@ -145,4 +156,21 @@ test("rate limits and restart persistence protect guarded submissions", async (t
   await app.close();
   const reopened = await start();
   assert.deepEqual(await (await reopened.operator("summary")).json(), original);
+});
+
+test("moderation continuation stays in the selected collection across multiple pages", async t => {
+  let clock = Date.UTC(2026, 11, 10);
+  const { api, operator } = await boot(t, { now: () => clock });
+  assert.equal((await operator("collections", { key: "other", label: "Other" })).status, 201);
+  for (let i = 0; i < 27; i++) {
+    clock += 60_001;
+    const target = i === 26 ? "other" : "roofing";
+    assert.equal((await api("/v1/reviews/" + target, { ...item, title: "Fixture " + i })).status, 202);
+  }
+  const page = await (await operator("inbox?collection=roofing")).json();
+  assert.equal(page.items.length, 25);
+  assert.equal(page.next_offset, 25);
+  const last = await (await operator("inbox?collection=roofing&offset=" + page.next_offset)).json();
+  assert.deepEqual(last.items.map(row => row.title), ["Fixture 0"]);
+  assert.equal(last.next_offset, null);
 });

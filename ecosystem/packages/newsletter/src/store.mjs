@@ -57,6 +57,9 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
   `);
   const byId = db.prepare("SELECT * FROM subscribers WHERE id=?");
   const byEmail = db.prepare("SELECT * FROM subscribers WHERE email=?");
+  const campaignList = db.prepare(`SELECT id,subject,segment,state,run_at,created_at FROM campaigns
+    WHERE (? IS NULL OR segment=?) AND (? IS NULL OR state=?) AND (? IS NULL OR created_at>=?)
+    ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?`);
   const campaign = db.prepare("SELECT * FROM campaigns WHERE id=?");
   const audienceFilter = "FROM subscribers WHERE state='active' AND (?='all' OR segment=?)";
   const campaignAudience = db.prepare(`SELECT id,generation ${audienceFilter} ORDER BY id`);
@@ -213,6 +216,14 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       const id = randomUUID();
       db.prepare("INSERT INTO campaigns VALUES(?,?,?,?,'draft',NULL,?)").run(id, subject.trim(), body, segment, now());
       return campaign.get(id);
+    },
+    campaigns({ segment = null, state = null, since = null, offset = 0 } = {}) {
+      check(segment === null || segment === "all" || enabledSegments.has(segment), 400, "Unknown segment.");
+      check(state === null || ["draft", "scheduled", "completed"].includes(state), 400, "Unknown campaign state.");
+      check(since === null || Number.isSafeInteger(since) && since >= 0, 400, "Invalid campaign start.");
+      check(Number.isSafeInteger(offset) && offset >= 0, 400, "Invalid campaign offset.");
+      const rows = campaignList.all(segment, segment, state, state, since, since, offset);
+      return { items: rows.slice(0, 25), next_offset: rows.length === 26 ? offset + 25 : null };
     },
     preview(id) {
       const item = campaign.get(id);

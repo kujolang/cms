@@ -35,6 +35,16 @@ test("private resources require current qualifying grants and deny even unentitl
   assert.deepEqual(inventory.resources.map(row => [row.key, row.version]), [["bronze-only", 1], ["gold-reading", 1]]);
   assert.ok(inventory.resources.every(row => !Object.hasOwn(row, "body")));
   assert.equal(inventory.next_offset, null);
+  assert.deepEqual(store.manageResources(manager, 0, { active: false }).resources, []);
+  assert.deepEqual(store.manageResources(manager, 0, { mode: "tiers", tier: "bronze" }).resources.map(row => row.key), ["bronze-only"]);
+  assert.deepEqual(store.manageResources(manager, 0, { tier: "gold" }).resources, []);
+  assert.deepEqual(store.manageResources(manager, 0, { maximum_rank: 3 }).resources.map(row => row.key), ["gold-reading"]);
+  assert.deepEqual(store.manageResources(manager, 0, { maximum_rank: 2 }).resources, []);
+  assert.equal(store.manageResources(manager, 0, { q: "READING" }).resources.length, 2);
+  assert.deepEqual(store.manageResources(manager, 0, { q: "member text" }).resources, []);
+  store.setResource(manager, { ...resource("retired", { mode: "minimum_rank", rank: 1 }), active: false });
+  assert.deepEqual(store.manageResources(manager, 0, { active: false }).resources.map(row => row.key), ["retired"]);
+  assert.equal(store.manageResources(manager, 0, { active: true }).resources.length, 2);
   assert.throws(() => store.manageResources(user, 0), { status: 403 });
   assert.throws(() => store.readResource(manager, "gold-reading"), { status: 404 });
   travel(start + 100);
