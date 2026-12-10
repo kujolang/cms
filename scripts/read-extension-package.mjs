@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
 const MAX_ARCHIVE = 16 * 1024 * 1024;
@@ -22,7 +23,8 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function inspectZip(bytes) {
+export function inspectZip(bytes) {
+  if (!bytes.length || bytes.length > MAX_ARCHIVE) fail("The ZIP must be 16 MB or smaller.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let offset = bytes.length - 22; offset >= Math.max(0, bytes.length - 65_557); offset -= 1) {
@@ -75,20 +77,21 @@ function inspectZip(bytes) {
   return { manifest, fileCount: entries.length, uncompressedBytes: expanded, manifestPath: entry.path };
 }
 
-const archivePath = process.argv[2];
-if (!archivePath) fail("Usage: node scripts/read-extension-package.mjs <package.zip>");
-const bytes = await readFile(archivePath);
-if (!bytes.length || bytes.length > MAX_ARCHIVE) fail("The ZIP must be 16 MB or smaller.");
-const inspected = inspectZip(bytes);
-process.stdout.write(JSON.stringify({
-  manifest: inspected.manifest,
-  package: {
-    format: "zip",
-    filename: basename(archivePath),
-    size_bytes: bytes.length,
-    uncompressed_bytes: inspected.uncompressedBytes,
-    file_count: inspected.fileCount,
-    manifest_path: inspected.manifestPath,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  },
-}));
+if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
+  const archivePath = process.argv[2];
+  if (!archivePath) fail("Usage: node scripts/read-extension-package.mjs <package.zip>");
+  const bytes = await readFile(archivePath);
+  const inspected = inspectZip(bytes);
+  process.stdout.write(JSON.stringify({
+    manifest: inspected.manifest,
+    package: {
+      format: "zip",
+      filename: basename(archivePath),
+      size_bytes: bytes.length,
+      uncompressed_bytes: inspected.uncompressedBytes,
+      file_count: inspected.fileCount,
+      manifest_path: inspected.manifestPath,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    },
+  }));
+}

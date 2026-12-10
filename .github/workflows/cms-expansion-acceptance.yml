@@ -9,6 +9,7 @@ on:
       - 'ecosystem/**'
       - 'backend/**'
       - 'scripts/cms-extensions.sh'
+      - 'scripts/read-extension-package.mjs'
   workflow_dispatch:
 
 permissions:

@@ -3,6 +3,7 @@ import { open, readFile, realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyThemeDeployment } from "../deployment/qualification.mjs";
+import { inspectZip } from "../../scripts/read-extension-package.mjs";
 
 const ecosystem = fileURLToPath(new URL("../", import.meta.url));
 const ledger = JSON.parse(await readFile(resolve(ecosystem, "mission.json"), "utf8"));
@@ -43,8 +44,21 @@ async function verifyCandidate(item) {
     const info = await file.stat();
     if (!info.isFile() || info.size !== receipt.size_bytes) throw new Error("Artifact size differs from the receipt");
     const sum = createHash("sha256");
-    for await (const chunk of file.createReadStream({ autoClose: false, end: info.size - 1 })) sum.update(chunk);
+    const chunks = item.kind === "plugin" ? [] : null;
+    for await (const chunk of file.createReadStream({ autoClose: false, end: info.size - 1 })) {
+      sum.update(chunk);
+      chunks?.push(chunk);
+    }
     if (sum.digest("hex") !== digest) throw new Error("Artifact digest differs from the receipt");
+    if (chunks) {
+      const { manifest, fileCount, uncompressedBytes } = inspectZip(Buffer.concat(chunks));
+      if (manifest?.schema !== "kujo.plugin/v1" || manifest.key !== receipt.key || manifest.version !== receipt.version) {
+        throw new Error("Plugin manifest identity differs from the receipt");
+      }
+      if (fileCount !== receipt.file_count || uncompressedBytes !== receipt.expanded_bytes) {
+        throw new Error("Plugin archive contents differ from the receipt");
+      }
+    }
   } finally { await file.close(); }
   return { version: receipt.version, artifact: receipt.artifact, sha256: digest };
 }
