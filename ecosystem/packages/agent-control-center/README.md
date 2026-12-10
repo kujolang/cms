@@ -29,3 +29,7 @@ An existing native `seo/update-entry` approval request can be linked by an opera
 | `POST /v1/admin/assignments/<key>/approvals` | Issue a native approval with `{"invocation_id":"<linked ID>","decision":"approve"}` |
 
 Run `npm test` for registry, permission, artifact confinement and native delegation coverage. Set `DISPATCH_REPO` for `npm run test:evidence` to verify real offline Dispatch output and RunLedger receipts. After packaging, set `CMS_REPO` and `AUTOMATION_PACKAGE` for `npm run test:cms` to verify actual CMS installation, distinct assignments, a native one-time approval and the optional Automation pairing.
+
+## Check assignment readiness
+
+Use `GET /v1/admin/assignments/:key/readiness` with an assigned CMS operator session to distinguish disabled and unavailable linked capabilities, count readable evidence, and check the operator's approval permission. The response includes counts and configured capability names and performs no approval action.

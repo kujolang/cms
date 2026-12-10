@@ -100,7 +100,10 @@ export function createPrivacyServer({
         return send(response, 200, store.recordConsent(actor, input));
       }
       if (method === "GET" && pathname === "/v1/requests") {
-        return send(response, 200, { requests: store.list(actor, Number(searchParams.get("offset") ?? 0), searchParams.get("all") === "true") });
+        const offset = Number(searchParams.get("offset") ?? 0);
+        const all = searchParams.get("all") === "true";
+        const requests = store.list(actor, offset, all, { state: searchParams.get("state"), kind: searchParams.get("kind"), lookahead: true });
+        return send(response, 200, { requests: requests.slice(0,100), next_offset: requests.length > 100 && offset + 100 <= 100_000 ? offset + 100 : null });
       }
       if (method === "POST" && pathname === "/v1/requests") {
         await active();

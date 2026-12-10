@@ -46,7 +46,8 @@ export function review(config, evidence, clock = Date.now) {
   check([401,403].includes(evidence.management_status), "extension_management_public", "high", "Anonymous extension management did not return an authorization denial.");
   check(evidence.security_txt === 200, "security_contact_unavailable", "medium", "The public security contact route did not return HTTP 200.");
   const roles = evaluatedRoles(evidence.roles ?? []);
-  check(evidence.role_readable !== false, "role_review_unavailable", "medium", "The reviewer lacks access to the CMS role inventory.");
+  check(evidence.role_readable !== false && evidence.role_scope !== "unavailable", "role_review_unavailable", "medium", "The CMS role inventory was unavailable to the reviewer.");
+  check(evidence.role_scope !== "partial", "role_review_incomplete", "medium", "The report contains only part of the CMS role inventory.");
   for (const role of roles) {
     if (role.broad_admin && role.role_key !== "super_admin") alerts.push({
       code: "broad_custom_role", severity: "medium", role_key: role.role_key, summary: "A non-system administrator role grants broad administrative access.",
@@ -60,6 +61,6 @@ export function review(config, evidence, clock = Date.now) {
   } else {
     alerts.push({ code: "dependency_snapshot_missing", severity: "medium", summary: "No dependency audit summary was supplied." });
   }
-  return { schema: "kujo.cms.security-review/v1", alerts, roles, dependency_snapshot: dependency,
+  return { schema: "kujo.cms.security-review/v1", alerts, roles, role_scope: evidence.role_scope ?? "unavailable", dependency_snapshot: dependency,
     delivery: { management_status: evidence.management_status, security_txt: evidence.security_txt, https: evidence.https } };
 }

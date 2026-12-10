@@ -38,3 +38,7 @@ The permission-gated aggregate CMS Ability is `plugin-automation/automation-summ
 ## Verify
 
 Run `npm test` for guarded event intake, durable retries, version conflicts, approval, write recovery and loop prevention. Set `DISPATCH_REPO` for `npm run test:dispatch` to verify the actual read-only Dispatch adapter. After packaging, set `CMS_REPO` for `npm run test:cms` to exercise the actual CMS webhook worker, pinned upload, connector Ability, authorization, atomic compose and replay suppression.
+
+## Preview rules without executing them
+
+An operator can send `POST /v1/admin/rules/preview` with `{"type":"entry.created","content_type":"post","status":"draft"}` to see matching configured rule keys, actions and review requirements. Preview uses the live match predicates without accepting a webhook, enqueuing a run, or contacting Dispatch.

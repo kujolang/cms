@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseReview, review } from "../src/review.mjs";
+import { roleInventory } from "../src/server.mjs";
 import configuration from "../examples/review.json" with { type: "json" };
 
 test("finds defensive configuration, policy and dependency issues without returning raw data", () => {
@@ -16,4 +17,16 @@ test("finds defensive configuration, policy and dependency issues without return
   ]);
   assert.doesNotMatch(JSON.stringify(result), /@example\.test/u);
   assert.ok(result.roles[0].policy_readable);
+});
+
+test("reads later role pages and discloses incomplete evidence", async () => {
+  const roles = Array.from({ length: 102 }, (_, index) => ({role_key: `role_${index}`, permissions: index === 101 ? ["admin.*"] : []}));
+  const page = offset => ({ status: 200, data: { data: { items: roles.slice(offset, offset+100), offset } } });
+  const evidence = await roleInventory(page);
+  const config = parseReview(configuration);
+  assert.equal(evidence.role_scope, "complete");
+  assert.equal(review(config, evidence).alerts.find(item => item.code === "broad_custom_role").role_key,"role_101");
+  const incomplete = await roleInventory(offset => page(offset ? 0 : offset));
+  assert.equal(incomplete.role_scope, "partial");
+  assert.ok(review(config, incomplete).alerts.some(item => item.code === "role_review_incomplete"));
 });

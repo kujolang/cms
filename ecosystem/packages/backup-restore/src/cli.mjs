@@ -63,6 +63,16 @@ async function verify(root, name) {
   return { name, ...verified, recorded_at: info.created_at_utc ?? null };
 }
 
+async function inventory(root, limit) {
+  const names = (await readdir(root)).filter(name => fileName.test(name)).sort().reverse();
+  const snapshots = [];
+  for (const name of names.slice(0, limit)) {
+    try { snapshots.push({ state: "verified", ...await verify(root, name) }); }
+    catch { snapshots.push({ name, state: "unverified" }); }
+  }
+  return { total: names.length, inspected: snapshots.length, truncated: snapshots.length < names.length, snapshots };
+}
+
 async function snapshot(root, repository, source) {
   const path = operatorPath(source);
   if (!(await lstat(path)).isFile() || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,75}$/u.test(basename(path))) {
@@ -79,11 +89,14 @@ async function snapshot(root, repository, source) {
 const [command, folder, first, second, ...remaining] = process.argv.slice(2);
 try {
   process.umask(0o077);
-  if (!folder || remaining.length > 1) throw new Error("Usage: npm run cli -- list|verify|preview|backup|watch|recover BACKUP_DIRECTORY [arguments]");
+  if (!folder || remaining.length > 1) throw new Error("Usage: npm run cli -- list|inventory|verify|preview|backup|watch|recover BACKUP_DIRECTORY [arguments]");
   const root = await rootDirectory(folder);
   let result;
   if (command === "list" && !first) {
     result = { names: (await readdir(root)).filter(name => fileName.test(name)).sort().reverse() };
+  } else if (command === "inventory" && !second) {
+    if (first !== undefined && !/^(?:[1-9]|1[0-9]|20)$/u.test(first)) throw new Error("Inventory limit must be 1 to 20");
+    result = await inventory(root, Number(first ?? 5));
   } else if (command === "backup" && first && !second) {
     result = await snapshot(root, process.env.CMS_REPO, first);
   } else if (command === "verify" && first && !second) {

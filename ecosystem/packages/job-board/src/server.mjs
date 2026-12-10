@@ -233,7 +233,7 @@ export function createJobBoardServer({
             : send(response, 202, result);
         }
 
-        const admin = /^\/v1\/admin\/jobs\/([1-9]\d{0,14})\/(scope|retention|applications)(?:\/([a-f0-9-]{36}))?$/u.exec(pathname);
+        const admin = /^\/v1\/admin\/jobs\/([1-9]\d{0,14})\/(scope|retention|applications|overview)(?:\/([a-f0-9-]{36}))?$/u.exec(pathname);
         if (!admin) return send(response, 404, { error: "Unknown job board operation." });
         const { user, session } = await actor(request, signal);
         const jobId = Number(admin[1]);
@@ -254,9 +254,10 @@ export function createJobBoardServer({
           check(data.apply === undefined || typeof data.apply === "boolean", 400, "Specify a boolean or omit apply for a preview.");
           return send(response, 200, applications.retain(user, jobId, data.apply === true));
         }
+        if (operation === "overview" && !applicationId && method === "GET") return send(response, 200, applications.overview(user, jobId));
         if (operation === "applications" && method === "GET") {
           const result = applicationId ? applications.detail(user, jobId, applicationId)
-            : applications.list(user, jobId, number(searchParams.get("offset"), 0, 3000));
+            : applications.list(user, jobId, number(searchParams.get("offset"), 0, 3000), searchParams.get("status"));
           return send(response, 200, result);
         }
         if (operation === "applications" && applicationId && method === "PATCH") {

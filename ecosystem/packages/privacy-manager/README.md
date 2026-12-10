@@ -50,3 +50,7 @@ Retention preview takes `{"expected_policy":1}`. Review its counts and pass the 
 Deactivation blocks new policies, consent grants and requests. Existing subjects can withdraw consent and access already-open requests, and existing operators can review or resolve them. Protect access to the connector after deactivation and use consistent SQLite backups during upgrades.
 
 After building the archive, run `CMS_REPO=/path/to/cms npm run test:cms` for an isolated CMS fixture using fictitious identities.
+
+## Filter the request queue
+
+Use `GET /v1/requests?state=approved&kind=export` to focus the requests already visible to the current session, and follow `next_offset` for another page. Operators can add `all=true` using existing privacy read or manage permission. The existing CLI also accepts the query path as a quoted argument.

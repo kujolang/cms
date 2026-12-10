@@ -60,6 +60,13 @@ test("P49 verifies the retained published demo Factory run and imports a private
   });
   const restarted = await start(databasePath);
   assert.equal((await call("/v1/draft", body, 200, restarted, second)).id, created.id);
+  const receiptPath = restarted + "/v1/handoffs/" + run;
+  const privateReceipt = await fetch(receiptPath);
+  assert.equal(privateReceipt.status,401);
+  await privateReceipt.body.cancel();
+  const receipt = await fetch(receiptPath,{headers:{Authorization:"Bearer " + second}});
+  assert.equal(receipt.status,200);
+  assert.deepEqual(await receipt.json(),{ run, sha256, entry_id:created.id, status:"draft" });
   const legacy = await start(join(scratch, "first-use-upgrade.sqlite"));
   assert.equal((await call("/v1/draft", body, 200, legacy, second)).id, created.id);
   const retained = await request("/v1/entries/" + created.id);

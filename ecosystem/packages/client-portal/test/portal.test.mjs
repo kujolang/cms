@@ -110,6 +110,11 @@ test("Messages and staff updates remain private and retries are idempotent",asyn
   assert.equal((await get("/alpha-work/updates",12,"POST",update)).status,201);
   assert.equal((await (await get("/alpha-work/updates",11)).json()).items[0].role,"staff");
   assert.equal((await get("/alpha-work/updates",21)).status,404);
+  const activity = await (await get("/alpha-work/activity",11)).json();
+  assert.deepEqual(activity.items.map(({kind})=>kind),["update","message"]);
+  assert.equal((await (await get("/alpha-work/activity?before="+activity.items[0].id,12)).json()).items[0].id,first.id);
+  for (const id of [13,21]) assert.equal((await get("/alpha-work/activity",id)).status,404);
+  assert.equal((await get("/alpha-work/activity",12,"POST",update)).status,405);
 });
 
 test("Private downloads preserve HEAD and fail closed on changed bytes, permissions and links",async(t)=>{

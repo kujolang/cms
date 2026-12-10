@@ -146,11 +146,13 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         return { request: row, reused: false };
       });
     },
-    list(actor, offset, all) {
+    list(actor, offset, all, { state = null, kind = null, lookahead = false } = {}) {
       check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 100_000, 400, "Invalid request offset.");
       if (all) check(staff(actor), 403, "Privacy operator permission is required.");
-      return db.prepare("SELECT * FROM requests WHERE (? OR subject=?) ORDER BY created_at DESC,id LIMIT 100 OFFSET ?")
-        .all(Number(all), actor.id, offset);
+      check(state === null || ["requested", "approved", "denied", "completed"].includes(state), 400, "Invalid request state.");
+      check(kind === null || ["export", "deletion"].includes(kind), 400, "Invalid request kind.");
+      return db.prepare(`SELECT * FROM requests WHERE (? OR subject=?) AND (? IS NULL OR state=?) AND (? IS NULL OR kind=?)
+        ORDER BY created_at DESC,id LIMIT ? OFFSET ?`).all(Number(all), actor.id, state, state, kind, kind, lookahead ? 101 : 100, offset);
     },
     detail(actor, requestId) { return owned(actor, requestId, true); },
     decide(actor, requestId, { expected_version, decision, reason }) {

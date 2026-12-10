@@ -139,6 +139,11 @@ try {
   await privacy(requestPath, { token: outsider, status: 404 });
   await privacy(requestPath + "/export", { token: subject, method: "POST", status: 409 });
   await privacy(requestPath + "/decision", { token: manager, body: { expected_version: 1, decision: "approve" } });
+  const queue = await privacy("/v1/requests?all=true&kind=export&state=approved", { token: manager });
+  assert.deepEqual(queue.data.requests.map(row => row.id), [opened.data.request.id]);
+  assert.equal(queue.data.next_offset, null);
+  await privacy("/v1/requests?all=true&kind=export&state=approved", { token: outsider, status: 403 });
+  assert.deepEqual((await privacy("/v1/requests?kind=export&state=approved", { token: outsider })).data.requests, []);
   await privacy(requestPath + "/export", { token: manager, method: "POST", status: 404 });
   const exported = await privacy(requestPath + "/export", { token: subject, method: "POST" });
   assert.match(exported.headers.get("content-disposition"), /attachment/u);

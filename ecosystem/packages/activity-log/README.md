@@ -29,3 +29,7 @@ retention. Alternate databases and external audit streams require a
 separate adapter.
 
 Run `npm test` and `npm run package` to verify and build the archive.
+
+## Filter an incident review by HTTP outcome
+
+The activity page and the list and export APIs accept an exact status such as `status=403` or a class such as `status=5xx`. Filtering composes with actions and cursors. Export continues to require distinct permission.

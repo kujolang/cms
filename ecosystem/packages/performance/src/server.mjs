@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
-import { budgets, measure } from "./measure.mjs";
+import { budgets, compareReports, measure } from "./measure.mjs";
 
 const send = (res, status, data) => res.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(data));
@@ -16,13 +16,14 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
     throw new Error("A cache adapter requires a dedicated credential.");
   }
   let snapshot;
+  let previous;
   let checking = false;
   let purging = false;
   return createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
       const { method, url, headers } = request;
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
-      if (!["/v1/report", "/v1/probes", "/v1/report/invalidate", "/v1/cache/purge"].includes(url)) {
+      if (!["/v1/report", "/v1/report/comparison", "/v1/probes", "/v1/report/invalidate", "/v1/cache/purge"].includes(url)) {
         return send(response, 404, { error: "Unknown performance operation" });
       }
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
@@ -41,11 +42,16 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
         return send(response, 404, { error: "Performance is inactive" });
       }
       if (method === "GET" && url === "/v1/report") return send(response, 200, { checking, purging, cache_configured: !!cache, report: snapshot ?? null });
+      if (method === "GET" && url === "/v1/report/comparison") return send(response, 200, { checking, comparison: compareReports(previous, snapshot) });
       if (method === "POST" && url === "/v1/probes") {
         if (checking || purging) return send(response, 409, { error: "Wait for the current operation" });
         checking = true;
         setImmediate(async () => {
-          try { snapshot = await run({ site, profile: approved }); }
+          try {
+            const next = await run({ site, profile: approved });
+            if (snapshot?.routes) previous = snapshot;
+            snapshot = next;
+          }
           catch { snapshot = { passed: false, error: "A configured route could not be measured" }; }
           finally { checking = false; }
         });
@@ -55,6 +61,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
         if (checking) return send(response, 409, { error: "Wait for the current measurement" });
         const dropped = !!snapshot;
         snapshot = undefined;
+        previous = undefined;
         return send(response, 200, { invalidated: dropped });
       }
       if (method === "POST" && url === "/v1/cache/purge") {
@@ -74,6 +81,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
           await result.body?.cancel();
           if (result.status !== 204) return send(response, 502, { error: "Cache adapter did not confirm invalidation" });
           snapshot = undefined;
+          previous = undefined;
           return send(response, 200, { invalidated_paths: paths });
         } finally { purging = false; }
       }

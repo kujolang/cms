@@ -42,6 +42,14 @@ export function rules(source, dispatchConfigured) {
     return { key: item.key, trigger: item.trigger, conditions: { ...item.conditions }, action: item.action };
   });
 }
+export function previewEvent(input) {
+  shape(input, ["type", "content_type", "status"]);
+  if (!hookTypes.has(input.type) || typeof input.content_type !== "string" || !slug.test(input.content_type) ||
+      !states.has(input.status) || (input.type === "entry.published" && input.status !== "published")) {
+    throw new AutomationError(400, "Supply a supported event type, content type, and state.");
+  }
+  return input;
+}
 export async function readBytes(stream, limit) {
   if (!stream) throw new AutomationError(400, "Missing response body.");
   let count = 0;

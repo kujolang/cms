@@ -30,3 +30,7 @@ the plugin leaves independently saved audit and remediation files intact.
 
 Run the optional `npm run test:browser` with Python Playwright and Chromium.
 Set `ACCESSIBILITY_CHROMIUM` to use an existing compatible Chromium executable.
+
+## Carry explicit review matches into a new audit
+
+Give durable components a unique lowercase `data-a11y-review-id` on the element that is audited. Use `npm run --silent cli -- reconcile PREVIOUS.json CURRENT.json` to carry `reviewed` status across position changes on the same origin, page, and finding type. Duplicate or unmarked elements and renewed failures previously marked resolved stay open for review.

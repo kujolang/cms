@@ -62,3 +62,7 @@ Run `npm run package` and `npm run test:cms` with a local Kujo CMS repository an
 Set `PORTAL_RUN_BROWSER=1` on that command to exercise the installed
 workspace with Python Playwright and Chromium. Set `PORTAL_CHROMIUM` when
 using an existing browser executable instead of Playwright's bundled one.
+
+## Read the combined project timeline
+
+`GET /v1/projects/:project/activity` interleaves authorized client messages and staff updates in newest-first posting order. Each record identifies its kind. Follow `next_before` with the existing cursor syntax. The native CMS session and that exact project's grant are required.

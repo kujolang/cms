@@ -46,6 +46,10 @@ test("request review and exports restrict subject data and omit credentials", (t
   const ownReview = store.request(manager, "export").request;
   assert.throws(() => store.decide(manager, ownReview.id, { expected_version: 1, decision: "approve" }), { status: 403 });
   store.decide(manager, opened.id, { expected_version: 1, decision: "approve" });
+  assert.deepEqual(store.list(auditor,0,true,{state:"approved",kind:"export"}).map(({id})=>id),[opened.id]);
+  assert.deepEqual(store.list(another,0,false,{state:"approved",kind:"export"}),[]);
+  assert.throws(() => store.list(subject,0,true,{state:"approved"}), {status:403});
+  assert.throws(() => store.list(auditor,0,true,{kind:"unexpected"}), {status:400});
   assert.throws(() => store.export(manager, opened.id), { status: 404 });
   const data = store.export(subject, opened.id);
   assert.deepEqual(data.subject, { id: subject.id, username: subject.username, email: subject.email });

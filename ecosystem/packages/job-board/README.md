@@ -34,3 +34,7 @@ Use a current CMS user session as the bearer for operator endpoints. CMS adminis
 Applications are stored locally in a mode-0600 SQLite database with secure deletion enabled. Configure private storage and apply the retention period to backups and snapshots. Existing receipts keep the deadline established when submitted. Expired applications disappear from the reviewer API before a purge. The board accepts plain text only and has no file upload or outbound notification. Incoming application requests are limited per socket address and globally, so use an appropriate upstream limit when a reverse proxy presents a shared address. The catalog supports 500 published records per content type.
 
 Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for a real pinned CMS installation and workflow test.
+
+## Review applicant workload by status
+
+List a scoped job's retained applications at `GET /v1/admin/jobs/:id/applications?status=reviewing`. Follow `next_offset` for another page. `GET /v1/admin/jobs/:id/overview` returns counts for all workflow states and a total without returning any applicant fields. Both require the existing job grant and reviewer permission. Expired records are excluded.

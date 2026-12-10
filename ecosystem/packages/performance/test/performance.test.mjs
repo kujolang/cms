@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
-import { budgets, measure } from "../src/measure.mjs";
+import { budgets, compareReports, measure } from "../src/measure.mjs";
 import { createPerformanceServer } from "../src/server.mjs";
 import demo from "../examples/budgets.json" with { type: "json" };
 
@@ -84,4 +84,15 @@ test("a failed route preserves measurements for the other configured routes", as
   assert.equal(report.routes[0].status, 200);
   assert.deepEqual(report.routes[1].violations, ["transport_error"]);
   assert.equal(report.routes[1].measured, null);
+});
+
+test("report comparisons preserve units and leave unavailable measurements unquantified", () => {
+  const route = (path, measured, violations = []) => ({path,measured,violations});
+  const left = { sampled_at: "old", routes: [route("/", {ttfb_ms:10,body_ms:40,decoded_bytes:400}, ["ttfb_ms"]), route("/asset",null,["transport_error"])] };
+  const right = { sampled_at: "new", routes: [route("/asset",{ttfb_ms:2, body_ms:4, decoded_bytes:40}), route("/", {ttfb_ms:5,body_ms:41,decoded_bytes:600}, ["decoded_bytes"])] };
+  assert.equal(compareReports(null,right), null);
+  assert.deepEqual(compareReports(left,right).routes, [
+    {path:"/asset", delta:null, added_violations:[], cleared_violations:["transport_error"]},
+    {path:"/", delta:{ttfb_ms:-5,body_ms:1,decoded_bytes:200}, added_violations:["decoded_bytes"],cleared_violations:["ttfb_ms"]},
+  ]);
 });

@@ -62,6 +62,12 @@ export function auditDocument(document, { styleOf } = {}) {
   const path = page.pathname;
   const findings = [];
   const measured = new Set();
+  const keyedNodes = document.querySelectorAll("[data-a11y-review-id]");
+  const keys = new Map();
+  if (keyedNodes.length <= 5000) for (const element of keyedNodes) {
+    const key = element.getAttribute("data-a11y-review-id");
+    if (key && safe.test(key)) keys.set(key, keys.has(key) ? null : element);
+  }
   let unsupportedContrast = 0;
   function inspect(selector, callback) {
     const nodes = document.querySelectorAll(selector);
@@ -71,17 +77,20 @@ export function auditDocument(document, { styleOf } = {}) {
       callback(element, index + 1);
     }
   }
-  function report(code, selector, index, detail = {}) {
+  function report(code, element, index, detail = {}) {
+    const selector = code === "image-alt" ? "img" : element.tagName;
+    const stableKey = element.getAttribute("data-a11y-review-id");
     findings.push({ key: `${code}-${selector.toLowerCase()}-${index}`, code,
-      locator: `${selector} at position ${index}`, advice: messages[code], ...detail });
+      locator: `${selector} at position ${index}`, advice: messages[code], ...detail,
+      ...(stableKey && keys.get(stableKey) === element ? { review_id: stableKey } : {}) });
   }
   inspect("img", (image, index) => {
-    if (!image.hasAttribute("alt") && image.getAttribute("role") !== "presentation") report("image-alt", "img", index);
+    if (!image.hasAttribute("alt") && image.getAttribute("role") !== "presentation") report("image-alt", image, index);
   });
   let level = 0;
   inspect("h1,h2,h3,h4,h5,h6", (element, index) => {
     const next = Number(element.tagName[1]);
-    if (next > level + 1) report("heading-level", element.tagName, index, { previous: level, level: next });
+    if (next > level + 1) report("heading-level", element, index, { previous: level, level: next });
     level = next;
   });
   inspect("input:not([type=hidden]),textarea,select,button", (element, index) => {
@@ -94,7 +103,7 @@ export function auditDocument(document, { styleOf } = {}) {
       (element.tagName === "INPUT" && (defaultAction ||
         (["button", "submit", "reset"].includes(element.type) && Boolean(element.value?.trim())) ||
         (element.type === "image" && Boolean(element.getAttribute("alt")?.trim()))));
-    if (!explicit && !native) report("control-name", element.tagName, index);
+    if (!explicit && !native) report("control-name", element, index);
   });
   if (styleOf) inspect("h1,h2,h3,h4,h5,h6,p,a,button,li,label", (element, index) => {
     if (!Array.from(element.childNodes ?? []).some(node => node.nodeType === 3 && node.textContent.trim())) return;
@@ -109,9 +118,35 @@ export function auditDocument(document, { styleOf } = {}) {
     const bold = Number(properties.fontWeight) >= 700 || properties.fontWeight === "bold";
     const threshold = size >= 24 || (bold && size >= 18.667) ? 3 : 4.5;
     const ratio = contrastRatio(text.channels, background);
-    if (ratio < threshold) report("contrast", element.tagName, index, { ratio: Number(ratio.toFixed(2)), threshold });
+    if (ratio < threshold) report("contrast", element, index, { ratio: Number(ratio.toFixed(2)), threshold });
   });
-  return { schema, groups: [{ path, findings }], unsupportedContrast };
+  return { schema, origin: page.origin, groups: [{ path, findings }], unsupportedContrast };
+}
+
+export function reconcileReviews(previous, current) {
+  if (previous?.schema !== schema || current?.schema !== schema || typeof current.origin !== "string" || current.origin !== previous.origin ||
+      !Array.isArray(previous.groups) || !Array.isArray(current.groups)) throw new TypeError("Use accessibility reports from the same site origin");
+  const stable = group => {
+    const result = new Map();
+    for (const issue of group.findings) {
+      if (!codes.has(issue.code) || typeof issue.review_id !== "string" || !safe.test(issue.review_id)) continue;
+      const key = issue.code + ":" + issue.review_id;
+      result.set(key, result.has(key) ? null : issue);
+    }
+    return result;
+  };
+  if (new Set(previous.groups.map(group => group.path)).size !== previous.groups.length ||
+      new Set(current.groups.map(group => group.path)).size !== current.groups.length) throw new TypeError("Use one review group per page path");
+  const earlier = new Map(previous.groups.map(group => [group.path, stable(group)]));
+  return { ...current, groups: current.groups.map(group => {
+    const unique = stable(group);
+    const prior = earlier.get(group.path);
+    return { ...group, findings: group.findings.map(issue => {
+      const key = issue.code + ":" + issue.review_id;
+      return unique.get(key) === issue && prior?.get(key)?.status === "reviewed" && issue.status === undefined
+        ? { ...issue, status: "reviewed" } : issue;
+    }) };
+  }) };
 }
 
 export function updateReview(report, path, key, next) {

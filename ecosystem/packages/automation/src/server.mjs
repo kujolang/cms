@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { cmsClient } from "./cms.mjs";
-import { AutomationError, hash, json, readBytes, rules, secret, shape, uuid, verifiedEvent } from "./contracts.mjs";
+import { AutomationError, hash, json, previewEvent, readBytes, rules, secret, shape, uuid, verifiedEvent } from "./contracts.mjs";
 import { dispatchRunner } from "./dispatch.mjs";
 import { automationService } from "./service.mjs";
 import { automationStore } from "./store.mjs";
@@ -62,6 +62,9 @@ export function createAutomationServer({
     const session = /^Bearer (cms_session_[0-9a-f]{64})$/.exec(authorization)?.[1];
     if (!session) throw new AutomationError(401, "A CMS operator session is required.");
     const actor = await cms.operator(session);
+    if (method === "POST" && pathname === "/v1/admin/rules/preview") {
+      return send(res, 200, service.preview(previewEvent(json(await body(req, 1024)))));
+    }
     if (method === "GET" && pathname === "/v1/admin/runs") {
       const offset = Number(searchParams.get("offset") ?? 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % 25) throw new AutomationError(400, "Use an offset in multiples of 25.");

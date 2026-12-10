@@ -36,7 +36,7 @@ export function createActivityServer({ dbFile, cmsOrigin }) {
       if (!installed.data.data.plugins?.some(item => item.status === "active" && item.manifest?.key === "activity_log")) {
         throw new ActivityError(404, "Activity Log is inactive");
       }
-      for (const name of ["action", "actor", "target_type"]) if (searchParams.get(name) === "") searchParams.delete(name);
+      for (const name of ["action", "actor", "target_type", "status"]) if (searchParams.get(name) === "" && searchParams.getAll(name).length === 1) searchParams.delete(name);
       const page = audit.list(searchParams, exportFile ? 1000 : 100);
       if (exportFile) return send(response, 200, { schema: "kujo.cms.activity-export/v1", ...page }, undefined,
         { "Content-Disposition": 'attachment; filename="cms-activity.json"' });

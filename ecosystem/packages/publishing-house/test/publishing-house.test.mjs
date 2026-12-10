@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { cmsDraft, createFactoryReader } from "../src/factory.mjs";
-import { handoffs, handoffDraft } from "../src/handoffs.mjs";
+import { handoffs, handoffDraft, verifyHandoffReceipt } from "../src/handoffs.mjs";
 
 const sum = value => createHash("sha256").update(value).digest("hex");
 
@@ -87,6 +87,10 @@ test("durable handoff links prevent duplicates after rename or an ambiguous CMS 
     legacy = false;
     assert.deepEqual(await handoffDraft(draft, cms, store), adopted);
     row.status = "published";
+    assert.deepEqual(await verifyHandoffReceipt("fixture-run", cms, store), { run:"fixture-run", sha256:"a".repeat(64), entry_id:20, status:"published" });
+    await assert.rejects(verifyHandoffReceipt("fixture-run", async () => result(null,403),store), {status:404});
+    await assert.rejects(verifyHandoffReceipt("different-run", cms, store), {status:404});
+    await assert.rejects(verifyHandoffReceipt("fixture-run", async () => result({...row,meta_json:"{}"}),store), {status:409});
     await assert.rejects(handoffDraft(draft, cms, store), /non-draft/u);
     assert.equal(attempts, 1);
   } finally { store.close(); }

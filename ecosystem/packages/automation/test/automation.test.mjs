@@ -112,6 +112,18 @@ test("signed webhook handling rejects source and contract mismatches, deduplicat
   assert.equal((await f.api("/v1/status", { bearer: f.statusBearer })).queued, 1);
 });
 
+test("operators can preview rule matches without scheduling any execution", async t => {
+  const f = await fixture(t);
+  const path = "/v1/admin/rules/preview";
+  const body = { type:"entry.created", content_type:"post", status:"draft" };
+  assert.deepEqual(await f.api(path,{body}), { matches: [{ key:source[0].key, action:"propose_review_marker", requires_review:true }] });
+  assert.deepEqual(await f.api(path,{ body:{...body,status:"published"} }),{matches:[]});
+  await f.api(path,{body, bearer:f.statusBearer, expected:401});
+  await f.api(path,{body:{...body,type:"entry.published"},expected:400});
+  assert.equal((await f.api("/v1/admin/runs")).items.length,0);
+  assert.equal(f.writes(),0);
+});
+
 test("approval gates writes, recovers a lost receipt once and preserves intervening editorial changes", async (t) => {
   const f = await fixture(t);
   const run = (await f.webhook(f.event())).run_ids[0];

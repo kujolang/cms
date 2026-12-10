@@ -45,6 +45,18 @@ export function openAudit(path) {
           bindings.push(key(params.get(name), name));
         }
       }
+      if (params.has("status")) {
+        const value = params.get("status");
+        if (params.getAll("status").length > 1) throw new ActivityError(400, "Invalid activity status filter");
+        if (/^[1-5]xx$/u.test(value)) {
+          const first = Number(value[0]) * 100;
+          conditions.push("status_code BETWEEN ? AND ?");
+          bindings.push(first, first + 99);
+        } else {
+          conditions.push("status_code=?");
+          bindings.push(integer(value, 100, 599));
+        }
+      }
       const query = "SELECT id,created_at,action,status_code,actor,target_type,target_id FROM audit_log" +
         (conditions.length ? " WHERE " + conditions.join(" AND ") : "") + " ORDER BY id DESC LIMIT ?";
       const rows = db.prepare(query).all(...bindings, limit + 1);
@@ -69,7 +81,7 @@ export function activityPage(page, original) {
   const link = page.next_before ? '<p><a href="/activity?' + escape(next.toString()) + '">Older activity</a></p>' : "";
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     "<title>CMS Activity</title><main><h1>CMS Activity</h1><form method=GET>" +
-    [["action", "Action"], ["actor", "Actor"], ["target_type", "Target type"]].map(([name, label]) =>
+    [["action", "Action"], ["actor", "Actor"], ["target_type", "Target type"], ["status", "HTTP status or class"]].map(([name, label]) =>
       '<label>' + label + ' <input name="' + name + '" value="' + escape(original.get(name)) + '"></label> ').join("") +
     '<button>Filter</button></form><table><caption>CMS audit events</caption><thead><tr>' +
     "<th>Time</th><th>Action</th><th>Actor</th><th>Target type</th><th>Target ID</th><th>Status</th></tr></thead><tbody>" +

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auditDocument, contrastRatio, updateReview } from "../src/index.mjs";
+import { auditDocument, contrastRatio, reconcileReviews, updateReview } from "../src/index.mjs";
 
 test("measures WCAG contrast for opaque numeric colors", () => {
   assert.equal(contrastRatio([0,0,0], [255,255,255]), 21);
@@ -72,4 +72,19 @@ test("contrast is unsupported if an opaque child belongs to a translucent ancest
   }) });
   assert.equal(report.unsupportedContrast, 1);
   assert.deepEqual(report.groups[0].findings.map(({key}) => key), ["contrast-p-1"]);
+});
+
+test("explicit stable review IDs survive insertions without hiding recurring failures", () => {
+  const hero = node("IMG", { "data-a11y-review-id": "homepage-hero" });
+  const run = (images, origin = "https://cms.example") => auditDocument({ URL: origin + "/demo",
+    querySelectorAll: selector => selector === "img" ? images : selector === "[data-a11y-review-id]" ? images.filter(item => item.hasAttribute("data-a11y-review-id")) : [] });
+  const first = run([hero]);
+  const next = run([node("IMG"), hero]);
+  const reviewed = updateReview(first,"/demo","image-alt-img-1","reviewed");
+  assert.deepEqual(reconcileReviews(reviewed, next).groups[0].findings.map(item => item.status), [undefined,"reviewed"]);
+  const resolved = updateReview(first,"/demo","image-alt-img-1","resolved");
+  assert.equal(reconcileReviews(resolved,next).groups[0].findings[1].status,undefined);
+  const duplicate = run([hero,node("IMG", { "data-a11y-review-id": "homepage-hero" })]);
+  assert.ok(reconcileReviews(reviewed,duplicate).groups[0].findings.every(item => item.status === undefined));
+  assert.throws(() => reconcileReviews(reviewed,run([hero],"https://other.example")), /same site origin/u);
 });

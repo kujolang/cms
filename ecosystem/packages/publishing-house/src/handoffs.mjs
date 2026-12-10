@@ -36,6 +36,7 @@ export function handoffs(path, cmsOrigin) {
   }
   return {
     lookup: scoped,
+    receipt: run => select.get(run),
     reserve(run, digest) {
       if (insert.run(run, digest).changes) return true;
       scoped(run, digest);
@@ -59,6 +60,19 @@ export function handoffs(path, cmsOrigin) {
 function provenance(row) {
   try { return JSON.parse(row?.meta_json ?? "{}")?.publishing_house; }
   catch { return null; }
+}
+
+export async function verifyHandoffReceipt(run, cms, registry) {
+  const link = registry.receipt(run);
+  if (!link?.entry_id) throw new FactoryError(404, "Handoff receipt was not found");
+  const reply = await cms("/v1/entries/" + link.entry_id);
+  if ([401,403,404].includes(reply.status)) throw new FactoryError(404, "Handoff receipt was not found");
+  if (reply.status !== 200 || reply.data?.ok !== true) throw new FactoryError(503, "CMS could not verify the handoff receipt");
+  const row = reply.data.data;
+  const evidence = provenance(row);
+  if (row?.id !== link.entry_id || evidence?.run !== run || evidence.package_sha256 !== link.digest ||
+      !["draft", "scheduled", "published", "archived"].includes(row.status)) throw new FactoryError(409, "The linked CMS entry provenance changed");
+  return { run, sha256: link.digest, entry_id: row.id, status: row.status };
 }
 
 function asDraft(row, reviewed) {

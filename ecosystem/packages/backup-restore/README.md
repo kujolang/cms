@@ -30,3 +30,7 @@ operator control. Treat database files, receipts and logs as private.
 Run `npm test` with `CMS_REPO` set and `npm run package` to validate and build the
 portable ZIP. Deactivation in CMS leaves existing files and schedules owned
 by the operator. Stop the supervised process separately to end scheduling.
+
+## Inventory recoverable snapshots
+
+Run `npm run --silent cli -- inventory /absolute/backups 10` to verify the ten newest snapshot names. The default is five and the maximum is twenty. Inventory performs receipt validation and SQLite checks, labels each inspected snapshot, and indicates whether more names exist. Use the single-snapshot `verify` command to diagnose failures.

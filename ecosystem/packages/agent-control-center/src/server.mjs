@@ -75,7 +75,7 @@ export function createAgentControlServer({
       });
       return send(response, 200, { agents, assignments: visible.map(assignmentView), may_approve: actor.may_approve });
     }
-    const route = /^\/v1\/admin\/assignments\/([a-z0-9_-]+)(?:\/(evidence|approvals|automation))?$/.exec(pathname);
+    const route = /^\/v1\/admin\/assignments\/([a-z0-9_-]+)(?:\/(evidence|approvals|automation|readiness))?$/.exec(pathname);
     if (!route || !scopeKey.test(route[1])) throw new ControlError(404, "Unknown operation.");
     const approval = books.assignments.get(route[1]);
     if (!approval || !approval.operators.includes(actor.id)) throw new ControlError(404, "Assignment not found.");
@@ -85,6 +85,16 @@ export function createAgentControlServer({
         may_approve: actor.may_approve });
     }
     if (method === "GET" && route[2] === "evidence") return send(response, 200, { items: await evidence(approval) });
+    if (method === "GET" && route[2] === "readiness") {
+      const [capabilities, records] = await Promise.all([
+        Promise.all(approval.capabilities.map(name => cms.capability(name, session))), evidence(approval),
+      ]);
+      const disabled = capabilities.filter(item => !item.enabled && item.status !== "unavailable").map(item => item.name);
+      const unavailable = capabilities.filter(item => item.status === "unavailable").map(item => item.name);
+      return send(response, 200, { key: approval.key, capabilities: { enabled: capabilities.length - disabled.length - unavailable.length, disabled, unavailable },
+        evidence: { configured: records.length, readable: records.filter(item => item.status !== "unavailable").length },
+        linked_approvals: approval.approvals.size, may_approve: actor.may_approve });
+    }
     if (method === "GET" && route[2] === "automation" && approval.capabilities.includes(automationSummary)) {
       return send(response, 200, await cms.automation(session));
     }

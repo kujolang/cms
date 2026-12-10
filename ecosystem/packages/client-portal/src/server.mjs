@@ -8,7 +8,7 @@ import { loadFile, privateRoot } from "./files.mjs";
 
 const maxPayload = 8 * 1024;
 const maxCmsResponse = 4 * 1024 * 1024;
-const pathPattern = /^\/v1\/projects(?:\/([a-z0-9][a-z0-9-]{1,63})(?:\/(updates|messages|files)(?:\/([a-z0-9][a-z0-9-]{1,63}))?)?)?$/u;
+const pathPattern = /^\/v1\/projects(?:\/([a-z0-9][a-z0-9-]{1,63})(?:\/(updates|messages|files|activity)(?:\/([a-z0-9][a-z0-9-]{1,63}))?)?)?$/u;
 
 class PortalError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -140,6 +140,7 @@ export async function createClientPortal({
         const files = [...project.files.values()].map(({key,label,bytes}) => ({key,label,bytes}));
         return send(req,res,200,{ ...record(project,user), files });
       }
+      if (section === "activity") return send(req,res,200,journal.activity(project,cursor(url.searchParams)));
       if (section === "files") {
         const resource = project.files.get(key);
         if (!resource) throw new PortalError(404, "Not found");

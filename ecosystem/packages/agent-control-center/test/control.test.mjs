@@ -132,11 +132,17 @@ test("scope and CMS permission guard projections, reject symlinks, and omit raw 
   assert.equal(evidence.items[1].dispatch_run_id, dispatchId);
   assert.match(evidence.items[1].sha256, /^[a-f0-9]{64}$/);
   assert.ok(!JSON.stringify(evidence).includes(redacted));
+  const ready = await f.api(scope + "/readiness", {bearer:reviewer});
+  assert.equal(ready.may_approve,false);
+  assert.equal(ready.capabilities.enabled,2);
+  assert.deepEqual(ready.evidence,{configured:2,readable:2});
+  await f.api(scope + "/readiness", {bearer:stranger,expected:404});
   const outside = join(f.folder, "outside.json");
   await writeFile(outside, await readFile(f.files.ledger));
   await rm(f.files.ledger);
   await symlink(outside, f.files.ledger);
   assert.equal((await f.api(scope + "/evidence")).items[1].status, "unavailable");
+  assert.equal((await f.api(scope + "/readiness")).evidence.readable,1);
 });
 
 test("approvals delegate exact reviewed request to CMS, and Automation returns a projected native receipt", async (t) => {

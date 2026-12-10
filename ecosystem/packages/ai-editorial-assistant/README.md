@@ -25,3 +25,7 @@ Use editorial workflow for revisions and publication decisions.
 
 Run `npm test` and `npm run package`. The test provider is local and
 no external model call occurs.
+
+## Preflight the source selection
+
+Send `POST /v1/proposals/preflight` with the same mode, source IDs and brief to inspect the authorized source metadata, truncation and text byte counts without a provider call. Pass the returned `review_sha256` values in source order as `expected_source_sha256` alongside `allow_provider: true` when submitting the proposal. Changes to the bounded source material are rejected before provider invocation.

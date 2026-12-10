@@ -10,6 +10,24 @@ function send(response, status, value) {
     "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(value));
 }
 
+export async function roleInventory(read) {
+  const roles = [];
+  const keys = new Set();
+  while (roles.length < 500) {
+    const { status, data } = await Promise.resolve().then(() => read(roles.length)).catch(() => ({}));
+    const page = data?.data;
+    if (status !== 200 || !Array.isArray(page?.items) || page.items.length > 100 ||
+        (page.offset !== undefined && page.offset !== roles.length)) return { roles, role_scope: roles.length ? "partial" : "unavailable" };
+    for (const row of page.items) {
+      if (typeof row?.role_key !== "string" || keys.has(row.role_key)) return { roles, role_scope: "partial" };
+      keys.add(row.role_key);
+      roles.push(row);
+    }
+    if (page.items.length < 100) return { roles, role_scope: "complete" };
+  }
+  return { roles, role_scope: "partial" };
+}
+
 export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration, now }) {
   const base = origin(cmsOrigin);
   const activityBase = activityOrigin ? origin(activityOrigin) : null;
@@ -44,12 +62,13 @@ export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration,
       }
       const [management, contact, policy, activity] = await Promise.all([
         anonymous("/v1/extensions/manage"), anonymous("/.well-known/security.txt"),
-        alertsOnly ? null : fetchJson(base + "/v1/auth/roles?limit=100", { headers, maxBytes: 1024 * 1024 }),
+        alertsOnly ? { role_scope: "skipped" } : roleInventory(offset => fetchJson(base + "/v1/auth/roles?limit=100&offset=" + offset,
+          { headers, maxBytes: 1024 * 1024 })),
         securityActivity(activityBase, token),
       ]);
       const report = review(config, {
         https: base.startsWith("https:"), management_status: management, security_txt: contact,
-        roles: policy?.data?.data?.items ?? [], role_readable: policy === null || policy.status === 200,
+        ...policy,
       }, now);
       const notices = activityAlerts(activity);
       if (alertsOnly) {

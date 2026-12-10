@@ -5,18 +5,24 @@ export class EditorialError extends Error {
 }
 const modes = ["outline", "draft", "rewrite", "summary", "metadata", "research-notes"];
 
-export function requestPrompt(input) {
-  const allowed = ["mode", "sources", "brief", "allow_provider"];
+export function requestPrompt(input, { requireProvider = true } = {}) {
+  const allowed = ["mode", "sources", "brief", "allow_provider", "expected_source_sha256"];
   if (!input || Array.isArray(input) || typeof input !== "object" || Object.keys(input).some(key => !allowed.includes(key)) ||
       !modes.includes(input.mode) || !Array.isArray(input.sources) || input.sources.length < 1 || input.sources.length > 6 ||
       input.sources.some(value => !Number.isSafeInteger(value) || value <= 0) ||
       new Set(input.sources).size !== input.sources.length || typeof input.brief !== "string" || input.brief.trim().length < 10 ||
-      input.brief.length > 1500 || input.allow_provider !== true) throw new EditorialError(400, "Choose real source IDs and authorize the provider request");
-  return { mode: input.mode, ids: input.sources, brief: input.brief.trim() };
+      input.brief.length > 1500 || (requireProvider && input.allow_provider !== true) ||
+      (!requireProvider && input.allow_provider !== undefined && typeof input.allow_provider !== "boolean")) {
+    throw new EditorialError(400, "Choose real source IDs and explicitly authorize provider requests");
+  }
+  const expected = input.expected_source_sha256;
+  if (expected !== undefined && (!Array.isArray(expected) || expected.length !== input.sources.length ||
+      expected.some(value => typeof value !== "string" || !/^[a-f0-9]{64}$/u.test(value)))) throw new EditorialError(400, "Invalid source digests");
+  return { mode: input.mode, ids: input.sources, brief: input.brief.trim(), ...(expected && { expected }) };
 }
 
-export async function propose(input, { read, provider }) {
-  const prompt = requestPrompt(input);
+async function prepare(input, read, requireProvider) {
+  const prompt = requestPrompt(input, { requireProvider });
   const records = await Promise.all(prompt.ids.map(read));
   const sources = records.map((row, index) => {
     if (!row || row.id !== prompt.ids[index] || !["draft","published"].includes(row.status) ||
@@ -25,6 +31,23 @@ export async function propose(input, { read, provider }) {
     return { id: row.id, title: row.title.slice(0, 200), status: row.status, body,
       sha256: createHash("sha256").update(body).digest("hex"), truncated: body.length !== row.body.length };
   });
+  if (prompt.expected && sources.some((source,index) => reviewDigest(source) !== prompt.expected[index])) {
+    throw new EditorialError(409, "A selected source changed after preflight");
+  }
+  return { prompt, sources };
+}
+
+const sourceMetadata = sources => sources.map(({ body, ...source }) => source);
+const reviewDigest = source => createHash("sha256").update(JSON.stringify(source)).digest("hex");
+
+export async function preflight(input, read) {
+  const { prompt, sources } = await prepare(input, read, false);
+  const metadata = sourceMetadata(sources).map((source,index) => ({ ...source, review_sha256: reviewDigest(sources[index]) }));
+  return { mode: prompt.mode, sources: metadata, source_bytes: sources.reduce((total, source) => total + Buffer.byteLength(source.body), 0), provider_requested: false };
+}
+
+export async function propose(input, { read, provider }) {
+  const { prompt, sources } = await prepare(input, read, true);
   const result = await provider({ mode: prompt.mode, brief: prompt.brief, sources });
   if (!result || Array.isArray(result) || typeof result !== "object" ||
       Object.keys(result).some(key => !["proposal","citations","open_questions"].includes(key)) ||
@@ -44,5 +67,5 @@ export async function propose(input, { read, provider }) {
   });
   if (!citations.length && !result.open_questions.length) throw new EditorialError(422, "Add supplied evidence or identify open questions");
   return { schema: "kujo.cms.editorial-proposal/v1", review_required: true, mode: prompt.mode, proposal: result.proposal,
-    citations, open_questions: result.open_questions, sources: sources.map(({ body, ...source }) => source) };
+    citations, open_questions: result.open_questions, sources: sourceMetadata(sources) };
 }

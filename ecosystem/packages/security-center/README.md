@@ -40,3 +40,7 @@ Operators can poll the authenticated `/v1/alerts` feed for current alerts.
 It is a snapshot of bounded CMS evidence. Polling leaves CMS and audit
 history untouched. Background or external delivery, incident tickets,
 and alert acknowledgment are outside this connector's transport.
+
+## Review role inventory coverage
+
+`GET /v1/review` follows CMS role pages up to 500 roles and returns `role_scope` as `complete`, `partial`, or `unavailable`. Partial and unavailable inventories generate explicit alerts. The endpoint still projects policy facts and omits raw permission input and operator data.

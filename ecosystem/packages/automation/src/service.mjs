@@ -75,12 +75,12 @@ export function automationService({ rules, store, cms, dispatch, now }) {
     return view(read(row.id));
   }
 
+  const matches = event => rules.filter((rule) => rule.trigger === event.type &&
+    (!rule.conditions.content_type || rule.conditions.content_type === event.content_type) &&
+    (!rule.conditions.status || rule.conditions.status === event.status));
   return {
-    enqueue(event) {
-      return store.add(event, rules.filter((rule) => rule.trigger === event.type &&
-        (!rule.conditions.content_type || rule.conditions.content_type === event.content_type) &&
-        (!rule.conditions.status || rule.conditions.status === event.status)));
-    },
+    preview: event => ({ matches: matches(event).map(({key,action}) => ({key, action, requires_review: action === "propose_review_marker"})) }),
+    enqueue: event => store.add(event, matches(event)),
     read: (id) => ({ ...view(read(id)), history: store.history(id) }),
     decide: (id, decision, version, actor) => view(store.decide(id, decision, version, actor)),
     async tick() {

@@ -139,10 +139,21 @@ export function openApplications({ path, days, now = Date.now }) {
       else db.prepare("DELETE FROM job_scopes WHERE job_id=? AND user_id=?").run(jobId, userId);
       return { job_id: jobId, user_id: userId, enabled };
     },
-    list(actor, jobId, offset) {
+    list(actor, jobId, offset, status = null) {
       scope(actor, jobId);
-      return { items: db.prepare("SELECT * FROM applicants WHERE job_id=? AND expires_at>? ORDER BY created_at DESC,id LIMIT 50 OFFSET ?")
-        .all(jobId, now(), offset).map(summary), offset };
+      check(status === null || Object.hasOwn(transitions, status), 400, "Invalid application status filter.");
+      const time = now();
+      const rows = db.prepare(`SELECT * FROM applicants WHERE job_id=? AND expires_at>? AND (? IS NULL OR status=?)
+        ORDER BY created_at DESC,id LIMIT 51 OFFSET ?`).all(jobId, time, status, status, offset);
+      return { items: rows.slice(0, 50).map(summary), offset, next_offset: rows.length > 50 ? offset + 50 : null };
+    },
+    overview(actor, jobId) {
+      scope(actor, jobId);
+      const counts = Object.fromEntries(Object.keys(transitions).map(status => [status, 0]));
+      const rows = db.prepare("SELECT status,count(*) AS count FROM applicants WHERE job_id=? AND expires_at>? GROUP BY status")
+        .all(jobId, now());
+      for (const { status, count } of rows) counts[status] = count;
+      return { job_id: jobId, counts, total: rows.reduce((total, row) => total + row.count, 0) };
     },
     detail(actor, jobId, id) {
       scope(actor, jobId);

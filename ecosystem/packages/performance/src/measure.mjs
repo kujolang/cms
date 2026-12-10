@@ -86,3 +86,16 @@ export async function measure({ site, profile, request = fetch, clock = performa
   return { schema: "kujo.cms.performance-report/v1", sampled_at: new Date().toISOString(), samples: profile.samples,
     passed: results.every(item => item.violations.length === 0), routes: results };
 }
+
+export function compareReports(previous, current) {
+  if (!previous?.routes || !current?.routes) return null;
+  const earlier = new Map(previous.routes.map(one => [one.path, one]));
+  return { previous_at: previous.sampled_at, current_at: current.sampled_at, routes: current.routes.map(route => {
+    const prior = earlier.get(route.path);
+    const delta = prior?.measured && route.measured
+      ? Object.fromEntries(["ttfb_ms", "body_ms", "decoded_bytes"].map(metric => [metric, route.measured[metric] - prior.measured[metric]]))
+      : null;
+    return { path: route.path, delta, added_violations: route.violations.filter(code => !prior?.violations.includes(code)),
+      cleared_violations: (prior?.violations ?? []).filter(code => !route.violations.includes(code)) };
+  }) };
+}

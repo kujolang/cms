@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { cmsDraft, createFactoryReader, FactoryError } from "./factory.mjs";
 import { fetchJson, origin } from "./http.mjs";
-import { handoffs, handoffDraft } from "./handoffs.mjs";
+import { handoffs, handoffDraft, verifyHandoffReceipt } from "./handoffs.mjs";
 
 const send = (res, status, data) => res.writeHead(status, { "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(data));
@@ -33,7 +33,8 @@ export function createPublishingHouseServer({ cmsOrigin, factoryRoot, factoryCom
     try {
       const { method, url, headers } = request;
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
-      if (method !== "POST" || !["/v1/preview", "/v1/draft"].includes(url)) return send(response, 404, { error: "Unknown publishing operation" });
+      const receipt = method === "GET" && /^\/v1\/handoffs\/([a-z0-9][a-z0-9-]{0,79})$/u.exec(url);
+      if (!receipt && (method !== "POST" || !["/v1/preview", "/v1/draft"].includes(url))) return send(response, 404, { error: "Unknown publishing operation" });
       const credential = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
       if (headers.origin || !credential) throw new FactoryError(401, "A CMS editorial operator is required");
       async function cms(path, body, hash, signal) {
@@ -53,6 +54,7 @@ export function createPublishingHouseServer({ cmsOrigin, factoryRoot, factoryCom
       if (!catalog.data?.data?.plugins?.some(item => item.status === "active" && item.manifest?.key === "publishing_house")) {
         throw new FactoryError(404, "Publishing House is inactive");
       }
+      if (receipt) return send(response, 200, await verifyHandoffReceipt(receipt[1], cms, registry));
       const input = await payload(request);
       if (url === "/v1/draft" && input.reviewed_draft !== true) throw new FactoryError(400, "Confirm this exact draft handoff");
       if (inFlight >= 2) throw new FactoryError(429, "Wait for ongoing Factory verification");

@@ -38,3 +38,7 @@ The existing Factory owns commissioning, evidence, rewriting and package
 review. Existing CMS editorial workflow owns any revision, scheduling or
 publication after this handoff. Run `npm test` and `npm run package` for
 local verification.
+
+## Recheck a linked handoff receipt
+
+A publishing reviewer can query `GET /v1/handoffs/:run` to verify a linked entry and its current CMS publication state after a rename, retry, or publication. The current CMS session must be allowed to read that exact entry, and the stored run and package digest must still match the entry provenance.

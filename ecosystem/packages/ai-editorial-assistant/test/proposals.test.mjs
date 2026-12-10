@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { propose } from "../src/proposals.mjs";
+import { preflight, propose } from "../src/proposals.mjs";
 import { editorialProvider } from "../src/server.mjs";
 
 const body = "The fixture documents a short local observation.";
@@ -37,4 +37,20 @@ test("provider adapter sends a bounded tool-free request to the configured origi
     },
   });
   assert.equal((await propose(input, { read, provider })).citations.length, 1);
+});
+
+test("preflights bounded source metadata and rejects changed sources before calling the provider", async () => {
+  const result = await preflight({ ...input, allow_provider:false }, read);
+  assert.equal(result.provider_requested,false);
+  assert.equal(result.source_bytes, Buffer.byteLength(body));
+  assert.equal(Object.hasOwn(result.sources[0],"body"),false);
+  const expected_source_sha256 = [result.sources[0].review_sha256];
+  await assert.rejects(propose({ ...input, expected_source_sha256 }, {
+    read: async id => ({ ...await read(id), title:"Updated title" }),
+    provider: async () => assert.fail("changed sources must not be sent"),
+  }), {status:409});
+  const proposal = await propose({ ...input, expected_source_sha256 }, { read,
+    provider: async () => ({ proposal: "A short local observation.", citations: [{ id: 1, quote: body }], open_questions: [] }),
+  });
+  assert.equal(proposal.citations.length,1);
 });

@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
-import { EditorialError, propose } from "./proposals.mjs";
+import { EditorialError, preflight, propose } from "./proposals.mjs";
 
 const response = (res, status, data) => res.writeHead(status, {
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
@@ -64,7 +64,7 @@ export function createEditorialAssistant({ cmsOrigin, provider }) {
   return createServer({ requestTimeout: 20000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, res) => {
     try {
       if (request.method === "GET" && request.url === "/health") return response(res, 200, { ready: true });
-      if (request.method !== "POST" || request.url !== "/v1/proposals") return response(res, 404, { error: "Unknown editorial operation" });
+      if (request.method !== "POST" || !["/v1/proposals", "/v1/proposals/preflight"].includes(request.url)) return response(res, 404, { error: "Unknown editorial operation" });
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(request.headers.authorization ?? "")?.[1];
       if (!token || request.headers.origin) throw new EditorialError(401, "A trusted editorial session is required");
       async function get(path) {
@@ -93,7 +93,7 @@ export function createEditorialAssistant({ cmsOrigin, provider }) {
       }
       if (pending >= 2) throw new EditorialError(429, "Wait for ongoing suggestions to finish");
       pending++;
-      try { return response(res, 200, await propose(input, { read: readSource, provider })); }
+      try { return response(res, 200, request.url.endsWith("/preflight") ? await preflight(input, readSource) : await propose(input, { read: readSource, provider })); }
       finally { pending--; }
     } catch (error) {
       if (!res.destroyed) return response(res, error instanceof EditorialError ? error.status : 503,

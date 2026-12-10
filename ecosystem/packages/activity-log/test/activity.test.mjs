@@ -32,4 +32,8 @@ test("activity pages with cursor and exact filters, omitting raw audit data", as
   assert.doesNotMatch(JSON.stringify(all), /private|@example|secret/u);
   assert.match(activityPage(all, new URLSearchParams()), /&lt;script&gt;/u);
   assert.throws(() => reader.list(new URLSearchParams({ action: "' OR 1=1" })), /Invalid action/u);
+  assert.deepEqual(reader.list(new URLSearchParams({ status: "4xx" })).records.map(({id}) => id),[2]);
+  assert.deepEqual(reader.list(new URLSearchParams({ status: "201", action: "entry.create" })).records.map(({id}) => id),[1]);
+  assert.throws(() => reader.list(new URLSearchParams("status=4xx&status=2xx")), {status:400});
+  assert.throws(() => reader.list(new URLSearchParams({ status: "6xx" })), {status:400});
 });
