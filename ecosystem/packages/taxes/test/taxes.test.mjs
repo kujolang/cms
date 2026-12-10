@@ -86,3 +86,25 @@ test("receipt history pages accepted monetary totals without item or provider de
   assert.equal(first.items[0].gross_minor, 107);
   assert.throws(() => store.history(-1), { status: 400 });
 });
+
+test("tax reconciliation filters currency, provider and time, and separates monetary totals", async t => {
+  let time = 1000;
+  const store = openTaxRecords(":memory:", () => time);
+  t.after(store.close);
+  const [usd, cad, legacy] = [randomUUID(), randomUUID(), randomUUID()];
+  const accepted = quote(cart);
+  await store.commit(usd, cart, accepted.fingerprint, quote);
+  time = 2000;
+  await store.commit(cad, cart, accepted.fingerprint, () => ({ ...accepted, currency: "CAD", provider: "stripe_tax_sandbox" }));
+  time = 3000;
+  const { provider, ...oldReceipt } = accepted;
+  await store.commit(legacy, cart, accepted.fingerprint, () => oldReceipt);
+  assert.deepEqual(store.history(0, { currency: "CAD" }).items.map(row => row.transaction_id), [cad]);
+  assert.deepEqual(store.history(0, { provider: "configured_rates" }).items.map(row => row.transaction_id), [legacy, usd]);
+  assert.deepEqual(store.history(0, { from: 2000, until: 3000 }).items.map(row => row.transaction_id), [cad]);
+  const first = store.history(0, { limit: 1, summary: true });
+  assert.equal(first.items.length, 1);
+  assert.equal(first.next_offset, 1);
+  assert.deepEqual(first.totals.map(row => [row.currency, row.records, row.tax_minor]), [["CAD", 1, 6], ["USD", 2, 12]]);
+  assert.throws(() => store.history(0, { provider: "unknown" }), { status: 400 });
+});

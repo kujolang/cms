@@ -66,3 +66,19 @@ test("retention is opt-in and cannot resurrect a deleted source receipt on retry
   assert.throws(() => app.store.capture(source), { status: 410 });
   assert.throws(() => app.store.get(admin, received.contact_id), { status: 404 });
 });
+
+test("ownership-scoped contacts support name, triage, multiple tags, cursor and totals", t => {
+  const { store } = fixture(t);
+  const first = store.create(sales,{ email:"one@example.test",name:"Harbor founder",tags:["red","blue"] });
+  const second = store.create(sales,{ email:"two@example.test",name:"Harbor visitor",tags:["red"] });
+  store.capture(intake({ email:"third@example.test",name:"Other unassigned" }));
+  assert.deepEqual(store.contactsPage(sales,{ name:"HARBOR" }).contacts.map(row=>row.id),[first.id,second.id]);
+  assert.equal(store.contactsPage(admin,{ unassigned:true }).contacts.length,1);
+  assert.equal(store.contactsPage(sales,{ unassigned:true }).contacts.length,0);
+  assert.deepEqual(store.contactsPage(sales,{ allTags:["blue","red"] }).contacts.map(row=>row.id),[first.id]);
+  const page = store.contactsPage(sales,{ name:"harbor",limit:1,summary:true });
+  assert.equal(page.total,2);
+  assert.equal(page.next_after,first.id);
+  assert.deepEqual(store.contactsPage(sales,{ name:"harbor",after:page.next_after }).contacts.map(row=>row.id),[second.id]);
+  assert.equal(store.contactsPage(colleague,{ name:"harbor",summary:true }).total,0);
+});

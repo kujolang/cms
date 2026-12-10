@@ -139,9 +139,23 @@ export function createLeadServer({
         if ((before !== null && !/^[1-9][0-9]{0,15}$/u.test(before)) || !/^[1-9][0-9]{0,2}$/u.test(pageSize) ||
             Number(pageSize) > 100) throw new LeadError(400, "Invalid lead page.");
         const limit = Number(pageSize);
-        const items = leads.list(auth.user, { due: searchParams.get("due") === "true", state: searchParams.get("state") ?? "",
-          before: before === null ? null : Number(before), limit: limit + 1 });
-        return send(response, 200, { leads: items.slice(0, limit), next_before: items.length > limit ? items[limit - 1].id : null });
+        const numeric = value => {
+          if (value === null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new LeadError(400,"Invalid lead queue value.");
+          return Number(value);
+        };
+        const flag = name => {
+          const value = searchParams.get(name);
+          if (value !== null && !["true","false"].includes(value)) throw new LeadError(400,"Invalid lead queue flag.");
+          return value === "true";
+        };
+        const owner = searchParams.get("owner");
+        const { items, states } = leads.queue(auth.user,{ due:flag("due"),state:searchParams.get("state") ?? "",
+          before:before===null ? null : Number(before),limit:limit+1,owner:owner==="unassigned" ? owner : numeric(owner),
+          source:searchParams.get("source") ?? "",followFrom:numeric(searchParams.get("follow_from")),
+          followUntil:numeric(searchParams.get("follow_until")),missingFollowUp:flag("missing_follow_up"),summary:flag("summary") });
+        return send(response,200,{ leads:items.slice(0,limit),next_before:items.length>limit?items[limit-1].id:null,
+          ...(states && { states }) });
       }
       const match = /^\/v1\/leads\/([1-9][0-9]{0,14})$/u.exec(pathname);
       if (match && method === "GET") return send(response, 200, leads.get(auth.user, Number(match[1])));

@@ -89,14 +89,19 @@ export function openLedger(file) {
     ON CONFLICT(order_id) DO UPDATE SET refunded_minor=excluded.refunded_minor,state=excluded.state,checked_at=excluded.checked_at
     WHERE excluded.refunded_minor>=settlement_checks.refunded_minor AND excluded.checked_at>=settlement_checks.checked_at`);
   const currentCheck = db.prepare("SELECT order_id,state,refunded_minor,checked_at FROM settlement_checks WHERE order_id=?");
+  const matching = `FROM conversions c LEFT JOIN settlement_checks checks ON c.order_id=checks.order_id
+    WHERE c.recorded_at>=? AND c.recorded_at<? AND (? IS NULL OR c.affiliate=?) AND (? IS NULL OR c.currency=?)
+    AND (? IS NULL OR COALESCE(checks.state,'unchecked')=?) AND (? IS NULL OR checks.checked_at<?)`;
   const report = db.prepare(`SELECT c.affiliate,c.currency,COUNT(*) AS conversions,SUM(c.commission_minor) AS commission_minor,
     SUM(CASE WHEN checks.state='clear' THEN c.commission_minor ELSE 0 END) AS checked_commission_minor,
     SUM(CASE WHEN checks.state='full_refund' THEN c.commission_minor ELSE 0 END) AS reversed_commission_minor,
     SUM(CASE WHEN checks.state='partial_refund' THEN 1 ELSE 0 END) AS partial_refunds,
     SUM(CASE WHEN checks.state IS NULL THEN 1 ELSE 0 END) AS unchecked_conversions,
     MIN(checks.checked_at) AS oldest_check_at
-    FROM conversions c LEFT JOIN settlement_checks checks ON c.order_id=checks.order_id
-    WHERE c.recorded_at>=? AND c.recorded_at<? AND (? IS NULL OR c.affiliate=?) GROUP BY c.affiliate,c.currency ORDER BY c.affiliate,c.currency LIMIT ? OFFSET ?`);
+    ${matching} GROUP BY c.affiliate,c.currency ORDER BY c.affiliate,c.currency LIMIT ? OFFSET ?`);
+  const currencyTotals = db.prepare(`SELECT c.currency,COUNT(*) AS conversions,SUM(c.commission_minor) AS commission_minor,
+    SUM(CASE WHEN checks.state='clear' THEN c.commission_minor ELSE 0 END) AS checked_commission_minor
+    ${matching} GROUP BY c.currency ORDER BY c.currency LIMIT 301`);
   function known(id, hash) {
     const row = find.get(id);
     if (!row) return null;
@@ -124,11 +129,20 @@ export function openLedger(file) {
       const row = add.run(receipt.order_id, hash, receipt.affiliate, receipt.currency, receipt.commission_minor, JSON.stringify(receipt), at);
       return row.changes ? { ...receipt, reused: false } : known(receipt.order_id, hash);
     },
-    report(from, until, offset = 0, affiliate = null) {
-      if (affiliate !== null && !affiliateLabel.test(affiliate)) throw new AffiliateError(400, "Invalid affiliate filter");
-      const rows = report.all(from, until, affiliate, affiliate, reportLimit + 1, offset);
-      const truncated = rows.length > reportLimit;
-      return { totals: rows.slice(0, reportLimit), truncated, next_offset: truncated ? offset + reportLimit : null };
+    report(from, until, offset = 0, affiliate = null,
+      { currency = null, settlement = null, checkedBefore = null, limit = reportLimit, summary = false } = {}) {
+      if ((affiliate !== null && !affiliateLabel.test(affiliate)) ||
+          (currency !== null && !/^[A-Z]{3}$/u.test(currency)) ||
+          (settlement !== null && !["clear", "full_refund", "partial_refund", "unchecked"].includes(settlement)) ||
+          (checkedBefore !== null && !integer(checkedBefore, 0, Number.MAX_SAFE_INTEGER)) ||
+          !integer(limit, 1, reportLimit) || typeof summary !== "boolean") throw new AffiliateError(400, "Invalid affiliate filter");
+      const filters = [from, until, affiliate, affiliate, currency, currency, settlement, settlement, checkedBefore, checkedBefore];
+      const rows = report.all(...filters, limit + 1, offset);
+      const truncated = rows.length > limit;
+      const currencies = summary ? currencyTotals.all(...filters) : null;
+      if (currencies?.length > 300) throw new AffiliateError(409, "Narrow the payout summary to fewer currencies");
+      return { totals: rows.slice(0, limit), truncated, next_offset: truncated ? offset + limit : null,
+        ...(currencies && { currencies }) };
     },
   };
 }

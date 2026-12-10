@@ -34,3 +34,18 @@ test("alphabetical directory pages use stable slug tie-breaking and keep drafts 
   assert.equal(searchListings(entries, configuration).items[0].slug, "mariner");
   assert.throws(() => searchListings(entries, configuration, { sort: "arbitrary" }), /query/u);
 });
+
+test("directory facets combine taxonomy, exact typed fields, numeric ranges and numeric sort", () => {
+  const rows = [["Cafe loft", "cafe-loft", 2, "Halcyon", [17,18]], ["Café house", "cafe-house", 5, "Halcyon", [17]],
+    ["Café corner", "cafe-corner", 1, "Other", [17,18]]].map(([title,slug,bedrooms,location,terms]) => {
+    const draft = draftListing(configuration,{ ...input,title,slug,fields:{ bedrooms,location } });
+    return { ...draft,status:"published",meta_json:JSON.stringify(draft.meta), terms:terms.map(id => ({ id, name:"Area" })) };
+  });
+  assert.equal(searchListings(rows,configuration,{ query:"cafe" }).total,3);
+  assert.deepEqual(searchListings(rows,configuration,{ terms:[17,18] }).items.map(row=>row.slug),["cafe-loft","cafe-corner"]);
+  assert.deepEqual(searchListings(rows,configuration,{ filters:{ location:"Halcyon", bedrooms:5 } }).items.map(row=>row.slug),["cafe-house"]);
+  assert.deepEqual(searchListings(rows,configuration,{ ranges:{ bedrooms:{ min:2,max:3 } } }).items.map(row=>row.slug),["cafe-loft"]);
+  assert.deepEqual(searchListings(rows,configuration,{ sort:"field",sort_field:"bedrooms",descending:true }).items.map(row=>row.slug),
+    ["cafe-house","cafe-loft","cafe-corner"]);
+  assert.throws(()=>searchListings(rows,configuration,{ ranges:{ location:{ min:2 } } }),/facets/u);
+});

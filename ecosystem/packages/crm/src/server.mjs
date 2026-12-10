@@ -88,9 +88,22 @@ export function createCrmServer({
       if (auth.authenticated !== true || !positive(auth.user?.id) || auth.user?.status !== "active") throw new CrmError(401, "The CMS identity is inactive.");
       const actor = auth.user;
       await active();
-      if (method === "GET" && pathname === "/v1/contacts") return send(response, 200, { contacts: store.list(actor,
-        { tag: searchParams.get("tag") ?? "", offset: Number(searchParams.get("offset") ?? 0),
-          organization: searchParams.has("organization") ? Number(searchParams.get("organization")) : null }) });
+      if (method === "GET" && pathname === "/v1/contacts") {
+        const numeric = name => {
+          const value = searchParams.get(name);
+          if (value === null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new CrmError(400,"Invalid contact page filter.");
+          return Number(value);
+        };
+        const flag = name => {
+          const value = searchParams.get(name);
+          if (value !== null && !["true","false"].includes(value)) throw new CrmError(400,"Invalid contact list flag.");
+          return value === "true";
+        };
+        return send(response,200,store.contactsPage(actor,{ tag:searchParams.get("tag") ?? "",offset:numeric("offset") ?? 0,
+          organization:numeric("organization"),name:searchParams.get("name") ?? "",unassigned:flag("unassigned"),
+          allTags:searchParams.getAll("tags"), after:numeric("after"),limit:numeric("limit") ?? 100,summary:flag("summary") }));
+      }
       if (method === "POST" && pathname === "/v1/contacts") return send(response, 201, store.create(actor,
         await read(request, ["email", "name", "organization_id", "tags"])));
       if (method === "GET" && pathname === "/v1/organizations") return send(response, 200, { organizations: store.organizations(actor) });

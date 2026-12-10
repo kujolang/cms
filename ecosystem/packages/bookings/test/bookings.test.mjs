@@ -151,3 +151,21 @@ test("a shift list includes overlapping bookings and filters staff and cancellat
   assert.deepEqual(store.list(staff, { from, until, state: "cancelled" }).map(row => row.id), [reservation.id]);
   assert.throws(() => store.list(staff, { from, until, state: "unknown" }), { status: 400 });
 });
+
+test("shift reports narrow service and zone, omit personal fields, paginate and count overlapping work", t => {
+  const { store, fields } = fixture(t);
+  const staff = { id: 1, permissions: ["bookings.read"] };
+  const first = store.reserve(fields()).booking;
+  store.reserve({ ...fields(), starts_at: "2026-12-09T15:00:00.000Z" });
+  const range = { from: Date.parse(first.starts_at) + 60_000, until: Date.parse("2026-12-09T16:00:00.000Z") };
+  assert.equal(store.shift(staff, { ...range, service: "visit" }).bookings.length, 2);
+  assert.equal(store.shift(staff, { ...range, service: "call" }).bookings.length, 0);
+  assert.equal(store.shift(staff, { ...range, zone: first.time_zone }).bookings.length, 2);
+  assert.equal(store.shift(staff, { ...range, zone: "UTC" }).bookings.length, 0);
+  const page = store.shift(staff, { ...range, view: "schedule", limit: 1, summary: true });
+  assert.equal(Object.hasOwn(page.bookings[0], "customer"), false);
+  assert.equal(Object.hasOwn(page.bookings[0], "email"), false);
+  assert.equal(page.next_offset, 1);
+  assert.equal(store.shift(staff, { ...range, offset: page.next_offset, limit: 1 }).bookings.length, 1);
+  assert.deepEqual({ ...page.totals }, { appointments: 2, booked_minutes: 2 * (Date.parse(first.ends_at) - Date.parse(first.starts_at)) / 60_000 - 1 });
+});

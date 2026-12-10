@@ -248,13 +248,34 @@ export function openEvents({ path, now = Date.now }) {
       });
     },
     roster(actor, eventId, offset, attendance = "") {
+      return this.rosterPage(actor, eventId, { offset, attendance }).registrations;
+    },
+    rosterPage(actor, eventId, { offset = 0, attendance = "", from = null, until = null, tickets = null,
+      view = "details", limit = 100, summary = false } = {}) {
       check(manager(actor), 403, "Events manager permission is required.");
       check(id(eventId) && Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000, 400, "Invalid roster filters.");
-      check(["", "checked-in", "awaiting", "cancelled"].includes(attendance), 400, "Invalid attendance filter.");
-      return db.prepare(`SELECT * FROM registrations WHERE event_id=? AND
-        (?='' OR (?='cancelled' AND state='cancelled') OR (?='checked-in' AND state='registered' AND attended_at IS NOT NULL)
-          OR (?='awaiting' AND state='registered' AND attended_at IS NULL))
-        ORDER BY registered_at,id LIMIT 100 OFFSET ?`).all(eventId, attendance, attendance, attendance, attendance, offset);
+      const validTime = value => value === null || (Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000);
+      check(["", "checked-in", "awaiting", "cancelled"].includes(attendance) && validTime(from) && validTime(until) &&
+        (from === null || until === null || from < until) && [null, "paid", "refunded", "free"].includes(tickets) &&
+        ["details", "counts"].includes(view) && Number.isSafeInteger(limit) && limit>=1 && limit<=100 &&
+        typeof summary === "boolean", 400, "Invalid attendance filter.");
+      const start = from === null ? null : new Date(from).toISOString();
+      const end = until === null ? null : new Date(until).toISOString();
+      const matching = `FROM registrations r WHERE r.event_id=? AND
+        (?='' OR (?='cancelled' AND r.state='cancelled') OR (?='checked-in' AND r.state='registered' AND r.attended_at IS NOT NULL)
+          OR (?='awaiting' AND r.state='registered' AND r.attended_at IS NULL))
+        AND (? IS NULL OR r.registered_at>=?) AND (? IS NULL OR r.registered_at<?)
+        AND (? IS NULL OR (?='free' AND NOT EXISTS(SELECT 1 FROM ticket_orders t WHERE t.registration_id=r.id))
+          OR EXISTS(SELECT 1 FROM ticket_orders t WHERE t.registration_id=r.id AND t.state=?))`;
+      const bindings = [eventId, attendance, attendance, attendance, attendance, start, start, end, end, tickets, tickets, tickets];
+      const rows = view === "details" ? db.prepare("SELECT r.* " + matching + " ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?")
+        .all(...bindings, limit + 1, offset) : [];
+      const counts = (summary || view === "counts") ? db.prepare(`SELECT COUNT(*) AS total,
+        COUNT(*) FILTER(WHERE r.state='registered' AND r.attended_at IS NOT NULL) AS checked_in,
+        COUNT(*) FILTER(WHERE r.state='registered' AND r.attended_at IS NULL) AS awaiting,
+        COUNT(*) FILTER(WHERE r.state='cancelled') AS cancelled ${matching}`).get(...bindings) : null;
+      return { registrations: rows.slice(0, limit),
+        next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null, ...(counts && { counts }) };
     },
     stats() {
       return { registrations: db.prepare("SELECT count(*) AS n FROM registrations WHERE state='registered'").get().n };

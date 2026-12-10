@@ -6,7 +6,7 @@ import { ShippingError } from "./quotes.mjs";
 export const orderId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const phases = ["pending", "packed", "shipped", "delivered"];
 
-export function openFulfillment(path) {
+export function openFulfillment(path, now = Date.now) {
   if (path !== ":memory:") {
     mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
     try { closeSync(openSync(path, "ax", 0o600)); }
@@ -21,18 +21,31 @@ export function openFulfillment(path) {
   ) WITHOUT ROWID`);
   db.exec("CREATE INDEX IF NOT EXISTS shipments_queue ON shipments(state,updated DESC,order_id)");
   const get = db.prepare("SELECT * FROM shipments WHERE order_id=?");
-  const queue = db.prepare(`SELECT order_id,state,version,method,updated FROM shipments
-    WHERE state=? ORDER BY updated DESC,order_id LIMIT 51 OFFSET ?`);
+  const matching = `FROM shipments WHERE state=? AND (? IS NULL OR method=?)
+    AND (? IS NULL OR updated>=?) AND (? IS NULL OR updated<?)`;
+  const queues = new Map(["recent", "oldest"].map(order => [order, db.prepare(`
+    SELECT order_id,state,version,method,updated ${matching}
+    ORDER BY updated ${order === "oldest" ? "ASC" : "DESC"},order_id LIMIT ? OFFSET ?`)]));
+  const count = db.prepare("SELECT COUNT(*) AS total " + matching);
   const create = db.prepare("INSERT OR IGNORE INTO shipments VALUES(?,'pending',1,?,NULL,?)");
   const change = db.prepare("UPDATE shipments SET state=?,version=version+1,tracking=?,updated=? WHERE order_id=? AND version=?");
   return {
     close: () => db.close(),
-    queue(state, offset) {
-      if (!phases.includes(state) || !Number.isSafeInteger(offset) || offset < 0 || offset > 50_000) {
+    queue(state, offset, { method = null, from = null, until = null, order = "recent", limit = 50, summary = false } = {}) {
+      const timestamp = value => value === null || (Number.isSafeInteger(value) && value >= 0);
+      if (!phases.includes(state) || !Number.isSafeInteger(offset) || offset < 0 || offset > 50_000 ||
+          (method !== null && (typeof method !== "string" || !/^[a-z][a-z0-9_-]{1,33}$/u.test(method))) ||
+          !timestamp(from) || !timestamp(until) || (from !== null && until !== null && from >= until) ||
+          !queues.has(order) || !Number.isSafeInteger(limit) || limit < 1 || limit > 50 || typeof summary !== "boolean") {
         throw new ShippingError(400, "Invalid shipment queue filter");
       }
-      const rows = queue.all(state, offset);
-      return { shipments: rows.slice(0, 50), next_offset: rows.length > 50 && offset + 50 <= 50_000 ? offset + 50 : null };
+      const filters = [state, method, method, from, from, until, until];
+      const result = {
+        shipments: queues.get(order).all(...filters, limit + 1, offset),
+        ...(summary && { total: count.get(...filters).total }),
+      };
+      const next = result.shipments.length > limit && offset + limit <= 50_000 ? offset + limit : null;
+      return { ...result, shipments: result.shipments.slice(0, limit), next_offset: next };
     },
     get(id) {
       const shipment = get.get(id);
@@ -40,7 +53,7 @@ export function openFulfillment(path) {
       return shipment;
     },
     create(id, method) {
-      create.run(id, method, Date.now());
+      create.run(id, method, now());
       const shipment = get.get(id);
       if (shipment.method !== method) throw new ShippingError(409, "Order has a different shipping method");
       return shipment;
@@ -49,7 +62,7 @@ export function openFulfillment(path) {
       const current = this.get(id);
       if (current.version !== version || phases.indexOf(next) !== phases.indexOf(current.state) + 1 ||
           (next === "shipped" && !tracking) || (next !== "shipped" && tracking)) throw new ShippingError(409, "Invalid shipment transition");
-      if (!change.run(next, tracking ?? current.tracking, Date.now(), id, version).changes) throw new ShippingError(409, "Shipment changed");
+      if (!change.run(next, tracking ?? current.tracking, now(), id, version).changes) throw new ShippingError(409, "Shipment changed");
       return this.get(id);
     },
   };

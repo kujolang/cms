@@ -32,3 +32,5 @@ labels and carrier postage are handled outside this connector.
 Use `npm test` and `npm run package` to verify and build the ZIP.
 
 Fulfillment operators can review a private work queue at `GET /v1/shipments?state=pending&offset=0`. Choose `pending`, `packed`, `shipped` or `delivered`, and follow `next_offset` for the next group of 50. Tracking identifiers stay on the individual shipment route.
+
+The shipment queue also accepts `method`, inclusive `from` and exclusive `until` update times in epoch milliseconds, `order=oldest`, and `limit` from 1 to 50. Use `summary=true` for the total matching the filters before pagination.

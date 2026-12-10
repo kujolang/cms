@@ -230,9 +230,21 @@ export function createEventsServer({
         return send(response, 200, store.attendance(actor, registration[1], (await read(request, ["present"])).data.present));
       }
       const roster = /^\/v1\/admin\/events\/([1-9][0-9]{0,14})\/registrations$/u.exec(pathname);
-      if (method === "GET" && roster) return send(response, 200, {
-        registrations: store.roster(actor, Number(roster[1]), Number(searchParams.get("offset") ?? 0), searchParams.get("attendance") ?? ""),
-      });
+      if (method === "GET" && roster) {
+        const number = name => {
+          const value = searchParams.get(name);
+          if (value === null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new EventsError(400, "Invalid roster numeric filter.");
+          return Number(value);
+        };
+        const summary = searchParams.get("summary");
+        if (summary !== null && !["true", "false"].includes(summary)) throw new EventsError(400, "Invalid roster summary flag.");
+        return send(response, 200, store.rosterPage(actor, Number(roster[1]), {
+          offset: number("offset") ?? 0, limit: number("limit") ?? 100, attendance: searchParams.get("attendance") ?? "",
+          from: number("from"), until: number("until"), tickets: searchParams.get("tickets"), view: searchParams.get("view") ?? "details",
+          summary: summary === "true",
+        }));
+      }
       return send(response, 404, { error: "Unknown event operation." });
     } catch (error) {
       if (response.destroyed) return;

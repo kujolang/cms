@@ -142,7 +142,16 @@ export function createLearningServer({
         const record = store.enroll(actor, outline);
         return send(response, record.reused ? 200 : 201, record);
       }
-      if (method === "GET" && learner?.[2] === "progress") return send(response, 200, store.progress(actor, outline));
+      if (method === "GET" && learner?.[2] === "progress") {
+        const numeric = (name,fallback) => {
+          const raw = searchParams.get(name);
+          if (raw === null) return fallback;
+          if (!/^\d{1,5}$/u.test(raw)) throw new LearningError(400,"Invalid attempt page.");
+          return Number(raw);
+        };
+        return send(response,200,store.progress(actor,outline,{lessonKey:searchParams.get("lesson") ?? "",
+          result:searchParams.get("result") ?? "",scope:searchParams.get("scope") ?? "all",limit:numeric("limit",100),offset:numeric("offset",0)}));
+      }
       if (method === "POST" && learner?.[2] === "certificate") {
         const record = store.issue(actor, outline);
         return send(response, record.reused ? 200 : 201, record);

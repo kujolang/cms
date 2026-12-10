@@ -79,23 +79,46 @@ function listingRow(row, model) {
   return { slug: row.slug, title: row.title, excerpt: typeof row.excerpt === "string" ? row.excerpt.slice(0, 500) : "", fields, terms };
 }
 
-export function searchListings(entries, configuration, { query = "", term = null, field = null, value = null, offset = 0, limit = 20, sort = "input" } = {}) {
+const searchText = value => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function searchListings(entries, configuration, {
+  query = "", term = null, field = null, value = null, offset = 0, limit = 20, sort = "input",
+  terms = [], filters = {}, ranges = {}, sort_field = null, descending = false,
+} = {}) {
   const model = directoryModel(configuration);
+  const definitions = model.supports.custom_fields.fields;
   if (!Array.isArray(entries) || entries.length > 300 || !text(query, 100, 0) ||
       (term !== null && (!Number.isSafeInteger(term) || term < 1)) ||
       (field !== null && !Object.hasOwn(model.supports.custom_fields.fields, field)) ||
       (field === null && value !== null) || (field !== null && !["number", "string", "boolean"].includes(typeof value)) ||
       !Number.isSafeInteger(offset) || offset < 0 || offset > 300 ||
-      !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !["input", "title"].includes(sort)) fail("Invalid directory search query");
-  const words = query.toLowerCase().split(/\s+/u).filter(Boolean);
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !["input", "title", "field"].includes(sort) ||
+      !Array.isArray(terms) || terms.length > 10 || terms.some(name => !Number.isSafeInteger(name) || name < 1) ||
+      !record(filters) || Object.keys(filters).length > 10 || !record(ranges) || Object.keys(ranges).length > 10 ||
+      typeof descending !== "boolean" || (sort === "field" ? !Object.hasOwn(definitions,sort_field) || definitions[sort_field].type !== "number"
+        : sort_field !== null || descending)) fail("Invalid directory search query");
+  const exact = Object.entries(filters);
+  const bounds = Object.entries(ranges);
+  if (exact.some(([name, expected]) => !Object.hasOwn(definitions,name) || ({
+    number: Number.isSafeInteger, boolean: input => typeof input === "boolean", text: input => text(input, 200),
+  })[definitions[name].type](expected) === false) ||
+    bounds.some(([name, bound]) => !Object.hasOwn(definitions,name) || definitions[name].type !== "number" || !record(bound) ||
+      !Object.keys(bound).length || Object.keys(bound).some(key => !["min","max"].includes(key) || !Number.isSafeInteger(bound[key])) ||
+      (bound.min !== undefined && bound.max !== undefined && bound.min > bound.max))) fail("Invalid directory facets");
+  const words = searchText(query).split(/\s+/u).filter(Boolean);
   const result = entries.map(row => listingRow(row, model)).filter(Boolean).filter(item => {
-    const label = [item.title, item.excerpt, ...Object.values(item.fields)].join(" ").toLowerCase();
+    const label = searchText([item.title, item.excerpt, ...Object.values(item.fields)].join(" "));
+    const taxonomy = new Set(item.terms.map(group => group.id));
     return words.every(word => label.includes(word)) &&
-      (term === null || item.terms.some(group => group.id === term)) &&
-      (field === null || item.fields[field] === value);
+      (term === null || taxonomy.has(term)) && terms.every(id => taxonomy.has(id)) &&
+      (field === null || item.fields[field] === value) && exact.every(([name, expected]) => item.fields[name] === expected) &&
+      bounds.every(([name, bound]) => (bound.min === undefined || item.fields[name] >= bound.min) &&
+        (bound.max === undefined || item.fields[name] <= bound.max));
   });
   if (sort === "title") result.sort((left, right) => left.title.localeCompare(right.title, "en", { sensitivity: "base" }) ||
     left.slug.localeCompare(right.slug, "en"));
+  if (sort === "field") result.sort((left,right) => (left.fields[sort_field] - right.fields[sort_field]) * (descending ? -1 : 1) ||
+    left.slug.localeCompare(right.slug,"en"));
   return { items: result.slice(offset, offset + limit), total: result.length,
     next_offset: offset + limit < result.length ? offset + limit : null };
 }

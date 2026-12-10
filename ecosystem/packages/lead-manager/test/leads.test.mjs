@@ -70,3 +70,20 @@ test("lead continuation stays stable when filings arrive between pages and prese
   assert.deepEqual(store.list(other, { before: first.id }), []);
   assert.throws(() => store.list(manager, { before: 0 }), { status: 400 });
 });
+
+test("lead queue selects owners, intake source, follow-up windows, unscheduled work and full state counts", async t => {
+  const { store }=fixture(t);
+  const first=await store.intake(submission({source:"forms"}));
+  const second=await store.intake(submission({source:"website"}));
+  store.update(manager,first.lead_id,{ expected_version:store.get(manager,first.lead_id).lead.version,owner_id:writer.id,
+    follow_up:"2026-12-10T00:00:00Z" });
+  assert.deepEqual(store.queue(manager,{owner:writer.id}).items.map(row=>row.id),[first.lead_id]);
+  assert.deepEqual(store.queue(manager,{owner:"unassigned"}).items.map(row=>row.id),[second.lead_id]);
+  assert.deepEqual(store.queue(manager,{source:"forms"}).items.map(row=>row.id),[first.lead_id]);
+  assert.deepEqual(store.queue(manager,{followFrom:Date.UTC(2026,11,10),followUntil:Date.UTC(2026,11,11)}).items.map(row=>row.id),[first.lead_id]);
+  assert.deepEqual(store.queue(manager,{missingFollowUp:true}).items.map(row=>row.id),[second.lead_id]);
+  const counts=store.queue(manager,{limit:1,summary:true});
+  assert.equal(counts.items.length,1);
+  assert.equal(counts.states[0].count,2);
+  assert.deepEqual(store.queue(other,{owner:writer.id,summary:true}).states,[]);
+});

@@ -71,7 +71,18 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
         const query = new URL(url, cms).searchParams;
         const offset = query.get("offset") ?? "0";
         if (!/^\d{1,5}$/u.test(offset)) throw new ShippingError(400, "Invalid shipment queue offset");
-        return send(response, 200, shipments.queue(query.get("state") ?? "pending", Number(offset)));
+        const number = key => {
+          const value = query.get(key);
+          if (value === null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new ShippingError(400, "Invalid shipment queue value");
+          return Number(value);
+        };
+        const summary = query.get("summary");
+        if (summary !== null && !["true", "false"].includes(summary)) throw new ShippingError(400, "Invalid shipment summary flag");
+        return send(response, 200, shipments.queue(query.get("state") ?? "pending", Number(offset), {
+          method: query.get("method"), from: number("from"), until: number("until"), order: query.get("order") ?? "recent",
+          limit: number("limit") ?? 50, summary: summary === "true",
+        }));
       }
       const id = /^\/v1\/shipments\/([^/?]+)$/u.exec(url ?? "")?.[1];
       if (id && orderId.test(id)) {

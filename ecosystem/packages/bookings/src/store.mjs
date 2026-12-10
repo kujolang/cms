@@ -120,15 +120,27 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
         return reservation(get.get(id), true);
       });
     },
-    list(actor, { from, until, staff = "", state = "" }) {
+    list(actor, filters) { return this.shift(actor, filters).bookings; },
+    shift(actor, { from, until, staff = "", state = "", service = "", zone = "", view = "details",
+      limit = 100, offset = 0, summary = false }) {
       check(allow(actor, "bookings.read") || allow(actor, "bookings.manage"), 403, "Booking read permission is required.");
       check(Number.isFinite(from) && Number.isFinite(until) && from < until && until - from <= 31 * DAY, 400, "Select a range within 31 days.");
-      check((!staff || /^[a-z][a-z0-9_-]{0,63}$/u.test(staff)) && ["", "confirmed", "cancelled"].includes(state),
-        400, "Invalid staff or booking state filter.");
-      return db.prepare(`SELECT * FROM reservations WHERE starts_at<? AND ends_at>?
-        AND (?='' OR staff_id=?) AND (?='' OR (?='confirmed' AND cancelled_at IS NULL) OR (?='cancelled' AND cancelled_at IS NOT NULL))
-        ORDER BY starts_at,id LIMIT 100`)
-        .all(until, from, staff, staff, state, state, state).map((row) => reservation(row, true));
+      const optionalKey = value => value === "" || (typeof value === "string" && /^[a-z][a-z0-9_-]{0,63}$/u.test(value));
+      check(optionalKey(staff) && optionalKey(service) && ["", "confirmed", "cancelled"].includes(state) &&
+        (zone === "" || /^[A-Za-z0-9_+/-]{1,100}$/u.test(zone)) && ["details","schedule"].includes(view) &&
+        Number.isSafeInteger(limit) && limit>=1 && limit<=100 && Number.isSafeInteger(offset) && offset>=0 && offset<=50_000 &&
+        typeof summary === "boolean", 400, "Invalid booking shift filters.");
+      const matching = `FROM reservations WHERE starts_at<? AND ends_at>? AND (?='' OR staff_id=?)
+        AND (?='' OR (?='confirmed' AND cancelled_at IS NULL) OR (?='cancelled' AND cancelled_at IS NOT NULL))
+        AND (?='' OR service_id=?) AND (?='' OR time_zone=?)`;
+      const filters = [until, from, staff, staff, state, state, state, service, service, zone, zone];
+      const rows = db.prepare("SELECT * " + matching + " ORDER BY starts_at,id LIMIT ? OFFSET ?").all(...filters, limit + 1, offset);
+      const bookings = rows.slice(0, limit).map(row => reservation(row, view === "details"));
+      const totals = summary ? db.prepare(`SELECT COUNT(*) AS appointments,
+        COALESCE(SUM(CASE WHEN cancelled_at IS NULL THEN MIN(ends_at,?)-MAX(starts_at,?) ELSE 0 END),0)/60000.0 AS booked_minutes
+        ${matching}`).get(until, from, ...filters) : null;
+      return { bookings, next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null,
+        ...(totals && { totals }) };
     },
     retention(actor, input) {
       check(allow(actor, "bookings.manage"), 403, "Booking manager permission is required.");

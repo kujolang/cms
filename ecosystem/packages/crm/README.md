@@ -35,3 +35,5 @@ Use `POST /v1/retention` with `{"days":90}` as a CRM manager to preview a batch 
 Run `npm run package` then `CMS_REPO=/path/to/cms npm run test:cms` for isolated integration verification.
 
 Use `organization=ID` to review contacts for one organization. The filter can be combined with `tag` and uses the existing ownership scope and pagination.
+
+The protected contacts list also supports literal `name`, `unassigned=true`, and repeated `tags` to require all selected tags. Set `limit` and use the returned `next_after` as `after`, or retain the existing offset. Request `summary=true` for the filtered contact count before pagination. All filters preserve the current owner's visibility.

@@ -54,3 +54,5 @@ protocol fixture and perform no provider calls. Test and package with
 `npm test` and `npm run package`.
 
 Trusted callers can use `GET /v1/records?offset=0` to reconcile up to 50 recent receipts by transaction, timestamp, currency, totals and fingerprint. Follow `next_offset` to continue. Line details and provider identifiers stay on individual receipts. History remains readable with the tax bearer after deactivation.
+
+Tax history also supports checkout `currency`, calculator `provider` (`configured_rates` or `stripe_tax_sandbox`), and `from` (inclusive) / `until` (exclusive) epoch-millisecond receipt times. Adjust `limit` from 1 to 50. Use `summary=true` for record counts and tax totals grouped by currency across the filtered range.

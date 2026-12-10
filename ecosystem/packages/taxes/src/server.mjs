@@ -42,9 +42,19 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates, stripe
         throw new TaxError(401, "A trusted tax caller is required");
       }
       if (method === "GET" && /^\/v1\/records(?:\?|$)/u.test(url ?? "")) {
-        const offset = new URL(url, cms).searchParams.get("offset") ?? "0";
-        if (!/^\d{1,5}$/u.test(offset)) throw new TaxError(400, "Invalid tax history offset");
-        return send(response, 200, store.history(Number(offset)));
+        const query = new URL(url, cms).searchParams;
+        const number = key => {
+          const value = query.get(key);
+          if (value === null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new TaxError(400, "Invalid tax history value");
+          return Number(value);
+        };
+        const summary = query.get("summary");
+        if (summary !== null && !["true", "false"].includes(summary)) throw new TaxError(400, "Invalid tax summary flag");
+        return send(response, 200, store.history(number("offset") ?? 0, {
+          currency: query.get("currency"), provider: query.get("provider"), from: number("from"), until: number("until"),
+          limit: number("limit") ?? 50, summary: summary === "true",
+        }));
       }
       const record = /^\/v1\/records\/([^/?]+)$/u.exec(url ?? "")?.[1];
       if (method === "GET" && record && idPattern.test(record)) return send(response, 200, store.get(record));

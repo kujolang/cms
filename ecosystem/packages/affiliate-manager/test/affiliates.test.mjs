@@ -48,3 +48,21 @@ test("commission reports make incomplete pages visible and allow continuation", 
     assert.throws(() => ledger.report(0, 2000, 0, "Not a partner key"), { status: 400 });
   } finally { ledger.close(); }
 });
+
+test("payout review isolates currencies and selects stale or unresolved settlement evidence before pagination", t => {
+  const ledger = openLedger(":memory:");
+  t.after(ledger.close);
+  const rows = [["partner-a", "USD"], ["partner-b", "USD"], ["partner-c", "CAD"]].map(([affiliate, currency]) =>
+    ({ order_id: randomUUID(), affiliate, currency, eligible_minor: 1000, commission_minor: 100 }));
+  for (const row of rows) ledger.record(row, "fixture", 100);
+  ledger.checkSettlement(rows[0], { ...rows[0], status: "paid", total_minor: 1000, refunded_minor: 0 }, 300);
+  ledger.checkSettlement(rows[1], { ...rows[1], status: "paid", total_minor: 1000, refunded_minor: 1000 }, 500);
+  assert.deepEqual(ledger.report(0, 1000, 0, null, { currency: "CAD" }).totals.map(row => row.affiliate), ["partner-c"]);
+  assert.deepEqual(ledger.report(0, 1000, 0, null, { settlement: "full_refund" }).totals.map(row => row.affiliate), ["partner-b"]);
+  assert.deepEqual(ledger.report(0, 1000, 0, null, { checkedBefore: 400 }).totals.map(row => row.affiliate), ["partner-a"]);
+  const page = ledger.report(0, 1000, 0, null, { limit: 1, summary: true });
+  assert.equal(page.totals.length, 1);
+  assert.equal(page.next_offset, 1);
+  assert.deepEqual(page.currencies.map(row => [row.currency, row.commission_minor, row.checked_commission_minor]),
+    [["CAD", 100, 0], ["USD", 200, 100]]);
+});

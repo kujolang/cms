@@ -164,8 +164,18 @@ export function createBookingServer({
       if (method === "GET" && pathname === "/v1/admin/bookings") {
         const from = Date.parse(searchParams.get("from") ?? "");
         const until = Date.parse(searchParams.get("until") ?? "");
-        return send(response, 200, { bookings: store.list(actor, { from, until,
-          staff: searchParams.get("staff") ?? "", state: searchParams.get("state") ?? "" }) });
+        const boundedNumber = (name, fallback) => {
+          const raw = searchParams.get(name);
+          if (raw === null) return fallback;
+          if (!/^\d{1,5}$/u.test(raw)) throw new BookingError(400, "Invalid shift pagination.");
+          return Number(raw);
+        };
+        const summary = searchParams.get("summary");
+        if (summary !== null && !["true", "false"].includes(summary)) throw new BookingError(400, "Invalid shift summary flag.");
+        return send(response, 200, store.shift(actor, { from, until, staff: searchParams.get("staff") ?? "",
+          state: searchParams.get("state") ?? "", service: searchParams.get("service") ?? "", zone: searchParams.get("zone") ?? "",
+          view: searchParams.get("view") ?? "details", offset: boundedNumber("offset", 0), limit: boundedNumber("limit", 100),
+          summary: summary === "true" }));
       }
       const adminCancel = /^\/v1\/admin\/bookings\/([a-f0-9-]{36})\/cancel$/u.exec(pathname);
       if (method === "POST" && adminCancel) return send(response, 200, store.cancelOperator(actor, adminCancel[1]));

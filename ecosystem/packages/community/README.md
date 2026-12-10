@@ -47,3 +47,5 @@ Back up the dedicated SQLite database using SQLite's backup facility. Keep opera
 Run `npm run package` in this package and in Memberships, then `CMS_REPO=/path/to/cms npm run test:cms` to verify the two pinned ZIPs and genuine CMS sessions against a disposable instance.
 
 Add `q=TITLE_TEXT` to a group's thread list before paging. Search matches literal title text, folds ASCII case and respects the same membership, group availability and moderation rules as the unfiltered list.
+
+Eligible members can use `state=open|locked`, `order=created`, bounded page sizes and `counts=true` when browsing a group's discussions. Visible post counts exclude hidden posts. Moderators can focus their report queue with `group`, `reason` or report `state`, including resolved and dismissed work.

@@ -92,7 +92,20 @@ export function createCommentsServer({ cmsOrigin, databasePath, participation = 
         const state = searchParams.get("state") ?? "pending";
         const offset = searchParams.get("offset") ?? "0";
         if (!states.includes(state) || !/^\d{1,4}$/u.test(offset)) throw new CommentError(400, "Invalid moderation query");
-        return send(response, 200, { comments: store.queue(state, Number(offset)) });
+        const number=name=>{
+          const value=searchParams.get(name);
+          if (value===null) return null;
+          if (!/^\d{1,16}$/u.test(value)) throw new CommentError(400,"Invalid moderation numeric filter");
+          return Number(value);
+        };
+        const flag=name=>{
+          const value=searchParams.get(name);
+          if (value!==null && !["true","false"].includes(value)) throw new CommentError(400,"Invalid moderation flag");
+          return value==="true";
+        };
+        return send(response,200,store.moderationPage(state,Number(offset),{
+          entry:number("entry"),before:number("before"),limit:number("limit")??50,summary:flag("summary"),ancestry:flag("ancestry"),
+        }));
       }
       return send(response, 404, { error: "Unknown comment operation" });
     } catch (error) {

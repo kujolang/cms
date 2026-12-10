@@ -35,3 +35,5 @@ Back up the private database with SQLite's backup facility. Preserve the receipt
 To verify real Lead Manager-to-CRM storage without external effects, build CRM's ZIP as well as this plugin's ZIP and run `CMS_REPO=/path/to/cms npm run test:cms`.
 
 Lead lists accept `limit` from 1 to 100 and return an optional continuation cursor as `next_before`. Send that value as `before` with the same state and due filters. Newer leads do not shift an already visited page.
+
+Lead operators can filter by `owner=CMS_ID|unassigned`, intake `source`, and a follow-up window (`follow_from` inclusive and `follow_until` exclusive, in epoch milliseconds). Use `missing_follow_up=true` to identify open leads without a next action. `summary=true` shows filtered state counts across the entire queue without expanding ownership.

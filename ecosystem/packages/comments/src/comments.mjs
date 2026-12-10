@@ -44,7 +44,10 @@ export function openComments(path, now = Date.now) {
   const add = db.prepare("INSERT INTO comments VALUES(?,?,?,?,?,?,?,?,?,'pending',1)");
   const update = db.prepare("UPDATE comments SET state=?,version=version+1 WHERE id=? AND version=?");
   const audit = db.prepare("INSERT INTO comment_decisions VALUES(?,?,?,?,?)");
-  const queue = db.prepare("SELECT id,entry_id,parent,author,posted,body,state,version FROM comments WHERE state=? ORDER BY posted,id LIMIT 50 OFFSET ?");
+  const window = "AND (? IS NULL OR entry_id=?) AND (? IS NULL OR posted<?)";
+  const queue = db.prepare(`SELECT id,entry_id,parent,author,posted,body,state,version FROM comments WHERE state=? ${window}
+    ORDER BY posted,id LIMIT ? OFFSET ?`);
+  const queueCounts = db.prepare("SELECT state,COUNT(*) AS count FROM comments WHERE 1=1 " + window + " GROUP BY state ORDER BY state");
   const visible = db.prepare(`
     WITH RECURSIVE public_thread(id,parent,author,posted,body,depth) AS (
       SELECT id,parent,author,posted,body,depth FROM comments
@@ -75,7 +78,20 @@ export function openComments(path, now = Date.now) {
   return {
     close: () => db.close(),
     publicComments,
-    queue: (state, offset) => queue.all(state, offset),
+    queue(state,offset) { return this.moderationPage(state,offset).comments; },
+    moderationPage(state,offset,{ entry=null,before=null,limit=50,summary=false,ancestry=false }={}) {
+      const positive = value => Number.isSafeInteger(value) && value>0;
+      if (!["pending","approved","hidden"].includes(state) || !Number.isSafeInteger(offset) || offset<0 || offset>9999 ||
+          (entry!==null && !positive(entry)) || (before!==null && !positive(before)) || !positive(limit) || limit>50 ||
+          typeof summary!=="boolean" || typeof ancestry!=="boolean") throw new CommentError(400,"Invalid moderation filter");
+      const bindings=[entry,entry,before,before];
+      const rows=queue.all(state,...bindings,limit+1,offset);
+      const comments=rows.slice(0,limit).map(row=>ancestry?{...row,
+        approval_visible:!row.parent || Boolean(approvedParent.get(row.parent,row.entry_id,row.entry_id,row.parent)),
+      }:row);
+      return {comments,next_offset:rows.length>limit && offset+limit<=9999?offset+limit:null,
+        ...(summary && {states:Object.fromEntries(queueCounts.all(...bindings).map(row=>[row.state,row.count]))})};
+    },
     submit(entry, actor, { request_id, parent = null, body }) {
       return atomic(() => {
         const existing = retry.get(actor.id, request_id);

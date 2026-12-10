@@ -121,14 +121,25 @@ export function openCrm({ path, receiptSecret, now = Date.now }) {
       const actions = db.prepare("SELECT id,actor,kind,details,at FROM actions WHERE contact_id=? ORDER BY id DESC LIMIT 100").all(id);
       return { contact: view(row), actions };
     },
-    list(actor, { tag = "", organization = null, offset = 0 } = {}) {
+    list(actor, options) { return this.contactsPage(actor,options).contacts; },
+    contactsPage(actor, { tag = "", organization = null, offset = 0, name = "", unassigned = false, allTags = [],
+      after = null, limit = 100, summary = false } = {}) {
       check(canRead(actor), 403, "CRM read permission is required.");
-      check((tag === "" || slug.test(tag)) && (organization === null || positive(organization)) && Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000,
-        400, "Invalid contact filters.");
-      return db.prepare(`SELECT * FROM contacts WHERE (? OR owner_id=?) AND
-        (?='' OR EXISTS(SELECT 1 FROM json_each(tags) WHERE value=?))
-        AND (? IS NULL OR organization_id=?) ORDER BY id LIMIT 100 OFFSET ?`)
-        .all(Number(manager(actor)), actor.id, tag, tag, organization, organization, offset).map(view);
+      const search = bounded(name, 100, "contact name filter", true);
+      const tagList = tags(allTags);
+      check((tag === "" || slug.test(tag)) && (organization === null || positive(organization)) &&
+        Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000 && (after === null || (positive(after) && offset === 0)) &&
+        positive(limit) && limit <= 100 && typeof unassigned === "boolean" && typeof summary === "boolean",400,"Invalid contact filters.");
+      const matching = `FROM contacts c WHERE (? OR c.owner_id=?) AND
+        (?='' OR EXISTS(SELECT 1 FROM json_each(c.tags) WHERE value=?))
+        AND (? IS NULL OR c.organization_id=?) AND (?='' OR instr(lower(c.name),lower(?))>0)
+        AND (?=0 OR c.owner_id IS NULL)
+        AND NOT EXISTS(SELECT 1 FROM json_each(?) requested WHERE requested.value NOT IN (SELECT value FROM json_each(c.tags)))`;
+      const filters = [Number(manager(actor)),actor.id,tag,tag,organization,organization,search,search,Number(unassigned),JSON.stringify(tagList)];
+      const rows = db.prepare("SELECT c.* " + matching + " AND (? IS NULL OR c.id>?) ORDER BY c.id LIMIT ? OFFSET ?")
+        .all(...filters,after,after,limit+1,offset);
+      return { contacts: rows.slice(0,limit).map(view), next_after: rows.length > limit ? rows[limit-1].id : null,
+        ...(summary && { total: db.prepare("SELECT COUNT(*) AS total " + matching).get(...filters).total }) };
     },
     update(actor, id, input) {
       return tx(() => {

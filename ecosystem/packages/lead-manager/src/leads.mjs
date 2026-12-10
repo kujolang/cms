@@ -94,15 +94,29 @@ export function openLeads({ path, receiptSecret, crm, now = Date.now }) {
     get(actor, id) {
       return { lead: publicFields(visible(actor, id)), history: db.prepare("SELECT * FROM history WHERE lead_id=? ORDER BY id DESC LIMIT 100").all(id) };
     },
-    list(actor, { due = false, state = "", before = null, limit = 100 } = {}) {
+    list(actor, options) { return this.queue(actor,options).items; },
+    queue(actor, { due = false, state = "", before = null, limit = 100, owner = null, source = "",
+      followFrom = null, followUntil = null, missingFollowUp = false, summary = false } = {}) {
       const manager = allowed(actor, "leads.manage");
       require(manager || allowed(actor, "leads.read") || allowed(actor, "leads.write"), 403, "Lead permission is required.");
       require(state === "" || Object.hasOwn(transitions, state) || state === "receiving", 400, "Unknown lead state.");
-      require((before === null || positive(before)) && positive(limit) && limit <= 101, 400, "Invalid lead page.");
-      return db.prepare(`SELECT * FROM leads WHERE (? OR owner_id=?) AND (?='' OR state=?)
+      const validTime = value => value === null || (Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000);
+      require((before === null || positive(before)) && positive(limit) && limit <= 101 &&
+        (owner === null || owner === "unassigned" || positive(owner)) && (source === "" || key.test(source)) &&
+        validTime(followFrom) && validTime(followUntil) && (followFrom === null || followUntil === null || followFrom < followUntil) &&
+        typeof missingFollowUp === "boolean" && typeof summary === "boolean", 400, "Invalid lead queue filter.");
+      const from = followFrom === null ? null : new Date(followFrom).toISOString();
+      const until = followUntil === null ? null : new Date(followUntil).toISOString();
+      const matching = `FROM leads WHERE (? OR owner_id=?) AND (?='' OR state=?)
         AND (?=0 OR (follow_up IS NOT NULL AND follow_up<=? AND state NOT IN ('won','lost')))
-        AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?`)
-        .all(Number(manager), actor.id, state, state, Number(due), stamp(), before, before, limit).map(publicFields);
+        AND (? IS NULL OR (?='unassigned' AND owner_id IS NULL) OR owner_id=?)
+        AND (?='' OR source=?) AND (? IS NULL OR follow_up>=?) AND (? IS NULL OR follow_up<?)
+        AND (?=0 OR (follow_up IS NULL AND state NOT IN ('receiving','won','lost')))`;
+      const bindings = [Number(manager),actor.id,state,state,Number(due),stamp(),owner,owner,owner,source,source,from,from,
+        until,until,Number(missingFollowUp)];
+      const items = db.prepare("SELECT * " + matching + " AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?")
+        .all(...bindings,before,before,limit).map(publicFields);
+      return { items, ...(summary && { states: db.prepare("SELECT state,COUNT(*) AS count " + matching + " GROUP BY state ORDER BY state").all(...bindings) }) };
     },
     update(actor, id, input) {
       return tx(() => {

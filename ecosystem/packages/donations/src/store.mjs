@@ -55,7 +55,16 @@ export function openDonations(path, now) {
     invoiceOverlap: "SELECT invoice_id FROM monthly_invoices WHERE order_id=? AND period_start<? AND period_end>?",
     monthlyProgress: "SELECT COALESCE(SUM(c.amount_minor),0) AS total_minor,COUNT(*) AS count FROM monthly_invoices i JOIN contributions c ON c.id=i.order_id WHERE c.campaign=? AND c.currency=?",
     progress: "SELECT COALESCE(SUM(amount_minor),0) AS total_minor,COUNT(*) AS count FROM contributions WHERE campaign=? AND currency=? AND state='paid'",
-    history: "SELECT * FROM contributions WHERE (? IS NULL OR campaign=?) ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?",
+    history: `WITH ledger AS (
+      SELECT c.*, a.contribution_id IS NOT NULL AS recurring,
+        CASE WHEN EXISTS (SELECT 1 FROM monthly_invoices i WHERE i.order_id=c.id) THEN 'paid'
+             WHEN c.state='held' AND c.expires_at<=? THEN 'expired' ELSE c.state END AS current_state
+        FROM contributions c LEFT JOIN monthly_agreements a ON a.contribution_id=c.id
+        WHERE (? IS NULL OR c.campaign=?) AND (? IS NULL OR c.currency=?)
+          AND (? IS NULL OR c.created_at>=?) AND (? IS NULL OR c.created_at<?)
+      )
+      SELECT * FROM ledger WHERE (? IS NULL OR recurring=?) AND (? IS NULL OR current_state=?)
+      ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?`,
     summary: "SELECT ((SELECT COUNT(*) FROM contributions WHERE state='paid') + (SELECT COUNT(*) FROM monthly_invoices)) AS confirmed,(SELECT COUNT(*) FROM contributions WHERE state='payment_review') AS needs_review",
   }).map(([name, statement]) => [name, database.prepare(statement)]));
   function transaction(work) {
@@ -82,8 +91,10 @@ export function openDonations(path, now) {
     },
     monthly: (id) => Boolean(sql.agreement.get(id)),
     invoices: (id) => sql.invoiceHistory.all(id),
-    history(offset, campaign = null) {
-      const rows = sql.history.all(campaign, campaign, offset);
+    history(offset, { campaign = null, currency = null, from = null, until = null, interval = null, state = null } = {}) {
+      const recurring = interval === null ? null : Number(interval === "month");
+      const rows = sql.history.all(now(), campaign, campaign, currency, currency, from, from, until, until,
+        recurring, recurring, state, state, offset);
       return { rows: rows.slice(0, 25), next_offset: rows.length > 25 && offset < 10_000 ? offset + 25 : null };
     },
     summary: () => sql.summary.get(),

@@ -82,3 +82,28 @@ test("title search is literal and excludes hidden topics and inaccessible groups
   assert.deepEqual(store.threads("gold-room", ["gold"], 1, "100% plans"), []);
   assert.throws(() => store.threads("gold-room", ["bronze"], 0, "plans"), { status: 404 });
 });
+
+test("discussion controls and moderation filters preserve group eligibility and hidden post boundaries", t => {
+  let time = 0;
+  const store=openCommunity({path:":memory:",now:()=>++time});
+  t.after(()=>store.close());
+  for (const group of groups) store.setGroup(manager,group);
+  const first=store.create(alice,["gold"],"gold-room",{title:"First",body:"Original"});
+  const second=store.create(alice,["gold"],"gold-room",{title:"Second",body:"Original"});
+  const reply=store.reply(ben,["gold"],first.id,{body:"Unwelcome reply"});
+  const report=store.submitReport(alice,["gold"],first.id,{post_id:reply.id,reason:"off_topic"});
+  store.moderate(moderator,"thread",first.id,{action:"lock",expected_version:1});
+  assert.deepEqual(store.threadPage("gold-room",["gold"],0,{state:"locked"}).threads.map(row=>row.id),[first.id]);
+  assert.equal(store.threadPage("gold-room",["gold"],0,{order:"created"}).threads[0].id,second.id);
+  assert.equal(store.threadPage("gold-room",["gold"],0,{order:"activity"}).threads[0].id,first.id);
+  const page=store.threadPage("gold-room",["gold"],0,{limit:1,counts:true});
+  assert.equal(page.next_offset,1);
+  assert.equal(page.threads[0].visible_posts,2);
+  store.moderate(moderator,"post",reply.id,{action:"hide",expected_version:1});
+  assert.equal(store.threadPage("gold-room",["gold"],0,{limit:1,counts:true}).threads[0].visible_posts,1);
+  assert.equal(store.moderatorQueue(moderator,0,{group:"gold-room",reason:"off_topic",state:"open"})[0].id,report.id);
+  assert.deepEqual(store.moderatorQueue(moderator,0,{group:"common"}),[]);
+  assert.deepEqual(store.moderatorQueue(moderator,0,{reason:"spam"}),[]);
+  assert.deepEqual(store.moderatorQueue(moderator,0,{state:"resolved"}),[]);
+  assert.throws(()=>store.moderatorQueue(ben,0,{group:"gold-room"}),{status:403});
+});

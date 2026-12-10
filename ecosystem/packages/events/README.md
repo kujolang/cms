@@ -61,3 +61,5 @@ confirmed full refund releases the place.
 Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS fixture.
 
 Events managers can narrow the private roster with `attendance=checked-in`, `attendance=awaiting` or `attendance=cancelled`. Filters apply before the existing offset, so check-in has its own bounded roster.
+
+Managers can filter roster check-in work by registration time (`from` and `until` in epoch milliseconds) or by local ticket association (`tickets=paid|refunded|free`). Set a bounded `limit` and follow `next_offset`. `summary=true` returns filtered attendance totals and `view=counts` skips individual attendee rows.

@@ -115,7 +115,9 @@ export function createCommunityServer({
         }
         return send(response, 200, store.setGroup(actor, input));
       }
-      if (method === "GET" && pathname === "/v1/admin/reports") return send(response, 200, { reports: store.moderatorQueue(actor, offset) });
+      if (method === "GET" && pathname === "/v1/admin/reports") return send(response,200,{reports:store.moderatorQueue(actor,offset,{
+        group:searchParams.get("group") ?? "",reason:searchParams.get("reason") ?? "",state:searchParams.get("state") ?? "",
+      })});
       if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200, { events: store.audit(actor, offset) });
       const moderation = /^\/v1\/admin\/(threads|posts|reports)\/([a-f0-9-]{36})$/u.exec(pathname);
       if (method === "POST" && moderation) {
@@ -128,7 +130,13 @@ export function createCommunityServer({
       await active();
       const membershipTiers = await tiers(session);
       if (method === "GET" && pathname === "/v1/groups") return send(response, 200, { groups: store.groups(membershipTiers) });
-      if (method === "GET" && groupRoute) return send(response, 200, { threads: store.threads(groupRoute[1], membershipTiers, offset, searchParams.get("q") ?? "") });
+      if (method === "GET" && groupRoute) {
+        const limit=searchParams.get("limit") ?? "50";
+        const value=searchParams.get("counts");
+        if (!/^\d{1,2}$/u.test(limit) || (value!==null && !["true","false"].includes(value))) throw new CommunityError(400,"Invalid discussion page.");
+        return send(response,200,store.threadPage(groupRoute[1],membershipTiers,offset,{search:searchParams.get("q") ?? "",
+          state:searchParams.get("state") ?? "",order:searchParams.get("order") ?? "activity",limit:Number(limit),counts:value==="true"}));
+      }
       if (method === "POST" && groupRoute) return send(response, 201,
         store.create(actor, membershipTiers, groupRoute[1], await read(request, ["title", "body"])));
       if (method === "GET" && threadRoute && !threadRoute[2]) return send(response, 200, store.read(threadRoute[1], membershipTiers, offset));

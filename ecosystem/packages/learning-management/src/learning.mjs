@@ -205,15 +205,34 @@ export function openLearning({ path, now = Date.now }) {
         return { complete: true, reused: !changed };
       });
     },
-    progress(actor, course) {
+    progress(actor, course, { lessonKey = "", result = "", scope = "all", limit = 100, offset = 0 } = {}) {
       return tx(() => {
         const lessons = snapshot(actor, course);
-        const attempts = db.prepare(`SELECT id,lesson,lesson_version,score,passed,created_at FROM attempts WHERE course_id=? AND learner=?
-          ORDER BY created_at DESC,rowid DESC LIMIT 100`).all(course.id, actor.id).map((item) => ({ ...item, passed: item.passed === 1 }));
+        const byKey = new Map(lessons.map(item => [item.key,item]));
+        check((lessonKey === "" || byKey.has(lessonKey)) && ["","passed","failed"].includes(result) &&
+          ["all","current"].includes(scope) && positive(limit) && limit<=100 && Number.isSafeInteger(offset) && offset>=0 && offset<=50_000,
+          400,"Invalid attempt filters.");
+        const passedValue = result === "" ? null : Number(result === "passed");
+        const revisions = scope === "current" ? JSON.stringify(lessons.filter(item => item.available)) : null;
+        const rows = db.prepare(`SELECT id,lesson,lesson_version,score,passed,created_at FROM attempts a WHERE course_id=? AND learner=?
+          AND (?='' OR lesson=?) AND (? IS NULL OR passed=?)
+          AND (? IS NULL OR EXISTS(SELECT 1 FROM json_each(?) current WHERE json_extract(current.value,'$.key')=a.lesson
+            AND json_extract(current.value,'$.version')=a.lesson_version))
+          ORDER BY created_at DESC,rowid DESC LIMIT ? OFFSET ?`).all(course.id,actor.id,lessonKey,lessonKey,passedValue,passedValue,
+          revisions,revisions,limit+1,offset);
+        const attempts = rows.slice(0,limit).map(item=>({...item,passed:item.passed===1}));
         const completed = lessons.filter(item => item.complete).length;
-        return { lessons, attempts, completed, total: lessons.length,
-          next_lesson: lessons.find(item => item.available && !item.complete)?.key ?? null,
-          certificate_ready: lessons.length > 0 && completed === lessons.length };
+        const modules = course.modules.map(module => {
+          const items = module.lessons.map(item => byKey.get(item.key));
+          return { key: module.key, completed:items.filter(item=>item.complete).length,
+            unavailable:items.filter(item=>!item.available).length, total:items.length };
+        });
+        const next = lessons.find(item => item.available && !item.complete);
+        const certificateReady = lessons.length > 0 && completed === lessons.length;
+        const nextAction = next ? (lessonSpec(course,next.key).requires_quiz ? "quiz" : "lesson") : certificateReady ? "certificate" : "waiting";
+        return { lessons,attempts,completed,total:lessons.length,modules,next_lesson:next?.key ?? null,
+          next_action:nextAction,certificate_ready:certificateReady,
+          next_offset:rows.length>limit && offset+limit<=50_000 ? offset+limit : null };
       }, false);
     },
     issue(actor, course) {

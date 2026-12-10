@@ -46,3 +46,5 @@ The aggregate CMS Ability `plugin-learning_management/learning-status` requires 
 Back up the private SQLite database with SQLite's backup facility. Deactivation stops new enrollment and delivery. Read access to earned certificates and authorized lesson administration remains available. After building both the Memberships and Learning Management ZIPs, run `CMS_REPO=/path/to/cms npm run test:cms` to verify a disposable CMS instance with fictitious learners.
 
 Authorized learner progress includes `next_lesson`, the first available incomplete lesson in course order, and `certificate_ready` for the current lesson revisions. A newly revised lesson can reappear as the next action without deleting an earlier issued certificate.
+
+Learner progress includes per-module completion and unavailable lesson counts, plus `next_action` for the next lesson, required quiz, certificate or unavailable material. Attempt history accepts a course `lesson`, `result=passed|failed` and `scope=current` to omit attempts for superseded lesson revisions. Use `limit`, `offset` and `next_offset` to page through attempts.

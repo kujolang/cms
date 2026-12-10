@@ -141,13 +141,21 @@ export function openCommunity({ path, now = Date.now }) {
     groups(tiers) {
       return db.prepare("SELECT * FROM groups WHERE enabled=1 ORDER BY key").all().filter((row) => eligible(row, tiers)).map(publicGroup);
     },
-    threads(groupKey, tiers, skip, search = "") {
+    threads(groupKey,tiers,skip,search="") { return this.threadPage(groupKey,tiers,skip,{search}).threads; },
+    threadPage(groupKey,tiers,skip,{ search="", state="", order="activity", limit=50, counts=false }={}) {
       return tx(() => {
-        visibleGroup(groupKey, tiers);
-        const title = text(search, 120, "discussion search", true);
-        return db.prepare(`SELECT * FROM threads WHERE group_key=? AND hidden=0 AND (?='' OR instr(lower(title),lower(?))>0)
-          ORDER BY updated_at DESC,id LIMIT 50 OFFSET ?`).all(groupKey, title, title, offset(skip)).map(publicThread);
-      }, false);
+        visibleGroup(groupKey,tiers);
+        const title = text(search,120,"discussion search",true);
+        check(["","open","locked"].includes(state) && ["activity","created"].includes(order) && Number.isSafeInteger(limit) &&
+          limit>=1 && limit<=50 && typeof counts==="boolean",400,"Invalid discussion filters.");
+        const orderBy = order==="created" ? "created_at" : "updated_at";
+        const page = offset(skip);
+        const rows = db.prepare(`SELECT * FROM threads WHERE group_key=? AND hidden=0 AND (?='' OR instr(lower(title),lower(?))>0)
+          AND (?='' OR locked=?) ORDER BY ${orderBy} DESC,id LIMIT ? OFFSET ?`).all(groupKey,title,title,state,Number(state==="locked"),limit+1,page);
+        const posts = counts ? db.prepare("SELECT COUNT(*) AS count FROM posts WHERE thread_id=? AND hidden=0") : null;
+        return { threads:rows.slice(0,limit).map(row=>({...publicThread(row),...(posts && { visible_posts:posts.get(row.id).count })})),
+          next_offset:rows.length>limit && page+limit<=100_000 ? page+limit : null };
+      },false);
     },
     create(actor, tiers, groupKey, input) {
       const title = text(input.title, 180, "discussion title");
@@ -197,11 +205,14 @@ export function openCommunity({ path, now = Date.now }) {
         return { id, reused: false };
       });
     },
-    moderatorQueue(actor, skip) {
+    moderatorQueue(actor, skip, {group="",reason="",state=""}={}) {
       moderator(actor);
+      check((group===""||key(group)) && (reason===""||reasons.includes(reason)) &&
+        ["","open","resolved","dismissed"].includes(state),400,"Invalid report filters.");
       return db.prepare(`SELECT r.*,p.thread_id,p.body,p.hidden AS post_hidden,p.version AS post_version,t.version AS thread_version
         FROM reports r JOIN posts p ON p.id=r.post_id JOIN threads t ON p.thread_id=t.id
-        ORDER BY r.created_at DESC,r.id LIMIT 50 OFFSET ?`).all(offset(skip));
+        WHERE (?='' OR t.group_key=?) AND (?='' OR r.reason=?) AND (?='' OR r.state=?)
+        ORDER BY r.created_at DESC,r.id LIMIT 50 OFFSET ?`).all(group,group,reason,reason,state,state,offset(skip));
     },
     moderate(actor, item, id, input) {
       moderator(actor);

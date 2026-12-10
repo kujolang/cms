@@ -74,3 +74,22 @@ test("a newly required quiz needs evidence even when the authored lesson version
   assert.notEqual(updated.id, original.id);
   assert.equal(store.certificate(student, original.id).id, original.id);
 });
+
+test("learner progress separates modules, next action and filtered revision-aware attempt history", t => {
+  const store=fixtureStore(t);
+  store.enroll(student,spec);
+  assert.equal(store.progress(student,spec).next_action,"quiz");
+  store.quiz(student,spec,"introduction",{expected_version:1,answers:[1]});
+  store.quiz(student,spec,"introduction",{expected_version:1,answers:[0]});
+  assert.deepEqual(store.progress(student,spec).modules,[{key:"fundamentals",completed:1,unavailable:0,total:2}]);
+  assert.equal(store.progress(student,spec).next_action,"lesson");
+  assert.equal(store.progress(student,spec,{lessonKey:"reflection"}).attempts.length,0);
+  assert.equal(store.progress(student,spec,{lessonKey:"introduction",result:"failed"}).attempts.length,1);
+  const page=store.progress(student,spec,{limit:1});
+  assert.equal(page.next_offset,1);
+  assert.notEqual(store.progress(student,spec,{limit:1,offset:page.next_offset}).attempts[0].id,page.attempts[0].id);
+  store.author(admin,spec,"introduction",{...authored,expected_version:1});
+  assert.equal(store.progress(student,spec,{scope:"current"}).attempts.length,0);
+  assert.equal(store.progress(student,spec).attempts.length,2);
+  assert.throws(()=>store.progress(other,spec,{scope:"current"}),{status:403});
+});

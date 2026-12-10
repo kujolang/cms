@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { openEvents, publicEvent } from "../src/events.mjs";
@@ -52,4 +53,34 @@ test("external ticket events cannot issue a local free registration", (t) => {
   t.after(() => store.close());
   const event = publicEvent(raw({ event: { ...fixture.meta.event, ticket_url: "https://tickets.example.test/fixture" } }));
   assert.throws(() => store.register(user, event), { status: 409 });
+});
+
+test("operator roster supports ticket and registration-time filters, page size, totals and counts-only review", t => {
+  let clock = yearStart;
+  const store = openEvents({ path: ":memory:", now: () => clock });
+  t.after(store.close);
+  const event = { ...publicEvent(raw()), capacity: 4 };
+  const first = store.register(user, event);
+  clock += 1000;
+  const second = store.register(other, event);
+  store.attendance(administrator, second.id, true);
+  assert.deepEqual(store.rosterPage(administrator, event.id, { from: clock }).registrations.map(row => row.id), [second.id]);
+  assert.deepEqual(store.rosterPage(administrator, event.id, { tickets: "free" }).registrations.length, 2);
+  assert.deepEqual(store.rosterPage(administrator, event.id, { tickets: "paid" }).registrations, []);
+  const page = store.rosterPage(administrator, event.id, { limit: 1, summary: true });
+  assert.equal(page.registrations[0].id, first.id);
+  assert.equal(page.next_offset, 1);
+  assert.deepEqual({ ...page.counts }, { total: 2, checked_in: 1, awaiting: 1, cancelled: 0 });
+  const counts = store.rosterPage(administrator, event.id, { view: "counts" });
+  assert.deepEqual(counts.registrations, []);
+  assert.equal(counts.counts.checked_in, 1);
+  assert.throws(() => store.rosterPage(user, event.id, { view: "counts" }), { status: 403 });
+  const ticketEvent = { ...event,ticket_price:{ amount_minor:900,currency:"USD" } };
+  const order = store.reserve({id:4},ticketEvent,randomUUID());
+  store.payment({order_id:order.order_id,event_id:"fixture-payment",amount_minor:900,currency:"USD",status:"paid"},ticketEvent);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"paid"}).registrations.length,1);
+  store.refund({order_id:order.order_id,refund_id:randomUUID(),provider_refund_id:"re_fixture_123",amount_minor:900,currency:"USD",status:"succeeded"});
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"refunded"}).registrations.length,1);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"paid"}).registrations.length,0);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"free"}).registrations.length,2);
 });

@@ -59,3 +59,24 @@ test("reply eligibility follows approved ancestry beyond the bounded display", t
   comments.decide(parent.id, "hidden", 2, 500);
   assert.throws(() => comments.submit(1, { id: 802 }, followup), { status: 404 });
 });
+
+test("moderation supports entry and age queues, pagination, totals and ancestry preview", t => {
+  let tick=2000;
+  const comments=openComments(":memory:",()=>++tick);
+  t.after(comments.close);
+  const submit=(entry,parent=null)=>comments.submit(entry,{id:1},{request_id:randomUUID(),body:"Fixture",parent});
+  const root=submit(10);
+  comments.decide(root.id,"approved",1,5);
+  const reply=submit(10,root.id);
+  const newer=submit(10);
+  submit(20);
+  const first=comments.moderationPage("pending",0,{entry:10,limit:1,summary:true,ancestry:true});
+  assert.equal(first.comments[0].id,reply.id);
+  assert.equal(first.comments[0].approval_visible,true);
+  assert.deepEqual(first.states,{approved:1,pending:2});
+  assert.equal(first.next_offset,1);
+  assert.equal(comments.moderationPage("pending",first.next_offset,{entry:10,limit:1}).comments[0].id,newer.id);
+  assert.deepEqual(comments.moderationPage("pending",0,{entry:10,before:first.comments[0].posted+1}).comments.map(row=>row.id),[reply.id]);
+  comments.decide(root.id,"hidden",2,5);
+  assert.equal(comments.moderationPage("pending",0,{entry:10,ancestry:true}).comments[0].approval_visible,false);
+});

@@ -104,8 +104,15 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
         }
         const offset = searchParams.get("offset") ?? "0";
         if (!/^\d{1,6}$/u.test(offset)) throw new AffiliateError(400, "Use a valid report offset");
+        const checked = searchParams.get("checked_before");
+        const limit = searchParams.get("limit") ?? "200";
+        const summary = searchParams.get("summary");
+        if ((checked !== null && !/^\d{1,16}$/u.test(checked)) || !/^\d{1,3}$/u.test(limit) ||
+            (summary !== null && !["true", "false"].includes(summary))) throw new AffiliateError(400, "Invalid report filter");
         return send(response, 200, { from: new Date(from).toISOString(), until: new Date(until).toISOString(),
-          ...ledger.report(from, until, Number(offset), searchParams.get("affiliate")), disbursements: "not_enabled" });
+          ...ledger.report(from, until, Number(offset), searchParams.get("affiliate"), { currency: searchParams.get("currency"),
+            settlement: searchParams.get("settlement"), checkedBefore: checked === null ? null : Number(checked),
+            limit: Number(limit), summary: summary === "true" }), disbursements: "not_enabled" });
       }
       throw new AffiliateError(404, "Unknown referral route");
     } catch (error) {

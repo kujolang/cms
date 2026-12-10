@@ -51,3 +51,24 @@ test("shipment queue separates states, pages deterministically and omits trackin
   assert.equal(Object.hasOwn(store.queue("shipped", 0).shipments[0], "tracking"), false);
   assert.throws(() => store.queue("all", 0), { status: 400 });
 });
+
+test("operator queues support method, shift windows, priorities, page sizes and workload totals", t => {
+  let time = 1000;
+  const store = openFulfillment(":memory:", () => time);
+  t.after(store.close);
+  const [early, later, express] = [randomUUID(), randomUUID(), randomUUID()];
+  store.create(early, "ground");
+  time = 2000;
+  store.create(later, "ground");
+  time = 3000;
+  store.create(express, "express");
+  assert.deepEqual(store.queue("pending", 0, { method: "ground" }).shipments.map(row => row.order_id), [later, early]);
+  assert.deepEqual(store.queue("pending", 0, { from: 1000, until: 2000 }).shipments.map(row => row.order_id), [early]);
+  assert.equal(store.queue("pending", 0, { order: "oldest" }).shipments[0].order_id, early);
+  const first = store.queue("pending", 0, { method: "ground", limit: 1, summary: true });
+  assert.equal(first.total, 2);
+  assert.equal(first.shipments.length, 1);
+  assert.equal(first.next_offset, 1);
+  assert.equal(store.queue("pending", first.next_offset, { method: "ground", limit: 1 }).shipments[0].order_id, early);
+  assert.throws(() => store.queue("pending", 0, { from: 3, until: 2 }), { status: 400 });
+});

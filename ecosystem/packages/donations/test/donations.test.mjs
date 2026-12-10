@@ -174,3 +174,23 @@ test("campaign filters separate private contribution history", async t => {
   assert.equal((await f.call(history + "?campaign=reading-room", { bearer: f.settlementBearer })).code, 401);
   assert.equal((await f.call(history + "?campaign=INVALID", admin)).code, 400);
 });
+
+test("private reconciliation filters ledger times, currency, intervals and current status", async t => {
+  const f = await fixture(t);
+  const donor = attempt();
+  assert.equal((await f.call(campaign + "/contribute", { body: donor })).code, 200);
+  const history = "/v1/admin/contributions";
+  const admin = { bearer: f.adminBearer };
+  const ledger = await f.call(history + "?view=ledger&currency=USD&interval=once&state=held", admin);
+  assert.equal(ledger.data.items.length, 1);
+  const [row] = ledger.data.items;
+  assert.equal(row.contribution_id, donor.request_id);
+  assert.ok(!JSON.stringify(row).includes(donor.donor_name));
+  for (const mismatch of ["currency=CAD", "interval=month", "state=paid", "until=" + row.created_at]) {
+    assert.deepEqual((await f.call(history + "?" + mismatch, admin)).data.items, []);
+  }
+  assert.equal((await f.call(history + "?from=" + row.created_at, admin)).data.items.length, 1);
+  assert.equal((await f.call("/v1/integrations/payments", { bearer: f.settlementBearer, body: settlement(donor) })).code, 200);
+  assert.equal((await f.call(history + "?state=paid&view=ledger", admin)).data.items[0].state, "paid");
+  assert.equal((await f.call(history + "?state=held", admin)).data.items.length, 0);
+});

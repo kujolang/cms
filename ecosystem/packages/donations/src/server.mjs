@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { campaigns, credential, DonationError, donorSecret, fields, key, publicOrigin, uuid } from "./model.mjs";
+import { campaigns, credential, DonationError, donorSecret, fields, key, knownCurrencies, publicOrigin, uuid } from "./model.mjs";
 import { openDonations } from "./store.mjs";
 import { campaignPage, indexPage, receiptPage } from "./views.mjs";
 
@@ -195,8 +195,28 @@ export function createDonationsServer({
       if (!Number.isInteger(offset) || offset < 0 || offset > 10_000 || offset % 25) throw new DonationError("Use a valid history offset.");
       const campaign = searchParams.get("campaign");
       if (campaign !== null && !key.test(campaign)) throw new DonationError("Use a valid campaign key.");
-      const history = store.history(offset, campaign);
-      return reply(res, 200, { items: history.rows.map(privateContribution), offset, next_offset: history.next_offset });
+      const timestamp = name => {
+        const raw = searchParams.get(name);
+        if (raw === null) return null;
+        if (!/^\d{1,16}$/u.test(raw) || !Number.isSafeInteger(Number(raw))) throw new DonationError("Use epoch-millisecond history times.");
+        return Number(raw);
+      };
+      const from = timestamp("from");
+      const until = timestamp("until");
+      const currency = searchParams.get("currency");
+      const interval = searchParams.get("interval");
+      const state = searchParams.get("state");
+      const projection = searchParams.get("view");
+      if ((from !== null && until !== null && from >= until) || (currency !== null && !knownCurrencies.has(currency)) ||
+          (interval !== null && !["once", "month"].includes(interval)) ||
+          (state !== null && !["held", "expired", "paid", "payment_review"].includes(state)) ||
+          (projection !== null && projection !== "ledger")) throw new DonationError("Invalid contribution history filter.");
+      const history = store.history(offset, { campaign, currency, from, until, interval, state });
+      const items = history.rows.map(row => projection === "ledger" ? {
+        contribution_id: row.id, campaign: row.campaign, currency: row.currency, amount_minor: row.amount_minor,
+        state: row.current_state, interval: row.recurring ? "month" : "once", created_at: row.created_at,
+      } : privateContribution(row));
+      return reply(res, 200, { items, offset, next_offset: history.next_offset });
     }
     const reference = /^\/v1\/integrations\/orders\/([a-f0-9-]{36})$/.exec(pathname);
     if (method === "GET" && reference && uuid.test(reference[1])) {
