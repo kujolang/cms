@@ -64,6 +64,11 @@ jobs:
           KUJO_BIN: ${{ steps.kujo.outputs.kujo-path }}
         run: |
           set -euo pipefail
+          ability_bridge="$RUNNER_TEMP/kujo-ability-bridge"
+          git init --quiet "$ability_bridge"
+          git -C "$ability_bridge" fetch --quiet --depth=1 https://github.com/kujolang/mcp.git b4fe83203543bd637c8bb38bb6b9a5d6db2c7a03
+          git -C "$ability_bridge" checkout --quiet --detach FETCH_HEAD
+          export CMS_ABILITY_MCP_BRIDGE="$ability_bridge/integrations/kujo-ability/bin/kujo-ability-mcp.mjs"
           export CMS_PAGE_BUILDER_CHROMIUM="$(command -v google-chrome)"
           export POPUP_RUN_BROWSER=1 PORTAL_RUN_BROWSER=1 PORTAL_CHROMIUM="$CMS_PAGE_BUILDER_CHROMIUM"
           node ecosystem/scripts/certify.mjs --artifact-check --summary

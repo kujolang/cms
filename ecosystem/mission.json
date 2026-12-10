@@ -2192,7 +2192,8 @@
       "checks": [
         "Privacy-minimized aggregation and protected reports via a live CMS.",
         "Release ZIP and detached digest match.",
-        "Independent native review and exact unit run verified aggregate traffic, per-content path, configured campaigns and referrers, conversion reporting, consent flags and retention. B07 now requires explicit first-party measurement consent and honors privacy signals."
+        "Independent native review and exact unit run verified aggregate traffic, per-content path, configured campaigns and referrers, conversion reporting, consent flags and retention. B07 now requires explicit first-party measurement consent and honors privacy signals.",
+        "The exact candidate reports grouped, scoped retained counts through connector API, CLI, the native CMS Ability, and an authenticated MCP host."
       ],
       "independent_review": "Independent native review and exact unit run verified aggregate traffic, per-content path, configured campaigns and referrers, conversion reporting, consent flags and retention. B07 now requires explicit first-party measurement consent and honors privacy signals.",
       "receipts": [
@@ -2270,7 +2271,8 @@
       "checks": [
         "Typed conditional forms, admission controls, signed notifications and scoped lead projection.",
         "Release ZIP and detached digest match.",
-        "Exact archive independently passed the Chromium configure, conditional field, submit and moderate flow. The consent-scoped Newsletter bridge passed on both supported Kujo versions."
+        "Exact archive independently passed the Chromium configure, conditional field, submit and moderate flow. The consent-scoped Newsletter bridge passed on both supported Kujo versions.",
+        "The exact candidate verifies visual draft preview and duplication, scoped moderation counts, and authenticated CLI, CMS Ability and MCP reporting without response values."
       ],
       "independent_review": "Separate Chromium reviewer exercised visual configuration and public moderation flow from exact installed source, independently verified the cross-package consent path and confirmed the original Contact Form remains intact.",
       "receipts": [
@@ -2384,7 +2386,8 @@
       "checks": [
         "Live public published-content index and protected status/reporting.",
         "Release ZIP and detached digest match.",
-        "The exact installed ZIP passed native search, approvals, metrics, public visibility and queued refresh on Kujo 1.2.2, 1.8.0 and 1.10.0."
+        "The exact installed ZIP passed native search, approvals, metrics, public visibility and queued refresh on Kujo 1.2.2, 1.8.0 and 1.10.0.",
+        "The exact candidate verifies protected synthetic relevance checks using live public eligibility, with pass/fail CLI output and unchanged visitor metrics."
       ],
       "independent_review": "Integration reviewer inspected query, index authorization and current eligibility checks and reran the unit and CMS suites.",
       "receipts": [
@@ -2422,7 +2425,8 @@
       "checks": [
         "Approved destinations with scoped campaign state and tracked URL generation.",
         "Release ZIP and detached digest match.",
-        "Independent exact native review and source unit suite verified UTM links, protected campaign-to-landing association, successful demo conversion through the actual site and aggregate reporting."
+        "Independent exact native review and source unit suite verified UTM links, protected campaign-to-landing association, successful demo conversion through the actual site and aggregate reporting.",
+        "The exact candidate joins scoped Analytics landing and conversion breakdowns, verifies attribution scope and reports retention gaps."
       ],
       "independent_review": "Independent exact native review and source unit suite verified UTM links, protected campaign-to-landing association, successful demo conversion through the actual site and aggregate reporting.",
       "receipts": [
@@ -2885,7 +2889,8 @@
       "checks": [
         "Real CMS sessions and concurrent availability, ownership and cancellation.",
         "Release ZIP and detached digest match.",
-        "Independent exact native review verified live staff/service schedules, time-zone transitions, overlap protection and customer/operator cancellation."
+        "Independent exact native review verified live staff/service schedules, time-zone transitions, overlap protection and customer/operator cancellation.",
+        "The exact candidate verifies staff-local holiday and timed closures, DST consistency, stale availability rejection and preservation of existing reservations."
       ],
       "independent_review": "Independent exact native review verified live staff/service schedules, time-zone transitions, overlap protection and customer/operator cancellation.",
       "receipts": [

@@ -34,7 +34,7 @@ Effect kinds are intentionally limited to `read`, `write`, `delete`, and `extern
 - `GET /v1/abilities` returns resolved CMS descriptors with their nested portable definitions.
 - `GET /v1/abilities/definitions` returns only validated `kujo.ability/v1` definitions.
 - `GET /v1/abilities/categories` returns CMS presentation categories.
-- `GET /v1/ai/mcp/tools` returns enabled MCP-ready projections with canonical Ability ID, version, effects, and input/output schemas.
+- `GET /v1/ai/mcp/tools` returns enabled projections permitted by the caller's role, with canonical Ability ID, version, effects, and input/output schemas.
 
 All four routes require an authenticated principal with `cms.read` or the more specific descriptor permission.
 
@@ -112,6 +112,17 @@ Use loopback HTTP only for local development. Customer-hosted deployments must
 use HTTPS and a distinct least-privilege token per human or workload. The
 public `mcp.kujolang.ai` catalog is unrelated to this privileged execution
 boundary and must not receive CMS credentials.
+
+The expansion acceptance workflow pins the [verified bridge source](https://github.com/kujolang/mcp/commit/b4fe83203543bd637c8bb38bb6b9a5d6db2c7a03),
+which supports underscore-bearing plugin identifiers such as `forms_builder`
+and valid object inputs that omit `properties`. Use that revision or a release
+that includes it for the expanded catalog. Set `KUJO_ABILITY_GATEWAY_URL` and
+`KUJO_ABILITY_GATEWAY_TOKEN` in the MCP host's protected environment and launch
+`node integrations/kujo-ability/bin/kujo-ability-mcp.mjs` from the Kujo MCP
+checkout. Invoke `plugin-analytics__analytics-breakdown` and
+`plugin-forms_builder__forms-overview` once their packages are configured and
+enabled. Both reports use `admin.plugins`. Forms submission bodies remain in
+the private operator inbox.
 
 ## Compatibility
 

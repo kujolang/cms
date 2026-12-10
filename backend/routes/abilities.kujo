@@ -2,6 +2,7 @@ from backend.core.database import db_execute_safe, db_query_safe
 from backend.core.http import created, fail, get_header, guard_request, idempotency_complete, ok, parse_json_body, write_audit
 from backend.core.utils import dict_get_or
 from backend.modules.ability_contract import ABILITY_SCHEMA_ID, validate_ability_definition, validate_ability_invocation, validate_ability_value, ability_definition_digest
+from backend.modules.auth import permissions_allow
 from backend.routes.entries import apply_seo_changes, normalize_seo_changes
 from backend.routes.extensions import extension_ai_registry, extension_plugin_runtime
 from backend.routes.plugins import validate_handler_url_policy
@@ -248,10 +249,10 @@ export mcp_tool_descriptors := func() {
 	return tools
 }
 
-func resolved_mcp_tool_descriptors(ctx) {
+func resolved_mcp_tool_descriptors(ctx, permissions) {
 	tools := []
 	for ability in resolved_ability_registry(ctx) {
-		if ability["enabled"] == true {
+		if ability["enabled"] == true && permissions_allow(permissions, ability["permission"]) {
 			parts := split(ability["name"], "/")
 			tools = push(tools, {
 				"name": parts[0] + "__" + parts[1], "title": ability["label"], "description": ability["description"],
@@ -499,7 +500,7 @@ func execute_cms_ability_handler(req, ctx, ability, input) {
 		connectors := resolved_connector_registry(ctx)
 		configured := 0
 		for item in connectors { if item["configured"] == true { configured = configured + 1 } }
-		return {"ok": true, "result": {"connectors": connectors, "configured_count": configured, "ability_count": len(resolved_ability_registry(ctx)), "mcp_tool_count": len(resolved_mcp_tool_descriptors(ctx)), "secrets_exposed": false}}
+		return {"ok": true, "result": {"connectors": connectors, "configured_count": configured, "ability_count": len(resolved_ability_registry(ctx)), "mcp_tool_count": len(resolved_mcp_tool_descriptors(ctx, ["*"])), "secrets_exposed": false}}
 	}
 	if name == "seo/update-entry" {
 		entry_id := to_int(dict_get_or(input, "entry_id", 0))
@@ -885,7 +886,7 @@ export register_ability_routes := func(server, ctx) {
 		guard := guard_request(req, ctx, "cms.read")
 		if guard["ok"] == false { return guard["response"] }
 		req = guard["request"]
-		tools := resolved_mcp_tool_descriptors(ctx)
+		tools := resolved_mcp_tool_descriptors(ctx, guard["auth"]["permissions"])
 		return ok(ctx["cfg"], {"tools": tools, "count": len(tools), "protocol": "mcp-ready", "transport": "CMS REST abilities"})
 	})
 	return server
