@@ -3,15 +3,16 @@ export const schema = "kujo.cms.blocks/v1";
 const allowedFields = {
   text: ["text"],
   heading: ["level", "text"],
-  image: ["src", "alt", "caption"],
+  image: ["src", "alt", "caption", "width", "height"],
   gallery: ["images"],
-  video: ["src", "label", "captions"],
+  video: ["src", "label", "captions", "caption_language", "caption_label"],
   button: ["href", "label"],
   columns: ["columns"],
-  quotation: ["text", "attribution"],
+  quotation: ["text", "attribution", "cite"],
+  list: ["ordered", "items"],
   table: ["caption", "headers", "rows", "row_headers"],
   accordion: ["items"],
-  feature: ["title", "text", "image", "action"],
+  feature: ["title", "text", "image", "action", "heading_level"],
 };
 
 const escapes = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" };
@@ -60,6 +61,13 @@ function image(value, path) {
   url(value.src, `${path}.src`);
   text(value.alt, 500, `${path}.alt`, true);
   optionalText(value.caption, 1000, `${path}.caption`);
+  if (value.width !== undefined || value.height !== undefined) {
+    for (const dimension of ["width", "height"]) {
+      if (!Number.isInteger(value[dimension]) || value[dimension] < 1 || value[dimension] > 8192) {
+        fail(`${path}.${dimension}`, "expected both image dimensions between 1 and 8192");
+      }
+    }
+  }
 }
 
 function button(value, path) {
@@ -86,6 +94,7 @@ export function validateDocument(document) {
         case "quotation":
           text(fields.text, 8000, `${at}.text`);
           optionalText(fields.attribution, 200, `${at}.attribution`);
+          if (fields.cite !== undefined) url(fields.cite, `${at}.cite`);
           break;
         case "heading":
           if (![2, 3, 4, 5, 6].includes(fields.level)) fail(at, "heading level must be between 2 and 6");
@@ -102,9 +111,17 @@ export function validateDocument(document) {
           url(fields.src, `${at}.src`, /\.(mp4|webm)$/i);
           url(fields.captions, `${at}.captions`, /\.vtt$/i);
           text(fields.label, 300, `${at}.label`);
+          if (fields.caption_language !== undefined && (typeof fields.caption_language !== "string" ||
+              !/^[a-z]{2,8}(?:-[a-z0-9]{1,8}){0,3}$/iu.test(fields.caption_language))) fail(`${at}.caption_language`, "expected a language tag");
+          if (fields.caption_language !== undefined || fields.caption_label !== undefined) text(fields.caption_label, 80, `${at}.caption_label`);
           break;
         case "button":
           button(fields, at);
+          break;
+        case "list":
+          if (typeof fields.ordered !== "boolean") fail(`${at}.ordered`, "expected a boolean");
+          array(fields.items, 1, 40, `${at}.items`);
+          fields.items.forEach((item, index) => text(item, 1000, `${at}.items[${index}]`));
           break;
         case "columns":
           array(fields.columns, 2, 4, at);
@@ -131,6 +148,7 @@ export function validateDocument(document) {
           break;
         case "feature":
           text(fields.title, 300, `${at}.title`);
+          if (fields.heading_level !== undefined && ![2, 3, 4, 5, 6].includes(fields.heading_level)) fail(`${at}.heading_level`, "expected a heading level between 2 and 6");
           text(fields.text, 4000, `${at}.text`);
           if (fields.image !== undefined) image(fields.image, `${at}.image`);
           if (fields.action !== undefined) button(fields.action, `${at}.action`);
@@ -146,7 +164,7 @@ export function validateDocument(document) {
 const managedImage = /^\/media\/[a-f0-9]{32}\.(png|jpe?g|gif|webp)$/u;
 const imageHtml = (block, preview) => {
   if (preview && !managedImage.test(block.src)) return paragraph("Image preview unavailable" + (block.alt ? " · " + block.alt : ""));
-  return `<figure><img loading="lazy" decoding="async" src="${escape(block.src)}" alt="${escape(block.alt)}">${block.caption ? `<figcaption>${escape(block.caption)}</figcaption>` : ""}</figure>`;
+  return `<figure><img${block.width ? ` width="${block.width}" height="${block.height}"` : ""} loading="lazy" decoding="async" src="${escape(block.src)}" alt="${escape(block.alt)}">${block.caption ? `<figcaption>${escape(block.caption)}</figcaption>` : ""}</figure>`;
 };
 const buttonHtml = block => `<a class="kujo-block-action" href="${escape(block.href)}">${escape(block.label)}</a>`;
 const paragraph = value => `<p>${escape(value)}</p>`;
@@ -160,10 +178,14 @@ function render(blocks, preview) {
       case "gallery": return `<div class="kujo-block-gallery">${block.images.map(image => imageHtml(image, preview)).join("")}</div>`;
       case "video":
         if (preview) return paragraph("Video preview unavailable · " + block.label);
-        return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="en" label="English" src="${escape(block.captions)}" default></video>`;
+        return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="${escape(block.caption_language ?? "en")}" label="${escape(block.caption_label ?? "English")}" src="${escape(block.captions)}" default></video>`;
       case "button": return buttonHtml(block);
       case "quotation":
-        return `<figure><blockquote>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
+        return `<figure><blockquote${block.cite ? ` cite="${escape(block.cite)}"` : ""}>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
+      case "list": {
+        const tag = block.ordered ? "ol" : "ul";
+        return `<${tag}>${block.items.map(item => `<li>${escape(item)}</li>`).join("")}</${tag}>`;
+      }
       case "columns":
         return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column, preview)}</div>`).join("")}</div>`;
       case "table":
@@ -171,7 +193,7 @@ function render(blocks, preview) {
       case "accordion":
         return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
       case "feature":
-        return `<section><h2>${escape(block.title)}</h2>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action) : ""}</section>`;
+        return `<section><h${block.heading_level ?? 2}>${escape(block.title)}</h${block.heading_level ?? 2}>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action) : ""}</section>`;
     }
   }).join("\n");
 }

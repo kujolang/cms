@@ -4,8 +4,8 @@
   "key": "analytics",
   "version": "1.0.0",
   "artifact": "analytics-1.0.0.zip",
-  "sha256": "693f0d272cac811207d9db9d2ab054990232e8b101d54074e53038a8ac399f4c",
-  "size_bytes": 15766,
+  "sha256": "d79e014068ac33de40f23b67c6c999d8d8b1cfc8a19ec2026a98e52ddccb5af7",
+  "size_bytes": 16860,
   "file_count": 11,
-  "expanded_bytes": 42126
+  "expanded_bytes": 46328
 }

@@ -208,8 +208,22 @@ export function createMediaServer({
         return send(response, 200, await duplicates(idList(input.media_ids, 20), token));
       }
       if (method === "GET" && pathname === "/v1/collections") return send(response, 200, {
-        collections: collections.list(actor, integer(searchParams.get("offset"), 0, 0, 100_000)),
+        collections: collections.list(actor, integer(searchParams.get("offset"), 0, 0, 100_000), {
+          limit: integer(searchParams.get("limit"), 100, 1, 100),
+          mediaId: searchParams.has("media_id") ? integer(searchParams.get("media_id"), 0, 1, Number.MAX_SAFE_INTEGER) : null,
+        }),
       });
+      const collection = /^\/v1\/collections\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
+      if (collection && method === "GET") return send(response, 200, { collection: collections.get(actor, collection[1]) });
+      if (collection && method === "PATCH") {
+        const input = await read(request, ["name", "expected_version"]);
+        return send(response, 200, collections.rename(actor, collection[1], input.name, input.expected_version));
+      }
+      if (collection && method === "DELETE") {
+        const expected = integer(searchParams.get("expected_version"), null, 1, Number.MAX_SAFE_INTEGER);
+        check(expected !== null, 400, "An expected collection version is required.");
+        return send(response, 200, collections.remove(actor, collection[1], expected));
+      }
       if (method === "POST" && pathname === "/v1/collections") {
         check(canEdit(actor), 403, "Media manager permission is required.");
         const input = await read(request, ["key", "name", "media_ids", "expected_version"]);

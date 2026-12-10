@@ -56,3 +56,46 @@ test("a shifting inventory cannot produce a partial model migration preview", as
     await assert.rejects(editor.preview(portable), /changed during review/u);
   }
 });
+
+function reviewFixture({ entries = [], supports = {} } = {}) {
+  const row = { id: 4, type_key: portable.type_key, label: portable.label, singular_label: portable.singular_label,
+    description: "", supports_json: JSON.stringify(supports) };
+  const cms = async path => {
+    const items = path.startsWith("/v1/content-types") ? [row] : path.includes("/terms?")
+      ? [{ id: 14 }] : path.startsWith("/v1/taxonomies") ? [{ id: 20, taxonomy_key: "category" }] : entries;
+    return { items, total: items.length };
+  };
+  return createModelEditor(cms);
+}
+
+test("model preview reports added, removed and changed fields", async () => {
+  const editor = reviewFixture({ supports: { custom_fields: { fields: { old: { type: "text" }, score: { type: "number" } } } } });
+  const preview = await editor.preview({ ...portable, fields: { ...portable.fields, day: { type: "date" } } });
+  assert.deepEqual(preview.fieldChanges, { added: ["day"], removed: ["old"], modified: ["score"] });
+});
+
+test("example validation produces normalized values and paths without CMS reads", () => {
+  const editor = createModelEditor(() => assert.fail("sample must not access CMS"));
+  const model = { ...portable, fields: { author: { type: "text", trim: true, required: true } } };
+  assert.deepEqual(editor.sample({ model, values: { author: " Morgan " } }), { valid: true, values: { author: "Morgan" }, references: [] });
+  assert.equal(editor.sample({ model, values: {} }).path, "values.author");
+});
+
+test("removed taxonomy links are split by publication status", async () => {
+  const entries = ["published", "draft", "archived"].map((status, index) => ({ id: index + 1, status, terms: [{ id: index === 2 ? 9 : 14 }] }));
+  const editor = reviewFixture({ entries, supports: { content_models: { taxonomies: ["category"] } } });
+  const { taxonomyChanges } = await editor.preview({ ...portable, taxonomies: [] });
+  assert.deepEqual(taxonomyChanges.removed, [{ key: "category", linked_entries: 2 }]);
+  assert.deepEqual(taxonomyChanges.linked_by_status.category, { published: 1, draft: 1, other: 0 });
+});
+
+test("an unknown saved schema is rejected before preview", async () => {
+  const editor = reviewFixture({ supports: { custom_fields: { schema: "future/v2", fields: { score: { type: "number" } } } } });
+  await assert.rejects(editor.preview(portable), /version-aware editor/u);
+});
+
+test("removing all field descriptors still blocks corrupt primitive field values", async () => {
+  const entries = [{ id: 10, status: "draft", meta_json: '{"custom_fields":17}' }];
+  const result = await reviewFixture({ entries }).preview({ ...portable, fields: {} });
+  assert.deepEqual(result.conflicts, [{ entry_id: 10, status: "draft", path: "values", reason: "values: expected an object" }]);
+});

@@ -202,6 +202,18 @@ try {
   const count = check(await call("/v1/abilities/plugin-media_manager/media-status/run",
     { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(count.result, { collections: 1 });
+  const collectionPath = "/v1/collections/coastal";
+  assert.deepEqual((await request(collectionPath, { token: manager })).data.collection, saved.data);
+  assert.equal((await request(collectionPath, { token: editor })).status, 404);
+  const filtered = await request("/v1/collections?media_id=" + first.id + "&limit=1", { token: manager });
+  assert.deepEqual(filtered.data.collections, [saved.data]);
+  assert.deepEqual((await request("/v1/collections", { token: manager, body: { ...collection, expected_version: 1 } })).data, saved.data);
+  const renamed = await request(collectionPath, { method: "PATCH", token: manager, body: { name: "New name", expected_version: 1 } });
+  assert.equal(renamed.data.version, 2);
+  assert.deepEqual(renamed.data.media_ids, pair.media_ids);
+  assert.equal((await request(collectionPath + "?expected_version=1", { method: "DELETE", token: manager })).status, 409);
+  assert.equal((await request(collectionPath + "?expected_version=2", { method: "DELETE", token: manager })).status, 200);
+  assert.equal(check(await call(path), 200).id, first.id);
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
   assert.equal((await request(path, { token: manager })).status, 404);
   console.log("Pinned CMS ZIP, native uploads, authorization, entry usage, actual duplicate bytes, collection conflicts, metadata preservation and deactivation verified");

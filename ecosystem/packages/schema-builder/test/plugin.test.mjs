@@ -55,3 +55,38 @@ test("entry preview reports field errors and the theme emits only valid publishe
   assert.equal(entryJsonLdScript(bad, origin), "");
   assert.equal(entryJsonLdScript({ status: "published", meta_json: "{" }, origin), "");
 });
+
+test("FAQ schema produces bounded typed Question and Answer items", () => {
+  const example = { type: "FAQPage", fields: { mainEntity: [{ name: "When?", acceptedAnswer: { text: "At noon." } }] } };
+  assert.deepEqual(structuredData(example, origin).mainEntity[0], {
+    "@type": "Question", name: "When?", acceptedAnswer: { "@type": "Answer", text: "At noon." },
+  });
+  assert.throws(() => structuredData({ type: "FAQPage", fields: { mainEntity: [] } }, origin), /mainEntity/u);
+});
+
+test("breadcrumb order is explicit and linked items stay on the public site", () => {
+  const fields = { itemListElement: [{ name: "Home", item: "/" }, { name: "News", item: "/news" }] };
+  const result = structuredData({ type: "BreadcrumbList", fields }, origin);
+  assert.deepEqual(result.itemListElement.map(row => [row.position, row.item]), [[1, origin + "/"], [2, origin + "/news"]]);
+  assert.throws(() => structuredData({ type: "BreadcrumbList", fields: { itemListElement: [{ name: "Away", item: "https://away.test" }] } }, origin), /same-site/u);
+});
+
+test("articles and courses emit canonical language tags", () => {
+  assert.equal(structuredData({ ...fixture, fields: { ...fixture.fields, inLanguage: "FR-ca" } }, origin).inLanguage, "fr-CA");
+  assert.throws(() => structuredData({ ...fixture, fields: { ...fixture.fields, inLanguage: "French Canadian" } }, origin), /inLanguage/u);
+});
+
+test("event status emits an approved Schema.org enum", () => {
+  const fields = { name: "Workshop", startDate: "2026-09-09", location: { name: "Library", address }, eventStatus: "EventPostponed" };
+  assert.equal(structuredData({ type: "Event", fields }, origin).eventStatus, "https://schema.org/EventPostponed");
+  assert.throws(() => structuredData({ type: "Event", fields: { ...fields, eventStatus: "Unverified" } }, origin), /eventStatus/u);
+});
+
+test("business hours accept distinct weekdays and overnight intervals", () => {
+  const opening = { dayOfWeek: ["Friday", "Saturday"], opens: "21:30", closes: "02:00" };
+  const data = fields => structuredData({ type: "LocalBusiness", fields: { ...org, address, openingHoursSpecification: [fields] } }, origin);
+  assert.deepEqual(data(opening).openingHoursSpecification[0], { "@type": "OpeningHoursSpecification",
+    dayOfWeek: ["https://schema.org/Friday", "https://schema.org/Saturday"], opens: "21:30", closes: "02:00" });
+  assert.throws(() => data({ ...opening, dayOfWeek: ["Friday", "Friday"] }), /dayOfWeek/u);
+  assert.throws(() => data({ ...opening, closes: "24:00" }), /closes/u);
+});

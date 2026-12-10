@@ -52,7 +52,7 @@ function setOf(values, maximum, check, name) {
 function parseReport(search, today, retentionDays) {
   const values = Object.fromEntries(search);
   if (search.size !== Object.keys(values).length ||
-      Object.keys(values).some(key => !["from", "to", "group", "event", "campaign", "path", "limit", "offset"].includes(key))) {
+      Object.keys(values).some(key => !["from", "to", "group", "event", "campaign", "path", "referrer", "fill_days", "limit", "offset"].includes(key))) {
     throw new InputError(400, "Unexpected or duplicate report parameter");
   }
   function parseDay(value, fallback) {
@@ -81,7 +81,14 @@ function parseReport(search, today, retentionDays) {
       (values.path !== undefined && (values.path.length > 200 || !href.test(values.path)))) {
     throw new InputError(400, "Unsupported campaign or path filter");
   }
+  if (values.referrer !== undefined && (values.referrer.length > 100 || !domain.test(values.referrer))) {
+    throw new InputError(400, "Unsupported referrer filter");
+  }
+  if (values.fill_days !== undefined && (!["true", "false"].includes(values.fill_days) || group !== "day")) {
+    throw new InputError(400, "fill_days must be true or false and requires day grouping");
+  }
   return { from, to, group, event: values.event ?? null, campaign: values.campaign ?? null, path: values.path ?? null,
+    referrer: values.referrer ?? null, fillDays: values.fill_days === "true",
     limit: parseInteger(values.limit, 25, 1, 100), offset: parseInteger(values.offset, 0, 0, 100000) };
 }
 
@@ -117,7 +124,7 @@ export function analyticsServer({
   const capacity = db.prepare("SELECT COUNT(*) AS count FROM daily WHERE day=?");
   const find = db.prepare("SELECT count FROM daily WHERE day=? AND event=? AND path=? AND campaign=? AND referrer=?");
   const report = db.prepare("SELECT * FROM daily ORDER BY day DESC, count DESC, event, path, campaign, referrer LIMIT 201");
-  const reportFilter = "WHERE day BETWEEN ? AND ? AND (? IS NULL OR event = ?) AND (? IS NULL OR campaign = ?) AND (? IS NULL OR path = ?)";
+  const reportFilter = "WHERE day BETWEEN ? AND ? AND (? IS NULL OR event = ?) AND (? IS NULL OR campaign = ?) AND (? IS NULL OR path = ?) AND (? IS NULL OR referrer = ?)";
   const reportTotal = db.prepare(`SELECT COALESCE(SUM(count), 0) AS total FROM daily ${reportFilter}`);
   const breakdowns = new Map(reportGroups.map(group => [group, db.prepare(`
     SELECT ${group} AS value, SUM(count) AS count FROM daily ${reportFilter}
@@ -174,16 +181,26 @@ export function analyticsServer({
         const today = day();
         pruneExpired(today);
         if (reportPath === "/v1/report/breakdown") {
-          const { from, to, group, event, campaign, path: pagePath, offset, limit } = parseReport(new URL(path, site).searchParams, today, retentionDays);
-          if ((event && !events.has(event)) || (campaign && !campaigns.has(campaign)) || (pagePath && !paths.has(pagePath))) {
+          const { from, to, group, event, campaign, path: pagePath, referrer, fillDays, offset, limit } = parseReport(new URL(path, site).searchParams, today, retentionDays);
+          if ((event && !events.has(event)) || (campaign && !campaigns.has(campaign)) || (pagePath && !paths.has(pagePath)) || (referrer && !referrers.has(referrer))) {
             throw new InputError(422, "Report filter is not configured for collection");
           }
-          const filters = [from, to, event, event, campaign, campaign, pagePath, pagePath];
-          const rows = breakdowns.get(group).all(...filters, limit + 1, offset);
+          const available = today - retentionDays + 1;
+          const filters = [from, to, event, event, campaign, campaign, pagePath, pagePath, referrer, referrer];
+          let rows;
+          if (fillDays) {
+            const existing = new Map(breakdowns.get("day").all(...filters, 90, 0).map(row => [row.value, row.count]));
+            rows = [];
+            const start = Math.max(from, available);
+            for (let value = to - offset; value >= start && rows.length <= limit; value--) {
+              rows.push({ value, count: existing.get(value) ?? 0 });
+            }
+          } else rows = breakdowns.get(group).all(...filters, limit + 1, offset);
           const { total } = reportTotal.get(...filters);
           return response(reply, 200, { from: calendarDay(from), to: calendarDay(to), group, total,
-            available_from: calendarDay(today - retentionDays + 1),
-            filters: { ...(event ? { event } : {}), ...(campaign ? { campaign } : {}), ...(pagePath ? { path: pagePath } : {}) },
+            available_from: calendarDay(available),
+            filters: { ...(event ? { event } : {}), ...(campaign ? { campaign } : {}), ...(pagePath ? { path: pagePath } : {}),
+              ...(referrer ? { referrer } : {}) },
             rows: rows.slice(0, limit).map(row => ({ value: group === "day" ? calendarDay(row.value) : row.value, count: row.count })),
             ...(rows.length > limit ? { next_offset: offset + limit } : {}),
           });

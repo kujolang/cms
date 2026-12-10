@@ -101,3 +101,47 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
   assert.equal((await request("/v1/groups/article/coast")).status, 404);
   assert.deepEqual(await (await request("/v1/status", headers)).json(), { groups: 0, translations: 0, rejected: 0 });
 });
+
+test("right-to-left scripts infer direction while explicit direction remains authoritative", () => {
+  const configured = localesFrom({ default: "ar", locales: [
+    { prefix: "ar", tag: "ar", label: "العربية" },
+    { prefix: "he", tag: "he", label: "עברית", dir: "ltr" },
+  ] });
+  assert.equal(configured.definitions.get("ar").dir, "rtl");
+  assert.equal(configured.definitions.get("he").dir, "ltr");
+});
+
+test("an explicit x-default locale may differ from the routing default or be disabled", () => {
+  for (const x_default of ["fr", null]) {
+    const configured = localesFrom({ default: "en", x_default, locales: [
+      { prefix: "en", tag: "en", label: "English" }, { prefix: "fr", tag: "fr", label: "French" },
+    ] });
+    const projection = buildProjection([item("en", "shore"), item("fr", "cote")], configured, site);
+    const group = projection.groups.values().next().value;
+    const chosen = describe(group, "en", configured);
+    assert.equal(chosen.resolved_locale, "en");
+    assert.equal(chosen.alternates.find(row => row.hreflang === "x-default")?.href,
+      x_default === null ? undefined : site + "/lang/fr/article/cote");
+  }
+});
+
+test("exact lookup refuses fallback without changing the normal caller", () => {
+  const projection = buildProjection([item("en", "shore"), item("fr", "cote")], options, site);
+  const group = projection.groups.values().next().value;
+  assert.equal(describe(group, "fr-ca", options).resolved_locale, "fr");
+  assert.throws(() => describe(group, "fr-ca", options, { exact: true }), { status: 404 });
+});
+
+test("a noindex version remains switchable and suppresses its hreflang links", () => {
+  const en = item("en", "shore");
+  const localized = item("fr", "cote");
+  localized.meta_json = JSON.stringify({ ...JSON.parse(localized.meta_json), seo: { noindex: true } });
+  const group = buildProjection([en, localized], options, site).groups.values().next().value;
+  assert.equal(describe(group, "en", options).switches.length, 2);
+  assert.deepEqual(describe(group, "fr", options).alternates, []);
+});
+
+test("the sitemap serializes in URL order independent of CMS input order", () => {
+  const rows = [item("fr", "cote"), item("en", "shore")];
+  assert.equal(sitemap(buildProjection(rows, options, site), options), sitemap(buildProjection(rows.reverse(), options, site), options));
+});

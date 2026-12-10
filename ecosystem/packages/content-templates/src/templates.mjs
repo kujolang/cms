@@ -22,15 +22,23 @@ function text(value, path, max, min = 1) {
 }
 
 const fields = new Set(["schema", "key", "version", "name", "content_type", "inputs", "title", "excerpt", "sections", "field_defaults"]);
-const inputFields = new Set(["type", "default", "choices"]);
-const sectionFields = new Set(["title", "text"]);
-const settingTypes = new Set(["text", "integer", "boolean", "select"]);
+const inputFields = new Set(["type", "default", "choices", "min", "max"]);
+const sectionFields = new Set(["title", "text", "heading_level", "when"]);
+const conditionFields = new Set(["input", "equals"]);
+const settingTypes = new Set(["text", "integer", "boolean", "select", "date"]);
 
 function valueFor(input, value, path) {
   switch (input.type) {
-    case "text": return text(value, path, 512);
+    case "text": return text(value, path, input.max ?? 512, input.min ?? 1);
     case "integer":
-      if (Number.isSafeInteger(value)) return value;
+      if (Number.isSafeInteger(value) && value >= (input.min ?? Number.MIN_SAFE_INTEGER) &&
+          value <= (input.max ?? Number.MAX_SAFE_INTEGER)) return value;
+      break;
+    case "date":
+      if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value) && !value.startsWith("0000")) {
+        const date = new Date(value + "T00:00:00Z");
+        if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value) return value;
+      }
       break;
     case "boolean":
       if (typeof value === "boolean") return value;
@@ -57,6 +65,16 @@ function parseInputs(inputs) {
           new Set(input.choices).size !== input.choices.length) fail(path, "expected 1 to 30 distinct choices");
       for (const choice of input.choices) text(choice, path + ".choices", 128);
     } else if (Object.hasOwn(input, "choices")) fail(path, "choices require a select input");
+    if (Object.hasOwn(input, "min") || Object.hasOwn(input, "max")) {
+      if (!["text", "integer"].includes(input.type)) fail(path, "bounds require a text or integer input");
+      const low = input.type === "text" ? 0 : Number.MIN_SAFE_INTEGER;
+      const high = input.type === "text" ? 512 : Number.MAX_SAFE_INTEGER;
+      const min = Object.hasOwn(input, "min") ? input.min : input.type === "text" ? 1 : low;
+      const max = Object.hasOwn(input, "max") ? input.max : high;
+      if (![min, max].every(value => Number.isSafeInteger(value) && value >= low && value <= high) || min > max) {
+        fail(path, "expected ordered input bounds");
+      }
+    }
     if (Object.hasOwn(input, "default")) valueFor(input, input.default, path + ".default");
   }
   return keys;
@@ -119,19 +137,30 @@ export function prepareTemplate(raw, variables, entrySlug) {
   const title = renderText(raw.title, "template.title", 220, 2);
   const excerpt = renderText(raw.excerpt ?? "", "template.excerpt", 500, 0);
   if (!Array.isArray(raw.sections) || !raw.sections.length || raw.sections.length > 20) fail("template.sections", "expected 1 to 20 sections");
-  const sections = raw.sections.map((section, index) => {
+  const sections = raw.sections.flatMap((section, index) => {
     const path = "template.sections[" + index + "]";
     record(section, path, sectionFields);
-    return { title: renderText(section.title, path + ".title", 160), text: renderText(section.text, path + ".text", 4000) };
+    const level = Object.hasOwn(section, "heading_level") ? section.heading_level : 2;
+    if (![2, 3, 4, 5, 6].includes(level)) fail(path + ".heading_level", "expected a level from 2 through 6");
+    let included = true;
+    if (Object.hasOwn(section, "when")) {
+      record(section.when, path + ".when", conditionFields);
+      const { input, equals } = section.when;
+      if (typeof input !== "string" || !values.has(input)) fail(path + ".when.input", "choose a declared input");
+      included = values.get(input) === valueFor(raw.inputs[input], equals, path + ".when.equals");
+    }
+    const rendered = { level, title: renderText(section.title, path + ".title", 160), text: renderText(section.text, path + ".text", 4000) };
+    return included ? [rendered] : [];
   });
 
+  if (!sections.length) fail("template.sections", "at least one section must be included");
   record(raw.field_defaults ?? {}, "template.field_defaults", new Set(Object.keys(raw.field_defaults ?? {})));
   const defaults = projectMetadata(raw.field_defaults ?? {}, "template.field_defaults", values);
-  const blocks = sections.flatMap((section) => [{ type: "heading", level: 2, text: section.title }, { type: "text", text: section.text }]);
+  const blocks = sections.flatMap((section) => [{ type: "heading", level: section.level, text: section.title }, { type: "text", text: section.text }]);
   const entry = {
     content_type_key: raw.content_type,
     title, excerpt, slug: entrySlug, status: "draft",
-    body: sections.map((section) => "## " + quoteMarkdown(section.title) + "\n\n" + quoteMarkdown(section.text)).join("\n\n"),
+    body: sections.map((section) => "#".repeat(section.level) + " " + quoteMarkdown(section.title) + "\n\n" + quoteMarkdown(section.text)).join("\n\n"),
     meta: { ...defaults, template: { key: raw.key, version: raw.version }, blocks: { schema: "kujo.cms.blocks/v1", blocks } },
   };
   if (new TextEncoder().encode(JSON.stringify(entry)).byteLength > 60 * 1024) fail("template", "prepared entry exceeds 60 KiB");

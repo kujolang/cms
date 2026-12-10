@@ -35,9 +35,10 @@ function auditRow(raw, site, localizedPaths, preserveLinkPaths) {
   const title = plain(raw.title);
   const seoTitle = plain(metadata?.seo?.title);
   const seoDescription = plain(metadata?.seo?.description);
+  const { links, bounded } = internalLinks(plain(raw.body), site, url, preserveLinkPaths);
   return {
-    path: url.pathname, title, seoTitle, seoDescription, body: plain(raw.body), excerpt: plain(raw.excerpt),
-    links: internalLinks(plain(raw.body), site, url, preserveLinkPaths),
+    path: url.pathname, title, seoTitle, seoDescription, body: plain(raw.body), excerpt: plain(raw.excerpt), links,
+    linkSourceTruncated: bounded || (typeof raw.body === "string" && raw.body.trim().length > 16000),
   };
 }
 
@@ -50,9 +51,9 @@ function internalLinks(body, site, pageUrl, preserveLinkPaths) {
     let url;
     try { url = new URL(source, pageUrl); } catch { continue; }
     if (url.origin === site && !url.username && !url.password && !url.search) links.add(preserveLinkPaths ? url.pathname : normalPath(url.pathname));
-    if (links.size >= 50) break;
+    if (links.size > 50) return { links: [...links].slice(0, 50).sort(), bounded: true };
   }
-  return [...links].sort();
+  return { links: [...links].sort(), bounded: false };
 }
 
 const issueText = {
@@ -61,6 +62,7 @@ const issueText = {
   missing_description: "Summarize what this page offers in the metadata description.",
   long_description: "Move the most useful sentence to the front and shorten the metadata description.",
   duplicate_title: "Distinguish the metadata title from the other pages that use it.",
+  duplicate_description: "Give this page its own metadata description.",
   thin_copy: "Add specific information that supports this page's purpose.",
   orphan: "The audited content and enabled navigation checks found no links to this page. Consider adding a relevant link.",
 };
@@ -71,16 +73,24 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
   const records = entries.map(item => auditRow(item, site, localizedPaths, preserveLinkPaths)).filter(Boolean);
   const byPath = new Map(records.map(record => [normalPath(record.path), record]));
   if (byPath.size !== records.length) throw new Error("CMS pages changed during collection; run the audit again");
-  const inbound = new Set([...navPaths, ...records.flatMap(item => item.links)].map(normalPath));
+  const inbound = new Set(navPaths.map(normalPath));
+  for (const record of records) {
+    for (const link of record.links.map(normalPath)) if (link !== normalPath(record.path)) inbound.add(link);
+  }
   const titles = new Map();
+  const descriptions = new Map();
+  const linkSourcesTruncated = records.filter(record => record.linkSourceTruncated).length;
   for (const record of records) {
     const label = (record.seoTitle || record.title).toLowerCase();
     titles.set(label, (titles.get(label) ?? 0) + 1);
+    const description = record.seoDescription.toLowerCase().replace(/\s+/gu, " ");
+    if (description) descriptions.set(description, (descriptions.get(description) ?? 0) + 1);
   }
   const words = new Map(records.map(item => [item.path, word([item.title, item.excerpt].join(" "))]));
   return {
     audited: records.length,
     truncated,
+    link_sources_truncated: linkSourcesTruncated,
     pages: records.map(record => {
       const issues = [];
       if (!record.seoTitle) issues.push("missing_title");
@@ -89,7 +99,8 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
       else if (record.seoDescription.length > 170) issues.push("long_description");
       if (titles.get((record.seoTitle || record.title).toLowerCase()) > 1) issues.push("duplicate_title");
       if (record.body.trim().split(/\s+/u).filter(Boolean).length < 40) issues.push("thin_copy");
-      if (!inbound.has(normalPath(record.path)) && !truncated) issues.push("orphan");
+      if ((descriptions.get(record.seoDescription.toLowerCase().replace(/\s+/gu, " ")) ?? 0) > 1) issues.push("duplicate_description");
+      if (!inbound.has(normalPath(record.path)) && !truncated && !linkSourcesTruncated) issues.push("orphan");
       const ownWords = words.get(record.path);
       const suggested = records.filter(item => item.path !== record.path && !record.links.some(path => normalPath(path) === normalPath(item.path)))
         .map(item => ({ path: item.path, title: item.title, shared_terms: [...words.get(item.path)].filter(term => ownWords.has(term)).sort() }))
@@ -198,9 +209,10 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
   }
   if (!probe) return report;
   const links = report.pages.flatMap(page => page.unchecked_links);
-  const candidates = [...new Set([...(report.discovery?.navigation.unchecked_links ?? []), ...links])]
+  const eligible = [...new Set([...(report.discovery?.navigation.unchecked_links ?? []), ...links])]
     .filter(path => discovery ? discoveryPath(path, site) === path :
-      publicPath.test(path) || localizedPaths && localizedPath.test(path)).slice(0, 30);
+      publicPath.test(path) || localizedPaths && localizedPath.test(path));
+  const candidates = eligible.slice(0, 30);
   const results = new Map();
   for (let offset = 0; offset < candidates.length; offset += 5) {
     const batch = candidates.slice(offset, offset + 5);
@@ -215,12 +227,15 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
   function annotate(item) {
     return {
       ...item, broken_links: item.unchecked_links.filter(path => [404, 410].includes(results.get(path))),
+      redirected_links: item.unchecked_links.filter(path => [301, 302, 303, 307, 308].includes(results.get(path))),
       unchecked_links: item.unchecked_links.filter(path => !(results.get(path) >= 200 && results.get(path) < 300) &&
         ![404, 410].includes(results.get(path))),
     };
   }
   if (report.discovery) report.discovery.navigation = annotate(report.discovery.navigation);
-  return { ...report, pages: report.pages.map(annotate) };
+  return { ...report, probe_coverage: { eligible: eligible.length, attempted: candidates.length,
+    unavailable: [...results.values()].filter(status => status === null).length, truncated: candidates.length < eligible.length },
+    pages: report.pages.map(annotate) };
 }
 
 export function renderMetadata(template, values) {

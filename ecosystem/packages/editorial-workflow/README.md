@@ -61,3 +61,8 @@ fingerprint require fresh review. Use `request_changes` to reopen them.
 Back up the connector's private SQLite file using SQLite's backup facility. Keep it with the matching package and CMS backups. CMS deactivation stops connector editorial operations without modifying CMS content or the local workflow database. Preserve or delete the database through approved operator procedures. The plugin approves only its own workflow writes, while direct privileged CMS operations retain their normal behavior.
 
 For a live disposable fixture, run `npm run package` and then `CMS_REPO=/path/to/cms npm run test:cms`.
+
+Assignment lists accept a stage and `role=writer` or `role=reviewer` for the
+current user. Calendar queries accept `stage=queued` or `stage=published`.
+Inbox queries accept `limit` up to 100 and an exclusive `before` event ID.
+A queued assignment whose native schedule has moved reports `requires_review`.

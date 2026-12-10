@@ -30,3 +30,9 @@ drafts. Existing entries and subsequent editor changes are preserved.
 If another writer claims a slug mid-import, a conflict response includes earlier draft receipts and the blocker. Once you resolve the conflict, review the plan again and retry. The importer reuses earlier drafts with a matching receipt and leaves unrelated entries untouched. Existing unreadable metadata is reported as a slug conflict.
 
 Run `npm test` and `npm run package` to build the independent archive.
+
+The local normalizer accepts comma, semicolon or tab delimiters via
+`--delimiter`. It rejects ragged CSV rows and duplicate JSON or XML field
+names. Generated slugs retain Latin text with accents folded; supply a slug
+when a title cannot produce one. For WXR, use `--type-map workshop=event`
+to map an explicitly reviewed custom record type to a CMS model.

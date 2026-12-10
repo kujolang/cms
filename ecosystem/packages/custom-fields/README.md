@@ -35,3 +35,8 @@ Start the connector with a distinct `FIELD_VALIDATION_BEARER` of at least 32 cha
 Reordering JSON object keys, including keys inside groups, does not write a new entry revision. Reordering repeater items or array choices is still an edit.
 
 Stopping the connector or deactivating the plugin leaves content and definitions intact. Adapters and operator scripts remain opt-in and should be disabled separately. To test a clean install, closed-scope validation and versioned publication on a disposable CMS checkout, run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms`.
+
+Field authors can enable `trim` for text, `integer` for numbers, inclusive
+calendar `min` and `max` for dates, and `at_least_one` for groups. A repeater
+can set `unique_by` to a scalar child key; each row must provide a distinct value.
+These constraints are opt-in for each field definition.

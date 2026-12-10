@@ -93,17 +93,27 @@ export function createRedirectServer({
         const limit = page(url.searchParams.get("limit"), 25, 100, "limit");
         const offset = page(url.searchParams.get("offset"), 0, 5_000, "offset");
         if (limit === 0) throw new RuleError("invalid_pagination", "limit must be positive.");
-        return send(response, 200, store.list(limit, offset));
+        const filter = url.searchParams.get("status");
+        if (filter !== null && !["301", "302", "307", "308"].includes(filter)) {
+          throw new RuleError("invalid_status", "Select a supported redirect status.");
+        }
+        return send(response, 200, store.list(limit, offset, filter === null ? null : Number(filter)));
       }
       if (method === "GET" && pathname === "/v1/rules.csv") {
         return send(response, 200, store.exportCsv(), "text/csv; charset=utf-8");
       }
+      if (method === "GET" && pathname === "/v1/rules/trace") {
+        return send(response, 200, store.trace(url.searchParams.get("source")));
+      }
+      if (method === "POST" && pathname === "/v1/rules/review") {
+        return send(response, 200, store.importCsv(await readJson(request, ["csv", "replace"]), true));
+      }
       if (method === "POST" && pathname === "/v1/rules/import") {
-        return send(response, 200, store.importCsv(await readJson(request, ["csv", "dry_run", "replace"])));
+        return send(response, 200, store.importCsv(await readJson(request, ["csv", "dry_run", "replace", "reviewed_digest"])));
       }
       if (method === "POST" && pathname === "/v1/rules/remove") {
-        const { source } = await readJson(request, ["source"]);
-        return send(response, 200, store.remove(source));
+        const { source, expected } = await readJson(request, ["source", "expected"]);
+        return send(response, 200, store.remove(source, expected));
       }
       if (method === "GET" && pathname === "/v1/misses") {
         const limit = page(url.searchParams.get("limit"), 25, 100, "limit");

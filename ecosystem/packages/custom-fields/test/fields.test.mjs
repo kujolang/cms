@@ -93,3 +93,36 @@ test("inline and nested property ordering alone do not write another CMS revisio
   assert.equal(result.changed, false);
   assert.equal(writes, 0);
 });
+
+const checkField = (descriptor, value) => validateFields({ schema: "kujo.cms.custom-fields/v1", fields: { example: descriptor } }, { example: value }).values.example;
+
+test("opt-in text trimming occurs before length validation", () => {
+  assert.equal(checkField({ type: "text", trim: true, max: 4 }, "  Hill  "), "Hill");
+  assert.equal(checkField({ type: "text" }, "  Hill  "), "  Hill  ");
+  assert.throws(() => checkField({ type: "text", trim: true, min: 1 }, "  "), /length/u);
+});
+
+test("numeric integer constraints reject fractions and unsafe integers", () => {
+  const rule = { type: "number", integer: true };
+  assert.equal(checkField(rule, 2), 2);
+  for (const value of [2.5, Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => checkField(rule, value), /safe integer/u);
+});
+
+test("date bounds validate calendar days and enforce inclusive date ranges", () => {
+  const rule = { type: "date", min: "2024-02-29", max: "2024-10-01" };
+  assert.equal(checkField(rule, "2024-02-29"), "2024-02-29");
+  assert.throws(() => checkField(rule, "2024-10-02"), /outside/u);
+  assert.throws(() => checkField({ ...rule, min: "2024-02-30" }, "2024-10-01"), /valid calendar/u);
+});
+
+test("a configured option group requires a child but accepts affirmative or negative values", () => {
+  const rule = { type: "group", at_least_one: true, fields: { flag: { type: "boolean" } } };
+  assert.deepEqual(checkField(rule, { flag: false }), { flag: false });
+  assert.throws(() => checkField(rule, {}), /group field/u);
+});
+
+test("repeated rows can require unique scalar keys after normalization", () => {
+  const rule = { type: "repeater", unique_by: "name", fields: { name: { type: "text", trim: true } } };
+  assert.deepEqual(checkField(rule, [{ name: " A " }, { name: "B" }]), [{ name: "A" }, { name: "B" }]);
+  for (const row of [{ name: " A " }, {}]) assert.throws(() => checkField(rule, [{ name: "A" }, row]), /values.example\[1\].name.*unique/u);
+});

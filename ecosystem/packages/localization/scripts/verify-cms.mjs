@@ -150,6 +150,8 @@ try {
   assert.equal(fallback.status, 200, JSON.stringify(fallback.data));
   assert.equal(fallback.data.resolved_locale, "fr");
   assert.equal(fallback.data.fallback, true);
+  assert.equal((await publicRequest("/v1/groups/article/coast?locale=fr-ca&exact=true")).status, 404);
+  assert.equal((await publicRequest("/v1/groups/article/coast?locale=fr&exact=true")).data.translation.slug, "cote");
   assert.equal(fallback.data.canonical, connectorOrigin + "/lang/fr/article/cote");
   assert.deepEqual(fallback.data.alternates.map((item) => item.hreflang), ["en", "fr", "x-default"]);
   assert.ok(!JSON.stringify(fallback.data).includes("Fictitious"));

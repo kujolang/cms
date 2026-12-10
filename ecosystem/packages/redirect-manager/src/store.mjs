@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -51,8 +51,8 @@ export function openStore({ databasePath, monitorKey, retentionDays, now = Date.
   }
 
   const allRules = database.prepare("SELECT source, target, status FROM redirect_rules ORDER BY source");
-  const list = database.prepare("SELECT source, target, status FROM redirect_rules ORDER BY source LIMIT ? OFFSET ?");
-  const count = database.prepare("SELECT COUNT(*) AS total FROM redirect_rules");
+  const list = database.prepare("SELECT source, target, status FROM redirect_rules WHERE (? IS NULL OR status=?) ORDER BY source LIMIT ? OFFSET ?");
+  const count = database.prepare("SELECT COUNT(*) AS total FROM redirect_rules WHERE (? IS NULL OR status=?)");
   const put = database.prepare(`
     INSERT INTO redirect_rules (source, target, status) VALUES (?, ?, ?)
     ON CONFLICT(source) DO UPDATE SET target = excluded.target, status = excluded.status
@@ -78,25 +78,34 @@ export function openStore({ databasePath, monitorKey, retentionDays, now = Date.
     healthy() {
       return database.prepare("SELECT 1 AS ready").get().ready === 1;
     },
-    list(limit, offset) {
-      return { rules: list.all(limit, offset), total: count.get().total };
+    list(limit, offset, status = null) {
+      return { rules: list.all(status, status, limit, offset), total: count.get(status, status).total };
     },
     exportCsv() {
       return writeRulesCsv(allRules.all());
     },
-    importCsv({ csv, dry_run = true, replace = false }) {
+    importCsv({ csv, dry_run = true, replace = false, reviewed_digest }, review = false) {
+      if (reviewed_digest !== undefined && (typeof reviewed_digest !== "string" || !/^[a-f0-9]{64}$/u.test(reviewed_digest))) {
+        throw new RuleError("invalid_review", "Expected a reviewed digest.");
+      }
       if (typeof dry_run !== "boolean" || typeof replace !== "boolean") {
         throw new RuleError("invalid_import", "dry_run and replace must be booleans.");
       }
       const incoming = readRulesCsv(csv);
       return transaction(database, () => {
-        const rules = new Map(allRules.all().map((record) => [record.source, record]));
+        const baseline = allRules.all();
+        const digest = createHash("sha256").update(JSON.stringify([baseline, incoming, replace])).digest("hex");
+        if (reviewed_digest !== undefined && reviewed_digest !== digest) throw new RuleError("stale_review", "The rules changed since review.", 409);
+        const rules = new Map(baseline.map((record) => [record.source, record]));
+        const impact = [];
         let inserted = 0;
         let replaced = 0;
         let unchanged = 0;
         const changes = [];
         for (const rule of incoming) {
           const current = rules.get(rule.source);
+          if (review) impact.push({ source: rule.source, before: current ? { target: current.target, status: current.status } : null,
+            after: { target: rule.target, status: rule.status } });
           if (current?.target === rule.target && current.status === rule.status) {
             unchanged += 1;
             continue;
@@ -114,11 +123,35 @@ export function openStore({ databasePath, monitorKey, retentionDays, now = Date.
         if (!dry_run) {
           for (const { source, target, status } of changes) put.run(source, target, status);
         }
-        return { dry_run, inserted, replaced, unchanged };
+        return { dry_run, inserted, replaced, unchanged, ...(review && { digest, impact }) };
       });
     },
-    remove(source) {
-      return { removed: deleteRule.run(canonicalPath(source)).changes === 1 };
+    remove(source, expected) {
+      const path = canonicalPath(source);
+      return transaction(database, () => {
+        if (expected !== undefined) {
+          if (!expected || typeof expected !== "object" || Array.isArray(expected) ||
+              Object.keys(expected).length !== 2 || typeof expected.target !== "string" ||
+              ![301, 302, 307, 308].includes(expected.status)) throw new RuleError("invalid_rule", "Supply an expected target and status.");
+          const row = resolveRule.get(path);
+          if (row?.target !== canonicalPath(expected.target) || row?.status !== expected.status) {
+            throw new RuleError("stale_rule", "The redirect rule changed.", 409);
+          }
+        }
+        return { removed: deleteRule.run(path).changes === 1 };
+      });
+    },
+    trace(source) {
+      let current = canonicalPath(source);
+      const hops = [];
+      while (hops.length < 20) {
+        const match = resolveRule.get(current);
+        if (!match) return { hops, terminal: current, truncated: false };
+        hops.push({ source: current, ...match });
+        current = match.target;
+      }
+      const truncated = Boolean(resolveRule.get(current));
+      return { hops, terminal: truncated ? null : current, truncated };
     },
     resolve(source) {
       return resolveRule.get(canonicalPath(source)) ?? null;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,7 +27,7 @@ async function eventually(check) {
   throw new Error("Browser did not reach the expected state");
 }
 
-async function connectBrowser(t, path, editor) {
+async function connectBrowser(t, editor) {
   const profile = await mkdtemp(join(tmpdir(), "cms-content-models-profile-"));
   const chrome = spawn(process.env.CHROME_BIN, ["--headless=new", "--no-first-run", "--disable-background-networking",
     "--disable-sync", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], { stdio: "ignore" });
@@ -60,7 +60,7 @@ async function connectBrowser(t, path, editor) {
     });
   }
   async function evaluate(expression) {
-    const response = await send("Runtime.evaluate", { expression, returnByValue: true });
+    const response = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
     if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? "Browser evaluation failed");
     return response.result.value;
   }
@@ -68,7 +68,6 @@ async function connectBrowser(t, path, editor) {
     try { return await eventually(() => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`)); }
     catch { throw new Error("Browser did not display " + value + ": " + await evaluate("document.body.innerText")); }
   };
-  await send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: path });
   await send("Page.navigate", { url: editor + "/" });
   await waitText("Content Models");
   await eventually(() => evaluate("document.getElementById('load')?.disabled === false"));
@@ -114,9 +113,12 @@ test("Content Models edits native definitions and previews published and draft e
   const portable = { schema: "kujo.cms.content-model/v1", type_key: "review", label: "Reviews", singular_label: "Review",
     description: "Fictional field reviews.", taxonomies: ["region", "topic"],
     fields: { score: { type: "number", label: "Score", min: 0, max: 10, required: true } } };
+  const sample = await call("/v1/models/sample", { model: portable, values: { score: 4 } });
+  assert.deepEqual(sample, { valid: true, values: { score: 4 }, references: [] });
+  assert.equal((await call("/v1/models/sample", { model: portable, values: { score: 15 } })).path, "values.score");
   let browser;
   if (process.env.CHROME_BIN) {
-    browser = await connectBrowser(t, scratch, editor);
+    browser = await connectBrowser(t, editor);
     const { evaluate, waitText } = browser;
     await evaluate(`document.getElementById("session").value = ${JSON.stringify(token)}; document.getElementById("load").click()`);
     await waitText("Regions (region)");
@@ -139,9 +141,23 @@ test("Content Models edits native definitions and previews published and draft e
     await waitText("Previewed create · 0 conflicts.");
     await evaluate('document.getElementById("apply").click()');
     await waitText("Model saved.");
-    await evaluate('document.getElementById("export").click()');
-    const exported = await eventually(async () => JSON.parse(await readFile(join(scratch, "review.json"), "utf8")));
-    assert.deepEqual(exported, portable);
+    const exported = await evaluate(`(async () => {
+      let blob, filename;
+      const create = URL.createObjectURL;
+      const click = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = value => { blob = value; return create.call(URL,value); };
+      HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+      try {
+        document.getElementById("export").click();
+        return { filename, contents: await blob.text() };
+      } finally {
+        URL.createObjectURL = create;
+        HTMLAnchorElement.prototype.click = click;
+      }
+    })()`);
+    assert.equal(exported.filename,"review.json");
+    assert.deepEqual(JSON.parse(exported.contents), portable);
+    await writeFile(join(scratch,exported.filename),exported.contents,{mode:0o600});
     await evaluate('document.getElementById("models").value = ""; document.getElementById("models").dispatchEvent(new Event("change"))');
     const { root: doc } = await browser.send("DOM.getDocument");
     const file = await browser.send("DOM.querySelector", { nodeId: doc.nodeId, selector: "#source" });

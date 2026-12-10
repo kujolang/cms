@@ -37,3 +37,10 @@ the same content type directly in CMS. The editor checks current model state
 again before saving and serializes writes in its process. Data backfill and
 destructive migration are outside this editor. Keep an exported model and
 CMS backup if you need to restore the previous definition.
+
+Review added, changed and removed field keys before saving. Removed taxonomy
+links show counts by publication status. A saved model using a newer schema
+requires a version-aware editor. The authenticated `POST /v1/models/sample`
+accepts `{model,values}` and validates example values without saving.
+The visual editor supports normalized text, whole numbers, date ranges,
+non-empty groups and unique repeater keys.

@@ -93,3 +93,26 @@ test("a conflicting create keeps receipts for committed drafts and safely reuses
   race = false;
   assert.deepEqual((await imported.apply(batch, plan)).receipts.map(row => [row.operation, row.id]), [["reused", 1], ["create", 2]]);
 });
+
+test("local normalization handles explicit dialect, shape checking, duplicate fields, Unicode slugs and WXR custom types", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "kujo-import-depth-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const path = join(directory, "input");
+  const cli = fileURLToPath(new URL("../scripts/normalize.py", import.meta.url));
+  const normalize = async (kind, content, ...args) => {
+    await writeFile(path, content);
+    return JSON.parse(execFileSync("python3", [cli, kind, path, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  };
+  assert.equal((await normalize("csv", "title;body\nCafé trail;Trail notes\n", "--delimiter", "semicolon")).entries[0].slug, "cafe-trail");
+  assert.equal((await normalize("csv", "title\tbody\nTab export\tFixture\n", "--delimiter", "tab")).entries[0].slug, "tab-export");
+  await assert.rejects(normalize("csv", "title,body\nTitle,Body,Extra"), /column count/u);
+  await assert.rejects(normalize("json", '[{"title":"First","title":"Other","body":"Text"}]'), /Duplicate field/u);
+  await assert.rejects(normalize("xml", "<entries><entry><title>First</title><title>Second</title><body>Text</body></entry></entries>"), /Duplicate field/u);
+  await assert.rejects(normalize("csv", "title,body\n東京,Fixture"), /explicit slug/u);
+  const wxr = '<rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">' +
+    '<channel><item><title>Workshop</title><wp:post_type>workshop</wp:post_type><wp:post_name>workshop</wp:post_name>' +
+    '<content:encoded>Fixture notes</content:encoded></item></channel></rss>';
+  const mapped = await normalize("wordpress", wxr, "--type-map", "workshop=event");
+  assert.equal(parseImport(mapped)[0].content_type_key, "event");
+  await assert.rejects(normalize("wordpress", wxr), /between 1 and 100/u);
+});

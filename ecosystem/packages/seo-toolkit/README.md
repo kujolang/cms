@@ -43,3 +43,9 @@ and a values JSON file.
 Install the ZIP with the CMS plugin route. The runtime is an explicitly
 imported browser/Node library and CLI with no server, secrets, or persisted
 operational data. Deactivation leaves existing CMS metadata untouched.
+
+The audit flags duplicate descriptions and ignores self-links when checking
+for orphans. If link extraction reaches its body or link limit, orphan advice
+is suppressed and the report identifies the affected source count. Probing
+reports redirects separately and shows eligible, attempted and unavailable
+checks without following redirects.

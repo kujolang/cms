@@ -2,16 +2,16 @@ export const schemaId = "kujo.cms.custom-fields/v1";
 const keyPattern = /^[a-z][a-z0-9_-]{0,63}$/u;
 const forbiddenKeys = new Set(["constructor", "prototype"]);
 const fieldTypes = new Map([
-  ["text", ["min", "max"]],
-  ["number", ["min", "max"]],
+  ["text", ["min", "max", "trim"]],
+  ["number", ["min", "max", "integer"]],
   ["boolean", []],
-  ["date", []],
+  ["date", ["min", "max"]],
   ["select", ["choices"]],
   ["multi_select", ["choices", "min", "max"]],
   ["media", []],
   ["relationship", ["content_type"]],
-  ["group", ["fields"]],
-  ["repeater", ["fields", "min", "max"]],
+  ["group", ["fields", "at_least_one"]],
+  ["repeater", ["fields", "min", "max", "unique_by"]],
 ]);
 const own = Object.hasOwn;
 
@@ -83,6 +83,17 @@ function compileFields(fields, path, depth, budget) {
       rule.min = boundedInteger(descriptor.min ?? 0, fieldPath + ".min", 0, maximum);
       rule.max = boundedInteger(descriptor.max ?? maximum, fieldPath + ".max", rule.min, maximum);
     }
+    for (const option of ["trim", "integer", "at_least_one"]) {
+      if (!own(descriptor, option)) continue;
+      if (typeof descriptor[option] !== "boolean") fail(fieldPath + "." + option, "expected a boolean");
+      rule[option] = descriptor[option];
+    }
+    if (type === "date") {
+      for (const boundary of ["min", "max"]) {
+        if (own(descriptor, boundary)) rule[boundary] = dateOnly(descriptor[boundary], fieldPath + "." + boundary);
+      }
+      if (rule.min && rule.max && rule.min > rule.max) fail(fieldPath, "expected ordered date bounds");
+    }
     if (type === "number") {
       rule.min = descriptor.min ?? -Number.MAX_VALUE;
       rule.max = descriptor.max ?? Number.MAX_VALUE;
@@ -100,6 +111,13 @@ function compileFields(fields, path, depth, budget) {
     }
     if (type === "group" || type === "repeater") {
       rule.fields = compileFields(descriptor.fields, fieldPath + ".fields", depth + 1, budget);
+      if (type === "repeater" && own(descriptor, "unique_by")) {
+        const target = validKey(descriptor.unique_by) && rule.fields.get(descriptor.unique_by);
+        if (!target || !["text", "date", "number", "select", "media", "relationship"].includes(target.type)) {
+          fail(fieldPath + ".unique_by", "choose a scalar field in the repeater");
+        }
+        rule.uniqueBy = descriptor.unique_by;
+      }
     }
     if (type === "relationship") {
       if (!validKey(descriptor.content_type)) fail(fieldPath + ".content_type", "expected a CMS content type");
@@ -113,14 +131,19 @@ function compileFields(fields, path, depth, budget) {
 function useValue(rule, value, path, context) {
   if (--context.remaining < 0) fail(path, "value document exceeds 2,000 items");
   switch (rule.type) {
-    case "text": return boundedText(value, path, rule.min, rule.max);
+    case "text": return boundedText(rule.trim && typeof value === "string" ? value.trim() : value, path, rule.min, rule.max);
     case "number":
+      if (rule.integer && !Number.isSafeInteger(value)) fail(path, "expected a safe integer");
       if (!Number.isFinite(value) || value < rule.min || value > rule.max) fail(path, "expected a number within the configured bounds");
       return value;
     case "boolean":
       if (typeof value !== "boolean") fail(path, "expected a boolean");
       return value;
-    case "date": return dateOnly(value, path);
+    case "date": {
+      const date = dateOnly(value, path);
+      if ((rule.min && date < rule.min) || (rule.max && date > rule.max)) fail(path, "date is outside the configured range");
+      return date;
+    }
     case "select":
       if (!rule.choices.has(value)) fail(path, "expected a configured choice");
       return value;
@@ -138,10 +161,25 @@ function useValue(rule, value, path, context) {
       if (context.references.length > 50) fail(path, "at most 50 references are supported");
       return id;
     }
-    case "group": return useFields(rule.fields, value, path, context);
-    case "repeater":
+    case "group": {
+      const group = useFields(rule.fields, value, path, context);
+      if (rule.at_least_one && !Object.keys(group).length) fail(path, "fill in at least one group field");
+      return group;
+    }
+    case "repeater": {
       if (!Array.isArray(value) || value.length < rule.min || value.length > rule.max) fail(path, "expected a bounded list of groups");
-      return value.map((item, index) => useFields(rule.fields, item, path + "[" + index + "]", context));
+      const keys = new Set();
+      return value.map((item, index) => {
+        const rowPath = path + "[" + index + "]";
+        const row = useFields(rule.fields, item, rowPath, context);
+        if (rule.uniqueBy) {
+          const identity = row[rule.uniqueBy];
+          if (identity === undefined || keys.has(identity)) fail(rowPath + "." + rule.uniqueBy, "expected a value unique within this repeater");
+          keys.add(identity);
+        }
+        return row;
+      });
+    }
     default: fail(path, "unsupported field");
   }
 }

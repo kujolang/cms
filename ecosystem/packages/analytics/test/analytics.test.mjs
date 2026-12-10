@@ -168,3 +168,38 @@ test("the same bounded breakdown is available by API and CLI with a report beare
     "--group", "campaign", "--event", "page_view", "--limit", "1"], { env: { ...process.env, ANALYTICS_REPORT_BEARER: reportBearer } });
   assert.deepEqual(JSON.parse(stdout), first);
 });
+
+test("client declines malformed URLs, unsupplied event names and ambiguous campaign attribution", async () => {
+  const bodies = [];
+  const options = { consent: true, page: site + "/?utm_campaign=spring&utm_campaign=summer", policy: {},
+    campaigns: ["spring", "summer"], events: ["page_view"],
+    fetcher: async (url, request) => { bodies.push(JSON.parse(request.body)); return { ok: true }; } };
+  assert.equal(await track("page_view", { ...options, page: "broken URL" }), false);
+  assert.equal(await track("page_view", { ...options, endpoint: "http://[malformed" }), false);
+  assert.equal(await track("unreviewed", options), false);
+  assert.equal(await track("page_view", options), true);
+  assert.equal(bodies.length, 1);
+  assert.equal(bodies[0].campaign, "");
+});
+
+test("protected reports filter allowlisted referrers and fill zero days only within retention", async t => {
+  const server = analyticsServer({ siteOrigin: site, adminBearer: bearer, databasePath: ":memory:", retentionDays: 3,
+    allowedReferrers: ["fixture.test"], now: () => Date.parse("2026-02-27T12:00:00Z") });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = "http://127.0.0.1:" + server.address().port;
+  for (const referrer of ["fixture.test", "other.test"]) {
+    assert.equal((await fetch(base + "/v1/events", { method: "POST", headers: { Origin: site, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "page_view", path: "/", referrer }) })).status, 204);
+  }
+  const report = params => fetch(base + "/v1/report/breakdown?" + params, { headers: { authorization: "Bearer " + bearer } });
+  const first = await (await report("referrer=fixture.test&from=2026-02-24&fill_days=true&limit=2")).json();
+  assert.equal(first.total, 1);
+  assert.deepEqual(first.filters, { referrer: "fixture.test" });
+  assert.deepEqual(first.rows, [{ value: "2026-02-27", count: 1 }, { value: "2026-02-26", count: 0 }]);
+  assert.equal(first.next_offset, 2);
+  assert.deepEqual((await (await report("from=2026-02-24&fill_days=true&limit=2&offset=2")).json()).rows,
+    [{ value: "2026-02-25", count: 0 }]);
+  assert.equal((await report("referrer=unconfigured.test")).status, 422);
+  assert.equal((await report("group=path&fill_days=true")).status, 400);
+});

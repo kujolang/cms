@@ -33,3 +33,8 @@ For preview as a CMS Ability, set `TEMPLATE_BEARER` to a dedicated secret with a
 The ZIP does not migrate CMS content. Upgrade by changing the template version and testing previews before use. Disabling the plugin stops CMS Ability discovery; removes no drafts; and leaves source patterns intact. Use `npm run package` then `CMS_REPO=/path/to/cms npm run test:cms` to verify the installation and draft workflow against a disposable CMS.
 
 The `inspect` command prints the template version, target content type, input types, reviewed defaults and choices. An input without a default is required. Inspection reads the local file without contacting CMS or preparing a draft.
+
+Text inputs accept length bounds; integer inputs accept value bounds.
+Use the date input type for calendar values. A section may choose a
+`heading_level` from 2 through 6 or show only when an input equals a typed
+value through `when: {input, equals}`. At least one section must be included.

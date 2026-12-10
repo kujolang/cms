@@ -50,3 +50,28 @@ test("keeps ordered collections private and rejects conflicting edits", () => {
     assert.equal(store.list(owner)[0].version, 2);
   } finally { store.close(); }
 });
+
+test("collection detail, rename, no-op, filtering and versioned removal preserve ownership and media references", () => {
+  const owner = { id: 1, permissions: ["media.manage"] };
+  const outsider = { id: 2, permissions: ["media.manage"] };
+  const store = openCollections({ path: ":memory:", now: () => 50 });
+  try {
+    const input = { key: "a", name: "First", media_ids: [8, 9], expected_version: 0 };
+    const first = store.set(owner, input);
+    store.set(owner, { ...input, key: "b", media_ids: [9] });
+    assert.deepEqual(store.get(owner, "a"), first);
+    assert.throws(() => store.get(outsider, "a"), { status: 404 });
+    const renamed = store.rename(owner, "a", "New name", 1);
+    assert.equal(renamed.version, 2);
+    assert.deepEqual(renamed.media_ids, [8, 9]);
+    assert.deepEqual(store.set(owner, { ...input, name: "New name", expected_version: 2 }), renamed);
+    assert.deepEqual(store.list(owner, 0, { mediaId: 8 }).map(row => row.key), ["a"]);
+    assert.deepEqual(store.list(owner, 1, { limit: 1, mediaId: 9 }).map(row => row.key), ["b"]);
+    assert.deepEqual(store.list(outsider, 0, { mediaId: 9 }), []);
+    assert.throws(() => store.remove(owner, "a", 1), { status: 409 });
+    assert.throws(() => store.remove(outsider, "a", 2), { status: 404 });
+    assert.deepEqual(store.remove(owner, "a", 2), { key: "a", removed: true });
+    assert.throws(() => store.set(owner, input), /key is retired/u);
+    assert.deepEqual(store.get(owner, "b").media_ids, [9]);
+  } finally { store.close(); }
+});

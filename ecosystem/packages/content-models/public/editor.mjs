@@ -59,6 +59,23 @@ function optionsFor(type, descriptor, container, depth) {
       read.push(() => input.value === "" ? {} : { [key]: input.valueAsNumber });
     }
   }
+  if (type === "date") {
+    for (const [key, label] of [["min", "Earliest date"], ["max", "Latest date"]]) {
+      const input = control(key, label, "date");
+      read.push(() => input.value === "" ? {} : { [key]: input.value });
+    }
+  }
+  const toggles = { text: ["trim", "Trim surrounding whitespace"], number: ["integer", "Whole numbers only"],
+    group: ["at_least_one", "Require at least one group field"] };
+  if (Object.hasOwn(toggles, type)) {
+    const [key, label] = toggles[type];
+    const input = control(key, label, "checkbox");
+    read.push(() => input.checked || Object.hasOwn(descriptor, key) ? { [key]: input.checked } : {});
+  }
+  if (type === "repeater") {
+    const unique = control("unique_by", "Unique child field key");
+    read.push(() => unique.value.trim() ? { unique_by: unique.value.trim() } : {});
+  }
   if (type === "relationship") {
     const target = control("content_type", "Related content type key");
     target.required = true;

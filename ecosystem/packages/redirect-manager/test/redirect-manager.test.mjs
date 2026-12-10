@@ -208,3 +208,23 @@ test("site fallback respects activation, live routes, method restrictions and co
   serviceFailed = true;
   assert.equal(await (await handler(request())).text(), "themed 404");
 });
+
+test("review digests, per-rule impact, trace, status filters and guarded removal work on private rules", async t => {
+  const app = await fixture(t);
+  const post = (path, body) => app.request("/v1/rules/" + path, { body });
+  const csv = rows("/old,/end,301");
+  const initial = await (await post("review", { csv })).json();
+  assert.match(initial.digest, /^[0-9a-f]{64}$/u);
+  assert.deepEqual(initial.impact, [{ source: "/old", before: null, after: { target: "/end", status: 301 } }]);
+  assert.equal((await post("import", { csv, dry_run: false, reviewed_digest: initial.digest })).status, 200);
+  const replacement = await (await post("review", { csv: rows("/old,/other,307"), replace: true })).json();
+  assert.deepEqual(replacement.impact[0].before, { target: "/end", status: 301 });
+  await post("import", { csv: rows("/end,/archive,308"), dry_run: false });
+  assert.equal((await post("import", { csv: rows("/old,/other,307"), replace: true, dry_run: false, reviewed_digest: replacement.digest })).status, 409);
+  const trace = await (await app.request("/v1/rules/trace?source=%2Fold")).json();
+  assert.deepEqual(trace, { hops: [{ source: "/old", target: "/end", status: 301 }, { source: "/end", target: "/archive", status: 308 }], terminal: "/archive", truncated: false });
+  const matches = await (await app.request("/v1/rules?status=308")).json();
+  assert.deepEqual(matches, { rules: [{ source: "/end", target: "/archive", status: 308 }], total: 1 });
+  assert.equal((await post("remove", { source: "/old", expected: { target: "/other", status: 301 } })).status, 409);
+  assert.deepEqual(await (await post("remove", { source: "/old", expected: { target: "/end", status: 301 } })).json(), { removed: true });
+});

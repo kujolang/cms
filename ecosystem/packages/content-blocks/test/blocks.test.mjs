@@ -45,3 +45,34 @@ test("table row headers expose accessible relationships and keep existing data t
   assert.throws(() => renderDocument(doc({ ...table, row_headers: true, rows: [["", "9–5"]] })), /expected text/u);
   assert.throws(() => renderDocument(doc({ ...table, row_headers: "true" })), /expected a boolean/u);
 });
+
+test("renders semantic ordered and unordered lists and escapes their items", () => {
+  assert.equal(renderDocument(doc({ type: "list", ordered: true, items: ["First & next"] })), "<ol><li>First &amp; next</li></ol>");
+  assert.equal(renderDocument(doc({ type: "list", ordered: false, items: ["Step"] })), "<ul><li>Step</li></ul>");
+  assert.throws(() => renderDocument(doc({ type: "list", ordered: "yes", items: ["Step"] })), /ordered/u);
+});
+
+test("validates image dimensions together and reserves layout on render", () => {
+  const image = { type: "image", src: "/photo.webp", alt: "Harbor" };
+  assert.match(renderDocument(doc({ ...image, width: 640, height: 360 })), /width="640" height="360"/u);
+  assert.throws(() => validateDocument(doc({ ...image, width: 640 })), /height/u);
+});
+
+test("video can label non-English captions without changing existing English defaults", () => {
+  const video = { type: "video", src: "/clip.mp4", label: "Film", captions: "/captions.vtt" };
+  assert.match(renderDocument(doc(video)), /srclang="en" label="English"/u);
+  assert.match(renderDocument(doc({ ...video, caption_language: "fr-CA", caption_label: "Français & Québec" })), /srclang="fr-CA" label="Français &amp; Québec"/u);
+  assert.throws(() => validateDocument(doc({ ...video, caption_language: "fr !", caption_label: "French" })), /caption_language/u);
+});
+
+test("quotation can carry a validated citation URL", () => {
+  const quote = { type: "quotation", text: "A short quote", cite: "/transcript?a=1&b=2" };
+  assert.match(renderDocument(doc(quote)), /blockquote cite="\/transcript\?a=1&amp;b=2"/u);
+  assert.throws(() => validateDocument(doc({ ...quote, cite: "//outside.example" })), /unsafe URL/u);
+});
+
+test("feature headings honor an authored level beside plain section headings", () => {
+  const feature = { type: "feature", title: "Nested feature", text: "Description", heading_level: 4 };
+  assert.match(renderDocument(doc(feature)), /<h4>Nested feature<\/h4>/u);
+  assert.throws(() => validateDocument(doc({ ...feature, heading_level: 1 })), /heading_level/u);
+});

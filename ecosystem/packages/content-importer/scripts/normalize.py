@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import unicodedata
 from xml.etree import ElementTree
 
 FIELDS = ("title", "slug", "body", "excerpt", "type")
@@ -23,17 +24,31 @@ def wxr_text(item, tag, suffix=""):
     return None
 
 
-def rows(content, kind):
+def unique_fields(pairs):
+    output = {}
+    for key, value in pairs:
+        if key in output:
+            raise ValueError("Duplicate field: " + key)
+        output[key] = value
+    return output
+
+
+def rows(content, kind, delimiter=",", type_map=None):
     if kind == "json":
-        raw = json.loads(content)
+        raw = json.loads(content, object_pairs_hook=unique_fields)
         if not isinstance(raw, list):
             raise ValueError("JSON export must contain an array of entry objects")
         return raw
     if kind == "csv":
-        reader = csv.DictReader(io.StringIO(content))
-        if not reader.fieldnames or len(set(reader.fieldnames)) != len(reader.fieldnames):
-            raise ValueError("CSV field names must be unique")
-        return list(reader)
+        reader = csv.DictReader(io.StringIO(content), delimiter=delimiter, strict=True)
+        if not reader.fieldnames or any(not name.strip() for name in reader.fieldnames) or len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise ValueError("CSV field names must be nonempty and unique")
+        output = []
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f"CSV line {reader.line_num} does not match the column count")
+            output.append(row)
+        return output
     if kind == "markdown":
         parts = re.split(r"^---\s*$", content, maxsplit=2, flags=re.MULTILINE)
         if len(parts) != 3 or parts[0].strip():
@@ -51,27 +66,29 @@ def rows(content, kind):
     if kind == "wordpress":
         if root.tag != "rss":
             raise ValueError("Use a WordPress WXR RSS export")
+        type_map = {"post": "article", "page": "page"} if type_map is None else type_map
         normalized = []
         for item in root.findall("./channel/item"):
             post_type = wxr_text(item, "post_type")
-            if post_type in ("post", "page"):
+            if post_type in type_map:
                 excerpt = wxr_text(item, "encoded", "excerpt/")
                 normalized.append({"title": item.findtext("title"), "slug": wxr_text(item, "post_name"),
                     "body": item.findtext(f"{{{CONTENT_NAMESPACE}}}encoded"),
                     "excerpt": excerpt if excerpt is not None else item.findtext("description", ""),
-                    "type": "page" if post_type == "page" else "article"})
+                    "type": type_map[post_type]})
         return normalized
     if root.tag != "entries":
         raise ValueError("XML export must use the entries root")
-    return [{child.tag: child.text or "" for child in entry} for entry in root.findall("entry")]
+    return [unique_fields((child.tag, child.text or "") for child in entry) for entry in root.findall("entry")]
 
 
-def normalize(filename, kind, mappings):
+def normalize(filename, kind, mappings, delimiter=",", type_map=None):
     with filename.open("rb") as source:
         raw = source.read(LIMIT + 1)
     if len(raw) > LIMIT:
         raise ValueError("Use a source file up to 1 MiB")
-    records = rows(raw.decode("utf-8-sig"), kind)
+    default_types = {"post": "article", "page": "page"}
+    records = rows(raw.decode("utf-8-sig"), kind, delimiter, {**default_types, **(type_map or {})})
     if not 1 <= len(records) <= 100:
         raise ValueError("Import between 1 and 100 draft entries")
     output = []
@@ -82,7 +99,11 @@ def normalize(filename, kind, mappings):
         item["type"] = item["type"] or "article"
         item["excerpt"] = item["excerpt"] or ""
         if not item["slug"] and isinstance(item["title"], str):
-            item["slug"] = re.sub(r"[^a-z0-9]+", "-", item["title"].lower()).strip("-")[:64]
+            letters = unicodedata.normalize("NFKD", item["title"].casefold())
+            letters = "".join(character for character in letters if not unicodedata.combining(character))
+            item["slug"] = re.sub(r"[^a-z0-9]+", "-", letters).strip("-")[:64].rstrip("-")
+            if len(item["slug"]) < 2:
+                raise ValueError("Provide an explicit slug for a title that cannot produce one")
         output.append(item)
     return {"schema": "kujo.cms.draft-import/v1", "entries": output}
 
@@ -92,7 +113,19 @@ def main():
     parser.add_argument("kind", choices=("json", "csv", "markdown", "xml", "wordpress"))
     parser.add_argument("source", type=Path)
     parser.add_argument("--map", action="append", default=[], metavar="FIELD=SOURCE")
+    parser.add_argument("--delimiter", choices=("comma", "semicolon", "tab"), default="comma")
+    parser.add_argument("--type-map", action="append", default=[], metavar="WXR_TYPE=CMS_TYPE")
     args = parser.parse_args()
+    if args.delimiter != "comma" and args.kind != "csv":
+        parser.error("--delimiter applies to CSV only")
+    if args.type_map and args.kind != "wordpress":
+        parser.error("--type-map applies to WordPress only")
+    type_map = {}
+    for entry in args.type_map:
+        source, delimiter, target = entry.partition("=")
+        if not delimiter or source in type_map or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", source) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,63}", target):
+            parser.error("Use unique WXR_TYPE=CMS_TYPE mappings")
+        type_map[source] = target
     mappings = {}
     for entry in args.map:
         name, delimiter, source = entry.partition("=")
@@ -100,8 +133,9 @@ def main():
             parser.error("Use unique supported FIELD=SOURCE mappings")
         mappings[name] = source
     try:
-        print(json.dumps(normalize(args.source, args.kind, mappings), ensure_ascii=False))
-    except (ValueError, UnicodeError, OSError, ElementTree.ParseError) as error:
+        delimiter = {"comma": ",", "semicolon": ";", "tab": "\t"}[args.delimiter]
+        print(json.dumps(normalize(args.source, args.kind, mappings, delimiter, type_map), ensure_ascii=False))
+    except (ValueError, UnicodeError, OSError, csv.Error, ElementTree.ParseError) as error:
         print(str(error), file=sys.stderr)
         raise SystemExit(1) from error
 

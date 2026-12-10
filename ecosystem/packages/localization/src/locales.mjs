@@ -6,6 +6,7 @@ export const keyPattern = /^[a-z0-9][a-z0-9_-]{0,79}$/u;
 export const slugPattern = /^[a-z0-9][a-z0-9-]{0,159}$/u;
 const prefixPattern = /^[a-z][a-z0-9-]{0,23}$/u;
 const schema = "kujo.cms.localization/v1";
+const rtlScripts = new Set(["Adlm", "Arab", "Hebr", "Mand", "Nkoo", "Rohg", "Samr", "Syrc", "Thaa"]);
 
 export function localesFrom(input) {
   if (!input || !Array.isArray(input.locales) || !input.locales.length || input.locales.length > 24) {
@@ -21,13 +22,17 @@ export function localesFrom(input) {
         (row.menu_key !== undefined && (typeof row.menu_key !== "string" || !keyPattern.test(row.menu_key)))) {
       throw new Error("Invalid locale definition.");
     }
-    const tag = new Intl.Locale(row.tag).baseName;
+    const language = new Intl.Locale(row.tag);
+    const tag = language.baseName;
+    const inferredDirection = rtlScripts.has(language.maximize().script) ? "rtl" : "ltr";
     if (tags.has(tag)) throw new Error("Locale language tags must be unique.");
     tags.add(tag);
     definitions.set(row.prefix, { prefix: row.prefix, tag, label: row.label.trim(),
-      fallback: row.fallback ?? null, menu_key: row.menu_key ?? null, dir: row.dir === "rtl" ? "rtl" : "ltr" });
+      fallback: row.fallback ?? null, menu_key: row.menu_key ?? null, dir: row.dir ?? inferredDirection });
   }
   if (!definitions.has(input.default)) throw new Error("Default locale must be configured.");
+  const xDefault = Object.hasOwn(input, "x_default") ? input.x_default : input.default;
+  if (xDefault !== null && !definitions.has(xDefault)) throw new Error("The x-default locale must be configured or null.");
   for (const locale of definitions.values()) {
     const seen = new Set([locale.prefix]);
     let cursor = locale.fallback;
@@ -37,7 +42,7 @@ export function localesFrom(input) {
       cursor = definitions.get(cursor).fallback;
     }
   }
-  return { default: input.default, definitions };
+  return { default: input.default, xDefault, definitions };
 }
 
 function metadata(row) {
@@ -118,9 +123,10 @@ export function buildProjection(rows, options, site) {
   return { groups, routes, rejected };
 }
 
-export function describe(group, locale, options) {
+export function describe(group, locale, options, { exact = false } = {}) {
   if (!group) throw new LocalizationError(404, "Published translation group was not found.");
   if (!options.definitions.has(locale)) throw new LocalizationError(400, "Unknown locale.");
+  if (exact && !group.has(locale)) throw new LocalizationError(404, "The requested translation is unavailable.");
   let selected = locale;
   while (selected !== null && !group.has(selected)) selected = options.definitions.get(selected).fallback;
   if (selected === null) throw new LocalizationError(404, "Published translation is unavailable for that locale.");
@@ -129,11 +135,11 @@ export function describe(group, locale, options) {
   const switches = languages.filter((item) => group.has(item.prefix)).map((item) => ({
     locale: item.prefix, hreflang: item.tag, label: item.label, path: group.get(item.prefix).path,
   }));
-  const alternates = switches.filter((item) => group.get(item.locale).indexable).map((item) => ({
+  const alternates = switches.filter((item) => translation.indexable && group.get(item.locale).indexable).map((item) => ({
     hreflang: item.hreflang, href: group.get(item.locale).url,
   }));
-  const primary = group.get(options.default);
-  if (primary?.indexable) alternates.push({ hreflang: "x-default", href: primary.url });
+  const primary = group.get(options.xDefault);
+  if (translation.indexable && primary?.indexable) alternates.push({ hreflang: "x-default", href: primary.url });
   return { requested_locale: locale, resolved_locale: selected, fallback: selected !== locale,
     canonical: translation.url, translation, switches, alternates,
     status: languages.map((item) => ({ locale: item.prefix, state: group.has(item.prefix) ? "published" : "unavailable" })) };
@@ -158,9 +164,9 @@ export function sitemap(projection, options) {
       const { alternates } = describe(group, item.locale, options);
       const links = alternates.map(({ hreflang, href }) =>
         '<xhtml:link rel="alternate" hreflang="' + escapeXml(hreflang) + '" href="' + escapeXml(href) + '"/>').join("");
-      urls.push("<url><loc>" + escapeXml(item.url) + "</loc>" + links + "</url>");
+      urls.push({ url: item.url, markup: "<url><loc>" + escapeXml(item.url) + "</loc>" + links + "</url>" });
     }
   }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">' +
-    urls.join("") + "</urlset>\n";
+    urls.sort((left, right) => left.url < right.url ? -1 : left.url === right.url ? 0 : 1).map(row => row.markup).join("") + "</urlset>\n";
 }

@@ -143,3 +143,42 @@ test("an outstanding legacy approval cannot publish until renewed", async (t) =>
   const approved = await app.action(editor, reviewed.version, "approve");
   assert.equal((await app.action(editor, approved.version, "publish")).stage, "published");
 });
+
+test("editorial lists support stage and role filters without relaxing assignment visibility", async t => {
+  const app = fixture(t);
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  assert.equal(app.workflow.list(editor, { stage: "review_requested" }).length, 1);
+  assert.deepEqual(app.workflow.list(editor, { stage: "writing" }), []);
+  assert.throws(() => app.workflow.list(editor, { stage: "other" }), { status: 400 });
+  assert.equal(app.workflow.list(author, { role: "writer" }).length, 1);
+  assert.equal(app.workflow.list(editor, { role: "reviewer" }).length, 1);
+  assert.deepEqual(app.workflow.list(editor, { role: "writer" }), []);
+  assert.deepEqual(app.workflow.list(outsider, { role: "reviewer", stage: "review_requested" }), []);
+});
+
+test("inbox cursor returns older events for the current recipient only", async t => {
+  const app = fixture(t);
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  const page = app.workflow.inbox(editor, undefined, 1);
+  assert.deepEqual(page.map(event => event.action), ["request_review"]);
+  assert.deepEqual(app.workflow.inbox(editor, page[0].id).map(event => event.action), ["review_assigned"]);
+  assert.deepEqual(app.workflow.inbox(outsider, page[0].id), []);
+  assert.throws(() => app.workflow.inbox(editor, 0), { status: 400 });
+});
+
+test("calendar filters stage and verified queued state flags native schedule drift", async t => {
+  const app = fixture(t);
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  await app.action(editor, 2, "approve");
+  await app.action(editor, 3, "schedule", { at: tomorrow });
+  assert.equal(app.workflow.calendar(editor, "2026-12-09", "2026-12-11", "queued").length, 1);
+  assert.deepEqual(app.workflow.calendar(editor, "2026-12-09", "2026-12-11", "published"), []);
+  app.set({ published_at: new Date(Date.parse(tomorrow) + 3600_000).toISOString() });
+  const verified = await app.workflow.getVerified(editor, "session", 1);
+  assert.equal(verified.publication_state, "requires_review");
+  assert.equal(verified.stage, "queued");
+  assert.equal(verified.version, 5);
+});

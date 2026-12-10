@@ -26,3 +26,9 @@ A renderer that already supports `meta.blocks` can render the same
 CMS document. Themes may apply `meta.page_builder.layout` as a presentation
 hint. Published entries need a CMS editorial draft before composition.
 No arbitrary script blocks are supported.
+
+Draft tokens include the current prose and other native composition fields.
+A guarded save protects edits that arrive at the same timestamp or during
+composition. Equivalent block property order does not create a revision.
+Layout edits preserve other Page Builder settings. If the entire metadata
+value is malformed, repair it in CMS before opening the composition.

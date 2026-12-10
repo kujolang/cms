@@ -54,3 +54,8 @@ loading optional blocks. The underlying entry metadata survives deactivation.
 To verify CMS storage and the publication boundary, run `npm run test:cms`
 with `CMS_BASE_URL` and `CMS_API_TOKEN` for a disposable CMS. The check writes
 a draft and a published fixture and renders the public result.
+
+A `list` takes `ordered` and text `items`. Images accept a pair of intrinsic `width`
+and `height` values. Set `caption_language` and `caption_label` together for a
+non-English video track, `cite` for an approved quotation source URL, or
+`heading_level` on a feature to fit the surrounding heading hierarchy.

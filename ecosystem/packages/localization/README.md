@@ -69,3 +69,9 @@ Toolkit will check localized links. The audit reads the SEO variants endpoint
 from the configured connector origin.
 
 Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify the pinned ZIP and workflows against real CMS.
+
+Group reads accept `exact=true` to require the requested translation and skip
+the fallback chain. Locale definitions infer text direction unless explicitly
+configured. Use `x_default` to select another default hreflang locale or
+set it to null to omit the tag. Noindex variants remain available in the
+language switcher and omit their hreflang links. Sitemap entries are URL-sorted.

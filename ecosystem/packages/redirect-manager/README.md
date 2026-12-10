@@ -79,3 +79,10 @@ The admin API is for the CMS connector and deployment operators. It accepts its 
 Before upgrading, stop the service and take a consistent SQLite snapshot using SQLite's backup operation. Preserve the previous application ZIP and database snapshot. Start the matching application with the existing database and check health, the rules list, and a public fallback route. The service initializes schema version 1 transactionally and rejects databases from newer versions. Restore the previous ZIP and its database snapshot together if a future upgrade changes the schema.
 
 Deactivate the CMS plugin to stop fallback processing, then stop the connector to suspend its direct operator API. Deactivation and removal of CMS registration leave rules and metrics in the connector's database. Keep or delete that database through approved operator retention procedures. No additional CMS user database is required.
+
+Operators can review a CSV privately with `POST /v1/rules/review`. It reports
+the before and after value for each source and a digest that submitters may
+supply as `reviewed_digest` when applying. The digest binds the CSV and
+current redirect table. List rules with an optional numeric `status`, trace
+up to 20 hops with `GET /v1/rules/trace?source=...`, or pass an `expected`
+target and status when removing a reviewed rule.

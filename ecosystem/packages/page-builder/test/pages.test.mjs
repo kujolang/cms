@@ -48,3 +48,59 @@ test("an existing malformed block draft opens for explicit repair and preserves 
   assert.equal(entry.body, "Existing prose");
   await assert.rejects(editor.save(4, { revision: opened.revision, document, layout: "standard" }), { status: 409 });
 });
+
+function draftFixture(overrides = {}) {
+  let row = { id: 9, title: "Draft", status: "draft", updated_at: "same-clock-tick", body: "Prose", ...overrides };
+  const writes = [];
+  const editor = pageEditor(async (path, method, data) => {
+    if (!method) return row;
+    writes.push(data);
+    row = { ...row, meta_json: JSON.stringify(data.entry.meta) };
+    return { entry: row, revision: { id: writes.length } };
+  });
+  return { editor, writes, change: patch => { row = { ...row, ...patch }; } };
+}
+
+test("same-timestamp prose edits invalidate the opened draft token", async () => {
+  const f = draftFixture();
+  const opened = await f.editor.get(9);
+  f.change({ body: "Edited elsewhere" });
+  await assert.rejects(f.editor.save(9, { revision: opened.revision, document, layout: "wide" }), { status: 409 });
+  assert.equal(f.writes.length, 0);
+});
+
+test("write supplies the native content guard so changing state after validation can reject the commit", async () => {
+  const row = { id: 9, title: "Draft", status: "draft", updated_at: "same", body: "Current" };
+  const editor = pageEditor(async (path, method, payload) => {
+    if (!method) return row;
+    assert.match(payload.expected_entry_sha256, /^[a-f0-9]{64}$/u);
+    assert.equal(payload.expected_updated_at, "same");
+    throw Object.assign(new Error("Native guard raced"), { status: 409 });
+  });
+  const opened = await editor.get(9);
+  await assert.rejects(editor.save(9, { revision: opened.revision, document, layout: "wide" }), /raced/u);
+});
+
+test("JSON member order does not create a new composition revision", async () => {
+  const f = draftFixture({ meta_json: JSON.stringify({ blocks: document }) });
+  const opened = await f.editor.get(9);
+  const reordered = { blocks: [{ text: "New heading", type: "heading", level: 2 }], schema: document.schema };
+  assert.equal((await f.editor.save(9, { revision: opened.revision, document: reordered, layout: "standard" })).saved, false);
+  assert.equal(f.writes.length, 0);
+});
+
+test("composition maintains sibling page-builder settings when editing layout", async () => {
+  const f = draftFixture({ meta_json: '{"page_builder":{"layout":"wide","future_setting":{"keep":true}}}' });
+  const opened = await f.editor.get(9);
+  assert.equal((await f.editor.save(9, { revision: opened.revision, document, layout: "narrow" })).layout, "narrow");
+  assert.deepEqual(f.writes[0].entry.meta.page_builder, { layout: "narrow", future_setting: { keep: true } });
+});
+
+test("malformed root metadata yields a repair conflict without overwriting it", async () => {
+  for (const meta_json of ["{truncated", "[]", "null"]) {
+    const f = draftFixture({ meta_json });
+    await assert.rejects(f.editor.get(9), { status: 409 });
+    await assert.rejects(f.editor.save(9, { revision: "wrong", document, layout: "wide" }), { status: 409 });
+    assert.equal(f.writes.length, 0);
+  }
+});

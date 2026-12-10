@@ -68,3 +68,9 @@ CMS plugin to retire its Ability. The running connector removes expired daily
 counts at startup, during collection and reporting, and through an hourly sweep
 while idle. If the connector is stopped, the next startup removes expired rows.
 Back up or restore the connector database on its own maintenance schedule.
+
+The browser client accepts an optional reviewed `events` allowlist. It
+declines malformed addresses and leaves attribution empty when a URL repeats
+its campaign parameter. Private reports accept an allowlisted `referrer`
+filter and day grouping can include zero-count dates within retention with
+`fill_days=true`. The CLI accepts `--referrer DOMAIN` and `--fill-days true`.

@@ -37,17 +37,34 @@ export function parseModel(input) {
 
 function parseJson(document, fallback) {
   if (document == null || document === "") return fallback;
-  const value = typeof document === "string" ? JSON.parse(document) : document;
+  let value;
+  try { value = typeof document === "string" ? JSON.parse(document) : document; }
+  catch { throw new ModelError(409, "CMS model payload is not valid JSON"); }
   if (!isObject(value)) throw new ModelError(409, "CMS model payload has an unsupported format");
   return value;
 }
 
 export function exportModel(row) {
   const supports = parseJson(row.supports_json, {});
+  for (const [key, schema] of [["custom_fields", schemaId], ["content_models", "kujo.cms.content-model/v1"]]) {
+    const existing = supports[key];
+    if (existing?.schema !== undefined && existing.schema !== schema) throw new ModelError(409, "Saved " + key + " schema requires a version-aware editor");
+  }
   return parseModel({ schema: "kujo.cms.content-model/v1", type_key: row.type_key,
     label: row.label, singular_label: row.singular_label, description: row.description ?? "",
     taxonomies: supports.content_models?.taxonomies ?? [], fields: supports.custom_fields?.fields ?? {},
   });
+}
+
+function fieldDiff(before, after) {
+  const added = Object.keys(after).filter(key => !Object.hasOwn(before, key)).sort();
+  const removed = Object.keys(before).filter(key => !Object.hasOwn(after, key)).sort();
+  const modified = Object.keys(after).filter(key => Object.hasOwn(before, key) && stable(before[key]) !== stable(after[key])).sort();
+  return { added, removed, modified };
+}
+
+function entryStatus(entry) {
+  return entry.status === "published" || entry.status === "draft" ? entry.status : "other";
 }
 
 export function createModelEditor(cms) {
@@ -91,7 +108,8 @@ export function createModelEditor(cms) {
     const changed = !prior || stable(prior) !== stable(model);
     const added = model.taxonomies.filter(key => !prior?.taxonomies.includes(key));
     const removed = (prior?.taxonomies ?? []).filter(key => !model.taxonomies.includes(key));
-    const taxonomyChanges = { added, removed: [] };
+    const taxonomyChanges = { added, removed: [], linked_by_status: {} };
+    const fieldChanges = fieldDiff(prior?.fields ?? {}, model.fields);
     const checkedStatuses = { published: 0, draft: 0, other: 0 };
     let entries = [];
     if (current && changed) {
@@ -101,18 +119,24 @@ export function createModelEditor(cms) {
         const taxonomy = taxonomies.find(item => item.taxonomy_key === key);
         const terms = taxonomy ? await all(`/v1/taxonomies/${taxonomy.id}/terms`) : [];
         const ids = new Set(terms.map(term => term.id));
-        taxonomyChanges.removed.push({ key, linked_entries: entries.filter(entry => entry.terms?.some(term => ids.has(term.id))).length });
+        const linked = entries.filter(entry => entry.terms?.some(term => ids.has(term.id)));
+        taxonomyChanges.removed.push({ key, linked_entries: linked.length });
+        const byStatus = { published: 0, draft: 0, other: 0 };
+        for (const entry of linked) byStatus[entryStatus(entry)]++;
+        taxonomyChanges.linked_by_status[key] = byStatus;
       }
       const validate = Object.keys(model.fields).length ? compileDefinition({ schema: schemaId, fields: model.fields }) : null;
       for (const entry of entries) {
-        const status = entry.status === "published" || entry.status === "draft" ? entry.status : "other";
+        const status = entryStatus(entry);
         checkedStatuses[status]++;
         try {
           const values = parseJson(entry.meta_json, {}).custom_fields ?? {};
+          if (!isObject(values)) throw new InvalidFields("values", "expected an object");
           if (validate) validate(values);
           else if (Object.keys(values).length) throw new InvalidFields("fields", "existing values need migration");
         } catch (error) {
-          conflicts.push({ entry_id: entry.id, reason: error instanceof InvalidFields ? error.message : "Existing metadata cannot be validated" });
+          conflicts.push({ entry_id: entry.id, status, ...(error instanceof InvalidFields && { path: error.path }),
+            reason: error instanceof InvalidFields ? error.message : "Existing metadata cannot be validated" });
         }
       }
     }
@@ -120,7 +144,7 @@ export function createModelEditor(cms) {
     if (Object.keys(model.fields).length) desired.custom_fields = { schema: schemaId, fields: model.fields };
     else delete desired.custom_fields;
     const audit = { action: current ? "update" : "create", changed, checked: entries.length, checkedStatuses,
-      conflicts, model, taxonomyChanges, token: etag({ model, current, entries, conflicts, taxonomyChanges }) };
+      conflicts, model, taxonomyChanges, fieldChanges, token: etag({ model, current, entries, conflicts, taxonomyChanges }) };
     const payload = { type_key: model.type_key, label: model.label, singular_label: model.singular_label,
       description: model.description, supports: desired };
     return { current, audit, payload };
@@ -145,6 +169,23 @@ export function createModelEditor(cms) {
         throw new ModelError(503, "CMS did not return a migration preview");
       }
       return { from: result.from, to: result.to, checked: result.checked, affected: result.affected };
+    },
+    sample(input) {
+      if (!isObject(input) || Object.keys(input).length !== 2 || !isObject(input.values)) {
+        throw new ModelError(400, "Supply a model and example field values");
+      }
+      const model = parseModel(input.model);
+      try {
+        if (Object.keys(model.fields).length) {
+          const validate = compileDefinition({ schema: schemaId, fields: model.fields });
+          return { valid: true, ...validate(input.values) };
+        }
+        if (Object.keys(input.values).length) throw new InvalidFields("values", "no custom fields are defined");
+        return { valid: true, values: {}, references: [] };
+      } catch (error) {
+        if (!(error instanceof InvalidFields)) throw error;
+        return { valid: false, path: error.path, error: error.message };
+      }
     },
     async preview(input) { return (await preview(parseModel(input))).audit; },
     async apply(input, token) {

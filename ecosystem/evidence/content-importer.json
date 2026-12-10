@@ -4,8 +4,8 @@
   "key": "content_importer",
   "version": "1.0.0",
   "artifact": "content-importer-1.0.0.zip",
-  "sha256": "a06013f473bda4dfc2c1c52d487e0c34a89813199d89bfea85b31d3e11df0eaf",
-  "size_bytes": 12144,
+  "sha256": "b2c714d9947b8016ce07f310c5e6d22a43577e6f739e2ea53fba6abc8abc3b0c",
+  "size_bytes": 13477,
   "file_count": 11,
-  "expanded_bytes": 26524
+  "expanded_bytes": 30845
 }

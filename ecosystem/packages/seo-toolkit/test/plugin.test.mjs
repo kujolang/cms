@@ -81,3 +81,37 @@ test("localized audits reject ambiguous and off-site canonical projections", asy
   await assert.rejects(auditSite({ ...options, fetcher: fetcher([{ ...canonical,
     canonical: "https://foreign.invalid" + canonical.path }]) }), /Invalid localized canonical URL/);
 });
+
+test("duplicated metadata descriptions normalize case and spacing", () => {
+  const entries = posts.slice(0, 2).map((post, index) => ({ ...post,
+    meta_json: JSON.stringify({ seo: { description: index ? "Same useful copy" : "SAME  useful copy" } }) }));
+  assert.ok(auditEntries(entries, origin).pages.every(page => page.recommendations.some(issue => issue.code === "duplicate_description")));
+});
+
+test("self-links cannot hide an orphan", () => {
+  const page = { ...posts[0], body: "[Self](/article/harbor-route#summary)" };
+  assert.ok(auditEntries([page], origin).pages[0].recommendations.some(issue => issue.code === "orphan"));
+  assert.ok(!auditEntries([page], origin, { navPaths: ["/article/harbor-route"] }).pages[0].recommendations.some(issue => issue.code === "orphan"));
+});
+
+test("a limited link source suppresses unsupported orphan conclusions", () => {
+  const entry = { ...posts[0], body: Array.from({ length: 51 }, (_, i) => "[Item](/article/link-" + i + ")").join(" ") };
+  const report = auditEntries([entry], origin);
+  assert.equal(report.link_sources_truncated, 1);
+  assert.ok(!report.pages[0].recommendations.some(issue => issue.code === "orphan"));
+});
+
+test("redirects are reported separately and probe coverage exposes its budget", async () => {
+  const entry = { ...posts[0], body: Array.from({ length: 32 }, (_, i) => "[Item](/article/link-" + String(i).padStart(2,"0") + ")").join(" ") };
+  const report = await auditSite({ cmsOrigin: cms, siteOrigin: origin, probe: true, fetcher: async (url, options) => {
+    if (url.startsWith(cms)) return Response.json({ ok: true, data: { items: [entry], total: 1 } });
+    assert.equal(options.redirect, "manual");
+    if (url.endsWith("00")) return new Response(null, { status: 302, headers: { location: "https://foreign.invalid" } });
+    if (url.endsWith("01")) throw new Error("Timed out");
+    return new Response(null, { status: 200 });
+  } });
+  assert.deepEqual(report.pages[0].redirected_links, ["/article/link-00"]);
+  assert.ok(report.pages[0].unchecked_links.includes("/article/link-00"));
+  assert.ok(report.pages[0].unchecked_links.includes("/article/link-01"));
+  assert.deepEqual(report.probe_coverage, { eligible: 32, attempted: 30, unavailable: 1, truncated: true });
+});

@@ -45,6 +45,13 @@ function range(params) {
   return [new Date(from).toISOString(), new Date(until).toISOString()];
 }
 
+function queryInteger(params, name, fallback) {
+  const value = params.get(name);
+  if (value === null) return fallback;
+  if (!/^[1-9][0-9]{0,15}$/u.test(value)) throw new WorkflowError(400, "Invalid inbox page.");
+  return Number(value);
+}
+
 export function createEditorialServer({ cmsOrigin, databasePath = ".data/editorial.sqlite", serviceBearer, now } = {}) {
   const base = origin(cmsOrigin);
   if (typeof serviceBearer !== "string" || serviceBearer.length < 32) throw new Error("Set EDITORIAL_SERVICE_BEARER to at least 32 characters.");
@@ -92,9 +99,15 @@ export function createEditorialServer({ cmsOrigin, databasePath = ".data/editori
       if (method === "POST" && pathname === "/v1/workflows") {
         return send(response, 201, await workflow.assign(actor, session, await read(request, ["entry_id", "assignee_id", "reviewer_id"])));
       }
-      if (method === "GET" && pathname === "/v1/workflows") return send(response, 200, { assignments: workflow.list(actor) });
-      if (method === "GET" && pathname === "/v1/inbox") return send(response, 200, { events: workflow.inbox(actor) });
-      if (method === "GET" && pathname === "/v1/calendar") return send(response, 200, { assignments: workflow.calendar(actor, ...range(searchParams)) });
+      if (method === "GET" && pathname === "/v1/workflows") {
+        return send(response, 200, { assignments: workflow.list(actor, { stage: searchParams.get("stage"), role: searchParams.get("role") }) });
+      }
+      if (method === "GET" && pathname === "/v1/inbox") {
+        return send(response, 200, { events: workflow.inbox(actor, queryInteger(searchParams, "before", undefined), queryInteger(searchParams, "limit", undefined)) });
+      }
+      if (method === "GET" && pathname === "/v1/calendar") {
+        return send(response, 200, { assignments: workflow.calendar(actor, ...range(searchParams), searchParams.get("stage")) });
+      }
       const match = /^\/v1\/workflows\/([1-9][0-9]{0,14})(\/actions)?$/u.exec(pathname);
       if (match && method === "GET" && !match[2]) {
         const id = Number(match[1]);

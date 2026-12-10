@@ -4,8 +4,8 @@
   "key": "content_templates",
   "version": "1.0.0",
   "artifact": "content-templates-1.0.0.zip",
-  "sha256": "0a9dc394fac687cdd24417db9d6e412f39af703a511af22234427ead0533df70",
-  "size_bytes": 18169,
+  "sha256": "234be22913b2ee0164427788d6bb0cf71b7d8be21cb8311dd818cc65181d04b0",
+  "size_bytes": 19445,
   "file_count": 16,
-  "expanded_bytes": 41821
+  "expanded_bytes": 46272
 }

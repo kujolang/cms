@@ -202,7 +202,9 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
         return send(response, 200, { schema: "kujo.cms.localization.seo/v1", variants });
       }
       if (pathname === "/sitemap.xml") return send(response, 200, sitemap(current, options), "application/xml; charset=utf-8");
-      const result = group ? describe(current.groups.get(group[1] + "/" + group[2]), searchParams.get("locale") ?? options.default, options)
+      const exact = searchParams.get("exact");
+      if (group && exact !== null && !["true", "false"].includes(exact)) throw new LocalizationError(400, "exact must be true or false.");
+      const result = group ? describe(current.groups.get(group[1] + "/" + group[2]), searchParams.get("locale") ?? options.default, options, { exact: exact === "true" })
         : resultForRoute(current, html || resolveRoute, html ? null : searchParams.get("switch_to"));
       if (!html) return send(response, 200, { ...result, navigation: navigation(result.resolved_locale, options) });
       if (pathname !== result.translation.path) return send(response, 302, "", "text/plain", { location: result.translation.path });

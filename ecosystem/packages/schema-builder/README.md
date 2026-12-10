@@ -1,7 +1,7 @@
 # Schema Builder
 
 Validate and render portable JSON-LD for Article, Organization, Product, Event,
-Course and LocalBusiness. The input is a structured configuration. Raw HTML
+Course, LocalBusiness, FAQPage and BreadcrumbList. The input is a structured configuration. Raw HTML
 and arbitrary schema properties are outside the contract. Product prices
 are exact decimal strings and event dates require calendar-valid ISO values.
 
@@ -27,3 +27,10 @@ Register the ZIP with the CMS plugin upload route or extension CLI. This
 package only renders when a trusted adapter imports it. Keep your prior
 renderer or disable the adapter to roll back. Configuration remains ordinary
 entry metadata when the plugin is inactive.
+
+Schema Builder also supports [FAQPage](https://schema.org/FAQPage) question and
+answer items and [BreadcrumbList](https://schema.org/BreadcrumbList) with
+same-site item links and positions. Articles and courses accept
+`inLanguage`. Events accept an [event status](https://schema.org/EventStatusType).
+Local businesses can declare [opening hours](https://schema.org/OpeningHoursSpecification)
+with days, opening times and closing times.

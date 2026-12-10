@@ -72,6 +72,7 @@ export function createContentModelsServer({ cmsOrigin, editorOrigin }) {
       }
       const editor = createModelEditor(cms);
       if (method === "GET" && url === "/v1/models") return result(response, 200, await editor.workspace());
+      if (method === "POST" && url === "/v1/models/sample") return result(response, 200, editor.sample(await payload(request)));
       if (method === "POST" && url === "/v1/models/preview") return result(response, 200, await editor.preview(await payload(request)));
       if (method === "POST" && url === "/v1/models/migration-preview") {
         return result(response, 200, await editor.previewRename(await payload(request)));

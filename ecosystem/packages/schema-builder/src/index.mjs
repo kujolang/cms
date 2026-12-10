@@ -1,7 +1,7 @@
 const schemas = {
   Article: {
     headline: ["text", true], description: ["text"], image: ["urls"], author: ["author", true],
-    datePublished: ["date", true], dateModified: ["date"], mainEntityOfPage: ["url", true],
+    datePublished: ["date", true], dateModified: ["date"], mainEntityOfPage: ["url", true], inLanguage: ["language"],
   },
   Organization: {
     name: ["text", true], description: ["text"], url: ["url", true], logo: ["url"], sameAs: ["urls"],
@@ -12,18 +12,23 @@ const schemas = {
   },
   Event: {
     name: ["text", true], description: ["text"], startDate: ["date", true], endDate: ["date"],
-    image: ["urls"], location: ["place", true], organizer: ["organization"], offers: ["offer"],
+    image: ["urls"], location: ["place", true], organizer: ["organization"], offers: ["offer"], eventStatus: ["eventStatus"],
   },
   Course: {
-    name: ["text", true], description: ["text", true], provider: ["organization", true], url: ["url"],
+    name: ["text", true], description: ["text", true], provider: ["organization", true], url: ["url"], inLanguage: ["language"],
   },
   LocalBusiness: {
     name: ["text", true], url: ["url", true], telephone: ["text"], image: ["urls"],
-    address: ["address", true], sameAs: ["urls"], description: ["text"],
+    address: ["address", true], sameAs: ["urls"], description: ["text"], openingHoursSpecification: ["hours"],
   },
+  FAQPage: { mainEntity: ["questions", true] },
+  BreadcrumbList: { itemListElement: ["breadcrumbs", true] },
 };
 const extraTypes = {
   author: ["Person", { name: ["text", true], url: ["url"] }],
+  question: ["Question", { name: ["text", true], acceptedAnswer: ["answer", true] }],
+  answer: ["Answer", { text: ["text", true] }],
+  businessHours: ["OpeningHoursSpecification", { dayOfWeek: ["weekdays", true], opens: ["time", true], closes: ["time", true] }],
   organization: ["Organization", { name: ["text", true], url: ["url"] }],
   brand: ["Brand", { name: ["text", true] }],
   place: ["Place", { name: ["text", true], address: ["address", true] }],
@@ -53,6 +58,44 @@ function convert(kind, value, base, path) {
     return { "@type": type, ...fields(value, props, base, path) };
   }
   switch (kind) {
+    case "questions":
+      if (!Array.isArray(value) || !value.length || value.length > 20) fail(path, "1 to 20 questions");
+      return value.map((item, index) => convert("question", item, base, `${path}[${index}]`));
+    case "breadcrumbs":
+      if (!Array.isArray(value) || !value.length || value.length > 12) fail(path, "1 to 12 breadcrumb items");
+      return value.map((item, index) => {
+        const at = `${path}[${index}]`;
+        const row = fields(item, { name: ["text", true], item: ["url", true] }, base, at);
+        if (new URL(row.item).origin !== base.origin) fail(at + ".item", "same-site breadcrumb URL");
+        return { "@type": "ListItem", position: index + 1, ...row };
+      });
+    case "language": {
+      if (typeof value !== "string" || !/^[a-z]{2,8}(?:-[a-z0-9]{1,8}){0,3}$/iu.test(value)) fail(path, "language tag");
+      try { return new Intl.Locale(value).toString(); } catch { fail(path, "language tag"); }
+      break;
+    }
+    case "eventStatus": {
+      const statuses = ["EventCancelled", "EventMovedOnline", "EventPostponed", "EventRescheduled", "EventScheduled"];
+      if (!statuses.includes(value)) fail(path, "supported event status");
+      return "https://schema.org/" + value;
+    }
+    case "hours":
+      if (!Array.isArray(value) || !value.length || value.length > 14) fail(path, "1 to 14 opening hours specifications");
+      return value.map((item, index) => {
+        const at = `${path}[${index}]`;
+        const interval = convert("businessHours", item, base, at);
+        if (interval.opens === interval.closes) fail(at, "distinct opening and closing times");
+        return interval;
+      });
+    case "weekdays": {
+      const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+      if (!Array.isArray(value) || !value.length || value.length > 7 || new Set(value).size !== value.length ||
+          value.some(day => !names.includes(day))) fail(path, "distinct days of the week");
+      return value.map(day => "https://schema.org/" + day);
+    }
+    case "time":
+      if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(value)) fail(path, "24-hour time");
+      return value;
     case "text":
       if (typeof value !== "string" || !value.trim() || value.length > 1000 || /[\u0000-\u001f\u007f]/u.test(value)) fail(path, kind);
       return value.trim();

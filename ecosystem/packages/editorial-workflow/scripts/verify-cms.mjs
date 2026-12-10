@@ -145,6 +145,9 @@ try {
   assert.deepEqual(assignedWriter.events.map(event => [event.entry_id, event.action]), [[draft.id, "assigned"]]);
   assert.deepEqual(assignedReviewer.events.map(event => [event.entry_id, event.action]), [[draft.id, "review_assigned"]]);
   assert.deepEqual((await workflow(outsider, "/v1/inbox")).events, []);
+  assert.deepEqual((await workflow(author, "/v1/workflows?stage=writing&role=writer")).assignments.map(row => row.entry_id), [draft.id]);
+  assert.deepEqual((await workflow(author, "/v1/workflows?stage=writing&role=reviewer")).assignments, []);
+  assert.deepEqual((await workflow(author, "/v1/inbox?limit=1&before=" + assignedWriter.events[0].id)).events, []);
   await workflow(owner, "/v1/workflows", person, 409);
   assert.equal((await workflow(editor, "/v1/inbox")).events.length, 1);
   const review = await workflow(author, item + "/actions", { action: "request_review", expected_version: assignment.version });
@@ -188,7 +191,7 @@ try {
   check(await call("/v1/entries/" + draft.id, { token: null }), 404);
   const calendarQuery = new URLSearchParams({ from: new Date(instant - 86_400_000).toISOString(),
     until: new Date(instant + 86_400_000).toISOString() });
-  const calendar = await workflow(author, "/v1/calendar?" + calendarQuery);
+  const calendar = await workflow(author, "/v1/calendar?" + calendarQuery + "&stage=queued");
   assert.equal(calendar.assignments.at(0).entry_id, draft.id);
   const inbox = await workflow(author, "/v1/inbox");
   assert.ok(inbox.events.some((event) => event.action === "queued"));

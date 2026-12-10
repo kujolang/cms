@@ -27,3 +27,9 @@ Usage covers Markdown and quoted HTML URLs in the current entry body, cover and 
 Duplicate checks hash bytes returned by the native filesystem media endpoint, up to 8 MiB per file and 64 MiB per scan. External and unavailable files appear as unverified. Duplicate results compare content bytes and retain each record's own metadata. Metadata writes in this connector are serialized per media ID and check the reviewed timestamp. The native CMS media PATCH does not provide a transactional compare-and-swap across independent writers. Route coordinated metadata changes through one connector instance when concurrent edits matter.
 
 Run `npm test` for package checks. Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for an isolated real CMS ZIP, connector and operations smoke test.
+
+Read a collection at `GET /v1/collections/KEY`, rename it with
+`PATCH /v1/collections/KEY` and `{name,expected_version}`, or remove the
+collection with `DELETE /v1/collections/KEY?expected_version=N`. Removal
+deletes collection membership only and retires the old key. List queries accept `media_id` and
+`limit`. Submitting the same collection content keeps its version.

@@ -73,3 +73,37 @@ test("preview connector requires server credential and has bounded requests", as
   assert.equal(preview.entry.status, "draft");
   assert.equal((await run({ definition, inputs: { product: "x".repeat(128 * 1024) }, slug: "release-desk" })).status, 413);
 });
+
+test("integer inputs enforce reviewed inclusive limits", () => {
+  const model = { ...definition.inputs, edition: { type: "integer", min: 1, max: 4, default: 1 } };
+  assert.match(prepare({ inputs: model }, { ...inputs, edition: 4 }).body, /edition 4/u);
+  assert.throws(() => prepare({ inputs: model }, { ...inputs, edition: 5 }), /variables.edition/u);
+  assert.throws(() => inspectTemplate({ ...definition, inputs: { ...model, edition: { type: "integer", min: 5, max: 4 } } }), /ordered input/u);
+});
+
+test("text inputs support template-specific length ranges", () => {
+  const model = { ...definition.inputs, product: { type: "text", min: 3, max: 5 } };
+  assert.match(prepare({ inputs: model }, { ...inputs, product: "Tides" }).title, /Tides/u);
+  assert.throws(() => prepare({ inputs: model }, { ...inputs, product: "A" }), /variables.product/u);
+});
+
+test("date inputs validate calendar dates and can become typed field defaults", () => {
+  const model = { ...definition.inputs, release: { type: "date", default: "2024-02-29" } };
+  const modified = { inputs: model, field_defaults: { date: "{{release}}" } };
+  assert.equal(prepare(modified).meta.date, "2024-02-29");
+  assert.throws(() => prepare(modified, { ...inputs, release: "2025-02-29" }), /variables.release/u);
+});
+
+test("sections can declare an equivalent heading level in blocks and prose", () => {
+  const entry = prepare({ sections: [{ title: "Details", text: "Draft prose", heading_level: 4 }] });
+  assert.match(entry.body, /^#### Details/u);
+  assert.equal(entry.meta.blocks.blocks[0].level, 4);
+  assert.throws(() => prepare({ sections: [{ title: "Details", text: "Draft prose", heading_level: 1 }] }), /heading_level/u);
+});
+
+test("typed conditional sections appear only on the matching input", () => {
+  const sections = [...definition.sections, { title: "Private preview label", text: "Preview notes", when: { input: "preview", equals: true } }];
+  assert.doesNotMatch(prepare({ sections }).body, /Preview notes/u);
+  assert.match(prepare({ sections }, { ...inputs, preview: true }).body, /Preview notes/u);
+  assert.throws(() => prepare({ sections: [sections.at(-1)] }), /at least one/u);
+});

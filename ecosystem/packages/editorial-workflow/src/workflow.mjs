@@ -13,6 +13,7 @@ const rule = (condition, status, message) => {
   if (!condition) throw new WorkflowError(status, message);
 };
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
+const stages = new Set(["writing", "review_requested", "approved", "changes_requested", "applying", "queued", "published"]);
 const composeFields = ["id", "content_type_key", "slug", "title", "excerpt", "body", "status", "meta_json", "author_id",
   "published_at", "unpublish_at"];
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -180,24 +181,32 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       const row = visible(rowFor(entryId), actor);
       if (row.stage === "queued") {
         const entry = await cms(token, "/v1/entries/" + entryId);
-        const publicationState = ["scheduled", "published"].includes(entry.status) ? entry.status : "requires_review";
+        const matchesSchedule = entry.status === "scheduled" && String(entry.published_at) === row.run_at;
+        const publicationState = matchesSchedule ? "scheduled" : entry.status === "published" ? "published" : "requires_review";
         return { ...row, review_verified: false, publication_state: publicationState };
       }
       const reviewVerified = ["review_requested", "approved"].includes(row.stage) &&
         currentReview(row, await cms(token, "/v1/entries/" + entryId));
       return { ...row, review_verified: reviewVerified };
     },
-    list(actor) {
-      if (permits(actor, "admin.users")) return db.prepare("SELECT * FROM workflows ORDER BY updated_at DESC, entry_id LIMIT 100").all();
-      return db.prepare("SELECT * FROM workflows WHERE assignee_id=? OR reviewer_id=? ORDER BY updated_at DESC, entry_id LIMIT 100").all(actor.id, actor.id);
+    list(actor, { stage = null, role = null } = {}) {
+      rule(stage === null || stages.has(stage), 400, "Unknown editorial stage filter.");
+      rule(role === null || ["writer", "reviewer"].includes(role), 400, "Unknown assignment role filter.");
+      return db.prepare(`SELECT * FROM workflows
+        WHERE (? IS NULL OR stage=?) AND (? OR assignee_id=? OR reviewer_id=?)
+          AND (? IS NULL OR (?='writer' AND assignee_id=?) OR (?='reviewer' AND reviewer_id=?))
+        ORDER BY updated_at DESC, entry_id LIMIT 100`)
+        .all(stage, stage, Number(permits(actor, "admin.users")), actor.id, actor.id, role, role, actor.id, role, actor.id);
     },
-    inbox(actor) {
-      return db.prepare("SELECT * FROM events WHERE recipient_id=? ORDER BY id DESC LIMIT 100").all(actor.id);
+    inbox(actor, before = Number.MAX_SAFE_INTEGER, limit = 100) {
+      rule(positive(before) && positive(limit) && limit <= 100, 400, "Invalid inbox page.");
+      return db.prepare("SELECT * FROM events WHERE recipient_id=? AND id<? ORDER BY id DESC LIMIT ?").all(actor.id, before, limit);
     },
-    calendar(actor, from, until) {
+    calendar(actor, from, until, stage = null) {
+      rule(stage === null || ["queued", "published"].includes(stage), 400, "Choose queued or published calendar items.");
       return db.prepare(`SELECT * FROM workflows WHERE run_at>=? AND run_at<? AND stage IN ('queued','published')
-        AND (? OR assignee_id=? OR reviewer_id=?) ORDER BY run_at, entry_id LIMIT 100`)
-        .all(from, until, Number(permits(actor, "admin.users")), actor.id, actor.id);
+        AND (? IS NULL OR stage=?) AND (? OR assignee_id=? OR reviewer_id=?) ORDER BY run_at, entry_id LIMIT 100`)
+        .all(from, until, stage, stage, Number(permits(actor, "admin.users")), actor.id, actor.id);
     },
     async action(actor, token, entryId, { action, expected_version, note = "", at }) {
       const row = rowFor(entryId);

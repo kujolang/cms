@@ -3,6 +3,7 @@
   "blocks": [
     {"type": "feature", "title": "Planning the first field visit", "text": "Bring a notebook, a spare pencil, and the route map.", "action": {"label": "See the field guide", "href": "/pages/field-guide"}},
     {"type": "columns", "columns": [[{"type": "heading", "level": 3, "text": "On site"}, {"type": "text", "text": "Record the time and weather before taking observations."}], [{"type": "heading", "level": 3, "text": "Back at the desk"}, {"type": "text", "text": "Label each observation with its original source."}]]},
+    {"type": "list", "ordered": true, "items": ["Choose a route", "Record the weather"]},
     {"type": "table", "caption": "Field visit schedule", "row_headers": true, "headers": ["Day", "Task"], "rows": [["Monday", "Make preliminary observations"], ["Friday", "Review notes with the team"]]},
     {"type": "accordion", "items": [{"label": "What if it rains?", "blocks": [{"type": "text", "text": "Delay the trip and mark the visit as postponed."}]}]}
   ]
