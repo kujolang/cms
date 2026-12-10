@@ -23,7 +23,7 @@ separate admin token. It does not log or store the session.
 - Preview up to 500 existing entries before editing an installed model. The
   result separates published, draft and other entries and identifies validation
   conflicts without exposing raw entry values. Apply requires a fresh
-  conflict-free preview.
+  conflict-free preview. If paged CMS results change, repeat the review before applying. An incomplete page, duplicate entry, or changed total invalidates the preview.
 - Use **Preview a saved field rename** to see how many published and draft
   entries an atomic CMS rename would affect. This operation never writes.
   Use the CMS content CLI for an approved rename.

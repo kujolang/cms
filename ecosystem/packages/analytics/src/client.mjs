@@ -3,12 +3,16 @@ export async function track(event, {
   policy = globalThis.navigator, endpoint = "/analytics/events", fetcher = fetch,
   paths = ["/"], campaigns = [], referrers = [],
 } = {}) {
-  if (consent !== true || policy?.globalPrivacyControl === true || policy?.doNotTrack === "1" || !page) return false;
+  if ((consent !== true && typeof consent !== "function") || policy?.globalPrivacyControl === true ||
+      policy?.doNotTrack === "1" || !page) return false;
   const url = new URL(page);
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return false;
   const target = new URL(endpoint, url.origin);
   if (target.origin !== url.origin || target.username || target.password || target.search || target.hash) return false;
   if (!paths.includes(url.pathname)) return false;
+  try {
+    if ((typeof consent === "function" ? await consent() : consent) !== true) return false;
+  } catch { return false; }
   const tag = url.searchParams.get("utm_campaign") ?? "";
   const campaign = campaigns.includes(tag) ? tag : "";
   let source = "";

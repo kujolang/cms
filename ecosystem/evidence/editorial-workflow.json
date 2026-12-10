@@ -4,8 +4,8 @@
   "key": "editorial_workflow",
   "version": "1.0.0",
   "artifact": "editorial-workflow-1.0.0.zip",
-  "sha256": "716b5ed574e4ed98680d6f8b95d12a52a22973b997ffb527af86953675a506a4",
-  "size_bytes": 21271,
+  "sha256": "8bcc4611148061257d31c9dfc21857cc860fe3c2de956eb223b5750b5f5fe377",
+  "size_bytes": 21558,
   "file_count": 13,
-  "expanded_bytes": 57765
+  "expanded_bytes": 59229
 }

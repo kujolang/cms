@@ -42,7 +42,7 @@ captions track. Cross-origin media may require CORS. Restrict media origins
 with the site's Content Security Policy.
 
 The JavaScript accepts text, headings, images, galleries, videos, action links,
-columns, quotations, tables, native accordions and feature sections. The CSS is
+columns, quotations, tables, native accordions and feature sections. Set a table's optional `row_headers` to `true` when its first column names each row. Those cells must contain text and render with `scope="row"`. The CSS is
 optional and leaves typography and color to the theme. Nested sections and
 total document size are bounded. Use CMS authorization and revisions to store
 and recover block edits. No separate database migration is required.

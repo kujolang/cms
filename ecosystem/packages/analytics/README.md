@@ -32,6 +32,8 @@ operator bearer. Keep both values in protected configuration. Restrict reporting
 to the operator network and apply ingress rate controls to the collection route.
 `/health` reports readiness separately.
 
+For sites that verify consent through an asynchronous first-party lookup, pass `consent: () => canTrackCurrentVisit()`. Analytics invokes it for each eligible event and sends the event only on an explicit `true` decision. The callback should check the current policy and deny absent, expired, or withdrawn consent. Lookup errors and browser privacy signals suppress events. The existing boolean option remains supported.
+
 ## Reports
 
 - The existing `GET /v1/report` and `analytics-report` Ability return the most

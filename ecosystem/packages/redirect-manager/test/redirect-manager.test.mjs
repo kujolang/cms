@@ -155,6 +155,22 @@ test("404 reporting persists bounded pseudonymous counts and prunes expired days
   assert.deepEqual((await (await restarted.request("/v1/misses")).json()).misses, []);
 });
 
+test("private 404 report paginates retained fingerprints predictably without returning source paths", async t => {
+  const app = await fixture(t);
+  for (const source of ["/first-miss", "/second-miss", "/second-miss"]) {
+    await app.request("/v1/fallback", { bearer: app.frontendBearer, body: { source, record: true } });
+  }
+  const page = async offset => (await (await app.request("/v1/misses?limit=1&offset=" + offset)).json()).misses;
+  const first = await page(0);
+  const second = await page(1);
+  assert.equal(first[0].hits, 2);
+  assert.equal(second[0].hits, 1);
+  assert.notEqual(first[0].digest, second[0].digest);
+  assert.deepEqual(await page(2), []);
+  assert.equal((await app.request("/v1/misses?offset=5001")).status, 422);
+  assert.equal((await app.request("/v1/misses?limit=0")).status, 422);
+});
+
 test("site fallback respects activation, live routes, method restrictions and connector failures", async (t) => {
   const app = await fixture(t);
   const uploaded = await app.request("/v1/rules/import", {

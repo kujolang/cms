@@ -88,7 +88,8 @@ export function createMediaServer({
     const match = buildUsageMatcher(media, site, base);
     let scanned = 0;
     let total = Number.MAX_SAFE_INTEGER;
-    let truncated = types.total > types.items.length;
+    const modelInventoryComplete = types.total === types.items.length;
+    let referenceScanComplete = true;
     while (scanned < limit && scanned < total) {
       const batch = Math.min(10, limit - scanned);
       const result = await cms("/v1/entries?limit=" + batch + "&offset=" + scanned +
@@ -98,13 +99,16 @@ export function createMediaServer({
       if (!result.items.length) break;
       for (const entry of result.items) {
         const occurrence = entryUsage(entry, models.get(entry.content_type_key), match);
-        truncated ||= occurrence.truncated;
+        referenceScanComplete &&= !occurrence.truncated;
         if (occurrence.matches.length) found.push({ id: entry.id, content_type: entry.content_type_key, slug: entry.slug,
           title: entry.title, status: entry.status, matches: occurrence.matches });
       }
       scanned += result.items.length;
     }
-    return { media: publicMedia(media, site), scanned, total, truncated: truncated || scanned < total, entries: found };
+    const coverage = { entries_complete: scanned === total, models_complete: modelInventoryComplete,
+      references_complete: referenceScanComplete };
+    return { media: publicMedia(media, site), scanned, total, truncated: !Object.values(coverage).every(Boolean),
+      coverage, entries: found };
   }
 
   async function duplicates(ids, token) {

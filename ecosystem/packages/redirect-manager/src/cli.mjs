@@ -10,7 +10,7 @@ const help = `Usage: npm run --silent cli -- <command>
   import <rules.csv> [--replace]
   export
   remove <source>
-  misses
+  misses [offset]
   fingerprint <source>
 
 Environment: REDIRECT_URL (default http://127.0.0.1:4318) and REDIRECT_ADMIN_BEARER.
@@ -44,7 +44,7 @@ async function run() {
     case "health": path = "/health"; break;
     case "list": path = "/v1/rules?offset=" + encodeURIComponent(value ?? "0"); break;
     case "export": path = "/v1/rules.csv"; break;
-    case "misses": path = "/v1/misses"; break;
+    case "misses": path = "/v1/misses?offset=" + encodeURIComponent(value ?? "0"); break;
     case "preview":
     case "import":
       if (flag && flag !== "--replace") throw new Error("Unsupported import option.");

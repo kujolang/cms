@@ -10,7 +10,9 @@ function auditOptions(args) {
     else if (args[index] === "--discovery" && !result.discovery) result.discovery = true;
     else if (args[index] === "--localization" && !result.localizationOrigin && args[index + 1] && !args[index + 1].startsWith("--")) {
       result.localizationOrigin = args[++index];
-    } else throw new Error("Set --probe, --discovery and --localization ORIGIN at most once");
+    } else if (args[index] === "--max-entries" && result.maxEntries === undefined && /^[1-9]\d{0,2}$/u.test(args[index + 1] ?? "")) {
+      result.maxEntries = Number(args[++index]);
+    } else throw new Error("Set --probe, --discovery, --localization ORIGIN and --max-entries LIMIT at most once");
   }
   return result;
 }
@@ -38,7 +40,7 @@ try {
   } else if (command === "render" && first && second && !options.length) {
     output = renderMetadata(await configuration(first), await configuration(second));
   } else {
-    throw new Error("Usage: npm run cli -- audit CMS_ORIGIN PUBLIC_ORIGIN [--probe] [--discovery] [--localization ORIGIN] | render TEMPLATE.json VALUES.json");
+    throw new Error("Usage: npm run cli -- audit CMS_ORIGIN PUBLIC_ORIGIN [--probe] [--discovery] [--localization ORIGIN] [--max-entries LIMIT] | render TEMPLATE.json VALUES.json");
   }
   console.log(JSON.stringify(output, null, 2));
 } catch (error) {

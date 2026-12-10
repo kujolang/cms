@@ -116,6 +116,29 @@ export function structuredData(configuration, siteOrigin) {
 const escaped = { "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029" };
 
 export function jsonLdScript(configuration, siteOrigin) {
-  const json = JSON.stringify(structuredData(configuration, siteOrigin)).replace(/[<>&\u2028\u2029]/gu, value => escaped[value]);
+  return script(structuredData(configuration, siteOrigin));
+}
+
+function script(data) {
+  const json = JSON.stringify(data).replace(/[<>&\u2028\u2029]/gu, value => escaped[value]);
   return `<script type="application/ld+json">${json}</script>`;
+}
+
+export function previewEntrySchema(entry, siteOrigin) {
+  let metadata;
+  try {
+    metadata = JSON.parse(entry?.meta_json ?? "{}");
+    if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) throw new Error();
+  } catch { return { status: "invalid", error: "meta_json: expected an object" }; }
+  if (!Object.hasOwn(metadata, "structured_data")) return { status: "missing" };
+  try {
+    return { status: "ready", public: entry.status === "published" && metadata.seo?.noindex !== true,
+      data: structuredData(metadata.structured_data, siteOrigin) };
+  } catch (error) { return { status: "invalid", error: error.message }; }
+}
+
+export function entryJsonLdScript(entry, siteOrigin) {
+  if (entry?.status !== "published") return "";
+  const result = previewEntrySchema(entry, siteOrigin);
+  return result.public ? script(result.data) : "";
 }

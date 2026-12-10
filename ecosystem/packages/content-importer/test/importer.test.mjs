@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { parseImport, workflow } from "../src/import.mjs";
+import { ImportError, parseImport, workflow } from "../src/import.mjs";
 
 const article = { type: "article", title: "Fixture article", slug: "fixture-article", body: "Imported content.", excerpt: "" };
 const document = { schema: "kujo.cms.draft-import/v1", entries: [article] };
@@ -65,4 +65,31 @@ test("dry run writes nothing, commits exact drafts once and preserves edits", as
   assert.equal(entries.get(article.slug).body, "An editor's revision.");
   entries.get(article.slug).status = "published";
   await assert.rejects(imported.apply(document, preview.plan), /conflicting/u);
+});
+
+test("a conflicting create keeps receipts for committed drafts and safely reuses them after review", async () => {
+  const entries = new Map();
+  const second = { ...article, slug: "concurrent-draft" };
+  let race = true;
+  const imported = workflow(async (path, body) => {
+    if (path.startsWith("/v1/content-types")) return { items: [{ type_key: "article" }] };
+    if (path.includes("/by-slug/")) return entries.get(path.split("/").at(-1));
+    const next = { ...body, id: entries.size + 1, meta_json: JSON.stringify(body.meta) };
+    if (race && body.slug === second.slug) {
+      entries.set(body.slug, { id: 99, status: "draft", meta_json: "{legacy" });
+      throw new ImportError(409, "Slug is already taken");
+    }
+    entries.set(body.slug, next);
+    return next;
+  });
+  const batch = { ...document, entries: [article, second] };
+  const { plan } = await imported.preview(batch);
+  const partial = await imported.apply(batch, plan);
+  assert.equal(partial.applied, false);
+  assert.deepEqual(partial.receipts.map(row => [row.slug, row.id]), [[article.slug, 1]]);
+  assert.deepEqual([partial.blocker.operation, partial.blocker.id], ["conflict", 99]);
+  assert.equal((await imported.preview(batch)).operations[1].operation, "conflict");
+  entries.delete(second.slug);
+  race = false;
+  assert.deepEqual((await imported.apply(batch, plan)).receipts.map(row => [row.operation, row.id]), [["reused", 1], ["create", 2]]);
 });

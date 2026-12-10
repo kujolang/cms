@@ -20,6 +20,8 @@ The editor previews CMS-managed filesystem image paths under `/media/`
 up to 4 MiB. External media and video files are blocked in the private
 preview. Published themes control their own media rendering.
 
+If a draft contains invalid stored blocks, the editor opens an empty replacement canvas with autosave disabled. The existing data stays in place until a manual save creates a repair revision. The draft body and unrelated metadata are preserved.
+
 A renderer that already supports `meta.blocks` can render the same
 CMS document. Themes may apply `meta.page_builder.layout` as a presentation
 hint. Published entries need a CMS editorial draft before composition.

@@ -27,4 +27,6 @@ entries created or reused. Rerun the same reviewed plan after an
 interruption. A source marker and CMS idempotency key prevent duplicate
 drafts. Existing entries and subsequent editor changes are preserved.
 
+If another writer claims a slug mid-import, a conflict response includes earlier draft receipts and the blocker. Once you resolve the conflict, review the plan again and retry. The importer reuses earlier drafts with a matching receipt and leaves unrelated entries untouched. Existing unreadable metadata is reported as a slug conflict.
+
 Run `npm test` and `npm run package` to build the independent archive.

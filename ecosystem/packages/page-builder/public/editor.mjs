@@ -42,7 +42,7 @@ function remember() {
 }
 function schedule() {
   clearTimeout(timer);
-  if (byId("autosave").checked) timer = setTimeout(save, 900);
+  if (byId("autosave").checked && !entry?.repair_required) timer = setTimeout(save, 900);
 }
 
 function update(operation) {
@@ -139,7 +139,10 @@ byId("open").addEventListener("submit", async event => {
     byId("undo").disabled = true;
     picture();
     draw();
-    status("Editing a private draft.");
+    if (entry.repair_required) {
+      byId("autosave").checked = false;
+      status("This draft has invalid blocks. Add replacement sections and save manually to repair it.");
+    } else status("Editing a private draft.");
   } catch (error) { status(error.message); }
 });
 byId("add").addEventListener("click", () => update(() => { documentState.blocks.push(structuredClone(seeds[byId("starter").value])); }));

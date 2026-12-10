@@ -45,6 +45,8 @@ Use each returned workflow version for the next operation. To publish immediatel
 | GET `/v1/calendar?from=...&until=...` | CMS user session | Queued and published assignments in a bounded time range |
 | GET `/v1/inbox` | CMS user session | Recent workflow notifications for that user |
 
+For a queued assignment, the verified read also reports `publication_state` as `scheduled`, `published`, or `requires_review` from the current CMS entry. The read leaves the workflow stage and version intact. The assigned reviewer can still record the outcome with `sync`.
+
 CMS exposes the aggregate read Ability as `plugin-editorial_workflow/editorial-status` with `admin.settings`. Individual editorial actions deliberately use authenticated user sessions to preserve actor attribution and reviewer separation. Notifications are in-app inbox events. Studio integration and outbound notification delivery are outside this release.
 
 ## Recovery

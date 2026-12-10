@@ -184,6 +184,7 @@ try {
   });
   assert.equal(queued.stage, "queued");
   assert.equal(check(await call("/v1/entries/" + draft.id), 200).status, "scheduled");
+  assert.equal((await workflow(editor, item + "?verify=current")).publication_state, "scheduled");
   check(await call("/v1/entries/" + draft.id, { token: null }), 404);
   const calendarQuery = new URLSearchParams({ from: new Date(instant - 86_400_000).toISOString(),
     until: new Date(instant + 86_400_000).toISOString() });
@@ -200,6 +201,10 @@ try {
   assert.equal(live.status, "published");
   assert.equal(live.title, "Revised fixture draft");
   assert.doesNotMatch(live.meta_json, /reviewer|notes/u);
+  const observed = await workflow(author, item + "?verify=current");
+  assert.equal(observed.publication_state, "published");
+  assert.equal(observed.stage, "queued");
+  assert.equal(observed.version, queued.version);
   const synced = await workflow(editor, item + "/actions", { action: "sync", expected_version: queued.version });
   assert.equal(synced.stage, "published");
   console.log("Distinct assignments and inbox notifications, stale approval recovery, fresh review, native scheduling, calendar and publication verified");

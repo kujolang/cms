@@ -1,10 +1,10 @@
 import { open } from "node:fs/promises";
-import { jsonLdScript, structuredData } from "./index.mjs";
+import { jsonLdScript, previewEntrySchema, structuredData } from "./index.mjs";
 
 const [command, file, origin, ...extra] = process.argv.slice(2);
 try {
-  if (!file || !origin || extra.length || !["validate", "render"].includes(command)) {
-    throw new Error("Usage: npm run cli -- validate|render CONFIG.json HTTPS_ORIGIN");
+  if (!file || !origin || extra.length || !["validate", "render", "preview-entry"].includes(command)) {
+    throw new Error("Usage: npm run cli -- validate|render CONFIG.json HTTPS_ORIGIN | preview-entry ENTRY.json HTTPS_ORIGIN");
   }
   const handle = await open(file);
   let configuration;
@@ -20,8 +20,11 @@ try {
     if (size === buffer.length) throw new Error("Configuration exceeds 64 KiB");
     configuration = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, size)));
   } finally { await handle.close(); }
-  const result = command === "render" ? jsonLdScript(configuration, origin) : JSON.stringify(structuredData(configuration, origin), null, 2);
+  const preview = command === "preview-entry" ? previewEntrySchema(configuration, origin) : null;
+  const result = command === "render" ? jsonLdScript(configuration, origin) :
+    JSON.stringify(preview ?? structuredData(configuration, origin), null, 2);
   console.log(result);
+  if (preview?.status === "invalid") process.exitCode = 1;
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

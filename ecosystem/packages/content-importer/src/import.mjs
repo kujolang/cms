@@ -35,7 +35,9 @@ export function workflow(cms) {
     const current = await cms("/v1/entries/by-slug/" + entry.content_type_key + "/" + entry.slug, undefined, { missing: true });
     const source = hash(entry);
     if (!current) return { operation: "create", entry, source };
-    const receipt = JSON.parse(current.meta_json ?? "{}")?.draft_import;
+    let receipt;
+    try { receipt = JSON.parse(current.meta_json ?? "{}")?.draft_import; }
+    catch { return { operation: "conflict", entry, source, id: current.id }; }
     return { operation: receipt?.sha256 === source && current.status === "draft" ? "reused" : "conflict",
       entry, source, id: current.id };
   }
@@ -67,10 +69,18 @@ export function workflow(cms) {
           return { applied: false, plan: overview.digest, receipts, blocker: brief(item) };
         }
         if (item.operation === "reused") { receipts.push(brief(item)); continue; }
-        const entry = await cms("/v1/entries", {
-          ...item.entry, meta: { draft_import: { schema: "kujo.cms.draft-import-receipt/v1", sha256: item.source, plan: overview.digest } },
-        }, { replay: item.source });
-        receipts.push(brief({ ...item, id: entry.id }));
+        try {
+          const entry = await cms("/v1/entries", {
+            ...item.entry, meta: { draft_import: { schema: "kujo.cms.draft-import-receipt/v1", sha256: item.source, plan: overview.digest } },
+          }, { replay: item.source });
+          receipts.push(brief({ ...item, id: entry.id }));
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          const winner = await inspect(item.entry);
+          if (winner.operation === "create") throw error;
+          if (winner.operation === "conflict") return { applied: false, plan: overview.digest, receipts, blocker: brief(winner) };
+          receipts.push(brief(winner));
+        }
       }
       return { applied: true, plan: overview.digest, receipts };
     },

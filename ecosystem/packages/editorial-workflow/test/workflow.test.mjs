@@ -46,7 +46,7 @@ function fixture(t, databasePath = ":memory:") {
 }
 
 test("separate people request, approve and schedule a draft; calendar and inbox scope follow assignments", async (t) => {
-  const { workflow, assign, action } = fixture(t);
+  const { workflow, assign, action, set } = fixture(t);
   await assert.rejects(assign(editor), { status: 403 });
   assert.equal((await assign()).stage, "writing");
   assert.deepEqual(workflow.inbox(author).map(item => item.action), ["assigned"]);
@@ -66,6 +66,14 @@ test("separate people request, approve and schedule a draft; calendar and inbox 
   assert.deepEqual(workflow.calendar(outsider, "2026-12-09", "2026-12-11"), []);
   assert.ok(workflow.inbox(author).some((event) => event.action === "queued"));
   assert.equal(workflow.inbox(editor).at(0).action, "request_review");
+  assert.equal((await workflow.getVerified(editor, "session", 1)).publication_state, "scheduled");
+  set({ status: "published", updated_at: "native-scheduler" });
+  const verified = await workflow.getVerified(author, "session", 1);
+  assert.equal(verified.publication_state, "published");
+  assert.equal(verified.stage, "queued");
+  assert.equal(verified.version, queued.version);
+  assert.equal((await action(editor, queued.version, "sync")).stage, "published");
+  await assert.rejects(workflow.getVerified(outsider, "session", 1), { status: 404 });
 });
 
 test("changing a draft invalidates its previous review and the assigned reviewer can request a new one", async (t) => {

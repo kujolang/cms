@@ -9,7 +9,7 @@ const allowedFields = {
   button: ["href", "label"],
   columns: ["columns"],
   quotation: ["text", "attribution"],
-  table: ["caption", "headers", "rows"],
+  table: ["caption", "headers", "rows", "row_headers"],
   accordion: ["items"],
   feature: ["title", "text", "image", "action"],
 };
@@ -114,9 +114,10 @@ export function validateDocument(document) {
           text(fields.caption, 300, `${at}.caption`);
           array(fields.headers, 1, 10, at);
           array(fields.rows, 1, 30, at);
+          if (fields.row_headers !== undefined && typeof fields.row_headers !== "boolean") fail(`${at}.row_headers`, "expected a boolean");
           for (const row of [fields.headers, ...fields.rows]) {
             array(row, fields.headers.length, fields.headers.length, at);
-            for (const cell of row) text(cell, 1000, at, true);
+            for (const [column, cell] of row.entries()) text(cell, 1000, at, !fields.row_headers || column !== 0);
           }
           break;
         case "accordion":
@@ -166,7 +167,7 @@ function render(blocks, preview) {
       case "columns":
         return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column, preview)}</div>`).join("")}</div>`;
       case "table":
-        return `<div class="kujo-block-table"><table><caption>${escape(block.caption)}</caption><thead><tr>${block.headers.map(value => `<th scope="col">${escape(value)}</th>`).join("")}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map(value => `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        return `<div class="kujo-block-table"><table><caption>${escape(block.caption)}</caption><thead><tr>${block.headers.map(value => `<th scope="col">${escape(value)}</th>`).join("")}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map((value, column) => block.row_headers && column === 0 ? `<th scope="row">${escape(value)}</th>` : `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       case "accordion":
         return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
       case "feature":

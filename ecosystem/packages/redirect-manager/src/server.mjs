@@ -107,7 +107,9 @@ export function createRedirectServer({
       }
       if (method === "GET" && pathname === "/v1/misses") {
         const limit = page(url.searchParams.get("limit"), 25, 100, "limit");
-        return send(response, 200, store.misses(limit));
+        const offset = page(url.searchParams.get("offset"), 0, 5_000, "offset");
+        if (limit === 0) throw new RuleError("invalid_pagination", "limit must be positive.");
+        return send(response, 200, store.misses(limit, offset));
       }
       if (method === "POST" && pathname === "/v1/misses/fingerprint") {
         const { source } = await readJson(request, ["source"]);

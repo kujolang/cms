@@ -25,3 +25,26 @@ test("draft saves create CMS revisions, preserve meta and reject stale or unsafe
   entry.status = "published";
   await assert.rejects(editor.get(4), /CMS draft/u);
 });
+
+test("an existing malformed block draft opens for explicit repair and preserves prose and metadata", async () => {
+  let entry = { id: 4, title: "Fixture draft", body: "Existing prose", status: "draft", updated_at: "fixed",
+    meta_json: '{"blocks":{"schema":"legacy","blocks":[]},"flags":{"keep":true}}' };
+  const original = entry.meta_json;
+  let writes = 0;
+  const editor = pageEditor(async (path, method, payload) => {
+    if (!method) return entry;
+    assert.deepEqual(payload.entry.meta.flags, { keep: true });
+    entry = { ...entry, meta_json: JSON.stringify(payload.entry.meta) };
+    return { entry, revision: { id: ++writes } };
+  });
+  const opened = await editor.get(4);
+  assert.equal(opened.repair_required, true);
+  assert.deepEqual(opened.document.blocks, []);
+  assert.equal(entry.meta_json, original);
+  assert.equal(writes, 0);
+  const replacement = await editor.save(4, { revision: opened.revision, document: opened.document, layout: "standard" });
+  assert.equal(replacement.saved, true);
+  assert.equal(replacement.repair_required, undefined);
+  assert.equal(entry.body, "Existing prose");
+  await assert.rejects(editor.save(4, { revision: opened.revision, document, layout: "standard" }), { status: 409 });
+});

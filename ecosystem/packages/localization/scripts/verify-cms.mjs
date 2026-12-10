@@ -125,6 +125,7 @@ try {
   await entry("coast", "The coast", "en");
   const french = await entry("cote", "La côte", "fr");
   await entry("brouillon-prive", "Fictitious draft marker", "fr-ca", "draft");
+  await entry("brouillon-doublon", "Fictitious duplicate marker", "fr-ca", "draft");
   await entry("coast-hidden", "Fictitious archived marker", "de", "archived");
   for (let index = 0; index < 50; index += 1) await entry("localization-filler-" + index, "Filler " + index);
   async function publicRequest(path, { token, redirect = "error" } = {}) {
@@ -134,6 +135,17 @@ try {
     return { status: response.status, headers: response.headers,
       data: response.headers.get("content-type").includes("application/json") ? await response.json() : await response.text() };
   }
+  const editor = check(await call("/v1/users", { method: "POST", body: {
+    username: "fixture-localization-editor", email: "localization-editor@example.test", display_name: "Fixture editor",
+    role_key: "super_admin", status: "active", password_hash: secret(), password_salt: secret(),
+  } }), 201);
+  const session = check(await call("/v1/auth/sessions", { method: "POST", body: { user_id: editor.id } }), 201).session.token;
+  const statusPath = "/v1/editorial/groups/article/coast";
+  assert.equal((await publicRequest(statusPath)).status, 401);
+  const protectedStatus = await publicRequest(statusPath, { token: session });
+  assert.equal(protectedStatus.status, 200);
+  assert.deepEqual(protectedStatus.data.conflicts, [{ locale: "fr-ca", published: 0, drafts: 2 }]);
+  assert.ok(!JSON.stringify(protectedStatus.data).includes("Fictitious"));
   const fallback = await publicRequest("/v1/groups/article/coast?locale=fr-ca");
   assert.equal(fallback.status, 200, JSON.stringify(fallback.data));
   assert.equal(fallback.data.resolved_locale, "fr");
@@ -141,6 +153,7 @@ try {
   assert.equal(fallback.data.canonical, connectorOrigin + "/lang/fr/article/cote");
   assert.deepEqual(fallback.data.alternates.map((item) => item.hreflang), ["en", "fr", "x-default"]);
   assert.ok(!JSON.stringify(fallback.data).includes("Fictitious"));
+  assert.equal(fallback.data.conflicts, undefined);
   const switched = await publicRequest("/v1/resolve/fr/article/cote?switch_to=en");
   assert.equal(switched.data.translation.slug, "coast");
   const redirect = await publicRequest("/lang/fr-ca/article/cote", { redirect: "manual" });

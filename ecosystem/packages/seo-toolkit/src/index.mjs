@@ -150,32 +150,38 @@ async function seoPaths(base, site, signal, fetcher) {
   return paths;
 }
 
-export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, probe = false, discovery = false, fetcher = fetch }) {
+export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, probe = false, discovery = false, maxEntries = 200, fetcher = fetch }) {
+  if (!Number.isInteger(maxEntries) || maxEntries < 1 || maxEntries > 200) throw new TypeError("Set maxEntries from 1 to 200");
   const cms = parseOrigin(cmsOrigin);
   const site = parseOrigin(siteOrigin);
   const entries = [];
   let total = 0;
+  let unstable = false;
   const signal = AbortSignal.timeout(15000);
-  for (let offset = 0; offset < 200; offset += 25) {
-    const query = new URLSearchParams({ status: "published", limit: "25", offset: String(offset) });
+  for (let offset = 0; offset < maxEntries; offset += 25) {
+    const limit = Math.min(25, maxEntries - offset);
+    const query = new URLSearchParams({ status: "published", sort_by: "id", sort_dir: "asc", limit: String(limit), offset: String(offset) });
     const response = await fetcher(cms + "/v1/entries?" + query, { credentials: "omit", redirect: "error", signal });
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error(`CMS content listing returned HTTP ${response.status}`);
     }
     const { ok, data } = await readResponse(response);
-    if (ok !== true || !Array.isArray(data?.items) || data.items.length > 25 || !Number.isSafeInteger(data.total)) {
+    if (ok !== true || !Array.isArray(data?.items) || data.items.length > limit || !Number.isSafeInteger(data.total) || data.total < 0) {
       throw new Error("Invalid public CMS content listing");
     }
     entries.push(...data.items);
-    total = data.total;
-    if (data.items.length < 25 || entries.length >= total) break;
+    unstable ||= (offset > 0 && total !== data.total) || entries.length > data.total;
+    total = Math.max(total, data.total);
+    if (data.items.length < limit || entries.length >= total) break;
   }
   const localizedPaths = localizationOrigin === undefined ? undefined : await seoPaths(parseOrigin(localizationOrigin), site, signal, fetcher);
   const [navigation, sitemap] = discovery ? await Promise.all([
     menuLinks(cms, site, signal, fetcher), sitemapLinks(site, signal, fetcher),
   ]) : [null, null];
-  const report = auditEntries(entries, site, { truncated: entries.length < total, localizedPaths, navPaths: navigation?.paths, preserveLinkPaths: discovery });
+  const report = auditEntries(entries, site, { truncated: unstable || entries.length < total, localizedPaths,
+    navPaths: navigation?.paths, preserveLinkPaths: discovery });
+  report.entry_coverage = { limit: maxEntries, collected: entries.length, reported_total: total, stable: !unstable };
   if (discovery) {
     const known = new Set(report.pages.map(page => normalPath(page.path)));
     const indexed = new Set([...sitemap.paths].map(normalPath));

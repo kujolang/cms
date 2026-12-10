@@ -95,6 +95,33 @@ test("browser client gates on consent and removes identifying URL data", async (
   assert.equal(captured[1].credentials, "omit");
 });
 
+test("browser consent is checked on each event and fails closed on withdrawal, expiration or lookup error", async () => {
+  let permission = "missing";
+  let checks = 0;
+  let sent = 0;
+  const options = { page: "https://example.test/", policy: {},
+    consent: async () => {
+      checks++;
+      if (permission === "unavailable") throw new Error("Consent source unavailable");
+      return permission === "granted";
+    },
+    fetcher: async () => { sent++; return { ok: true }; },
+  };
+  assert.equal(await track("page_view", options), false);
+  assert.equal(await track("page_view", { ...options, consent: false, page: "invalid URL" }), false);
+  permission = "granted";
+  assert.equal(await track("page_view", options), true);
+  permission = "expired";
+  assert.equal(await track("page_view", options), false);
+  permission = "withdrawn";
+  assert.equal(await track("page_view", options), false);
+  permission = "unavailable";
+  assert.equal(await track("page_view", options), false);
+  assert.equal(await track("page_view", { ...options, policy: { globalPrivacyControl: true } }), false);
+  assert.equal(checks, 5);
+  assert.equal(sent, 1);
+});
+
 test("the same bounded breakdown is available by API and CLI with a report bearer", async t => {
   let now = Date.parse("2026-02-27T23:00:00Z");
   const reportBearer = "analytics-reporting-only-test-fixture";

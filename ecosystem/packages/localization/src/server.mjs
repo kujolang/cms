@@ -141,10 +141,12 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       plugin.status === "active" && plugin.manifest?.key === "editorial_workflow");
     const candidates = editorialCandidates(await entries("&content_type=" + type, signal, session), group, options);
     if (!candidates.size) throw new LocalizationError(404, "Translation group was not found.");
+    const conflicts = [];
     const states = await Promise.all([...options.definitions.keys()].map(async (locale) => {
       const records = candidates.get(locale);
       const visible = records?.filter((row) => row.status === "published" || row.status === "draft") ?? [];
       const published = visible.filter((row) => row.status === "published");
+      if (visible.length > 1) conflicts.push({ locale, published: published.length, drafts: visible.length - published.length });
       const row = published.length === 1 ? published[0] : (visible.length === 1 ? visible[0] : null);
       let assignment;
       if (workflowActive && row?.status === "draft" && Number.isSafeInteger(row.id) && row.id > 0) {
@@ -156,7 +158,7 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       }
       return { locale, state: editorialState(row, assignment) };
     }));
-    return { type, group, status: states };
+    return { type, group, status: states, ...(conflicts.length && { conflicts }) };
   }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { InvalidFields, isObject, validateFields } from "./fields.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
@@ -72,7 +73,7 @@ export function createFieldWorkflow({ cmsOrigin, bearer }) {
       }
     }
 
-    const changed = JSON.stringify(meta.custom_fields) !== JSON.stringify(checked.values);
+    const changed = !isDeepStrictEqual(meta.custom_fields, checked.values);
     const result = {
       applied: false, changed, entry_id: entryId, version, values: checked.values, references: checked.references,
     };

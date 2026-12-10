@@ -37,3 +37,11 @@ test("unknown fields, missing captions, malformed tables and excess nesting fail
   for (let index = 0; index < 4; index += 1) blocks = [{ type: "columns", columns: [blocks, []] }];
   assert.throws(() => validateDocument({ schema, blocks }), /nested/);
 });
+
+test("table row headers expose accessible relationships and keep existing data tables unchanged", () => {
+  const table = { type: "table", caption: "Office hours", headers: ["Day", "Hours"], rows: [["Mon & Tue", "9–5"]] };
+  assert.match(renderDocument(doc(table)), /<td>Mon &amp; Tue<\/td>/u);
+  assert.match(renderDocument(doc({ ...table, row_headers: true })), /<th scope="row">Mon &amp; Tue<\/th><td>9–5<\/td>/u);
+  assert.throws(() => renderDocument(doc({ ...table, row_headers: true, rows: [["", "9–5"]] })), /expected text/u);
+  assert.throws(() => renderDocument(doc({ ...table, row_headers: "true" })), /expected a boolean/u);
+});

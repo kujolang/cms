@@ -92,14 +92,23 @@ function quoteMarkdown(value) {
   return value.replace(/[\\`*_{}\[\]()#+.!<>|~-]/gu, "\\$&");
 }
 
-export function prepareTemplate(raw, variables, entrySlug) {
+export function inspectTemplate(raw) {
   record(raw, "template", fields);
   if (raw.schema !== schema || typeof raw.key !== "string" || !slug.test(raw.key) ||
       typeof raw.version !== "string" || !/^(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})\.(?:0|[1-9]\d{0,3})$/u.test(raw.version) ||
       typeof raw.content_type !== "string" || !slug.test(raw.content_type)) fail("template", "invalid identity or content type");
   text(raw.name, "template.name", 160);
-  if (typeof entrySlug !== "string" || !slug.test(entrySlug) || /--|__/u.test(entrySlug)) fail("slug", "expected a CMS slug");
   const keys = parseInputs(raw.inputs);
+  const inputs = keys.map(key => ({
+    key, ...raw.inputs[key], required: !Object.hasOwn(raw.inputs[key], "default"),
+  }));
+  return { key: raw.key, name: raw.name, version: raw.version, content_type: raw.content_type, inputs };
+}
+
+export function prepareTemplate(raw, variables, entrySlug) {
+  const info = inspectTemplate(raw);
+  if (typeof entrySlug !== "string" || !slug.test(entrySlug) || /--|__/u.test(entrySlug)) fail("slug", "expected a CMS slug");
+  const keys = info.inputs.map(input => input.key);
   record(variables, "variables", new Set(keys));
   const values = new Map(keys.map((key) => [key, valueFor(raw.inputs[key],
     Object.hasOwn(variables, key) ? variables[key] : raw.inputs[key].default, "variables." + key)]));

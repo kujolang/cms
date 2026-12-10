@@ -43,3 +43,16 @@ test("model changes preserve other supports and block incompatible migration", a
   assert.deepEqual(await editor.list(), [portable]);
   assert.equal(writes, 1);
 });
+
+test("a shifting inventory cannot produce a partial model migration preview", async () => {
+  const row = { id: 4, type_key: "review", label: "Reviews", singular_label: "Review", description: "", supports_json: "{}" };
+  const complete = Array.from({ length: 50 }, (_, index) => ({ id: index + 1, meta_json: "{}" }));
+  for (const second of [{ items: [], total: 51 }, { items: [{ id: 50 }], total: 51 }, { items: [], total: 50 }]) {
+    const editor = createModelEditor(async path => {
+      if (path.startsWith("/v1/content-types?")) return { items: [row], total: 1 };
+      if (path.startsWith("/v1/taxonomies?")) return { items: [{ taxonomy_key: "category" }], total: 1 };
+      return path.endsWith("offset=0") ? { items: complete, total: 51 } : second;
+    });
+    await assert.rejects(editor.preview(portable), /changed during review/u);
+  }
+});

@@ -178,6 +178,11 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
     },
     async getVerified(actor, token, entryId) {
       const row = visible(rowFor(entryId), actor);
+      if (row.stage === "queued") {
+        const entry = await cms(token, "/v1/entries/" + entryId);
+        const publicationState = ["scheduled", "published"].includes(entry.status) ? entry.status : "requires_review";
+        return { ...row, review_verified: false, publication_state: publicationState };
+      }
       const reviewVerified = ["review_requested", "approved"].includes(row.stage) &&
         currentReview(row, await cms(token, "/v1/entries/" + entryId));
       return { ...row, review_verified: reviewVerified };

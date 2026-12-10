@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jsonLdScript, structuredData } from "../src/index.mjs";
+import { entryJsonLdScript, jsonLdScript, previewEntrySchema, structuredData } from "../src/index.mjs";
 import fixture from "../examples/article.json" with { type: "json" };
 
 const origin = "https://publication.test";
@@ -38,4 +38,20 @@ test("script closes only once and escaped text round-trips as JSON", () => {
   const html = jsonLdScript({ ...fixture, fields: { ...fixture.fields, headline } }, origin);
   assert.equal(html.match(/<\/script>/gu).length, 1);
   assert.equal(JSON.parse(html.slice(html.indexOf(">") + 1, -9)).headline, headline);
+});
+
+test("entry preview reports field errors and the theme emits only valid published indexable metadata", () => {
+  const row = { status: "draft", meta_json: JSON.stringify({ structured_data: fixture }) };
+  const preview = previewEntrySchema(row, origin);
+  assert.equal(preview.status, "ready");
+  assert.equal(preview.public, false);
+  assert.equal(preview.data["@type"], "Article");
+  assert.equal(entryJsonLdScript(row, origin), "");
+  assert.equal(entryJsonLdScript({ ...row, status: "published" }, origin), jsonLdScript(fixture, origin));
+  assert.equal(entryJsonLdScript({ status: "published", meta_json: JSON.stringify({ structured_data: fixture, seo: { noindex: true } }) }, origin), "");
+  const bad = { status: "published",
+    meta_json: JSON.stringify({ structured_data: { ...fixture, fields: { ...fixture.fields, author: {} } } }) };
+  assert.match(previewEntrySchema(bad, origin).error, /^fields\.author\.name:/u);
+  assert.equal(entryJsonLdScript(bad, origin), "");
+  assert.equal(entryJsonLdScript({ status: "published", meta_json: "{" }, origin), "");
 });

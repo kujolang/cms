@@ -53,13 +53,25 @@ export function exportModel(row) {
 export function createModelEditor(cms) {
   async function all(path, limit = 500) {
     const result = [];
+    const seen = new Set();
+    let total;
     for (let offset = 0; offset < limit; offset += 50) {
       const separator = path.includes("?") ? "&" : "?";
       const page = await cms(path + separator + "limit=50&offset=" + offset);
-      if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total > limit ||
-          page.items.length > 50) throw new ModelError(409, "This model requires a larger migration review");
+      if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total < 0 || page.total > limit) {
+        throw new ModelError(409, "This model requires a larger migration review");
+      }
+      total ??= page.total;
+      if (page.total !== total || page.items.length !== Math.min(50, Math.max(0, total - offset))) {
+        throw new ModelError(409, "CMS results changed during review; preview again");
+      }
+      for (const row of page.items) {
+        const identity = row.id ?? row.type_key ?? row.taxonomy_key;
+        if (identity === undefined || seen.has(identity)) throw new ModelError(409, "CMS results changed during review; preview again");
+        seen.add(identity);
+      }
       result.push(...page.items);
-      if (result.length >= page.total || !page.items.length) return result;
+      if (result.length === total) return result;
     }
     return result;
   }

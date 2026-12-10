@@ -39,7 +39,7 @@ A current review request or approval appears as `in_review` or `approved`
 only when Editorial Workflow verifies the exact reviewed draft. A changed
 draft, an unbound legacy review, or an assignment the caller cannot access
 appears as `draft`.
-Archived and scheduled variants appear as `unavailable`. The editorial
+Archived and scheduled variants appear as `unavailable`. When more than one draft or published row claims a locale, the protected response includes a `conflicts` array with each affected locale and its `drafts` and `published` counts. It does not include record IDs or text. The editorial
 operation can inspect up to 1,000 entries of the requested content type.
 Publish or change stages through CMS and Editorial Workflow. The
 localization endpoint performs no writes.

@@ -68,7 +68,7 @@ export function openStore({ databasePath, monitorKey, retentionDays, now = Date.
   `);
   const topMisses = database.prepare(`
     SELECT digest, sum(hits) AS hits FROM redirect_misses WHERE day >= ?
-    GROUP BY digest ORDER BY hits DESC, digest LIMIT ?
+    GROUP BY digest ORDER BY hits DESC, digest LIMIT ? OFFSET ?
   `);
   const today = () => Math.floor(now() / MILLIS_PER_DAY);
   const firstDay = () => today() - retentionDays + 1;
@@ -137,9 +137,9 @@ export function openStore({ databasePath, monitorKey, retentionDays, now = Date.
         return { recorded: true };
       });
     },
-    misses(limit) {
+    misses(limit, offset = 0) {
       prune.run(firstDay());
-      return { enabled: Boolean(monitorKey), retention_days: retentionDays, misses: topMisses.all(firstDay(), limit) };
+      return { enabled: Boolean(monitorKey), retention_days: retentionDays, misses: topMisses.all(firstDay(), limit, offset) };
     },
     fingerprint(source) {
       if (!monitorKey) throw new RuleError("monitor_disabled", "404 monitoring is disabled.", 409);

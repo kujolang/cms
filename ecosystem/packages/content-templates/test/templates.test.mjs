@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { InvalidTemplate, prepareTemplate } from "../src/templates.mjs";
+import { fileURLToPath } from "node:url";
+import { inspectTemplate, InvalidTemplate, prepareTemplate } from "../src/templates.mjs";
 import { createTemplateServer } from "../src/server.mjs";
 
 const example = async (file) => JSON.parse(await readFile(new URL("../examples/" + file, import.meta.url), "utf8"));
@@ -21,6 +23,18 @@ test("renders portable heading/text blocks, prose, and typed field defaults into
   assert.deepEqual(entry.meta.custom_fields, { audience: "developers", edition: 2, preview: false });
   assert.equal(entry.meta.blocks.schema, "kujo.cms.blocks/v1");
   assert.deepEqual(entry.meta.blocks.blocks.at(2), { type: "heading", level: 2, text: "Try edition 2" });
+});
+
+test("operator can inspect a template's required fields, typed defaults and choices without preparing a draft", () => {
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const file = fileURLToPath(new URL("../examples/launch-page.template.json", import.meta.url));
+  const overview = JSON.parse(execFileSync(process.execPath, [cli, "inspect", file], { encoding: "utf8" }));
+  assert.equal(overview.version, definition.version);
+  assert.equal(overview.inputs.find(item => item.key === "product").required, true);
+  assert.deepEqual(overview.inputs.find(item => item.key === "preview"),
+    { key: "preview", type: "boolean", default: false, required: false });
+  assert.deepEqual(overview.inputs.find(item => item.key === "audience").choices, definition.inputs.audience.choices);
+  assert.throws(() => inspectTemplate({ ...definition, inputs: { invalid: { type: "boolean", default: "false" } } }), InvalidTemplate);
 });
 
 test("rejects invalid variables, ambiguous placeholders, writes and model keys", () => {

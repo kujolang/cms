@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { compileDefinition, InvalidFields, validateFields } from "../src/fields.mjs";
 import { createValidationServer } from "../src/server.mjs";
+import { createFieldWorkflow } from "../src/cms.mjs";
 
 const example = async (name) => JSON.parse(await readFile(new URL("../examples/" + name + ".json", import.meta.url), "utf8"));
 const definition = await example("listing-fields");
@@ -67,4 +69,27 @@ test("validation connector enforces authorization and body limits and returns fi
   assert.equal(result.valid, false);
   assert.equal(result.path, "values.price");
   assert.equal((await validate({ ...sample, huge: " ".repeat(128 * 1024) })).status, 413);
+});
+
+test("inline and nested property ordering alone do not write another CMS revision", async (t) => {
+  const fieldModel = { schema: "kujo.cms.custom-fields/v1", fields: {
+    name: { type: "text" },
+    location: { type: "group", fields: { line: { type: "text" }, city: { type: "text" } } },
+  } };
+  let writes = 0;
+  const server = createServer((request, response) => {
+    if (request.method === "PATCH") writes++;
+    const data = request.url === "/v1/content-types/2"
+      ? { type_key: "page", supports_json: JSON.stringify({ custom_fields: fieldModel }) }
+      : { content_type_key: "page", updated_at: "fixed", meta_json: '{"custom_fields":{"location":{"city":"Detroit","line":"First"},"name":"Example"}}' };
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify({ ok: true, data }));
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(done => server.close(done)));
+  const workflow = createFieldWorkflow({ cmsOrigin: "http://127.0.0.1:" + server.address().port, bearer: "fixture" });
+  const result = await workflow({ entryId: 1, contentTypeId: 2, apply: true,
+    values: { name: "Example", location: { line: "First", city: "Detroit" } } });
+  assert.equal(result.changed, false);
+  assert.equal(writes, 0);
 });

@@ -35,6 +35,8 @@ article and page links if the site's gateway forwards `HEAD` to Localization.
 Use the browser-compatible `renderMetadata` export for plain-text templates.
 Tokens are `{title}`, `{excerpt}`, `{site}` and `{section}`. Escape results using
 the theme's normal HTML renderer before using them as text or attributes.
+Use `--max-entries LIMIT` to choose a sample size from 1 to 200. The live audit reports its limit, rows collected, largest reported CMS total and whether totals stayed stable under `entry_coverage`. A truncated inventory suppresses orphan findings because unread pages could link to the sampled pages.
+
 Operators can create previews by calling the CLI `render` with a template
 and a values JSON file.
 

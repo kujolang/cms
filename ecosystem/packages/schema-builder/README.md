@@ -12,6 +12,8 @@ npm run cli -- render examples/article.json https://publication.example
 npm run package
 ```
 
+Use `npm run --silent cli -- preview-entry ENTRY.json https://site.example` with an authorized CMS entry export to inspect its resolved schema or field error. Preview can inspect drafts. Themes can call `entryJsonLdScript(entry, siteOrigin)` with the CMS entry. It emits an empty string for drafts, invalid metadata, missing schemas and published entries marked `seo.noindex`.
+
 Keep the configuration in published entry metadata under `structured_data`
 or supply it from your reviewed theme configuration. Pass it to
 `structuredData(configuration, siteOrigin)` for a plain object or

@@ -1,10 +1,10 @@
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createTemplateWorkflow } from "./cms.mjs";
-import { prepareTemplate } from "./templates.mjs";
+import { inspectTemplate, prepareTemplate } from "./templates.mjs";
 
 const [command, ...args] = process.argv.slice(2);
-const usage = "Usage: npm run --silent cli -- list <directory> | render <template.json> <inputs.json> <slug> | " +
+const usage = "Usage: npm run --silent cli -- list <directory> | inspect <template.json> | render <template.json> <inputs.json> <slug> | " +
   "preview <template.json> <inputs.json> <slug> | apply <template.json> <inputs.json> <slug> [preview-signature]";
 
 async function load(path) {
@@ -24,6 +24,7 @@ async function load(path) {
 
 async function run() {
   if (!command || command === "--help") return usage;
+  if (command === "inspect" && args.length === 1) return inspectTemplate(await load(args[0]));
   if (command === "list" && args.length === 1) {
     const files = (await readdir(args[0], { withFileTypes: true })).filter((file) => file.isFile() && file.name.endsWith(".template.json"));
     if (files.length > 100) throw new Error("A template directory can contain at most 100 templates.");

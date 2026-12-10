@@ -47,7 +47,7 @@ npm run --silent cli -- import fixtures/legacy-routes.csv
 npm run --silent cli -- list
 npm run --silent cli -- export > redirect-backup.csv
 npm run --silent cli -- remove /old-docs
-npm run --silent cli -- misses
+npm run --silent cli -- misses 25
 npm run --silent cli -- fingerprint /old-docs
 ```
 
@@ -62,7 +62,7 @@ CSV files start with `source,target,status`. Imports accept up to 100 rules at a
 | GET `/v1/rules.csv` | Admin | Export rule CSV |
 | POST `/v1/rules/import` | Admin | Send `{csv, dry_run?, replace?}` |
 | POST `/v1/rules/remove` | Admin | Send `{source}`; return whether a rule was removed |
-| GET `/v1/misses?limit=25` | Admin | Read aggregate 404 fingerprints |
+| GET `/v1/misses?limit=25&offset=0` | Admin | Read retained 404 fingerprints in descending hit order. The default page starts at offset zero |
 | POST `/v1/misses/fingerprint` | Admin | Send `{source}` to look up the fingerprint of a known path |
 | POST `/v1/fallback` | Frontend | Send `{source, record?}`; returns `{redirect: {target, status} \| null}` |
 

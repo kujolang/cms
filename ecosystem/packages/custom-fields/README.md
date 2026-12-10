@@ -32,4 +32,6 @@ Start the connector with a distinct `FIELD_VALIDATION_BEARER` of at least 32 cha
 
 `GET /health` reports readiness. `POST /v1/validate` accepts `{definition, values}` with the connector bearer and returns either `{valid:true,references:<count>}` or `{valid:false,path,error}`. It checks schema and value shape, while the CMS-backed workflow checks reference eligibility. The CMS Ability is `plugin-custom_fields/fields-validate` and requires `cms.write` and the CMS request-bound approval for POST calls. It makes no content changes.
 
+Reordering JSON object keys, including keys inside groups, does not write a new entry revision. Reordering repeater items or array choices is still an edit.
+
 Stopping the connector or deactivating the plugin leaves content and definitions intact. Adapters and operator scripts remain opt-in and should be disabled separately. To test a clean install, closed-scope validation and versioned publication on a disposable CMS checkout, run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms`.

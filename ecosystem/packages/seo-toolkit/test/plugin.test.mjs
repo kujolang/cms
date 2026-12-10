@@ -34,6 +34,25 @@ test("distinguishes confirmed broken links and never probes a third-party origin
   assert.equal(visited.length, 2);
 });
 
+test("operator can bound and inspect inventory coverage without incomplete orphan advice", async () => {
+  const listing = Array.from({ length: 30 }, (_, index) => ({ ...posts[0], slug: "audit-page-" + index }));
+  const requested = [];
+  const fetcher = async url => {
+    const query = new URL(url).searchParams;
+    const offset = Number(query.get("offset"));
+    const limit = Number(query.get("limit"));
+    assert.equal(query.get("sort_by"), "id");
+    requested.push([offset, limit]);
+    return Response.json({ ok: true, data: { items: listing.slice(offset, offset + limit), total: listing.length } });
+  };
+  const report = await auditSite({ cmsOrigin: cms, siteOrigin: origin, maxEntries: 26, fetcher });
+  assert.deepEqual(requested, [[0, 25], [25, 1]]);
+  assert.deepEqual(report.entry_coverage, { limit: 26, collected: 26, reported_total: 30, stable: true });
+  assert.equal(report.truncated, true);
+  assert.ok(report.pages.every(page => page.recommendations.every(issue => issue.code !== "orphan")));
+  await assert.rejects(auditSite({ cmsOrigin: cms, siteOrigin: origin, maxEntries: 201, fetcher }), /maxEntries/u);
+});
+
 test("metadata templates accept four literal tokens and return bounded plain text", () => {
   const template = { title: "{title} | {site}", description: "{excerpt}" };
   assert.equal(renderMetadata(template, { title: "Update", site: "Publication", excerpt: "Spring" }).title, "Update | Publication");

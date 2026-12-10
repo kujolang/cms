@@ -146,6 +146,9 @@ try {
       seo: { og_image_url: first.storage_path },
       blocks: { schema: "kujo.cms.blocks/v1", blocks: [{ type: "image", src: first.storage_path }] } },
   } }), 201);
+  check(await call("/v1/entries", { method: "POST", body: {
+    content_type_key: "article", title: "Other entry", slug: "other-entry", status: "draft", body: "Unrelated prose.",
+  } }), 201);
   assert.equal((await request("/v1/media")).status, 401);
   assert.equal((await request("/v1/media", { token: outsider })).status, 403);
   assert.equal((await request("/v1/media", { token: adminBearer })).status, 401);
@@ -155,6 +158,11 @@ try {
   const usage = await request("/v1/usage/" + first.id, { token: manager });
   assert.equal(usage.status, 200, JSON.stringify(usage.data));
   assert.equal(usage.data.truncated, false);
+  assert.deepEqual(usage.data.coverage, { entries_complete: true, models_complete: true, references_complete: true });
+  const partial = await request("/v1/usage/" + first.id + "?limit=1", { token: manager });
+  assert.equal(partial.status, 200);
+  assert.equal(partial.data.truncated, true);
+  assert.deepEqual(partial.data.coverage, { entries_complete: false, models_complete: true, references_complete: true });
   assert.deepEqual(usage.data.entries.find((item) => item.id === example.id).matches,
     ["body", "meta.cover_image", "meta.cover_media_id", "meta.seo.og_image_url", "meta.blocks.blocks[0].src"]);
   assert.equal(check(await call("/v1/media/" + first.id), 200).meta_json, first.meta_json);

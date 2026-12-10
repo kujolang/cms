@@ -6,6 +6,7 @@ Create a draft from a reusable CMS pattern without overwriting existing content.
 
 ```sh
 npm run --silent cli -- list examples
+npm run --silent cli -- inspect examples/launch-page.template.json
 npm run --silent cli -- render examples/launch-page.template.json examples/launch-inputs.json harbor-release
 npm run --silent cli -- preview examples/launch-page.template.json examples/launch-inputs.json harbor-release
 npm run --silent cli -- apply examples/launch-page.template.json examples/launch-inputs.json harbor-release <preview-signature>
@@ -30,3 +31,5 @@ For preview as a CMS Ability, set `TEMPLATE_BEARER` to a dedicated secret with a
 `GET /health` reports readiness. `POST /v1/preview` accepts `{definition,inputs,slug}` and requires the connector bearer. It returns `{valid:true,entry}` or `{valid:false,error}`. CMS exposes `plugin-content_templates/templates-preview` with `cms.write` and request-bound approval for POST. The connector has no CMS access. It performs no draft creation. Use the CLI or CMS-backed adapter with a scoped operator credential to create drafts.
 
 The ZIP does not migrate CMS content. Upgrade by changing the template version and testing previews before use. Disabling the plugin stops CMS Ability discovery; removes no drafts; and leaves source patterns intact. Use `npm run package` then `CMS_REPO=/path/to/cms npm run test:cms` to verify the installation and draft workflow against a disposable CMS.
+
+The `inspect` command prints the template version, target content type, input types, reviewed defaults and choices. An input without a default is required. Inspection reads the local file without contacting CMS or preparing a draft.

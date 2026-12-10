@@ -41,6 +41,7 @@ for (const status of ["draft", "published"]) {
   assert.deepEqual(blocks, fixture);
   const html = renderDocument(blocks);
   assert.match(html, /<h2>Planning the first field visit<\/h2>/);
+  assert.match(html, /<th scope="row">Monday<\/th>/u);
   assert.match(html, /<summary>What if it rains\?<\/summary>/);
 }
 console.log("Rendered published CMS block metadata and verified anonymous draft exclusion.");
