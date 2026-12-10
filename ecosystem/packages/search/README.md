@@ -52,10 +52,25 @@ Theme operators can also proxy the search route on their own origin. Apply publi
 | GET `/v1/search` | None | Query ranked, current public results |
 | GET `/v1/index` | Operator | Inspect index readiness, size and freshness |
 | GET `/v1/metrics` | Operator | Read up to 30 UTC days of total and empty-result counts |
+| POST `/v1/index/preview` | Operator | Check relevance for a synthetic query |
 | POST `/v1/index/refresh` | Operator | Atomically refresh the public index |
 | POST `/v1/index/refresh/queue` | Operator | Accept a queued refresh and return HTTP 202 |
 
 CMS exposes index status, metrics and queued refresh under the `plugin-search` Ability namespace. The standard CMS permission `admin.plugins` protects the three operations and refresh requires request-bound approval. The Ability confirms acceptance and coalesces repeated requests while a queued refresh is pending. The worker checks that Search is still active before fetching the index. Check `search.status` or `GET /v1/index` afterward for `refresh_pending`, `last_refresh` and `degraded`. Direct operator and CLI refresh commands wait for the rebuild to finish. Public text queries can use the public connector route without credentials. The connector's operator routes reject browser-origin requests.
+
+## Preview relevance
+
+Use made-up examples to test how the current ranking and filters affect the first result. The private API accepts one JSON body marked `"synthetic": true`. Its ranking, filters and live publication checks match the public route. Set `expected_top_id` to a `type:slug` identifier or to `null` when you expect no matches. Omit it to inspect the ranking without an assertion.
+
+```sh
+npm run --silent cli -- preview < synthetic-preview.json
+```
+
+```json
+{"synthetic":true,"q":"coastal walking","type":"article","limit":3,"expected_top_id":"article:coastal-paths"}
+```
+
+The response contains ranked `results`, `truncated`, and `top_hit` (an ID or `null`). When an expectation is supplied, it also includes `expectation_met`. The CLI prints the result and exits with status 1 when the expectation fails. If `truncated` is true, the evaluation reflects the bounded index and candidate set. Preview accepts up to 2 KiB and 10 results, with six requests per minute and one in flight. The connector stores no preview terms or results and does not add previews to visitor metrics. Use synthetic input only and keep request-body logging disabled at your ingress.
 
 ## Settings and operations
 

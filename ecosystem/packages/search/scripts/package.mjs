@@ -14,7 +14,7 @@ const archive = join(dist, filename);
 const files = [
   ".env.example", "CHANGELOG.md", "LICENSE", "README.md", "kujo-plugin.json", "package.json",
   "scripts/package.mjs", "scripts/verify-cms.mjs", "src/cli.mjs", "src/frontend.mjs",
-  "src/http.mjs", "src/index.mjs", "src/server.mjs", "test/search.test.mjs",
+  "src/http.mjs", "src/index.mjs", "src/preview.mjs", "src/server.mjs", "test/search.test.mjs",
 ];
 const staging = await mkdtemp(join(tmpdir(), "kujo-search-package-"));
 try {

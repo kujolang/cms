@@ -40,6 +40,28 @@ function calendarDate(value) {
   return day;
 }
 
+function compileClosures(rows, services, staff) {
+  check(Array.isArray(rows) && rows.length <= 366, 400, "Define at most 366 dated closures.");
+  const dates = new Map();
+  for (const row of rows) {
+    check(row && typeof row === "object" && !Array.isArray(row) &&
+      Object.keys(row).every((field) => ["date", "staff_id", "service_id", "start", "end"].includes(field)),
+    400, "Invalid closure fields.");
+    calendarDate(row.date);
+    check(!Object.hasOwn(row, "staff_id") || staff.has(row.staff_id), 400, "Closure references unknown staff.");
+    check(!Object.hasOwn(row, "service_id") || services.has(row.service_id), 400, "Closure references an unknown service.");
+    check(!staff.has(row.staff_id) || !services.has(row.service_id) ||
+      staff.get(row.staff_id).services.includes(row.service_id), 400, "Closure staff do not offer this service.");
+    const timed = Object.hasOwn(row, "start") || Object.hasOwn(row, "end");
+    const start = timed ? minutes(row.start) : 0;
+    const end = timed ? minutes(row.end, true) : 1440;
+    check(start < end, 400, "Closure windows must end after they start.");
+    if (!dates.has(row.date)) dates.set(row.date, []);
+    dates.get(row.date).push({ staffId: row.staff_id, serviceId: row.service_id, start, end });
+  }
+  return dates;
+}
+
 export function compileSchedule(data) {
   check(data?.schema === "kujo.cms.bookings/v1", 400, "Invalid booking schedule schema.");
   const services = new Map();
@@ -76,7 +98,8 @@ export function compileSchedule(data) {
   const advance = unit(data.advance_minutes ?? 30, 5, 240);
   const horizon = data.horizon_days ?? 60;
   check(Number.isInteger(horizon) && horizon >= 1 && horizon <= 90, 400, "Booking horizon must be 1 to 90 days.");
-  return { services, staff, advance, horizon };
+  const closures = compileClosures(Object.hasOwn(data, "closures") ? data.closures : [], services, staff);
+  return { services, staff, advance, horizon, closures };
 }
 
 export function localClock(formatter, instant) {
@@ -95,6 +118,9 @@ export function candidateSlots(config, { serviceId, staffId, date, now }) {
   const nextDate = new Date(anchor + DAY).toISOString().slice(0, 10);
   const windows = person.hours.get(weekdays[new Date(anchor).getUTCDay()]) ?? [];
   if (!windows.length) return [];
+  const closures = (config.closures.get(date) ?? []).filter((closure) =>
+    (!closure.staffId || closure.staffId === staffId) && (!closure.serviceId || closure.serviceId === serviceId));
+  if (closures.some(({ start, end }) => start === 0 && end === 1440)) return [];
   const output = [];
   const soonest = now + config.advance * MINUTE;
   for (let start = anchor - DAY; start < anchor + 2 * DAY; start += 5 * MINUTE) {
@@ -104,6 +130,7 @@ export function candidateSlots(config, { serviceId, staffId, date, now }) {
     const expectedEnd = local.minute + service.duration;
     if (!windows.some((window) => local.minute >= window.start && expectedEnd <= window.end &&
         (local.minute - window.start) % service.step === 0)) continue;
+    if (closures.some((closure) => local.minute < closure.end && expectedEnd > closure.start)) continue;
     const end = start + service.duration * MINUTE;
     const ending = localClock(person.clock, end);
     const endMinute = ending.date === date ? ending.minute : ending.date === nextDate && ending.minute === 0 ? 1440 : -1;

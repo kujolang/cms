@@ -4,7 +4,8 @@ import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { InvalidSearch, openIndex, searchInput } from "./index.mjs";
+import { InvalidSearch, openIndex, previewInput, searchInput } from "./index.mjs";
+import { readPreviewBody } from "./preview.mjs";
 
 const MINUTE = 60_000;
 const digest = (text) => createHash("sha256").update(text).digest();
@@ -65,6 +66,9 @@ export function createSearchServer({
   let minute = -1;
   let issued = 0;
   let pending = 0;
+  let previewMinute = -1;
+  let previewsIssued = 0;
+  let previewPending = false;
   let refreshPending = false;
   let refreshDispatch;
   const closing = new AbortController();
@@ -82,6 +86,12 @@ export function createSearchServer({
     } finally {
       refreshPending = false;
     }
+  }
+
+  async function queryActiveIndex(input) {
+    const signal = AbortSignal.timeout(5_000);
+    if (!await index.active(signal)) return null;
+    return index.query(input, signal);
   }
 
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000, maxHeaderSize: 8192 }, async (request, response) => {
@@ -105,9 +115,8 @@ export function createSearchServer({
         issued += 1;
         pending += 1;
         try {
-          const signal = AbortSignal.timeout(5_000);
-          if (!await index.active(signal)) return send(response, 404, { error: "Search is inactive." });
-          const result = await index.query(input, signal);
+          const result = await queryActiveIndex(input);
+          if (!result) return send(response, 404, { error: "Search is inactive." });
           metrics.add(result.results.length === 0);
           return send(response, 200, result);
         } finally {
@@ -124,6 +133,36 @@ export function createSearchServer({
       }
       if (request.method === "GET" && url.pathname === "/v1/metrics") {
         return send(response, 200, metrics.read());
+      }
+      if (request.method === "POST" && url.pathname === "/v1/index/preview") {
+        if (url.search || request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {
+          return send(response, 400, { error: "Supply synthetic search parameters in a JSON body only." });
+        }
+        const bytes = await readPreviewBody(request.iterator({ destroyOnReturn: false }));
+        if (!bytes) return send(response, 413, { error: "Request body is too large." }, { connection: "close" });
+        let body;
+        try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
+        catch { throw new InvalidSearch("Malformed synthetic search JSON."); }
+        const { input, expectedTopId } = previewInput(body);
+        const current = Math.floor(now() / MINUTE);
+        if (current !== previewMinute) { previewMinute = current; previewsIssued = 0; }
+        if (previewsIssued >= 6 || previewPending) {
+          return send(response, 429, { error: "Relevance preview is busy." }, { "retry-after": "60" });
+        }
+        if (!index.status().ready) return send(response, 503, { error: "Search index is preparing." });
+        previewsIssued += 1;
+        previewPending = true;
+        try {
+          const result = await queryActiveIndex(input);
+          if (!result) return send(response, 404, { error: "Search is inactive." });
+          const topHit = result.results[0]?.id ?? null;
+          return send(response, 200, {
+            ...result, top_hit: topHit,
+            ...(expectedTopId !== undefined ? { expectation_met: expectedTopId === topHit } : {}),
+          });
+        } finally {
+          previewPending = false;
+        }
       }
       const queued = url.pathname === "/v1/index/refresh/queue";
       if (request.method === "POST" && (queued || url.pathname === "/v1/index/refresh")) {

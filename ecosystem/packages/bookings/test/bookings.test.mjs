@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { candidateSlots, compileSchedule, DAY } from "../src/schedule.mjs";
 import { createBookingStore } from "../src/store.mjs";
 
-const schedule = compileSchedule({
+const policy = {
   schema: "kujo.cms.bookings/v1", advance_minutes: 30, horizon_days: 90,
   services: [{ id: "visit", name: "Visit", duration_minutes: 30, step_minutes: 30 },
     { id: "call", name: "Call", duration_minutes: 45, step_minutes: 15 }],
   staff: [{ id: "mira", name: "Mira", time_zone: "America/Detroit", services: ["visit", "call"],
     hours: { sun: [["00:00", "04:00"]], wed: [["09:00", "17:00"]] } }],
-});
+};
+const schedule = compileSchedule(policy);
 
 function day(date, now) {
   return candidateSlots(schedule, { serviceId: "visit", staffId: "mira", date, now: Date.parse(now) });
@@ -23,6 +27,50 @@ test("DST skips non-existent and crossing wall times and distinguishes repeated 
   assert.ok(autumn.includes("2026-11-01T05:00:00.000Z"));
   assert.ok(autumn.includes("2026-11-01T06:00:00.000Z"));
   assert.ok(!autumn.includes("2026-11-01T05:30:00.000Z"));
+});
+
+test("dated closures apply in staff local time and preserve adjacent and unrelated slots", () => {
+  const west = { ...policy.staff[0], id: "west", time_zone: "America/Los_Angeles" };
+  const configured = compileSchedule({ ...policy, staff: [...policy.staff, west], closures: [
+    { date: "2026-11-01", staff_id: "mira", start: "01:00", end: "01:30" },
+    { date: "2026-12-09", staff_id: "mira", service_id: "call", start: "10:00", end: "11:00" },
+    { date: "2026-12-09", service_id: "visit" },
+    { date: "2026-12-16" },
+  ] });
+  const slots = (date, staffId, serviceId) => candidateSlots(configured, {
+    date, staffId, serviceId, now: Date.parse("2026-10-31T00:00:00Z"),
+  }).map(({ start }) => new Date(start).toISOString());
+  const repeat = slots("2026-11-01", "mira", "visit");
+  assert.ok(!repeat.includes("2026-11-01T05:00:00.000Z"));
+  assert.ok(!repeat.includes("2026-11-01T06:00:00.000Z"));
+  assert.ok(repeat.includes("2026-11-01T04:30:00.000Z"));
+  assert.ok(repeat.includes("2026-11-01T06:30:00.000Z"));
+  const east = slots("2026-12-09", "mira", "call");
+  assert.ok(east.includes("2026-12-09T14:15:00.000Z"));
+  assert.ok(!east.includes("2026-12-09T14:30:00.000Z"));
+  assert.ok(!east.includes("2026-12-09T15:45:00.000Z"));
+  assert.ok(east.includes("2026-12-09T16:00:00.000Z"));
+  assert.ok(slots("2026-12-09", "west", "call").includes("2026-12-09T18:00:00.000Z"));
+  assert.deepEqual(slots("2026-12-09", "west", "visit"), []);
+  assert.deepEqual(slots("2026-12-16", "mira", "call"), []);
+});
+
+test("invalid closure dates, scopes and partial-day windows fail at startup", () => {
+  for (const closure of [
+    { date: "2026-02-29" },
+    { date: "2026-12-09", staff_id: "unknown" },
+    { date: "2026-12-09", service_id: "unknown" },
+    { date: "2026-12-09", staff: "mira" },
+    { date: "2026-12-09", start: "09:00" },
+    { date: "2026-12-09", start: "23:00", end: "01:00" },
+    { date: "2026-12-09", start: "09:02", end: "10:00" },
+  ]) {
+    assert.throws(() => compileSchedule({ ...policy, closures: [closure] }), { status: 400 });
+  }
+  assert.throws(() => compileSchedule({ ...policy, closures: null }), { status: 400 });
+  assert.throws(() => compileSchedule({ ...policy, staff: [{ ...policy.staff[0], services: ["visit"] }],
+    closures: [{ date: "2026-12-09", staff_id: "mira", service_id: "call" }],
+  }), { status: 400 });
 });
 
 function fixture(t) {
@@ -48,6 +96,32 @@ test("retries are idempotent, overlapping staff intervals conflict across servic
   assert.equal(store.cancelPublic(first.booking.id, link.searchParams.get("token")).state, "cancelled");
   assert.equal(store.cancelPublic(first.booking.id, link.searchParams.get("token")).state, "cancelled");
   assert.equal(store.reserve(overlap).booking.state, "confirmed");
+});
+
+test("adding a closure leaves a prior reservation confirmed and cancellable after restart", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "bookings-closure-"));
+  const options = { path: join(directory, "bookings.sqlite"), secret: "booking-fixture-secret-booking-fixture",
+    publicOrigin: "https://bookings.example.test", now: () => Date.parse("2026-12-08T12:00:00Z") };
+  const input = { request_id: randomUUID(), service_id: "visit", staff_id: "mira", starts_at: "2026-12-09T14:00:00.000Z",
+    customer: "Fixture Customer", email: "customer@example.test", consent: true, consentVersion: "fixture_v1" };
+  let store;
+  try {
+    store = createBookingStore({ ...options, schedule });
+    const first = store.reserve(input);
+    store.close();
+    store = null;
+    const closed = compileSchedule({ ...policy, closures: [{ date: "2026-12-09", staff_id: "mira" }] });
+    store = createBookingStore({ ...options, schedule: closed });
+    assert.deepEqual(store.availability("visit", "mira", "2026-12-09").slots, []);
+    assert.deepEqual(store.reserve(input), { ...first, reused: true });
+    assert.throws(() => store.reserve({ ...input, request_id: randomUUID(), starts_at: "2026-12-09T15:00:00.000Z" }), { status: 409 });
+    const link = new URL(first.cancel_url);
+    assert.equal(store.cancelPublic(first.booking.id, link.searchParams.get("token")).state, "cancelled");
+    assert.deepEqual(store.availability("visit", "mira", "2026-12-09").slots, []);
+  } finally {
+    store?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("operator permission protects customer details and redaction preserves the reservation history", (t) => {

@@ -72,8 +72,8 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   const service = createSearchServer({ cmsOrigin, siteOrigin: publicOrigin, adminBearer: bearer, maxDocuments,
     requestsPerMinute, weights, metricsPath: ":memory:" });
   const serviceOrigin = await run(service, t);
-  const operate = (path, method = "GET", headers = {}) => fetch(serviceOrigin + path, {
-    method, headers: { authorization: "Bearer " + bearer, ...headers },
+  const operate = (path, method = "GET", headers = {}, body) => fetch(serviceOrigin + path, {
+    method, headers: { authorization: "Bearer " + bearer, ...headers }, body,
   });
   assert.equal((await operate("/v1/index/refresh", "POST")).status, 200);
   return {
@@ -108,6 +108,57 @@ test("weight configuration and bounded candidate coverage affect results", async
   const result = await query("walking");
   assert.equal(result.results[0].id, "article:good");
   assert.equal(result.truncated, true);
+});
+
+test("private synthetic preview matches public rankings without recording visits or bypassing eligibility", async (t) => {
+  const app = await fixture(t, { weights: [0.1, 1, 20, 1], requestsPerMinute: 1 });
+  const route = "/v1/index/preview";
+  const request = { synthetic: true, q: "cafe walking", expected_top_id: "article:good" };
+  const headers = { "content-type": "application/json" };
+  const preview = (payload, path = route) => app.operate(path, "POST", headers, JSON.stringify(payload));
+  const metrics = async () => (await app.operate("/v1/metrics")).json();
+  assert.equal((await fetch(app.origin + route, {
+    method: "POST", headers, body: JSON.stringify(request),
+  })).status, 401);
+  assert.equal((await app.operate(route, "POST", { ...headers, origin: publicOrigin }, JSON.stringify(request))).status, 401);
+  assert.equal((await preview(request, route + "?q=secret")).status, 400);
+  assert.equal((await preview({ ...request, synthetic: false })).status, 400);
+  assert.equal((await preview({ ...request, limit: 11 })).status, 400);
+  assert.equal((await preview({ ...request, expected_top_id: "not-an-id" })).status, 400);
+  assert.equal((await preview({ ...request, q: "x".repeat(2100) })).status, 413);
+  const response = await preview(request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const result = await response.json();
+  assert.deepEqual(Object.keys(result), ["results", "truncated", "top_hit", "expectation_met"]);
+  assert.equal(result.top_hit, "article:good");
+  assert.equal(result.expectation_met, true);
+  assert.deepEqual(await metrics(), { days: [] });
+  const publicResult = await app.query(request.q);
+  assert.deepEqual(publicResult.results, result.results);
+  const before = await metrics();
+  const miss = await preview({ synthetic: true, q: "unknown", expected_top_id: null });
+  assert.deepEqual(await miss.json(), { results: [], truncated: false, top_hit: null, expectation_met: true });
+  const filtered = await preview({ ...request, lang: "en", expected_top_id: null });
+  assert.equal((await filtered.json()).expectation_met, false);
+  app.published.delete("article:good");
+  const stale = await preview(request);
+  assert.deepEqual((await stale.json()).results.map(item => item.id), ["article:best"]);
+  app.activate(false);
+  assert.equal((await preview(request)).status, 404);
+  assert.deepEqual(await metrics(), before);
+});
+
+test("preview admission is bounded separately from public search", async (t) => {
+  const app = await fixture(t, { requestsPerMinute: 1 });
+  const preview = () => app.operate("/v1/index/preview", "POST", { "content-type": "application/json" },
+    JSON.stringify({ synthetic: true, q: "absent-fixture" }));
+  for (let attempt = 0; attempt < 6; attempt += 1) assert.equal((await preview()).status, 200);
+  assert.equal((await preview()).status, 429);
+  assert.equal((await app.query("walking")).results.length, 2);
+  const metrics = await (await app.operate("/v1/metrics")).json();
+  assert.equal(metrics.days[0].queries, 1);
+  assert.equal(metrics.days[0].empty, 0);
 });
 
 test("small pages check only requested candidates unless a stale hit needs a replacement", async t => {

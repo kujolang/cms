@@ -1,6 +1,6 @@
 # Bookings
 
-Offer staff services using their local weekly opening hours. The connector translates eligible times into UTC slots, reserves availability atomically, and provides customer cancellation links. Reservations and consent records stay in a private SQLite database.
+Offer staff services using local weekly hours and dated closures. The connector translates eligible times into UTC slots, reserves availability atomically, and provides customer cancellation links. Reservations and consent records stay in a private SQLite database.
 
 ## Install and configure
 
@@ -26,6 +26,24 @@ Visit `/book` to choose a staff member, service, local date and time. The browse
 | GET `/health`, GET `/v1/status` | Public readiness and protected aggregate status |
 
 Reuse the same UUID for the same request when retrying. The connector verifies the slot against current hours and uses a transaction to prevent conflicting staff reservations across services. Keep the cancellation link private. A link GET displays a confirmation form and is read-only. Form submission cancels the appointment if it has not started. Deactivation stops new bookings while retaining cancellation and protected operator access.
+
+## Holidays and one-off closures
+
+Add optional `closures` to the reviewed `BOOKING_CONFIG` JSON and restart the service to apply it.
+
+```json
+{
+  "closures": [
+    { "date": "2026-12-25" },
+    { "date": "2026-12-24", "staff_id": "harper", "start": "13:00", "end": "17:00" },
+    { "date": "2026-12-23", "service_id": "site-visit" }
+  ]
+}
+```
+
+Omit both IDs for a holiday covering all staff and services. Set one ID for a staff or service closure. Set both when only that staff member's offering of the named service is affected. Each date and time is interpreted in the relevant staff member's configured IANA time zone. Omit both times for an all-day closure. Timed closures require both times on a five-minute boundary, with `24:00` allowed as the end. For a closure spanning midnight, enter a window for each local date. The schedule accepts up to 366 entries.
+
+An appointment ending at the start of a closure or starting at its end remains eligible. An appointment overlapping the closed interval is unavailable in the browser and rejected at booking, even if a visitor loaded an older slot list. Before deployment, review existing bookings for the affected dates under **Operator and recovery**. They retain their original state and cancellation links after applying a closure. Contact customers and cancel or rebook affected appointments individually when needed.
 
 ## Operator and recovery
 

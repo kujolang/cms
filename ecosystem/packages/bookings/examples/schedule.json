@@ -2,6 +2,10 @@
   "schema":"kujo.cms.bookings/v1",
   "advance_minutes":30,
   "horizon_days":60,
+  "closures":[
+    {"date":"2026-12-25"},
+    {"date":"2026-12-24","staff_id":"harper","service_id":"site-visit","start":"13:00","end":"17:00"}
+  ],
   "services":[
     {"id":"home-consultation","name":"Home service consultation","duration_minutes":45,"step_minutes":15},
     {"id":"site-visit","name":"Project site visit","duration_minutes":60,"step_minutes":30}

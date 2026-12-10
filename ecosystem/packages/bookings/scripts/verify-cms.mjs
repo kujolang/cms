@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -89,7 +89,8 @@ try {
   const zip = await readFile(join(packageRoot, "dist", release.artifact));
   assert.equal(createHash("sha256").update(zip).digest("hex"), release.sha256);
   assert.equal(zip.length, release.size_bytes);
-  const installed = check(await call("/v1/extensions/packages/upload", { method: "POST", body: { data_base64: zip.toString("base64") } }), 200);
+  const installed = check(await call("/v1/extensions/packages/upload", { method: "POST",
+    body: { data_base64: zip.toString("base64"), expected_sha256: release.sha256, expected_kind: "plugin" } }), 200);
   assert.equal(installed.kind, "plugin");
   assert.equal(installed.package.sha256, release.sha256);
   console.log("CMS uploaded ZIP and verified its detached SHA-256");
@@ -130,6 +131,21 @@ try {
   const slot = availability.payload.slots[0].starts_at;
   const fixture = { service_id: "home-consultation", staff_id: "harper", starts_at: slot, customer: "Fixture Customer",
     email: "booking@example.test", consent: true };
+  const holiday = "?service=home-consultation&staff=harper&date=2026-12-25";
+  const holidayPage = await booking("/book" + holiday);
+  assert.match(holidayPage.payload, /No slots are currently available/u);
+  assert.doesNotMatch(holidayPage.payload, /Reserve appointment/u);
+  assert.deepEqual((await booking("/v1/availability" + holiday)).payload.slots, []);
+  const closedWindow = await booking("/v1/availability?service=site-visit&staff=harper&date=2026-12-24");
+  assert.ok(closedWindow.payload.slots.every(({ ends_at }) => ends_at <= "2026-12-24T18:00:00.000Z"));
+  assert.ok(closedWindow.payload.slots.some(({ ends_at }) => ends_at === "2026-12-24T18:00:00.000Z"));
+  const unaffected = await booking("/v1/availability?service=home-consultation&staff=harper&date=2026-12-24");
+  assert.ok(unaffected.payload.slots.some(({ starts_at }) => starts_at === "2026-12-24T18:00:00.000Z"));
+  for (const [service_id, starts_at] of [["home-consultation", "2026-12-25T14:00:00.000Z"],
+    ["site-visit", "2026-12-24T17:30:00.000Z"]]) {
+    const denied = await booking("/v1/bookings", { body: { ...fixture, service_id, starts_at, request_id: randomUUID() } });
+    assert.equal(denied.status, 409);
+  }
   const candidate = [
     { ...fixture, request_id: "50a3a3ff-756f-4fb0-9b5f-b6e965c87b66" },
     { ...fixture, request_id: "09640dff-f83a-49b6-a66b-901b49334ac4" },
@@ -156,7 +172,7 @@ try {
   assert.equal((await booking("/v1/availability" + query)).status, 404);
   const cancelled = await booking("/cancel", { body: Object.fromEntries(link.searchParams) });
   assert.equal(cancelled.payload.state, "cancelled");
-  console.log("Live CMS activation, public schedule, concurrent booking, secure operator listing and cancellation verified");
+  console.log("Live CMS activation, dated closures, concurrent booking, secure operator listing and cancellation verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");

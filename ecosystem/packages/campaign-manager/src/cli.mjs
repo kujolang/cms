@@ -1,8 +1,9 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { campaignLink, campaignReport, serviceOrigin, validateCampaign } from "./index.mjs";
+import { liveCampaignReport } from "./analytics.mjs";
 import { fetchJson } from "./http.mjs";
 
 async function read(path, maximum) {
@@ -41,17 +42,32 @@ async function cms(origin, path, options = {}) {
   return result.data;
 }
 
-const [command, file, argument, ...extra] = process.argv.slice(2);
+const usage = "Usage: npm run cli -- link CAMPAIGN.json SITE_ORIGIN | report CAMPAIGN.json ANALYTICS.json | save CAMPAIGN.json CMS_ORIGIN\n" +
+  "       npm run cli -- report-live CAMPAIGN.json [--from YYYY-MM-DD] [--to YYYY-MM-DD]";
+const [command, file, ...options] = process.argv.slice(2);
 try {
-  if (!file || !argument || extra.length) {
-    throw new Error("Usage: npm run cli -- link CAMPAIGN.json SITE_ORIGIN | report CAMPAIGN.json ANALYTICS.json | save CAMPAIGN.json CMS_ORIGIN");
+  if (command === "--help" || command === "-h") {
+    console.log(usage);
+    process.exit(0);
   }
+  if (!file || (command !== "report-live" && options.length !== 1)) throw new Error(usage);
+  const [argument] = options;
   const campaign = validateCampaign(await read(file, 65536));
   let result;
   if (command === "link") {
     result = { url: campaignLink(campaign, argument) };
   } else if (command === "report") {
     result = campaignReport(campaign, await read(argument, 1024 * 1024));
+  } else if (command === "report-live") {
+    const { values } = parseArgs({ args: options, options: {
+      from: { type: "string", multiple: true }, to: { type: "string", multiple: true },
+    } });
+    if (values.from?.length > 1 || values.to?.length > 1) throw new Error("Supply each date at most once");
+    const origin = process.env.CAMPAIGN_ANALYTICS_ORIGIN;
+    if (!origin) throw new Error("CAMPAIGN_ANALYTICS_ORIGIN is required");
+    result = await liveCampaignReport(campaign, {
+      origin, bearer: process.env.ANALYTICS_REPORT_BEARER, from: values.from?.[0], to: values.to?.[0],
+    });
   } else if (command === "save") {
     const origin = serviceOrigin(argument);
     const token = process.env.CMS_API_TOKEN;

@@ -44,6 +44,24 @@ export function searchInput(params) {
     type, lang, taxonomy, term: normalizeTerm(term), limit: Number(rawLimit) };
 }
 
+export function previewInput(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body) || body.synthetic !== true) {
+    throw new InvalidSearch("Supply a JSON search marked synthetic.");
+  }
+  const { synthetic, expected_top_id, ...query } = body;
+  if (expected_top_id !== undefined && expected_top_id !== null &&
+      (typeof expected_top_id !== "string" || !/^[a-z0-9_-]{1,128}:[a-z0-9_-]{1,128}$/u.test(expected_top_id))) {
+    throw new InvalidSearch("Expected top ID must be a type:slug identifier or null.");
+  }
+  const params = new URLSearchParams();
+  for (const [field, value] of Object.entries(query)) {
+    const valid = field === "limit" ? Number.isInteger(value) && value >= 1 && value <= 10 : typeof value === "string";
+    if (!valid) throw new InvalidSearch("Use text search fields and a preview limit of 1 to 10.");
+    params.set(field, value);
+  }
+  return { input: searchInput(params), expectedTopId: expected_top_id };
+}
+
 function project(record, siteOrigin) {
   if (record?.searchable !== true) return null;
   if (typeof record.type !== "string" || !slug.test(record.type) || typeof record.slug !== "string" ||
