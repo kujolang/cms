@@ -1,6 +1,6 @@
 # CMS plugin deep review
 
-Starting commit `2a60a9789e0dbd3defa94bbd0aac1d8c2c391795` on `codex/cms-extension-ecosystem`. The baseline passed 198 exact-package tests and qualified 99 missions with 90 archives.
+Starting commit `2a60a9789e0dbd3defa94bbd0aac1d8c2c391795` on `codex/cms-extension-ecosystem`. The baseline passed 198 exact-package tests and qualified 99 missions with 90 archives. The implementation ends at `7d3f7e04f29146c7d4622cba43a8d6a25cb62566`.
 
 This pass implemented **262 distinct improvements across all 50 plugins**. Each row identifies the prior limitation and the test or fixture covering the change. Each plugin section links its implementation and exact candidate receipt.
 
@@ -10,8 +10,10 @@ The workstreams examined browser, API and terminal entry points, permissions and
 
 ## Verification
 
-- Run each plugin's `npm test` from the extracted candidate after matching its ZIP to its detached SHA-256 receipt. Compare changed implementation and proof files with the contents of the exact archive.
-- Run `node ecosystem/scripts/certify.mjs --summary` and `node ecosystem/scripts/certify.mjs --artifact-check --summary`. The [hosted acceptance workflow](../../.github/workflows/cms-expansion-acceptance.yml) also validates blueprint compositions and the native CLI/API/MCP full-catalog scenario.
+- Passed all 50 exact-archive suites and 279 cases. Each extracted candidate matched its detached SHA-256 receipt, and changed implementation and proof files matched the archived bytes. Reproduce with `npm test` in each verified extraction.
+- Strict and artifact-only certification each passed for all 99 mission records and 90 archives. Run `node ecosystem/scripts/certify.mjs --summary` and `node ecosystem/scripts/certify.mjs --artifact-check --summary` from the built repository.
+- Both [hosted acceptance jobs](https://github.com/kujolang/cms/actions/runs/48622619352) passed at `e262757ce967ef6fe46c9c913c2e27939000266f`, including 117 component and composition cases and 30 exact native package cases.
+- Shared HTTP parity, the live 50-package CLI/API/MCP scenario, and three native Studio workspace cases passed with the refreshed packages. The final Reviews and Content Models candidates passed the focused Chromium flows.
 - Performance findings concern reporting behavior and measurement coverage. This pass uses functional tests for those behaviors and measures no runtime or resource savings.
 
 ## Findings and implemented improvements
