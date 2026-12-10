@@ -1,3 +1,5 @@
+import { fetchJson } from "./http.mjs";
+
 const [command, value] = process.argv.slice(2);
 try {
   if (command !== "report" || !value) throw new Error("Usage: npm run cli -- report ANALYTICS_ORIGIN");
@@ -7,11 +9,12 @@ try {
       origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) throw new Error("Invalid analytics reporting origin");
   const token = process.env.ANALYTICS_ADMIN_BEARER;
   if (!token) throw new Error("ANALYTICS_ADMIN_BEARER is required");
-  const reply = await fetch(origin.origin + "/v1/report", {
-    headers: { Authorization: `Bearer ${token}` }, redirect: "error", signal: AbortSignal.timeout(10000),
+  const { status, data } = await fetchJson(origin.origin + "/v1/report", {
+    headers: { Authorization: `Bearer ${token}` }, maxBytes: 512 * 1024, signal: AbortSignal.timeout(10000),
   });
-  if (!reply.ok) throw new Error(`Analytics returned HTTP ${reply.status}`);
-  console.log(JSON.stringify(await reply.json(), null, 2));
+  if (status < 200 || status >= 300) throw new Error(`Analytics returned HTTP ${status}`);
+  if (data === null) throw new Error("Analytics returned an empty report");
+  console.log(JSON.stringify(data, null, 2));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

@@ -30,6 +30,7 @@ Restrict connector administration to the operator network and apply ingress
 rate controls to the collection route. `/health` reports readiness separately.
 
 Deactivate the browser integration at the theme and deactivate the installed
-CMS plugin to retire its Ability. The SQLite counts remain until they reach
-retention. Back up or restore the connector database on its own maintenance
-schedule.
+CMS plugin to retire its Ability. The running connector removes expired daily
+counts at startup, during collection and reporting, and through an hourly sweep
+while idle. If the connector is stopped, the next startup removes expired rows.
+Back up or restore the connector database on its own maintenance schedule.

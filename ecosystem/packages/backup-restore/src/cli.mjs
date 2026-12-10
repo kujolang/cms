@@ -1,4 +1,4 @@
-import { constants, createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import { link, lstat, mkdir, mkdtemp, open, readdir, realpath, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,6 +27,17 @@ async function native(command, args, env = process.env) {
   return result.stdout;
 }
 
+async function snapshotDigest(path) {
+  const data = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const properties = await data.stat();
+    if (!properties.isFile() || !privateOwner(properties)) throw new Error("Snapshot must be private and operator-owned");
+    const sum = createHash("sha256");
+    for await (const buffer of data.createReadStream({ autoClose: false })) sum.update(buffer);
+    return { sha256: sum.digest("hex"), bytes: properties.size };
+  } finally { await data.close(); }
+}
+
 async function verify(root, name) {
   if (typeof name !== "string" || !fileName.test(name)) throw new Error("Provide a plain backup filename");
   const snapshot = join(root, name);
@@ -45,17 +56,11 @@ async function verify(root, name) {
   } finally { await metadata.close(); }
   const expected = info.sha256;
   if (!/^[a-f0-9]{64}$/u.test(expected ?? "") || info.integrity_check !== "ok") throw new Error("Backup integrity receipt is missing");
-  const data = await open(snapshot, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const properties = await data.stat();
-    if (!properties.isFile() || !privateOwner(properties)) throw new Error("Snapshot must be private and operator-owned");
-    const sum = createHash("sha256");
-    for await (const buffer of data.createReadStream({ autoClose: false })) sum.update(buffer);
-    if (sum.digest("hex") !== expected) throw new Error("Snapshot does not match its receipt");
-    const result = await native("sqlite3", ["-readonly", snapshot, "PRAGMA quick_check;"]);
-    if (result.trim() !== "ok") throw new Error("SQLite quick check did not pass");
-    return { name, sha256: expected, bytes: properties.size, recorded_at: info.created_at_utc ?? null };
-  } finally { await data.close(); }
+  const verified = await snapshotDigest(snapshot);
+  if (verified.sha256 !== expected) throw new Error("Snapshot does not match its receipt");
+  const result = await native("sqlite3", ["-readonly", snapshot, "PRAGMA quick_check;"]);
+  if (result.trim() !== "ok") throw new Error("SQLite quick check did not pass");
+  return { name, ...verified, recorded_at: info.created_at_utc ?? null };
 }
 
 async function snapshot(root, repository, source) {
@@ -102,6 +107,9 @@ try {
     try {
       const staged = join(recovery, "verified.sqlite");
       await native("bash", [join(operatorPath(process.env.CMS_REPO), "scripts/restore-db.sh"), join(root, first), staged]);
+      if ((await snapshotDigest(staged)).sha256 !== verified.sha256) {
+        throw new Error("Recovered snapshot does not match the confirmed SHA-256");
+      }
       await link(staged, target);
     } finally {
       await rm(recovery, { recursive: true, force: true });

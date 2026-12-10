@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,7 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   assert.deepEqual((await invoke("preview", backups, receipt.name)).cms_tables, ["entries"]);
   await assert.rejects(invoke("recover", backups, receipt.name, target, "not-a-digest"));
   assert.equal((await invoke("recover", backups, receipt.name, target, receipt.sha256)).recovered, target);
+  assert.equal(createHash("sha256").update(await readFile(target)).digest("hex"), receipt.sha256);
   assert.equal((await exec("sqlite3", [target, "SELECT id FROM entries;"])).stdout.trim(), "7");
   await assert.rejects(invoke("recover", backups, receipt.name, target, receipt.sha256), /new database file/u);
   await writeFile(join(backups, receipt.name), Buffer.from("changed"), { flag: "a" });

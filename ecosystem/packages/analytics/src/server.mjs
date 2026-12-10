@@ -80,7 +80,18 @@ export function analyticsServer({
   let minute = 0;
   let accepted = 0;
   const day = () => Math.floor(now() / stamp);
-  prune.run(day() - retentionDays + 1);
+  const pruneExpired = (today = day()) => prune.run(today - retentionDays + 1);
+  pruneExpired();
+  let sweepFailed = false;
+  const sweep = setInterval(() => {
+    try {
+      pruneExpired();
+      sweepFailed = false;
+    } catch {
+      if (!sweepFailed) process.emitWarning("Analytics retention sweep failed and will retry.", { code: "ANALYTICS_RETENTION" });
+      sweepFailed = true;
+    }
+  }, 3_600_000).unref();
   const server = createServer({ requestTimeout: 6000, headersTimeout: 4000, maxHeaderSize: 8192 }, async (request, reply) => {
     try {
       const path = request.url ?? "";
@@ -101,7 +112,7 @@ export function analyticsServer({
         const today = day();
         const values = [today, input.event, input.path,
           campaigns.has(input.campaign) ? input.campaign : "", referrers.has(input.referrer) ? input.referrer : ""];
-        prune.run(today - retentionDays + 1);
+        pruneExpired(today);
         if (!find.get(...values) && capacity.get(today).count >= 1000) return response(reply, 429, { error: "Daily analytics dimensions exceeded" });
         add.run(...values);
         return response(reply, 204);
@@ -110,7 +121,7 @@ export function analyticsServer({
         if (request.headers.origin || !timingSafeEqual(hash(request.headers.authorization ?? ""), admin)) {
           return response(reply, 401, { error: "Analytics administration bearer is required" });
         }
-        prune.run(day() - retentionDays + 1);
+        pruneExpired();
         const rows = report.all().map(row => ({ ...row, day: new Date(row.day * stamp).toISOString().slice(0, 10) }));
         return response(reply, 200, { rows: rows.slice(0, 200), truncated: rows.length > 200 });
       }
@@ -123,7 +134,10 @@ export function analyticsServer({
     }
   });
   server.maxConnections = 64;
-  server.on("close", () => db.close());
+  server.once("close", () => {
+    clearInterval(sweep);
+    db.close();
+  });
   return server;
 }
 

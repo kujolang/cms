@@ -1,10 +1,47 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { analyticsServer } from "../src/server.mjs";
 import { track } from "../src/client.mjs";
 
 const site = "https://workshop.example";
 const bearer = "analytics-test-administration-fixture";
+
+test("the hourly sweep removes expired counts while the connector is idle", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const scratch = await mkdtemp(join(tmpdir(), "cms-analytics-"));
+  const databasePath = join(scratch, "counts.sqlite");
+  let now = Date.parse("2026-01-12T23:30:00Z");
+  const server = analyticsServer({
+    siteOrigin: site, adminBearer: bearer, databasePath, retentionDays: 1, now: () => now,
+    allowedPaths: ["/articles"], allowedEvents: ["page_view"],
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await rm(scratch, { recursive: true, force: true });
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}/v1/events`;
+  const record = async () => fetch(url, {
+    method: "POST", headers: { Origin: site, "Content-Type": "application/json" },
+    body: JSON.stringify({ event: "page_view", path: "/articles" }),
+  });
+  assert.equal((await record()).status, 204);
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    const rows = database.prepare("SELECT day FROM daily ORDER BY day");
+    const previous = rows.get().day;
+    now += 3_600_000;
+    t.mock.timers.tick(3_600_000);
+    assert.deepEqual(rows.all(), []);
+    assert.equal((await record()).status, 204);
+    t.mock.timers.tick(3_600_000);
+    assert.equal(rows.get().day, previous + 1);
+  } finally { database.close(); }
+});
 
 test("records only allowlisted aggregate dimensions and protects reports", async t => {
   let now = Date.parse("2026-01-12T01:00:00Z");

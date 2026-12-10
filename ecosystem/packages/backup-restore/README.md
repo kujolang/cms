@@ -14,8 +14,9 @@ npm run cli -- preview /absolute/private/backups cms.db.TIMESTAMP.PID.bak
 npm run cli -- recover /absolute/private/backups cms.db.TIMESTAMP.PID.bak /absolute/recovery/checked.db SHA256
 ```
 
-Recovery requires the exact verified receipt digest and a new destination,
-leaving the current data file available. Review the staged database and
+Recovery requires the exact verified receipt digest and a new destination.
+The final staged database must match that digest before it is linked into
+place. Review the staged database and
 authorization configuration before switching the server to it. Follow the
 CMS recovery guide for production cutover. Keep media and installed extension
 files protected and back them up separately. A SQLite snapshot covers the
