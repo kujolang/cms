@@ -53,7 +53,7 @@ async function listen(t) {
     return fetch(base+suffix,{
       method,
       headers: { ...(id ? { Authorization: "Bearer "+tokens[id] } : {}), ...(body ? {"Content-Type":"application/json"} : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      body: Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : undefined,
     });
   }
   return { get,path,work,forwarded:()=>forwarded,clear:()=>{forwarded=[];},inactive:()=>{allowed=false;},
@@ -93,6 +93,9 @@ test("Account membership and an explicit project grant are both required",async(
 test("Messages and staff updates remain private and retries are idempotent",async(t)=>{
   const {get}=await listen(t);
   const details={request_id:postId,body:"Private project communication"};
+  const malformed=Buffer.from(JSON.stringify(details));
+  malformed[malformed.indexOf("communication")]=0xff;
+  assert.equal((await get("/alpha-work/messages",11,"POST",malformed)).status,400);
   const accepted=await get("/alpha-work/messages",11,"POST",details);
   assert.equal(accepted.status,201);
   const first=await accepted.json();

@@ -58,3 +58,5 @@ Use `GET /v1/requests?state=approved&kind=export` to focus the requests already 
 ## Prioritize and continue a request queue
 
 Request lists support a 1–100 item page size and stable continuation through `next_before` (used as `before`). `/v1/requests/overview` returns authorized state counts and an open-request age measure, with optional `overdue_days` and staff-only `all=true`. Use `/v1/requests/:id/actions` to inspect the permitted next steps and current version. Retention previews show whether more candidates exist beyond each signed batch.
+
+Use decimal integers for offsets, limits, and age thresholds, and use the literal values `true` or `false` for `all`. Duplicate pagination controls are rejected.

@@ -39,6 +39,17 @@ test("provider adapter sends a bounded tool-free request to the configured origi
   assert.equal((await propose(input, { read, provider })).citations.length, 1);
 });
 
+test("rejects provider responses with invalid UTF-8", async () => {
+  const response = JSON.stringify({ choices:[{finish_reason:"stop",message:{content: JSON.stringify({
+    proposal:"An example suggestion.", citations:[],open_questions:["Which value?"],
+  })}}] });
+  const bytes = Buffer.from(response);
+  bytes[bytes.indexOf("example")] = 0xff;
+  const provider = editorialProvider({providerOrigin:"https://provider.example",apiKey:"fixture-only",
+    model:"fixture-model",fetcher:async()=>new Response(bytes)});
+  await assert.rejects(propose(input,{read,provider}),{status:422});
+});
+
 test("preflights bounded source metadata and rejects changed sources before calling the provider", async () => {
   const result = await preflight({ ...input, allow_provider:false }, read);
   assert.equal(result.provider_requested,false);

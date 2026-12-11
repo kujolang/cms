@@ -50,9 +50,15 @@ async function verify(root, name) {
     const file = await metadata.stat();
     if (!file.isFile() || file.uid !== process.getuid()) throw new VerificationError("receipt_format", "A regular operator-owned receipt is required");
     const bytes = Buffer.alloc(16_385);
-    const read = await metadata.read({ buffer: bytes });
-    if (read.bytesRead === bytes.length) throw new VerificationError("receipt_format", "Backup receipt exceeds 16 KiB");
-    for (const line of bytes.subarray(0, read.bytesRead).toString("utf8").split("\n")) {
+    let size = 0;
+    while (size < bytes.length) {
+      const { bytesRead } = await metadata.read(bytes, size, bytes.length - size, size);
+      if (!bytesRead) break;
+      size += bytesRead;
+    }
+    if (size === bytes.length) throw new VerificationError("receipt_format", "Backup receipt exceeds 16 KiB");
+    const contents = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size));
+    for (const line of contents.split("\n")) {
       const separator = line.indexOf("=");
       if (separator < 1) continue;
       const key = line.slice(0, separator);
@@ -139,19 +145,22 @@ try {
     if (verified.sha256 !== remaining[0]) throw new Error("Confirm recovery with the exact verified SHA-256");
     const target = operatorPath(second);
     if (target === root || target.startsWith(root + "/")) throw new Error("Select a new file outside the backup directory");
-    const targetExists = await lstat(target).then(() => true, error => {
+    const parent = await realpath(dirname(target));
+    if (parent === root || parent.startsWith(root + "/")) throw new Error("Select a new file outside the backup directory");
+    const destination = join(parent, basename(target));
+    const targetExists = await lstat(destination).then(() => true, error => {
       if (error.code === "ENOENT") return false;
       throw error;
     });
     if (targetExists) throw new Error("Recovery target must be a new database file");
-    const recovery = await mkdtemp(join(dirname(target), ".recover-"));
+    const recovery = await mkdtemp(join(parent, ".recover-"));
     try {
       const staged = join(recovery, "verified.sqlite");
       await native("bash", [join(operatorPath(process.env.CMS_REPO), "scripts/restore-db.sh"), join(root, first), staged]);
       if ((await snapshotDigest(staged)).sha256 !== verified.sha256) {
         throw new Error("Recovered snapshot does not match the confirmed SHA-256");
       }
-      await link(staged, target);
+      await link(staged, destination);
     } finally {
       await rm(recovery, { recursive: true, force: true });
     }

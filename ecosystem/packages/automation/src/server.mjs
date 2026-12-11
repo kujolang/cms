@@ -67,8 +67,11 @@ export function createAutomationServer({
       return send(res, 200, service.preview(previewEvent(json(await body(req, 1024)))));
     }
     if (method === "GET" && pathname === "/v1/admin/runs") {
-      const offset = Number(searchParams.get("offset") ?? 0);
-      if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % 25) throw new AutomationError(400, "Use an offset in multiples of 25.");
+      const rawOffset = searchParams.get("offset") ?? "0";
+      const offset = Number(rawOffset);
+      if (!/^\d{1,6}$/u.test(rawOffset) || offset > 100_000 || offset % 25) {
+        throw new AutomationError(400, "Use an offset in multiples of 25.");
+      }
       const state=searchParams.get("state"), rule=searchParams.get("rule");
       if ((state!==null && !runStates.includes(state)) || (rule!==null && !/^[a-z][a-z0-9_-]{0,63}$/u.test(rule)) ||
           ["state","rule","offset"].some(key=>searchParams.getAll(key).length>1)) throw new AutomationError(400,"Invalid run query.");

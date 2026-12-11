@@ -145,6 +145,9 @@ try {
   await privacy("/v1/requests?all=true&kind=export&state=approved", { token: outsider, status: 403 });
   assert.deepEqual((await privacy("/v1/requests?kind=export&state=approved", { token: outsider })).data.requests, []);
   await privacy("/v1/requests?state=approved&state=denied",{token:manager,status:400});
+  await privacy("/v1/requests?limit=1e1",{token:manager,status:400});
+  await privacy("/v1/requests/overview?all=yes",{token:manager,status:400});
+  await privacy("/v1/admin/audit?offset=0&offset=1",{token:manager,status:400});
   await privacy(requestPath + "/export", { token: manager, method: "POST", status: 404 });
   const exported = await privacy(requestPath + "/export", { token: subject, method: "POST" });
   assert.match(exported.headers.get("content-disposition"), /attachment/u);

@@ -207,6 +207,7 @@ try {
   assert.equal(workflow.data.status, "reviewing");
   assert.deepEqual(workflow.data.available_transitions,["shortlisted","rejected","withdrawn"]);
   assert.equal((await request(path + "/applications?limit=0", {bearer:editor.token})).status,400);
+  assert.equal((await request(path + "/applications?status=reviewing&status=received", {bearer:editor.token})).status,400);
   const overview = await request(path + "/overview", { bearer: editor.token });
   assert.equal(overview.status, 200);
   assert.equal(overview.data.counts.reviewing, 1);

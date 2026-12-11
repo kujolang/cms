@@ -39,7 +39,7 @@ async function readBody(stream, max) {
     if (length > max) throw new PortalError(413, "Request or upstream response exceeded its size limit");
     buffers.push(Buffer.from(chunk));
   }
-  return JSON.parse(Buffer.concat(buffers).toString("utf8"));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(buffers)));
 }
 function record(project, user) {
   return { id: project.id, account: { id: project.account.id, name: project.account.name },

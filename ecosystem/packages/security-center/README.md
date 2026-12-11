@@ -48,3 +48,5 @@ and alert acknowledgment are outside this connector's transport.
 ## Interpret partial security evidence
 
 Review flags malformed role policies, custom credential administration, and inconclusive anonymous probes separately. Set `dependency_max_age_days` (1–30) for the age of dependency evidence. Activity review distinguishes access denial and includes event/failure counts grouped by the approved action names.
+
+A probe that cannot complete has a null status. The report keeps evidence from the other checks and flags the probe as inconclusive.

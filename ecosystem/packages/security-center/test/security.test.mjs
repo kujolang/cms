@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { parseReview, review } from "../src/review.mjs";
-import { roleInventory } from "../src/server.mjs";
+import { createSecurityCenter, roleInventory } from "../src/server.mjs";
 import { activityAlerts, summarizeActivity } from "../src/activity.mjs";
 import configuration from "../examples/review.json" with { type: "json" };
 
@@ -55,4 +57,31 @@ test("distinguishes denied Activity Log access and projects content-free alert t
     {action:"role.update",status:200,time:"2026-12-10T12:00:00Z"},
     {action:"role.update",status:403,time:"2026-12-10T13:00:00Z"},
   ]}),[{action:"role.update",events:2,failures:1,latest:"2026-12-10T13:00:00Z"}]);
+});
+
+test("a failed anonymous probe preserves the authenticated review and the surviving probe", async t => {
+  const upstream = createServer((request, response) => {
+    const data = {
+      "/v1/auth/me": {authenticated:true,user:{status:"active",permissions:["security.review"]}},
+      "/v1/extensions/catalog": {plugins:[{status:"active",manifest:{key:"security_center"}}]},
+      "/v1/auth/roles?limit=100&offset=0": {items:[],offset:0},
+    }[request.url];
+    if (data) return response.end(JSON.stringify({ok:true,data}));
+    if (request.url === "/v1/extensions/manage") return response.destroy();
+    response.end("Security contact fixture");
+  });
+  const start = async server => {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    return "http://127.0.0.1:" + server.address().port;
+  };
+  const base=await start(upstream);
+  const provider=await start(createSecurityCenter({cmsOrigin:base,configuration}));
+  const reply=await fetch(provider+"/v1/review",{headers:{Authorization:"Bearer cms_session_"+"a".repeat(64)}});
+  assert.equal(reply.status,200);
+  const report=await reply.json();
+  assert.equal(report.delivery.management_status,null);
+  assert.equal(report.delivery.security_txt,200);
+  assert.ok(report.alerts.some(item=>item.code==="extension_management_unverified"));
 });

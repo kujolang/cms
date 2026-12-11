@@ -134,6 +134,7 @@ test("operators can explain previews and follow scoped rule and run diagnostics"
   const accepted=await f.webhook(f.event());
   const id=accepted.run_ids[0];
   const queued=await f.api("/v1/admin/runs?state=queued&rule="+source[0].key);
+  await f.api("/v1/admin/runs?offset=0e0", { expected:400 });
   assert.equal(queued.items[0].id,id);
   assert.ok(queued.items[0].due_at>0);
   assert.deepEqual((await f.api("/v1/admin/runs?state=completed")).items,[]);

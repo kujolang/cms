@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +37,9 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   await assert.rejects(invoke("verify",backups,receipt.name), /duplicate field/u);
   await writeFile(manifest,original);
   assert.deepEqual((await invoke("preview", backups, receipt.name)).cms_tables, ["entries"]);
+  const alias = join(local,"backup-folder-alias");
+  await symlink(backups,alias,"dir");
+  await assert.rejects(invoke("recover",backups,receipt.name,join(alias,"new.db"),receipt.sha256), /outside the backup directory/u);
   await assert.rejects(invoke("recover", backups, receipt.name, target, "not-a-digest"));
   assert.equal((await invoke("recover", backups, receipt.name, target, receipt.sha256)).recovered, target);
   assert.equal(createHash("sha256").update(await readFile(target)).digest("hex"), receipt.sha256);

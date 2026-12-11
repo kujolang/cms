@@ -19,9 +19,14 @@ async function safeRead(root, segments) {
     const meta = await handle.stat();
     if (!meta.isFile() || meta.size < 2 || meta.size > limit) throw new Error("Unexpected evidence file.");
     const bytes = Buffer.alloc(meta.size + 1);
-    const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
-    if (bytesRead !== meta.size) throw new Error("Evidence changed while being read.");
-    const exact = bytes.subarray(0, bytesRead);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+      if (!bytesRead) break;
+      offset += bytesRead;
+    }
+    if (offset !== meta.size) throw new Error("Evidence changed while being read.");
+    const exact = bytes.subarray(0, offset);
     const value = json(exact);
     if (!object(value)) throw new Error("Unexpected evidence shape.");
     return { value, digest: hash(exact).toString("hex") };

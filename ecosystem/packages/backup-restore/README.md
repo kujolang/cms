@@ -38,3 +38,5 @@ Run `npm run --silent cli -- inventory /absolute/backups 10` to verify the ten n
 ## Evaluate a local backup policy
 
 Use `npm run --silent cli -- check /absolute/backups 2 24` to inspect up to 20 snapshots and require two verified snapshots recorded in the last 24 hours. The command returns diagnostics for each failed verification and exits 2 on policy failure. Native snapshot timestamps determine inspection order across database names. Receipts must contain unambiguous fields and identify the correct snapshot when they record a filename.
+
+Recovery checks the resolved parent directory before staging. The destination must be outside the backup directory even when its parent is reached through an alias.

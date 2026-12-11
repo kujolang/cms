@@ -76,7 +76,10 @@ export function automationStore(path, now) {
     list: (offset) => sql.list.all(offset),
     runPage(offset,state,rule) {
       const rows=sql.runPage.all(state,state,rule,rule,offset);
-      return {items:rows.slice(0,25),offset,next_offset:rows.length>25?offset+25:null};
+      const hasMore = rows.length > 25;
+      return { items: rows.slice(0, 25), offset,
+        next_offset: hasMore && offset < 100_000 ? offset + 25 : null,
+        ...(hasMore && offset === 100_000 && { truncated: true }) };
     },
     historyPage(id,after) {
       if (!sql.get.get(id)) throw new AutomationError(404,"Automation run not found.");

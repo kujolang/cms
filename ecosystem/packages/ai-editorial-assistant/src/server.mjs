@@ -47,7 +47,7 @@ export function editorialProvider({ providerOrigin, apiKey, model, fetcher = fet
       chunks.push(chunk);
     }
     try {
-      const decoded = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      const decoded = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
       const choice = decoded.choices?.[0];
       if (choice?.finish_reason !== "stop" || choice.message?.tool_calls || typeof choice.message?.content !== "string") throw new Error();
       return JSON.parse(choice.message.content);

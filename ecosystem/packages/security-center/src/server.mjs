@@ -33,9 +33,13 @@ export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration,
   const activityBase = activityOrigin ? origin(activityOrigin) : null;
   const config = parseReview(configuration);
   async function anonymous(path) {
-    const response = await fetch(base + path, { signal: AbortSignal.timeout(3500), redirect: "manual", credentials: "omit" });
-    await response.body?.cancel();
-    return response.status;
+    try {
+      const response = await fetch(base + path, { signal: AbortSignal.timeout(3500), redirect: "manual", credentials: "omit" });
+      await response.body?.cancel();
+      return response.status;
+    } catch {
+      return null;
+    }
   }
 
   return createServer({ requestTimeout: 9000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {

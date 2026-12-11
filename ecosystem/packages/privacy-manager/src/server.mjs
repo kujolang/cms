@@ -7,6 +7,16 @@ import { fetchJson, origin } from "./http.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 const LIMIT = 16 * 1024;
+function decimal(value, fallback) {
+  if (value === null) return fallback;
+  if (!/^\d{1,6}$/u.test(value)) throw new PrivacyError(400, "Use a decimal integer in request filters.");
+  return Number(value);
+}
+function includeAll(value) {
+  if (value === null || value === "false") return false;
+  if (value === "true") return true;
+  throw new PrivacyError(400, "Use all=true or all=false.");
+}
 function send(response, status, data) {
   const body = JSON.stringify(data);
   response.writeHead(status, { "cache-control": "no-store", "content-type": "application/json; charset=utf-8",
@@ -102,10 +112,10 @@ export function createPrivacyServer({
       if (method === "GET" && pathname === "/v1/requests") {
         if (["offset","all","state","kind","before","limit"].some(key=>searchParams.getAll(key).length > 1) ||
             (searchParams.has("before") && searchParams.has("offset"))) throw new PrivacyError(400,"Ambiguous request filters or pagination.");
-        const offset = Number(searchParams.get("offset") ?? 0);
-        const all = searchParams.get("all") === "true";
+        const offset = decimal(searchParams.get("offset"), 0);
+        const all = includeAll(searchParams.get("all"));
         const before = searchParams.get("before");
-        const limit = Number(searchParams.get("limit") ?? 100);
+        const limit = decimal(searchParams.get("limit"), 100);
         const requests = store.list(actor, offset, all, { state: searchParams.get("state"), kind: searchParams.get("kind"), lookahead: true, before, limit });
         return send(response, 200, { requests: requests.slice(0,limit),
           next_offset: before === null && requests.length > limit && offset + limit <= 100_000 ? offset + limit : null,
@@ -115,7 +125,7 @@ export function createPrivacyServer({
         if (new Set(searchParams.keys()).size !== searchParams.size || [...searchParams.keys()].some(key=>!["all","overdue_days"].includes(key))) {
           throw new PrivacyError(400,"Invalid request summary filters.");
         }
-        return send(response,200,store.requestSummary(actor,searchParams.get("all")==="true",Number(searchParams.get("overdue_days")??7)));
+        return send(response,200,store.requestSummary(actor,includeAll(searchParams.get("all")),decimal(searchParams.get("overdue_days"),7)));
       }
       if (method === "POST" && pathname === "/v1/requests") {
         await active();
@@ -136,7 +146,8 @@ export function createPrivacyServer({
         return send(response, 200, data);
       }
       if (method === "GET" && pathname === "/v1/admin/audit") {
-        return send(response, 200, { events: store.audit(actor, Number(searchParams.get("offset") ?? 0)) });
+        if (searchParams.getAll("offset").length > 1) throw new PrivacyError(400, "Use one audit offset.");
+        return send(response, 200, { events: store.audit(actor, decimal(searchParams.get("offset"), 0)) });
       }
       if (method === "POST" && pathname === "/v1/admin/retention") {
         return send(response, 200, store.retention(actor, await read(request, ["expected_policy", "apply", "signature"])));

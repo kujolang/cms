@@ -274,6 +274,9 @@ export function createJobBoardServer({
         }
         if (operation === "overview" && !applicationId && method === "GET") return send(response, 200, applications.overview(user, jobId));
         if (operation === "applications" && method === "GET") {
+          if (!applicationId && ["offset", "status", "limit"].some(key => searchParams.getAll(key).length > 1)) {
+            throw new JobError(400, "Applicant filters may only be supplied once.");
+          }
           const result = applicationId ? applications.detail(user, jobId, applicationId)
             : applications.list(user, jobId, number(searchParams.get("offset"), 0, 3000), searchParams.get("status"), number(searchParams.get("limit"), 50, 50));
           return send(response, 200, result);
