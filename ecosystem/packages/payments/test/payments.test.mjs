@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { createPaymentsServer } from "../src/server.mjs";
 
+import { stripeTestProvider } from "../src/stripe.mjs";
 import { openPayments } from "../src/store.mjs";
 
 const adminBearer = "admin-fixture-bearer-0123456789012345";
@@ -307,4 +308,17 @@ test("a settled checkout cannot acquire a different payment intent on a later ob
   assert.deepEqual(store.order(orderId), settled);
   assert.equal(store.event("evt_fixture_rebound"), undefined);
   assert.equal(store.observeOrder(orderId, { ...paid, payment_intent: null }, null, null, at + 2).intent_id, intentId);
+});
+
+test("Stripe retrieval must return the exact checkout or refund reference requested", async () => {
+  const id = "attempt-fixture";
+  let returned = { object: "checkout.session", livemode: false, id: "cs_test_different", mode: "payment",
+    client_reference_id: id, metadata: { checkout_attempt: id, order_id: orderId }, amount_total: 10,
+    currency: "usd", status: "open", payment_status: "unpaid" };
+  const provider = stripeTestProvider({ key: stripeKey, webhookSecret, siteUrl: "https://fixture.example",
+    fetchImpl: async () => Response.json(returned) });
+  await assert.rejects(provider.retrieveCheckout(sessionId, { checkout_id: id, order_id: orderId, amount_minor: 10, currency: "USD" }), { status: 502 });
+  returned = { object: "refund", id: "re_different", amount: 10, currency: "usd", payment_intent: intentId,
+    metadata: { payment_refund: id }, status: "succeeded" };
+  await assert.rejects(provider.retrieveRefund("re_expected", { currency: "USD", intent_id: intentId }, { amount_minor: 10, request_id: id }), { status: 502 });
 });

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createSubscriptionsServer } from "../src/server.mjs";
+import { stripeBilling } from "../src/provider.mjs";
 import { subscriptionStore } from "../src/store.mjs";
 import { stripeFixture, stripeKey, webhookSecret, plans } from "../fixtures/stripe.mjs";
 
@@ -237,4 +238,12 @@ test("expiry priority puts dated grants first and matches revocation even with a
   assert.deepEqual(list(true, 1), [revoked]);
   assert.deepEqual(list(true, 0), [earlier, later]);
   assert.equal(store.get(revoked).paid_tier, plan.tier);
+});
+
+test("retrieving a Stripe subscription checkout rejects a different session", async () => {
+  const reference = randomUUID();
+  const provider = stripeBilling({ stripeKey, webhookSecret, siteUrl: "https://fixture.example", book: { prices: new Map() },
+    fetchImpl: async () => Response.json({ id: "cs_test_different", object: "checkout.session", livemode: false,
+      mode: "subscription", client_reference_id: reference, metadata: { kujo_subscription: reference }, status: "expired" }) });
+  await assert.rejects(provider.checkout("cs_test_expected", reference), { status: 502 });
 });

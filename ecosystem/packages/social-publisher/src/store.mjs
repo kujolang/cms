@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SocialError } from "./contracts.mjs";
+import { SocialError, validateSchedule } from "./contracts.mjs";
 
 export function socialStore(databasePath, now) {
   const file = resolve(databasePath);
@@ -102,6 +102,7 @@ export function socialStore(databasePath, now) {
           }
           return { row: prior, reused: true };
         }
+        validateSchedule(fields.deliver_at, now());
         query.create.run(id, actor.id, fields.text, fields.warning, fields.visibility, fields.deliver_at, destination, now());
         return { row: note(get(id), actor.id), reused: false };
       });

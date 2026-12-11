@@ -26,18 +26,22 @@ export function revision(value) {
   if (!Number.isSafeInteger(value) || value < 1) throw new SocialError(400, "Use the reviewed positive revision.");
   return value;
 }
-export function draft(value, now, maxText = 500) {
+export function draft(value, maxText = 500) {
   const { text, warning, visibility, deliver_at } = value;
   const clean = (body, max) => typeof body === "string" && body.isWellFormed() && !/[\x00-\x08\x0b-\x1f]/.test(body) && [...body].length <= max;
   const datetime = typeof deliver_at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(deliver_at) ?
     Date.parse(deliver_at) : NaN;
   if (!clean(text, maxText) || !text.trim() || !clean(warning, 100) ||
       !["public", "unlisted", "private"].includes(visibility) ||
-      !Number.isFinite(datetime) || new Date(datetime).toISOString() !== deliver_at ||
-      datetime < now - 60_000 || datetime > now + 90 * 86_400_000) {
+      !Number.isFinite(datetime) || new Date(datetime).toISOString() !== deliver_at) {
     throw new SocialError(400, "Use bounded text, an allowed visibility and an ISO UTC delivery time within 90 days.");
   }
   return { text: text.trim(), warning: warning.trim(), visibility, deliver_at: datetime };
+}
+export function validateSchedule(delivery, now) {
+  if (delivery < now - 60_000 || delivery > now + 90 * 86_400_000) {
+    throw new SocialError(400, "Use an ISO UTC delivery time within 90 days.");
+  }
 }
 export async function readBytes(stream, limit) {
   if (!stream) throw new SocialError(400, "Missing request body.");

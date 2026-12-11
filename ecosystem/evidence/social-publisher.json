@@ -4,8 +4,8 @@
   "key": "social_publisher",
   "version": "1.0.0",
   "artifact": "social-publisher-1.0.0.zip",
-  "sha256": "df231a627e5bf997d423a1aaf1bffcf95d0cc2f4f5b5573f2be7d475a035e0ec",
-  "size_bytes": 32381,
+  "sha256": "3ac1a3611b37fd847c32d8abe6461dc711d8612c464b4329cc45850a9ee73203",
+  "size_bytes": 32576,
   "file_count": 17,
-  "expanded_bytes": 88370
+  "expanded_bytes": 89208
 }

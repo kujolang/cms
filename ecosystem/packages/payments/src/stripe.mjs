@@ -47,7 +47,7 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
     if (value?.object !== "checkout.session" || value.livemode !== false || !sessions.test(value.id ?? "") ||
         value.mode !== "payment" || value.client_reference_id !== order.checkout_id ||
         value.metadata?.checkout_attempt !== order.checkout_id || value.metadata?.order_id !== order.order_id ||
-        value.amount_total !== order.amount_minor || value.currency?.toUpperCase() !== order.currency ||
+        value.amount_total !== order.amount_minor || (typeof value.currency !== "string" || value.currency.toUpperCase() !== order.currency) ||
         !["open", "complete", "expired"].includes(value.status) ||
         !["paid", "unpaid", "no_payment_required"].includes(value.payment_status) ||
         (value.payment_status === "paid" && (value.status !== "complete" || !intents.test(value.payment_intent ?? "")))) {
@@ -58,7 +58,7 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
 
   function refund(value, payment, operation) {
     if (value?.object !== "refund" || value.livemode === true || !refunds.test(value.id ?? "") ||
-        value.amount !== operation.amount_minor || value.currency?.toUpperCase() !== payment.currency ||
+        value.amount !== operation.amount_minor || (typeof value.currency !== "string" || value.currency.toUpperCase() !== payment.currency) ||
         value.payment_intent !== payment.intent_id || value.metadata?.payment_refund !== operation.request_id ||
         !["pending", "requires_action", "succeeded", "failed", "canceled"].includes(value.status)) {
       throw new PaymentError("Stripe refund does not match the authorized operation.", 502);
@@ -110,7 +110,9 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
     },
     async retrieveCheckout(id, order) {
       if (!sessions.test(id)) throw new PaymentError("Invalid Stripe test Checkout reference.");
-      return checkout(await call("/v1/checkout/sessions/" + id), order);
+      const result = checkout(await call("/v1/checkout/sessions/" + id), order);
+      if (result.id !== id) throw new PaymentError("Stripe returned a different checkout reference.", 502);
+      return result;
     },
     async createRefund(payment, operation) {
       return refund(await call("/v1/refunds", {
@@ -123,7 +125,9 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
     },
     async retrieveRefund(id, payment, operation) {
       if (!refunds.test(id)) throw new PaymentError("Invalid Stripe refund reference.");
-      return refund(await call("/v1/refunds/" + id), payment, operation);
+      const result = refund(await call("/v1/refunds/" + id), payment, operation);
+      if (result.id !== id) throw new PaymentError("Stripe returned a different refund reference.", 502);
+      return result;
     },
     async verifyEvent(raw, signature, recurring = false) {
       const timestamp = /^t=([1-9][0-9]{8,11}),/.exec(signature ?? "")?.[1];

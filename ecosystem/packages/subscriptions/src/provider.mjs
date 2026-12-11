@@ -94,7 +94,9 @@ export function stripeBilling({ stripeKey, webhookSecret, siteUrl, fetchImpl = f
     },
     async checkout(id, reference) {
       if (!sessionId.test(id)) throw incompatible();
-      return checkout(await call("/v1/checkout/sessions/" + id), reference);
+      const result = checkout(await call("/v1/checkout/sessions/" + id), reference);
+      if (result.id !== id) throw incompatible();
+      return result;
     },
     getSubscription,
     async paidPeriod(value) {

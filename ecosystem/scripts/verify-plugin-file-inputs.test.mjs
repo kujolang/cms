@@ -43,14 +43,19 @@ for (const [key, args] of Object.entries(inputs)) {
 
 const configurations = {
   "affiliate-manager": "AFFILIATES_PROGRAMS",
+  "agent-control-center": "AGENT_CONTROL_REGISTRY",
+  automation: "AUTOMATION_RULES_PATH",
   bookings: "BOOKING_CONFIG",
   "client-portal": "PORTAL_CONFIG",
   "digital-downloads": "DOWNLOADS_MAP",
+  "forms-builder": "FORMS_LEAD_PROJECTION_FILE",
   localization: "LOCALIZATION_CONFIG",
   performance: "PERFORMANCE_BUDGETS",
   "popup-builder": "POPUP_CONFIG",
   "security-center": "SECURITY_CENTER_REVIEW",
   shipping: "SHIPPING_RATES",
+  donations: "DONATIONS_CAMPAIGNS_FILE",
+  subscriptions: "SUBSCRIPTIONS_PLANS_FILE",
   taxes: "TAX_RATES",
 };
 
@@ -65,7 +70,7 @@ for (const [key, name] of Object.entries(configurations)) {
     await truncate(oversized, 4 * 1024 * 1024 + 1);
     const server = join(packages, key, "src/server.mjs");
     const fixtures = [[directory, /regular configuration file|configuration must be a regular file/iu],
-      [oversized, /up to 64 KiB|exceed(?:s|ed).*(?:KiB|MiB|size limit)/iu], [malformed, /encoded data was not valid/u]];
+      [oversized, /up to 64 KiB|exceed(?:s|ed).*(?:KiB|MiB|size limit)/iu], [malformed, /encoded data was not valid|Invalid UTF-8 JSON/u]];
     for (const [file, message] of fixtures) {
       const env = { ...process.env, [name]: file, PORTAL_DATABASE: join(directory, "portal.sqlite"), TAX_PROVIDER: "manual" };
       await assert.rejects(exec(process.execPath, [server], { env, timeout: 5000 }), error => {

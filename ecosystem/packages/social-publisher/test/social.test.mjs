@@ -262,3 +262,13 @@ test("the scheduled queue orders by delivery and paginates only authorized rows"
   assert.deepEqual((await f.call(route + "?order=scheduled", { actor: other })).items.map(row => row.id), [foreign.request_id]);
   assert.equal(f.posted.length, 0);
 });
+
+test("a previously saved draft remains replayable after its scheduling window closes", async t => {
+  const app = await fixture(t);
+  const input = app.newDraft();
+  const accepted = await app.call(route, { body: input, expected: 201 });
+  app.advance(180_000);
+  assert.equal((await app.call(route, { body: input, expected: 200 })).id, accepted.id);
+  await app.call(route, { body: { ...input, request_id: randomUUID() }, expected: 400 });
+  await app.call(route, { body: { ...input, text: "Changed payload" }, expected: 409 });
+});

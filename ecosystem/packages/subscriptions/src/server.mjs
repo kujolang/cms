@@ -1,5 +1,6 @@
+import { open } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { constants } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { bearer, parse, planBook, readBytes, shape, SubscriptionError } from "./contracts.mjs";
@@ -128,11 +129,29 @@ export function createSubscriptionsServer({
   return { server, close: () => closing ??= new Promise((done) => server.close(done)).then(() => store.close()) };
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      size += chunk.length;
+      if (size > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createSubscriptionsServer({
     databasePath: process.env.SUBSCRIPTIONS_DB_PATH ?? ".data/subscriptions.sqlite",
     siteUrl: process.env.SUBSCRIPTIONS_SITE_URL ?? "http://127.0.0.1:4354",
-    plans: JSON.parse(readFileSync(process.env.SUBSCRIPTIONS_PLANS_FILE ?? "fixtures/plans.json", "utf8")),
+    plans: await loadConfiguration(process.env.SUBSCRIPTIONS_PLANS_FILE ?? "fixtures/plans.json"),
     stripeKey: process.env.STRIPE_SECRET_KEY, webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
     adminBearer: process.env.SUBSCRIPTIONS_ADMIN_BEARER, membershipsOrigin: process.env.SUBSCRIPTIONS_MEMBERSHIPS_ORIGIN,
     membershipsBearer: process.env.SUBSCRIPTIONS_MEMBERSHIPS_BEARER,

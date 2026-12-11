@@ -1,6 +1,6 @@
 import { DeliveryError } from "./provider.mjs";
 import { DeliveryGateError } from "./cms.mjs";
-import { draft, revision, shape, SocialError, uuid } from "./contracts.mjs";
+import { draft, revision, shape, SocialError, uuid, validateSchedule } from "./contracts.mjs";
 
 const retryDelays = [60_000, 5 * 60_000, 15 * 60_000];
 const fields = ["text", "warning", "visibility", "deliver_at"];
@@ -32,7 +32,7 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
     if (!actor.edit) throw new SocialError(403, "CMS social.edit permission is required.");
   }
   function approvedFields(value) {
-    const fields = draft(value, now(), provider.maxText);
+    const fields = draft(value, provider.maxText);
     provider.validateDraft?.(fields);
     return fields;
   }
@@ -74,7 +74,9 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
       const row = read(id, actor);
       if (row.author !== actor.id) throw new SocialError(403, "Only the original author can edit a draft.");
       shape(value, [...fields, "expected_revision"]);
-      return view(store.edit(id, revision(value.expected_revision), approvedFields(value), actor, provider.digest));
+      const normalized = approvedFields(value);
+      validateSchedule(normalized.deliver_at, now());
+      return view(store.edit(id, revision(value.expected_revision), normalized, actor, provider.digest));
     },
     approve(id, value, actor) {
       assertApprover(actor);
