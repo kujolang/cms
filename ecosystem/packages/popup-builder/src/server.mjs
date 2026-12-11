@@ -27,7 +27,7 @@ async function loadConfig(path) {
       length += bytesRead;
     }
     if (length > configLimit) throw new Error("Set a configuration up to 64 KiB");
-    return JSON.parse(bytes.subarray(0, length));
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)));
   } finally { await file.close(); }
 }
 function origin(value) {

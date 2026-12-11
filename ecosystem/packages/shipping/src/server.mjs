@@ -1,5 +1,6 @@
+import { constants } from "node:fs";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { orderId, openFulfillment } from "./fulfillment.mjs";
 import { origin, fetchJson } from "./http.mjs";
@@ -114,12 +115,30 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
   return server;
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      length += chunk.length;
+      if (length > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.SHIPPING_PORT ?? 4332);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid SHIPPING_PORT");
   createShippingServer({
     cmsOrigin: process.env.CMS_ORIGIN, commerceOrigin: process.env.COMMERCE_ORIGIN,
     lookupBearer: process.env.COMMERCE_SHIPPING_BEARER, databasePath: process.env.SHIPPING_DB ?? "./private/shipping.sqlite",
-    rates: JSON.parse(await readFile(process.env.SHIPPING_RATES, "utf8")),
+    rates: await loadConfiguration(process.env.SHIPPING_RATES),
   }).listen(port, "127.0.0.1");
 }

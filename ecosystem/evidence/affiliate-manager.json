@@ -4,8 +4,8 @@
   "key": "affiliate_manager",
   "version": "1.0.0",
   "artifact": "affiliate-manager-1.0.0.zip",
-  "sha256": "08dbedba72caaffe24d2d3551636cba81a2b9768cf860afc270d1b8011ee1045",
-  "size_bytes": 13366,
+  "sha256": "ef0eceafc7d4bb6713d7b22031a987cb7f61e154feea29e09281124e5fc983fa",
+  "size_bytes": 13566,
   "file_count": 11,
-  "expanded_bytes": 32048
+  "expanded_bytes": 32814
 }

@@ -1,5 +1,6 @@
+import { constants } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -225,8 +226,26 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
   return server;
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      length += chunk.length;
+      if (length > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const configuration = JSON.parse(await readFile(process.env.LOCALIZATION_CONFIG ?? "examples/locales.json", "utf8"));
+  const configuration = await loadConfiguration(process.env.LOCALIZATION_CONFIG ?? "examples/locales.json");
   const server = createLocalizationServer({
     cmsOrigin: process.env.LOCALIZATION_CMS_ORIGIN ?? "http://127.0.0.1:4200", siteOrigin: process.env.LOCALIZATION_SITE_ORIGIN,
     statusBearer: process.env.LOCALIZATION_STATUS_BEARER, configuration,

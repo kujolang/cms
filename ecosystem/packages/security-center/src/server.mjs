@@ -1,5 +1,6 @@
+import { constants } from "node:fs";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { parseReview, review } from "./review.mjs";
@@ -89,10 +90,28 @@ export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration,
   });
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      length += chunk.length;
+      if (length > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.SECURITY_CENTER_PORT ?? 4335);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid SECURITY_CENTER_PORT");
   createSecurityCenter({ cmsOrigin: process.env.CMS_ORIGIN, activityOrigin: process.env.SECURITY_CENTER_ACTIVITY_URL,
-    configuration: JSON.parse(await readFile(process.env.SECURITY_CENTER_REVIEW, "utf8")),
+    configuration: await loadConfiguration(process.env.SECURITY_CENTER_REVIEW),
   }).listen(port, "127.0.0.1");
 }

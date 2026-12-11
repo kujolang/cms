@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, open, readFile } from "node:fs/promises";
+import { lstat, open } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -230,11 +230,29 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
   return server;
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      length += chunk.length;
+      if (length > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.DOWNLOADS_PORT ?? 4295);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid DOWNLOADS_PORT");
-  const files = JSON.parse(await readFile(process.env.DOWNLOADS_MAP, "utf8"));
-  const policy = process.env.DOWNLOADS_POLICY ? JSON.parse(await readFile(process.env.DOWNLOADS_POLICY, "utf8")) : undefined;
+  const files = await loadConfiguration(process.env.DOWNLOADS_MAP);
+  const policy = process.env.DOWNLOADS_POLICY ? await loadConfiguration(process.env.DOWNLOADS_POLICY) : undefined;
   createDownloadsServer({
     cmsOrigin: process.env.CMS_ORIGIN, commerceOrigin: process.env.COMMERCE_ORIGIN,
     root: process.env.DOWNLOADS_ROOT, files, policy,

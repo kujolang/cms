@@ -1,5 +1,6 @@
+import { constants } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
@@ -85,13 +86,31 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates, stripe
   return server;
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let length = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      length += chunk.length;
+      if (length > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const port = Number(process.env.TAX_PORT ?? 4333);
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Configure a valid TAX_PORT");
   const mode = process.env.TAX_PROVIDER ?? "manual";
   if (!["manual", "stripe_sandbox"].includes(mode)) throw new Error("Select the manual or Stripe sandbox tax calculator");
-  const calculator = mode === "manual" ? { rates: JSON.parse(await readFile(process.env.TAX_RATES, "utf8")) } :
-    { stripeTax: { configuration: JSON.parse(await readFile(process.env.TAX_STRIPE_CONFIG, "utf8")),
+  const calculator = mode === "manual" ? { rates: await loadConfiguration(process.env.TAX_RATES) } :
+    { stripeTax: { configuration: await loadConfiguration(process.env.TAX_STRIPE_CONFIG),
       apiKey: process.env.TAX_STRIPE_TEST_API_KEY } };
   createTaxServer({ cmsOrigin: process.env.CMS_ORIGIN, bearer: process.env.TAX_BEARER,
     databasePath: process.env.TAX_DB ?? "./private/tax.sqlite", ...calculator,
