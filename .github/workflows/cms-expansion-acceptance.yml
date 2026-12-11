@@ -71,7 +71,7 @@ jobs:
           export CMS_ABILITY_MCP_BRIDGE="$ability_bridge/integrations/kujo-ability/bin/kujo-ability-mcp.mjs"
           export CMS_PAGE_BUILDER_CHROMIUM="$(command -v google-chrome)"
           export POPUP_RUN_BROWSER=1 PORTAL_RUN_BROWSER=1 PORTAL_CHROMIUM="$CMS_PAGE_BUILDER_CHROMIUM"
-          node ecosystem/scripts/certify.mjs --artifact-check --summary
+          node ecosystem/scripts/verify-plugin-archives.mjs
           blueprint_root="$(mktemp -d "$RUNNER_TEMP/cms-blueprints.XXXXXX")"
           trap 'find "$blueprint_root" -depth -delete' EXIT
           for receipt in ecosystem/evidence/blueprint-*.json; do
