@@ -61,3 +61,5 @@ Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` for disposabl
 The private booking list includes appointments that overlap the selected period, including appointments already in progress when it begins. Use `staff=STAFF_ID` and optionally `state=confirmed` or `state=cancelled` to narrow a shift handoff.
 
 For shift handoffs, narrow the private list by `service` and staff `zone`, or choose `view=schedule` to omit customer details. Page with `limit` and `offset`. Use `summary=true` for the full filtered appointment count and confirmed minutes that overlap the selected shift.
+
+A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.

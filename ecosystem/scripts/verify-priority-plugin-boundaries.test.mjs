@@ -9,6 +9,19 @@ import { createContentImporter } from "../packages/content-importer/src/server.m
 import { createEditorialServer } from "../packages/editorial-workflow/src/server.mjs";
 import { createJobBoardServer } from "../packages/job-board/src/server.mjs";
 
+import { createBookingServer } from "../packages/bookings/src/server.mjs";
+import { createCrmServer } from "../packages/crm/src/server.mjs";
+import { createEventsServer } from "../packages/events/src/server.mjs";
+import { createLeadServer } from "../packages/lead-manager/src/server.mjs";
+import { createMediaServer } from "../packages/media-manager/src/server.mjs";
+import { createNewsletterServer } from "../packages/newsletter/src/server.mjs";
+import { createPrivacyServer } from "../packages/privacy-manager/src/server.mjs";
+import { createShippingServer } from "../packages/shipping/src/server.mjs";
+import { createTaxServer } from "../packages/taxes/src/server.mjs";
+import schedule from "../packages/bookings/examples/schedule.json" with { type: "json" };
+import shippingRates from "../packages/shipping/examples/rates.json" with { type: "json" };
+import taxRates from "../packages/taxes/examples/rates.json" with { type: "json" };
+
 const session = { Authorization: "Bearer cms_session_" + "a".repeat(64) };
 async function bind(t, server) {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -71,4 +84,64 @@ test("Accessibility CLI rejects empty RGB channels", async () => {
     assert.match(error.stderr, /explicit decimal RGB channels/u);
     return true;
   });
+});
+
+test("operator reports and collection edits reject ambiguous query parameters", async t => {
+  const secret = name => "fixture-credential-for-" + name.repeat(8);
+  const site = "https://plugin-fixture.example";
+  const databasePath = ":memory:";
+  const statusBearer = secret("status");
+  const cms = key => cmsFixture(t, key);
+  const crmOrigin = await cms("crm");
+  const scenarios = [
+    ["Bookings", createBookingServer({ cmsOrigin: await cms("bookings"), publicOrigin: site, databasePath,
+      statusBearer, receiptSecret: secret("receipt"), config: schedule }), session,
+      ["GET", "/v1/admin/bookings?stat=pending"], ["GET", "/v1/availability?service=one&service=two"]],
+    ["CRM", createCrmServer({ cmsOrigin: crmOrigin, databasePath, statusBearer,
+      ingestBearer: secret("intake"), receiptSecret: secret("receipt") }), session,
+      ["GET", "/v1/contacts?name=first&name=second"]],
+    ["Events", createEventsServer({ cmsOrigin: await cms("events"), databasePath, statusBearer }), session,
+      ["GET", "/v1/admin/events/1/registrations?view=details&view=schedule"],
+      ["GET", "/v1/events?from=2026-12-01&from=2026-12-02"]],
+    ["Lead Manager", createLeadServer({ cmsOrigin: await cms("lead_manager"), crmOrigin, publicOrigin: site, databasePath,
+      statusBearer, crmBearer: secret("crm"), formsBearer: secret("forms"), receiptSecret: secret("receipt") }), session,
+      ["GET", "/v1/leads?state=new&state=closed"]],
+    ["Media Manager", createMediaServer({ cmsOrigin: await cms("media_manager"), databasePath, statusBearer }), session,
+      ["DELETE", "/v1/collections/guide?expected_version=1&expected_version=2"],
+      ["GET", "/v1/collections?media_id=0x10"]],
+    ["Privacy Manager", createPrivacyServer({ cmsOrigin: await cms("privacy_manager"), databasePath,
+      statusBearer, retentionSecret: secret("retention") }), session,
+      ["GET", "/v1/requests?stats=pending"]],
+    ["Shipping", createShippingServer({ cmsOrigin: await cms("shipping"), commerceOrigin: crmOrigin,
+      databasePath, lookupBearer: secret("lookup"), rates: shippingRates }), session,
+      ["GET", "/v1/shipments?state=pending&state=packed"]],
+    ["Taxes", createTaxServer({ cmsOrigin: await cms("taxes"), databasePath, bearer: statusBearer, rates: taxRates }),
+      { Authorization: "Bearer " + statusBearer }, ["GET", "/v1/records?currency=USD&currency=CAD"]],
+  ];
+  for (const [name, server, headers, ...requests] of scenarios) {
+    const base = await bind(t, server);
+    for (const [method, path] of requests) {
+      const reply = await fetch(base + path, { method, headers });
+      assert.equal(reply.status, 400, name + " " + path + " " + await reply.text());
+    }
+    if (name === "CRM") {
+      const reply = await fetch(base + "/v1/contacts?tags=new&tags=prospect", { headers });
+      assert.equal(reply.status, 200, "The CRM still accepts repeated, distinct tags");
+      await reply.json();
+    }
+  }
+});
+
+test("Newsletter asks the reader for a single confirmation token", async t => {
+  const cms = await cmsFixture(t, "newsletter");
+  const base = await bind(t, createNewsletterServer({ cmsOrigin: cms, publicOrigin: cms, databasePath: ":memory:",
+    adminBearer: "newsletter-admin-fixture".repeat(2), linkSecret: "newsletter-link-fixture".repeat(2),
+    workerSeconds: 0, deliver: async () => {} }));
+  const token = "a".repeat(80);
+  const valid = await fetch(base + "/confirm?token=" + token);
+  assert.equal(valid.status, 200);
+  await valid.text();
+  const ambiguous = await fetch(base + "/confirm?token=" + token + "&token=" + token);
+  assert.equal(ambiguous.status, 400);
+  await ambiguous.text();
 });

@@ -44,6 +44,10 @@ export function createTaxServer({ cmsOrigin, bearer, databasePath, rates, stripe
       }
       if (method === "GET" && /^\/v1\/records(?:\?|$)/u.test(url ?? "")) {
         const query = new URL(url, cms).searchParams;
+        if (new Set(query.keys()).size !== query.size ||
+            [...query.keys()].some(key => !["offset", "limit", "currency", "provider", "from", "until", "summary"].includes(key))) {
+          throw new TaxError(400, "Unknown or repeated query filter.");
+        }
         const number = key => {
           const value = query.get(key);
           if (value === null) return null;

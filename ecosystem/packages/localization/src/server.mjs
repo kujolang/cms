@@ -72,15 +72,21 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
     do {
       const page = await cms("/v1/entries?limit=50&pagination=cursor&sort_by=id&sort_dir=desc" +
         "&fields=id,content_type_key,slug,title,status,meta_json,updated_at" + query + (cursor ? "&cursor=" + cursor : ""), signal, session);
-      if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total > maxEntries ||
-          rows.length + page.items.length > maxEntries) {
+      if (!Array.isArray(page?.items) || page.items.length > 50 || !Number.isSafeInteger(page.total) ||
+          page.total < rows.length + page.items.length || page.total > maxEntries) {
         throw new LocalizationError(503, "Entry limit exceeded or the CMS page is invalid.");
+      }
+      let lastId = cursor ?? Infinity;
+      for (const item of page.items) {
+        if (!Number.isSafeInteger(item?.id) || item.id <= 0 || item.id >= lastId) {
+          throw new LocalizationError(503, "CMS entries are out of order.");
+        }
+        lastId = item.id;
       }
       rows.push(...page.items);
       const next = page.next_cursor ?? page.pagination?.next_cursor ?? null;
       const nextCursor = next === null ? null : Number(next);
-      if (nextCursor !== null && (!Number.isSafeInteger(nextCursor) || nextCursor <= 0 ||
-          (cursor !== null && nextCursor >= cursor) || page.items.length === 0)) {
+      if (nextCursor !== null && (page.items.length === 0 || nextCursor !== lastId || rows.length === page.total)) {
         throw new LocalizationError(503, "CMS cursor is invalid.");
       }
       cursor = nextCursor;
@@ -195,6 +201,11 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       if (menu) {
         await enforceActive(AbortSignal.timeout(4000));
         return send(response, 200, navigation(menu[1], options));
+      }
+      const filters = group ? ["locale", "exact"] : resolveRoute ? ["switch_to"] : null;
+      if (filters && (new Set(searchParams.keys()).size !== searchParams.size ||
+          [...searchParams.keys()].some(key => !filters.includes(key)))) {
+        throw new LocalizationError(400, "Unknown or repeated localization filter.");
       }
       const current = await projection();
       if (seo) {

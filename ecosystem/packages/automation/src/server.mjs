@@ -75,7 +75,8 @@ export function createAutomationServer({
       }
       const state=searchParams.get("state"), rule=searchParams.get("rule");
       if ((state!==null && !runStates.includes(state)) || (rule!==null && !/^[a-z][a-z0-9_-]{0,63}$/u.test(rule)) ||
-          ["state","rule","offset"].some(key=>searchParams.getAll(key).length>1)) throw new AutomationError(400,"Invalid run query.");
+          new Set(searchParams.keys()).size !== searchParams.size ||
+          [...searchParams.keys()].some(key => !["state", "rule", "offset"].includes(key))) throw new AutomationError(400,"Invalid run query.");
       return send(res,200,store.runPage(offset,state,rule));
     }
     if (method === "POST" && pathname === "/v1/admin/process") {

@@ -4,8 +4,8 @@
   "key": "community",
   "version": "1.0.0",
   "artifact": "community-1.0.0.zip",
-  "sha256": "7ba66171fd6ac09ea4352341f12347e930b80f75902556cc143b2971cecd4801",
-  "size_bytes": 22364,
+  "sha256": "1bbf2e288704c2c4929b3e56aab12f1396d7b839698131475c8f0ffd98cdc189",
+  "size_bytes": 22461,
   "file_count": 14,
-  "expanded_bytes": 62197
+  "expanded_bytes": 62443
 }

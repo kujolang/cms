@@ -47,7 +47,8 @@ test("excludes conflicts, unknown locales and noindex URLs from SEO output", () 
 test("cold aggregate returns without waiting for CMS and never supplies a cached public projection", { timeout: 8000 }, async (t) => {
   const token = "fixture-localization-aggregate-token";
   const headers = { authorization: "Bearer " + token };
-  let rows = [item("en", "shore")];
+  let rows = [{ ...item("en", "shore"), id: 4 }];
+  let cursorOverride;
   const firstRead = Promise.withResolvers();
   const unblock = Promise.withResolvers();
   let reads = 0;
@@ -60,7 +61,7 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
       reads += 1;
       firstRead.resolve();
       await unblock.promise;
-      data = { items: rows, total: rows.length };
+      data = { items: rows, total: cursorOverride ? rows.length + 1 : rows.length, next_cursor: cursorOverride };
     }
     response.writeHead(data ? 200 : 404, { "content-type": "application/json" });
     response.end(JSON.stringify({ ok: Boolean(data), data }));
@@ -81,6 +82,11 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
   assert.equal(unauthorized.status, 401);
   assert.equal(reads, 0);
 
+  const ambiguous = await request("/v1/groups/article/coast?locale=en&locale=fr");
+  assert.equal(ambiguous.status, 400);
+  await ambiguous.json();
+  assert.equal(reads, 0);
+
   const cold = await request("/v1/status", headers);
   assert.equal(cold.status, 503);
   assert.equal(cold.headers.get("retry-after"), "2");
@@ -97,6 +103,11 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
   assert.deepEqual(await completed.json(), { groups: 1, translations: 1, rejected: 0 });
   assert.equal(reads, before);
 
+  cursorOverride = 3;
+  const drift = await request("/v1/groups/article/coast");
+  assert.equal(drift.status, 503);
+  assert.match((await drift.json()).error, /cursor/u);
+  cursorOverride = undefined;
   rows = [];
   assert.equal((await request("/v1/groups/article/coast")).status, 404);
   assert.deepEqual(await (await request("/v1/status", headers)).json(), { groups: 0, translations: 0, rejected: 0 });

@@ -128,6 +128,9 @@ export function createBookingServer({
         await active();
         if (pathname === "/book") return send(response, 200, renderDate(searchParams), html);
         if (pathname === "/v1/services") return send(response, 200, store.services());
+        if (["service", "staff", "date"].some(key => searchParams.getAll(key).length > 1)) {
+          throw new BookingError(400, "Repeated availability filter.");
+        }
         return send(response, 200, store.availability(searchParams.get("service"), searchParams.get("staff"), searchParams.get("date")));
       }
       if (method === "POST" && ["/v1/bookings", "/cancel"].includes(pathname)) {
@@ -145,6 +148,9 @@ export function createBookingServer({
           escape(result.cancel_url) + '">Manage cancellation</a>'), html) : send(response, result.reused ? 200 : 201, result);
       }
       if (method === "GET" && pathname === "/cancel") {
+        if (["id", "token"].some(key => searchParams.getAll(key).length !== 1)) {
+          throw new BookingError(404, "Booking link was not found.");
+        }
         const id = searchParams.get("id");
         const token = searchParams.get("token");
         if (!/^[a-f0-9-]{36}$/iu.test(id ?? "") || !/^[a-z0-9_-]{43}$/iu.test(token ?? "")) throw new BookingError(404, "Booking link was not found.");
@@ -163,6 +169,10 @@ export function createBookingServer({
       const actor = identity.user;
       if (identity.authenticated !== true || !Number.isSafeInteger(actor?.id) || actor.status !== "active") throw new BookingError(401, "The CMS session is inactive.");
       if (method === "GET" && pathname === "/v1/admin/bookings") {
+        if (new Set(searchParams.keys()).size !== searchParams.size ||
+            [...searchParams.keys()].some(key => !["from", "until", "staff", "state", "service", "zone", "view", "offset", "limit", "summary"].includes(key))) {
+          throw new BookingError(400, "Unknown or repeated query filter.");
+        }
         const from = Date.parse(searchParams.get("from") ?? "");
         const until = Date.parse(searchParams.get("until") ?? "");
         const boundedNumber = (name, fallback) => {

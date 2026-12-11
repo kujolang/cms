@@ -235,7 +235,8 @@ export function openLearning({ path, now = Date.now }) {
         const nextAction = next ? (lessonSpec(course,next.key).requires_quiz ? "quiz" : "lesson") : certificateReady ? "certificate" : "waiting";
         return { lessons,attempts,completed,total:lessons.length,modules,next_lesson:next?.key ?? null,
           next_action:nextAction,certificate_ready:certificateReady,
-          next_offset:rows.length>limit && offset+limit<=50_000 ? offset+limit : null };
+          next_offset:rows.length>limit && offset+limit<=50_000 ? offset+limit : null,
+          ...(rows.length > limit && offset + limit > 50_000 && { truncated: true }) };
       }, false);
     },
     issue(actor, course) {

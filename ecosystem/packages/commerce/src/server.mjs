@@ -130,7 +130,9 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       if (method === "GET" && pathname === "/v1/products") {
         await active();
         const offset = searchParams.get("offset") ?? "0";
-        if (!/^\d{1,4}$/u.test(offset)) throw new CheckoutError(400, "Invalid catalog offset");
+        if (!/^\d{1,4}$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
+          throw new CheckoutError(400, "Invalid catalog offset");
+        }
         const page = await cms("/v1/entries?status=published&content_type=product&limit=30&offset=" + offset);
         if (!Array.isArray(page.items) || page.items.length > 30) throw new CheckoutError(503, "Invalid CMS product page");
         return reply(response, 200, { products: page.items.map(parseProduct).filter(Boolean), offset: Number(offset), total: page.total });
@@ -254,7 +256,9 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       }
       if (pathname === "/v1/orders" && method === "GET") {
         const offset = searchParams.get("offset") ?? "0";
-        if (!/^\d{1,4}$/u.test(offset)) throw new CheckoutError(400, "Invalid history offset");
+        if (!/^\d{1,4}$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
+          throw new CheckoutError(400, "Invalid history offset");
+        }
         return reply(response, 200, { orders: store.history(actor.id, Number(offset)) });
       }
       const order = pathname.match(/^\/v1\/orders\/([^/]+)(\/cancel)?$/u);

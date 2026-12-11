@@ -110,7 +110,8 @@ export function createPrivacyServer({
         return send(response, 200, store.recordConsent(actor, input));
       }
       if (method === "GET" && pathname === "/v1/requests") {
-        if (["offset","all","state","kind","before","limit"].some(key=>searchParams.getAll(key).length > 1) ||
+        if (new Set(searchParams.keys()).size !== searchParams.size ||
+            [...searchParams.keys()].some(key => !["offset", "all", "state", "kind", "before", "limit"].includes(key)) ||
             (searchParams.has("before") && searchParams.has("offset"))) throw new PrivacyError(400,"Ambiguous request filters or pagination.");
         const offset = decimal(searchParams.get("offset"), 0);
         const all = includeAll(searchParams.get("all"));
@@ -146,7 +147,9 @@ export function createPrivacyServer({
         return send(response, 200, data);
       }
       if (method === "GET" && pathname === "/v1/admin/audit") {
-        if (searchParams.getAll("offset").length > 1) throw new PrivacyError(400, "Use one audit offset.");
+        if (searchParams.size > 1 || [...searchParams.keys()].some(key => key !== "offset")) {
+          throw new PrivacyError(400, "Use one audit offset.");
+        }
         return send(response, 200, { events: store.audit(actor, decimal(searchParams.get("offset"), 0)) });
       }
       if (method === "POST" && pathname === "/v1/admin/retention") {

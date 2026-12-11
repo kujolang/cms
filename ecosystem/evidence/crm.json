@@ -4,8 +4,8 @@
   "key": "crm",
   "version": "1.0.0",
   "artifact": "crm-1.0.0.zip",
-  "sha256": "9cea590ab435bb31233cf690d878d69a0137f1a1da104e6990b330d65b61d440",
-  "size_bytes": 19366,
+  "sha256": "f26d59af90df3a65f045cb07a7cc1886babf541bfe82aa08fc1c91aee1be7cf4",
+  "size_bytes": 19467,
   "file_count": 13,
-  "expanded_bytes": 49332
+  "expanded_bytes": 49708
 }

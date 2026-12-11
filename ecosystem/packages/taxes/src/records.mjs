@@ -45,7 +45,8 @@ export function openTaxRecords(path, now = Date.now) {
         const { currency, net_minor, tax_minor, gross_minor, fingerprint } = JSON.parse(row.snapshot);
         return { transaction_id: row.id, created_at: row.created_at, currency, net_minor, tax_minor, gross_minor, fingerprint };
       }), next_offset: records.length > limit && offset + limit <= 50_000 ? offset + limit : null,
-      ...(byCurrency && { totals: byCurrency }) };
+        ...(records.length > limit && offset + limit > 50_000 && { truncated: true }),
+        ...(byCurrency && { totals: byCurrency }) };
     },
     get(id) {
       const existing = select.get(id);

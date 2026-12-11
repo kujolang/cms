@@ -45,7 +45,8 @@ export function openFulfillment(path, now = Date.now) {
         ...(summary && { total: count.get(...filters).total }),
       };
       const next = result.shipments.length > limit && offset + limit <= 50_000 ? offset + limit : null;
-      return { ...result, shipments: result.shipments.slice(0, limit), next_offset: next };
+      return { ...result, shipments: result.shipments.slice(0, limit), next_offset: next,
+        ...(result.shipments.length > limit && next === null && { truncated: true }) };
     },
     get(id) {
       const shipment = get.get(id);

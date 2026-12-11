@@ -70,6 +70,10 @@ export function createShippingServer({ cmsOrigin, commerceOrigin, lookupBearer, 
       if (method === "GET" && /^\/v1\/shipments(?:\?|$)/u.test(url ?? "")) {
         await operator(request);
         const query = new URL(url, cms).searchParams;
+        if (new Set(query.keys()).size !== query.size ||
+            [...query.keys()].some(key => !["offset", "state", "method", "from", "until", "order", "limit", "summary"].includes(key))) {
+          throw new ShippingError(400, "Unknown or repeated query filter.");
+        }
         const offset = query.get("offset") ?? "0";
         if (!/^\d{1,5}$/u.test(offset)) throw new ShippingError(400, "Invalid shipment queue offset");
         const number = key => {

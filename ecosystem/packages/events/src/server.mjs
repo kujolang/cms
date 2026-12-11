@@ -106,6 +106,9 @@ export function createEventsServer({
   }
 
   async function schedule(params) {
+    if (["from", "until"].some(key => params.getAll(key).length > 1)) {
+      throw new EventsError(400, "Repeated schedule filter.");
+    }
     const from = params.has("from") ? Date.parse(params.get("from")) : now();
     const until = params.has("until") ? Date.parse(params.get("until")) : from + 180 * 86_400_000;
     if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until || until - from > 366 * 86_400_000) {
@@ -237,6 +240,10 @@ export function createEventsServer({
           if (!/^\d{1,16}$/u.test(value)) throw new EventsError(400, "Invalid roster numeric filter.");
           return Number(value);
         };
+        if (new Set(searchParams.keys()).size !== searchParams.size ||
+            [...searchParams.keys()].some(key => !["offset", "limit", "attendance", "from", "until", "tickets", "view", "summary"].includes(key))) {
+          throw new EventsError(400, "Unknown or repeated query filter.");
+        }
         const summary = searchParams.get("summary");
         if (summary !== null && !["true", "false"].includes(summary)) throw new EventsError(400, "Invalid roster summary flag.");
         return send(response, 200, store.rosterPage(actor, Number(roster[1]), {

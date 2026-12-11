@@ -65,7 +65,12 @@ export function createMediaServer({
       400, "Provide distinct CMS media IDs.");
     return values;
   }
+  function filters(params, allowed) {
+    check(new Set(params.keys()).size === params.size && [...params.keys()].every(key => allowed.includes(key)),
+      400, "Unknown or repeated media filter.");
+  }
   function integer(value, fallback, minimum, maximum) {
+    check(value === null || /^\d{1,16}$/u.test(value), 400, "Invalid pagination value.");
     const number = value === null ? fallback : Number(value);
     check(Number.isSafeInteger(number) && number >= minimum && number <= maximum, 400, "Invalid pagination value.");
     return number;
@@ -185,6 +190,7 @@ export function createMediaServer({
       await active();
 
       if (method === "GET" && pathname === "/v1/media") {
+        filters(searchParams, ["q", "mime", "offset"]);
         const query = (searchParams.get("q") ?? "").trim().toLowerCase();
         const mime = searchParams.get("mime") ?? "";
         check(query.length <= 120 && (!mime || /^[a-z0-9+.-]+\/[a-z0-9+.-]+$/u.test(mime)), 400, "Invalid media filters.");
@@ -201,18 +207,23 @@ export function createMediaServer({
         return send(response, 200, await edit(Number(detail[1]), token, await read(request, ["expected_updated_at", "filename", "alt_text", "title"])));
       }
       const asset = /^\/v1\/usage\/([1-9][0-9]{0,14})$/u.exec(pathname);
-      if (method === "GET" && asset) return send(response, 200,
-        await usage(Number(asset[1]), token, integer(searchParams.get("limit"), 100, 1, 200)));
+      if (method === "GET" && asset) {
+        filters(searchParams, ["limit"]);
+        return send(response, 200, await usage(Number(asset[1]), token, integer(searchParams.get("limit"), 100, 1, 200)));
+      }
       if (method === "POST" && pathname === "/v1/duplicates") {
         const input = await read(request, ["media_ids"]);
         return send(response, 200, await duplicates(idList(input.media_ids, 20), token));
       }
-      if (method === "GET" && pathname === "/v1/collections") return send(response, 200, {
-        collections: collections.list(actor, integer(searchParams.get("offset"), 0, 0, 100_000), {
-          limit: integer(searchParams.get("limit"), 100, 1, 100),
-          mediaId: searchParams.has("media_id") ? integer(searchParams.get("media_id"), 0, 1, Number.MAX_SAFE_INTEGER) : null,
-        }),
-      });
+      if (method === "GET" && pathname === "/v1/collections") {
+        filters(searchParams, ["offset", "limit", "media_id"]);
+        return send(response, 200, {
+          collections: collections.list(actor, integer(searchParams.get("offset"), 0, 0, 100_000), {
+            limit: integer(searchParams.get("limit"), 100, 1, 100),
+            mediaId: searchParams.has("media_id") ? integer(searchParams.get("media_id"), 0, 1, Number.MAX_SAFE_INTEGER) : null,
+          }),
+        });
+      }
       const collection = /^\/v1\/collections\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
       if (collection && method === "GET") return send(response, 200, { collection: collections.get(actor, collection[1]) });
       if (collection && method === "PATCH") {
@@ -220,6 +231,7 @@ export function createMediaServer({
         return send(response, 200, collections.rename(actor, collection[1], input.name, input.expected_version));
       }
       if (collection && method === "DELETE") {
+        filters(searchParams, ["expected_version"]);
         const expected = integer(searchParams.get("expected_version"), null, 1, Number.MAX_SAFE_INTEGER);
         check(expected !== null, 400, "An expected collection version is required.");
         return send(response, 200, collections.remove(actor, collection[1], expected));

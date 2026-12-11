@@ -190,7 +190,7 @@ export function createNewsletterServer({
         return send(response, 202, result);
       }
       if (["/confirm", "/unsubscribe"].includes(pathname) && method === "GET") {
-        const token = searchParams.get("token");
+        const token = searchParams.getAll("token").length === 1 ? searchParams.get("token") : null;
         if (!/^[a-z0-9._-]{80}$/iu.test(token ?? "")) throw new NewsletterError(400, "Invalid link.");
         const title = pathname === "/confirm" ? "Confirm your subscription" : "Unsubscribe from the newsletter";
         return send(response, 200, page(title, '<form method="post" action="' + pathname + '"><input type="hidden" name="token" value="' +

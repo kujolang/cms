@@ -149,6 +149,10 @@ export function createLearningServer({
           if (!/^\d{1,5}$/u.test(raw)) throw new LearningError(400,"Invalid attempt page.");
           return Number(raw);
         };
+        if (new Set(searchParams.keys()).size !== searchParams.size ||
+            [...searchParams.keys()].some(key => !["lesson", "result", "scope", "limit", "offset"].includes(key))) {
+          throw new LearningError(400, "Unknown or repeated query filter.");
+        }
         return send(response,200,store.progress(actor,outline,{lessonKey:searchParams.get("lesson") ?? "",
           result:searchParams.get("result") ?? "",scope:searchParams.get("scope") ?? "all",limit:numeric("limit",100),offset:numeric("offset",0)}));
       }

@@ -63,3 +63,5 @@ Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a d
 Events managers can narrow the private roster with `attendance=checked-in`, `attendance=awaiting` or `attendance=cancelled`. Filters apply before the existing offset, so check-in has its own bounded roster.
 
 Managers can filter roster check-in work by registration time (`from` and `until` in epoch milliseconds) or by latest local ticket association (`tickets=paid|refunded|free`). New registrations record the current association even when a returning attendee reuses a registration ID. Older rows use stored paid or refunded ticket evidence when available. Set a bounded `limit` and follow `next_offset`. `summary=true` returns filtered attendance totals and `view=counts` skips individual attendee rows.
+
+A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.

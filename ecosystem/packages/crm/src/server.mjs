@@ -89,6 +89,11 @@ export function createCrmServer({
       const actor = auth.user;
       await active();
       if (method === "GET" && pathname === "/v1/contacts") {
+        const single = [...searchParams.keys()].filter(key => key !== "tags");
+        if (new Set(single).size !== single.length ||
+            [...searchParams.keys()].some(key => !["tag", "tags", "offset", "organization", "name", "unassigned", "after", "limit", "summary"].includes(key))) {
+          throw new CrmError(400, "Unknown or repeated query filter.");
+        }
         const numeric = name => {
           const value = searchParams.get(name);
           if (value === null) return null;

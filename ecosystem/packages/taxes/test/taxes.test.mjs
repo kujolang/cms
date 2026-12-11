@@ -121,3 +121,17 @@ test("tax summary returns all 300 currency groups and signals an exceeded bound"
   assert.throws(() => store.history(0, { limit: 1, summary: true }), { status: 409 });
   assert.equal(store.history(0, { currency: "AAA", summary: true }).totals.length, 1);
 });
+
+test("tax history distinguishes the offset ceiling from an exhausted result", async t => {
+  const store = openTaxRecords(":memory:");
+  t.after(() => store.close());
+  const quote = { fingerprint: "same-reviewed-quote", currency: "USD", net_minor: 100, tax_minor: 5, gross_minor: 105 };
+  for (let index = 0; index < 50_002; index++) await store.commit(String(index), { index }, quote.fingerprint, () => quote);
+  const before = store.history(49_999, { limit: 1 });
+  assert.equal(before.next_offset, 50_000);
+  assert.equal(before.truncated, undefined);
+  const stopped = store.history(50_000, { limit: 1 });
+  assert.equal(stopped.next_offset, null);
+  assert.equal(stopped.truncated, true);
+  assert.equal(store.history(50_000, { limit: 2 }).truncated, undefined);
+});

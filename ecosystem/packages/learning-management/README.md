@@ -48,3 +48,5 @@ Back up the private SQLite database with SQLite's backup facility. Deactivation 
 Authorized learner progress includes `next_lesson`, the first available incomplete lesson in course order, and `certificate_ready` for the current lesson revisions. A newly revised lesson can reappear as the next action without deleting an earlier issued certificate.
 
 Learner progress includes per-module completion and unavailable lesson counts, plus `next_action` for the next lesson, required quiz, certificate or unavailable material. Attempt history accepts a course `lesson` and `result=passed|failed`. The default scope can filter attempts for lessons the learner previously took that have since left the outline. Use `scope=current` to show only attempts for lessons and revisions in the current outline. Use `limit`, `offset` and `next_offset` to page through attempts.
+
+A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.

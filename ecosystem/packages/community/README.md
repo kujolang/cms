@@ -49,3 +49,5 @@ Run `npm run package` in this package and in Memberships, then `CMS_REPO=/path/t
 Add `q=TITLE_TEXT` to a group's thread list before paging. Search matches literal title text, folds ASCII case and respects the same membership, group availability and moderation rules as the unfiltered list.
 
 Eligible members can use `state=open|locked`, `order=created`, bounded page sizes and `counts=true` when browsing a group's discussions. Visible post counts exclude hidden posts. Moderators can focus their report queue with `group`, `reason` or report `state`, including resolved and dismissed work.
+
+A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.

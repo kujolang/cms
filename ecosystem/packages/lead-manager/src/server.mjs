@@ -134,6 +134,10 @@ export function createLeadServer({
       if (auth.authenticated !== true || !positive(auth.user?.id) || auth.user?.status !== "active") throw new LeadError(401, "The CMS session is inactive.");
       await active();
       if (method === "GET" && pathname === "/v1/leads") {
+        if (new Set(searchParams.keys()).size !== searchParams.size ||
+            [...searchParams.keys()].some(key => !["before", "limit", "due", "state", "owner", "source", "follow_from", "follow_until", "missing_follow_up", "summary"].includes(key))) {
+          throw new LeadError(400, "Unknown or repeated query filter.");
+        }
         const before = searchParams.get("before");
         const pageSize = searchParams.get("limit") ?? "100";
         if ((before !== null && !/^[1-9][0-9]{0,15}$/u.test(before)) || !/^[1-9][0-9]{0,2}$/u.test(pageSize) ||

@@ -140,6 +140,7 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
         COALESCE(SUM(CASE WHEN cancelled_at IS NULL THEN MIN(ends_at,?)-MAX(starts_at,?) ELSE 0 END),0)/60000.0 AS booked_minutes
         ${matching}`).get(until, from, ...filters) : null;
       return { bookings, next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null,
+        ...(rows.length > limit && offset + limit > 50_000 && { truncated: true }),
         ...(totals && { totals }) };
     },
     retention(actor, input) {

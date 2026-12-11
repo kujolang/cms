@@ -289,7 +289,8 @@ export function openEvents({ path, now = Date.now }) {
         COUNT(*) FILTER(WHERE r.state='registered' AND r.attended_at IS NULL) AS awaiting,
         COUNT(*) FILTER(WHERE r.state='cancelled') AS cancelled ${matching}`).get(...bindings) : null;
       return { registrations: rows.slice(0, limit),
-        next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null, ...(counts && { counts }) };
+        next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null,
+        ...(rows.length > limit && offset + limit > 50_000 && { truncated: true }), ...(counts && { counts }) };
     },
     stats() {
       return { registrations: db.prepare("SELECT count(*) AS n FROM registrations WHERE state='registered'").get().n };

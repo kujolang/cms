@@ -154,7 +154,8 @@ export function openCommunity({ path, now = Date.now }) {
           AND (?='' OR locked=?) ORDER BY ${orderBy} DESC,id LIMIT ? OFFSET ?`).all(groupKey,title,title,state,Number(state==="locked"),limit+1,page);
         const posts = counts ? db.prepare("SELECT COUNT(*) AS count FROM posts WHERE thread_id=? AND hidden=0") : null;
         return { threads:rows.slice(0,limit).map(row=>({...publicThread(row),...(posts && { visible_posts:posts.get(row.id).count })})),
-          next_offset:rows.length>limit && page+limit<=100_000 ? page+limit : null };
+          next_offset:rows.length>limit && page+limit<=100_000 ? page+limit : null,
+          ...(rows.length > limit && page + limit > 100_000 && { truncated: true }) };
       },false);
     },
     create(actor, tiers, groupKey, input) {
