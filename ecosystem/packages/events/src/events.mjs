@@ -93,6 +93,11 @@ export function openEvents({ path, now = Date.now }) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS ticket_holds ON ticket_orders(event_id,state,expires_at);
     CREATE UNIQUE INDEX IF NOT EXISTS ticket_payments_registration ON ticket_orders(registration_id) WHERE state='paid';
+    CREATE INDEX IF NOT EXISTS ticket_roster_association ON ticket_orders(registration_id,state);
+    CREATE TABLE IF NOT EXISTS registration_ticket_kinds (
+      registration_id TEXT PRIMARY KEY REFERENCES registrations(id),
+      kind TEXT NOT NULL CHECK(kind IN ('paid','refunded','free'))
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS ticket_payments (receipt TEXT PRIMARY KEY, ticket_id TEXT NOT NULL UNIQUE) STRICT;
     CREATE TABLE IF NOT EXISTS ticket_refunds (
       id TEXT PRIMARY KEY, provider_id TEXT NOT NULL UNIQUE, ticket_id TEXT NOT NULL, amount_minor INTEGER NOT NULL
@@ -121,11 +126,15 @@ export function openEvents({ path, now = Date.now }) {
       total_minor: row.amount_minor, currency: row.currency, event_slug: row.event_slug,
       registration_id: row.registration_id, refunded_minor: refunds.get(row.id).total };
   }
-  function registerFor(eventId, slug, user, prior) {
-    return db.prepare(`INSERT INTO registrations VALUES(?,?,?,?,'registered',?,NULL,NULL,NULL)
+  const saveTicketKind = db.prepare(`INSERT INTO registration_ticket_kinds VALUES(?,?)
+    ON CONFLICT(registration_id) DO UPDATE SET kind=excluded.kind`);
+  function registerFor(eventId, slug, user, prior, kind) {
+    const registration = db.prepare(`INSERT INTO registrations VALUES(?,?,?,?,'registered',?,NULL,NULL,NULL)
       ON CONFLICT(event_id,user_id) DO UPDATE SET event_slug=excluded.event_slug,state='registered',
       registered_at=excluded.registered_at,cancelled_at=NULL,attended_at=NULL,attendance_by=NULL RETURNING *`)
       .get(prior?.id ?? randomUUID(), eventId, slug, user, stamp());
+    saveTicketKind.run(registration.id, kind);
+    return registration;
   }
   function settlement(input) {
     check(typeof input.order_id === "string" && orderId.test(input.order_id) && typeof input.event_id === "string" &&
@@ -150,7 +159,7 @@ export function openEvents({ path, now = Date.now }) {
         check(!event.ticket_price, 409, "This event requires verified checkout.");
         check(Date.parse(event.starts_at) > now(), 409, "Registration is closed.");
         check(available(event) > 0, 409, "The event is at capacity.");
-        const row = registerFor(event.id, event.slug, actor.id, prior);
+        const row = registerFor(event.id, event.slug, actor.id, prior, "free");
         return { ...view(row), reused: false };
       });
     },
@@ -189,7 +198,7 @@ export function openEvents({ path, now = Date.now }) {
         const prior = find.get(row.event_id, row.user_id);
         const canHonor = unexpiredHold(row) && event?.id === row.event_id && event.ticket_price &&
           Date.parse(event.starts_at) > now() && count.get(row.event_id).n < event.capacity && prior?.state !== "registered";
-        const registration = canHonor ? registerFor(row.event_id, event.slug, row.user_id, prior) : null;
+        const registration = canHonor ? registerFor(row.event_id, event.slug, row.user_id, prior, "paid") : null;
         const status = registration ? "paid" : "payment_review";
         db.prepare("UPDATE ticket_orders SET state=?,registration_id=? WHERE id=?").run(status, registration?.id ?? null, row.id);
         db.prepare("INSERT INTO ticket_payments VALUES(?,?)").run(input.event_id, row.id);
@@ -213,8 +222,10 @@ export function openEvents({ path, now = Date.now }) {
           db.prepare("INSERT INTO ticket_refunds VALUES(?,?,?,?)").run(input.refund_id, input.provider_refund_id, row.id, input.amount_minor);
           if (total === row.amount_minor) {
             db.prepare("UPDATE ticket_orders SET state='refunded' WHERE id=?").run(row.id);
-            if (row.registration_id) db.prepare("UPDATE registrations SET state='cancelled',cancelled_at=? WHERE id=?")
-              .run(stamp(), row.registration_id);
+            if (row.registration_id) {
+              db.prepare("UPDATE registrations SET state='cancelled',cancelled_at=? WHERE id=?").run(stamp(), row.registration_id);
+              saveTicketKind.run(row.registration_id, "refunded");
+            }
           }
         }
         return { order_id: row.id, refund_id: input.refund_id, currency: row.currency,
@@ -261,13 +272,16 @@ export function openEvents({ path, now = Date.now }) {
         typeof summary === "boolean", 400, "Invalid attendance filter.");
       const start = from === null ? null : new Date(from).toISOString();
       const end = until === null ? null : new Date(until).toISOString();
-      const matching = `FROM registrations r WHERE r.event_id=? AND
+      const matching = `FROM registrations r
+        LEFT JOIN registration_ticket_kinds kind ON kind.registration_id=r.id WHERE r.event_id=? AND
         (?='' OR (?='cancelled' AND r.state='cancelled') OR (?='checked-in' AND r.state='registered' AND r.attended_at IS NOT NULL)
           OR (?='awaiting' AND r.state='registered' AND r.attended_at IS NULL))
         AND (? IS NULL OR r.registered_at>=?) AND (? IS NULL OR r.registered_at<?)
-        AND (? IS NULL OR (?='free' AND NOT EXISTS(SELECT 1 FROM ticket_orders t WHERE t.registration_id=r.id))
-          OR EXISTS(SELECT 1 FROM ticket_orders t WHERE t.registration_id=r.id AND t.state=?))`;
-      const bindings = [eventId, attendance, attendance, attendance, attendance, start, start, end, end, tickets, tickets, tickets];
+        AND (? IS NULL OR COALESCE(kind.kind, (
+          SELECT t.state FROM ticket_orders t WHERE t.registration_id=r.id AND t.state IN ('paid','refunded')
+          ORDER BY t.state LIMIT 1
+        ), 'free')=?)`;
+      const bindings = [eventId, attendance, attendance, attendance, attendance, start, start, end, end, tickets, tickets];
       const rows = view === "details" ? db.prepare("SELECT r.* " + matching + " ORDER BY r.registered_at,r.id LIMIT ? OFFSET ?")
         .all(...bindings, limit + 1, offset) : [];
       const counts = (summary || view === "counts") ? db.prepare(`SELECT COUNT(*) AS total,

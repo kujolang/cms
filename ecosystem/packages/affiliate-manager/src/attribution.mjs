@@ -12,6 +12,7 @@ export const affiliateLabel = /^[a-z0-9][a-z0-9_-]{1,63}$/u;
 const path = /^\/(?:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*)?$/u;
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 const reportLimit = 200;
+const reportOffsetLimit = 999_999;
 
 export function compilePrograms(config) {
   if (!config || config.schema !== "kujo.cms.affiliate-programs/v1" || Object.keys(config).length !== 3 ||
@@ -131,7 +132,7 @@ export function openLedger(file) {
     },
     report(from, until, offset = 0, affiliate = null,
       { currency = null, settlement = null, checkedBefore = null, limit = reportLimit, summary = false } = {}) {
-      if ((affiliate !== null && !affiliateLabel.test(affiliate)) ||
+      if (!integer(offset, 0, reportOffsetLimit) || (affiliate !== null && !affiliateLabel.test(affiliate)) ||
           (currency !== null && !/^[A-Z]{3}$/u.test(currency)) ||
           (settlement !== null && !["clear", "full_refund", "partial_refund", "unchecked"].includes(settlement)) ||
           (checkedBefore !== null && !integer(checkedBefore, 0, Number.MAX_SAFE_INTEGER)) ||
@@ -141,7 +142,8 @@ export function openLedger(file) {
       const truncated = rows.length > limit;
       const currencies = summary ? currencyTotals.all(...filters) : null;
       if (currencies?.length > 300) throw new AffiliateError(409, "Narrow the payout summary to fewer currencies");
-      return { totals: rows.slice(0, limit), truncated, next_offset: truncated ? offset + limit : null,
+      const nextOffset = truncated && offset + limit <= reportOffsetLimit ? offset + limit : null;
+      return { totals: rows.slice(0, limit), truncated, next_offset: nextOffset,
         ...(currencies && { currencies }) };
     },
   };

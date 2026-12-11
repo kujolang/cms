@@ -20,7 +20,7 @@ export function openTaxRecords(path, now = Date.now) {
     AND (? IS NULL OR created_at>=?) AND (? IS NULL OR created_at<?)`;
   const history = db.prepare("SELECT id,created_at,snapshot " + matching + " ORDER BY created_at DESC,id LIMIT ? OFFSET ?");
   const totals = db.prepare(`SELECT json_extract(snapshot,'$.currency') AS currency,COUNT(*) AS records,
-    SUM(json_extract(snapshot,'$.tax_minor')) AS tax_minor ${matching} GROUP BY 1 ORDER BY 1 LIMIT 300`);
+    SUM(json_extract(snapshot,'$.tax_minor')) AS tax_minor ${matching} GROUP BY 1 ORDER BY 1 LIMIT 301`);
   const insert = db.prepare("INSERT OR IGNORE INTO tax_records VALUES(?,?,?,?)");
   const select = db.prepare("SELECT * FROM tax_records WHERE id=?");
   function view(row) {
@@ -40,7 +40,7 @@ export function openTaxRecords(path, now = Date.now) {
       const filters = [currency, currency, provider, provider, from, from, until, until];
       const records = history.all(...filters, limit + 1, offset);
       const byCurrency = summary ? totals.all(...filters) : null;
-      if (byCurrency?.length === 300) throw new TaxError(409, "Narrow the tax summary to fewer currencies");
+      if (byCurrency?.length > 300) throw new TaxError(409, "Narrow the tax summary to fewer currencies");
       return { items: records.slice(0, limit).map(row => {
         const { currency, net_minor, tax_minor, gross_minor, fingerprint } = JSON.parse(row.snapshot);
         return { transaction_id: row.id, created_at: row.created_at, currency, net_minor, tax_minor, gross_minor, fingerprint };

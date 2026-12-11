@@ -4,8 +4,8 @@
   "key": "learning_management",
   "version": "1.0.0",
   "artifact": "learning-management-1.0.0.zip",
-  "sha256": "a5b0572eb63b557df2d76fcb54a142394e281f0faaea7008583272735a7acea7",
-  "size_bytes": 22982,
+  "sha256": "8195be37ce4bb1838930c856dbf435114946bbcfbe7cc3cefde6b2a4c901fdfb",
+  "size_bytes": 23171,
   "file_count": 15,
-  "expanded_bytes": 64090
+  "expanded_bytes": 64956
 }

@@ -108,3 +108,16 @@ test("tax reconciliation filters currency, provider and time, and separates mone
   assert.deepEqual(first.totals.map(row => [row.currency, row.records, row.tax_minor]), [["CAD", 1, 6], ["USD", 2, 12]]);
   assert.throws(() => store.history(0, { provider: "unknown" }), { status: 400 });
 });
+
+test("tax summary returns all 300 currency groups and signals an exceeded bound", async t => {
+  const store = openTaxRecords(":memory:");
+  t.after(store.close);
+  const accepted = quote(cart);
+  for (let index = 0; index <= 300; index += 1) {
+    const currency = "A" + String.fromCharCode(65 + Math.floor(index / 26), 65 + index % 26);
+    await store.commit(randomUUID(), cart, accepted.fingerprint, () => ({ ...accepted, currency }));
+    if (index === 299) assert.equal(store.history(0, { limit: 1, summary: true }).totals.length, 300);
+  }
+  assert.throws(() => store.history(0, { limit: 1, summary: true }), { status: 409 });
+  assert.equal(store.history(0, { currency: "AAA", summary: true }).totals.length, 1);
+});

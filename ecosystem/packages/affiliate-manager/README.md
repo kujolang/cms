@@ -38,4 +38,4 @@ The connector creates no disbursements or payout instructions. Run
 
 Use `affiliate=PARTNER_KEY` on the authorized payout report to narrow reconciliation to one affiliate, retaining the amount and settlement breakdown for each currency.
 
-Payout review can filter by `currency`, settlement category (`settlement=clear|full_refund|partial_refund|unchecked`) or a stale-check threshold (`checked_before` in epoch milliseconds). Use `limit` from 1 to 200 for partner/currency rows and `summary=true` for totals grouped by currency across the whole selection.
+Payout review can filter by `currency`, settlement category (`settlement=clear|full_refund|partial_refund|unchecked`) or a stale-check threshold (`checked_before` in epoch milliseconds). Use `limit` from 1 to 200 for partner/currency rows and `summary=true` for totals grouped by currency across the whole selection. When a report is truncated and has no continuation offset, narrow the date or affiliate filters.

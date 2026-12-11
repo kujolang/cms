@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { openEvents, publicEvent } from "../src/events.mjs";
 
@@ -83,4 +87,42 @@ test("operator roster supports ticket and registration-time filters, page size, 
   assert.equal(store.rosterPage(administrator,event.id,{tickets:"refunded"}).registrations.length,1);
   assert.equal(store.rosterPage(administrator,event.id,{tickets:"paid"}).registrations.length,0);
   assert.equal(store.rosterPage(administrator,event.id,{tickets:"free"}).registrations.length,2);
+
+  // Returning attendees retain their registration ID when the event switches to free admission.
+  const returning = store.register({id:4}, event);
+  assert.equal(returning.id, store.ticket(order.order_id).registration_id);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"refunded"}).registrations.length,0);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"free",view:"counts"}).counts.total,3);
+  store.cancel({id:4}, returning.id);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"refunded"}).registrations.length,0);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"free",attendance:"cancelled"}).registrations[0].id,returning.id);
+  const secondTicket = store.reserve({id:4},ticketEvent,randomUUID());
+  store.payment({order_id:secondTicket.order_id,event_id:"fixture-payment-second",amount_minor:900,currency:"USD",status:"paid"},ticketEvent);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"paid"}).registrations[0].id,returning.id);
+  assert.equal(store.rosterPage(administrator,event.id,{tickets:"refunded"}).registrations.length,0);
+});
+
+test("opening an existing events database preserves paid and refunded roster evidence", t => {
+  const root = mkdtempSync(join(tmpdir(), "kujo-events-roster-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "events.sqlite");
+  const event = { ...publicEvent(raw()), capacity: 4, ticket_price: { amount_minor: 500, currency: "USD" } };
+  const initial = openEvents({ path, now: () => yearStart });
+  for (const actor of [user, other]) {
+    const order = initial.reserve(actor, event, randomUUID());
+    initial.payment({ order_id: order.order_id, event_id: "legacy-payment-" + actor.id,
+      amount_minor: 500, currency: "USD", status: "paid" }, event);
+    if (actor.id === other.id) initial.refund({ order_id: order.order_id, refund_id: randomUUID(),
+      provider_refund_id: "re_legacy_other", amount_minor: 500, currency: "USD", status: "succeeded" });
+  }
+  initial.close();
+  const oldSchema = new DatabaseSync(path);
+  oldSchema.exec("DROP TABLE registration_ticket_kinds; DROP INDEX ticket_roster_association;");
+  oldSchema.close();
+
+  const reopened = openEvents({ path, now: () => yearStart });
+  t.after(reopened.close);
+  assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "paid", view: "counts" }).counts.total, 1);
+  assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "refunded", view: "counts" }).counts.total, 1);
+  assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "free", view: "counts" }).counts.total, 0);
 });

@@ -209,7 +209,10 @@ export function openLearning({ path, now = Date.now }) {
       return tx(() => {
         const lessons = snapshot(actor, course);
         const byKey = new Map(lessons.map(item => [item.key,item]));
-        check((lessonKey === "" || byKey.has(lessonKey)) && ["","passed","failed"].includes(result) &&
+        const archivedLesson = scope === "all" && validKey(lessonKey) && !byKey.has(lessonKey) &&
+          db.prepare("SELECT 1 FROM attempts WHERE course_id=? AND learner=? AND lesson=? LIMIT 1")
+            .get(course.id, actor.id, lessonKey);
+        check((lessonKey === "" || byKey.has(lessonKey) || archivedLesson) && ["","passed","failed"].includes(result) &&
           ["all","current"].includes(scope) && positive(limit) && limit<=100 && Number.isSafeInteger(offset) && offset>=0 && offset<=50_000,
           400,"Invalid attempt filters.");
         const passedValue = result === "" ? null : Number(result === "passed");

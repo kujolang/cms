@@ -91,5 +91,11 @@ test("learner progress separates modules, next action and filtered revision-awar
   store.author(admin,spec,"introduction",{...authored,expected_version:1});
   assert.equal(store.progress(student,spec,{scope:"current"}).attempts.length,0);
   assert.equal(store.progress(student,spec).attempts.length,2);
+  const revised = { ...spec, modules: spec.modules.map(module => ({
+    ...module, lessons: module.lessons.filter(lesson => lesson.key !== "introduction"),
+  })) };
+  assert.equal(store.progress(student,revised,{lessonKey:"introduction"}).attempts.length,2);
+  assert.throws(()=>store.progress(student,revised,{lessonKey:"introduction",scope:"current"}),{status:400});
+  assert.throws(()=>store.progress(student,revised,{lessonKey:"nonexistent"}),{status:400});
   assert.throws(()=>store.progress(other,spec,{scope:"current"}),{status:403});
 });
