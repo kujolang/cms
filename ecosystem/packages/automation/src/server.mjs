@@ -1,5 +1,6 @@
+import { open } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { constants } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { cmsClient } from "./cms.mjs";
@@ -119,11 +120,22 @@ export function createAutomationServer({
   })() };
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    return json(await readBytes(file.createReadStream({ autoClose: false }), limit));
+  } finally { await file.close(); }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createAutomationServer({
     cmsOrigin: process.env.AUTOMATION_CMS_ORIGIN ?? "http://127.0.0.1:4200",
     databasePath: process.env.AUTOMATION_DB_PATH ?? ".data/automation.sqlite",
-    ruleSource: JSON.parse(readFileSync(process.env.AUTOMATION_RULES_PATH ?? "fixtures/rules.json", "utf8")),
+    ruleSource: await loadConfiguration(process.env.AUTOMATION_RULES_PATH ?? "fixtures/rules.json"),
     cmsBearer: process.env.AUTOMATION_CMS_BEARER, statusBearer: process.env.AUTOMATION_STATUS_BEARER,
     hookSecret: process.env.AUTOMATION_HOOK_SECRET,
     dispatch: process.env.AUTOMATION_DISPATCH_ROOT ? dispatchRunner({

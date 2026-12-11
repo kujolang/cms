@@ -20,7 +20,7 @@ export function discoveryPath(value, site) {
 async function readText(response, maximum) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing discovery body");
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let total = 0;
   let text = "";
   try {
@@ -34,9 +34,10 @@ async function readText(response, maximum) {
       }
       text += decoder.decode(value, { stream: true });
     }
-  } finally {
-    reader.releaseLock();
-  }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally { reader.releaseLock(); }
 }
 
 export async function menuLinks(cms, site, signal, fetcher) {

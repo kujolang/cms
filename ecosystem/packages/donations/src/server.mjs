@@ -1,5 +1,6 @@
+import { open } from "node:fs/promises";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { constants, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { campaigns, credential, DonationError, donorSecret, fields, key, knownCurrencies, publicOrigin, uuid } from "./model.mjs";
@@ -222,7 +223,7 @@ export function createDonationsServer({
         contribution_id: row.id, campaign: row.campaign, currency: row.currency, amount_minor: row.amount_minor,
         state: row.current_state, interval: row.recurring ? "month" : "once", created_at: row.created_at,
       } : privateContribution(row));
-      return reply(res, 200, { items, offset, next_offset: history.next_offset });
+      return reply(res, 200, { items, offset, next_offset: history.next_offset, ...(history.truncated && { truncated: true }) });
     }
     const reference = /^\/v1\/integrations\/orders\/([a-f0-9-]{36})$/.exec(pathname);
     if (method === "GET" && reference && uuid.test(reference[1])) {
@@ -263,10 +264,28 @@ export function createDonationsServer({
   return { server, close: () => stopped ??= new Promise((done) => server.close(done)).then(() => store.close()) };
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      size += chunk.length;
+      if (size > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createDonationsServer({
     siteUrl: process.env.DONATIONS_ORIGIN ?? "http://127.0.0.1:4338",
-    campaignSource: JSON.parse(readFileSync(process.env.DONATIONS_CAMPAIGNS_FILE ?? "fixtures/campaigns.json", "utf8")),
+    campaignSource: await loadConfiguration(process.env.DONATIONS_CAMPAIGNS_FILE ?? "fixtures/campaigns.json"),
     databasePath: process.env.DONATIONS_DB_PATH ?? ".data/donations.sqlite",
     paymentsOrigin: process.env.DONATIONS_PAYMENTS_ORIGIN ?? "http://127.0.0.1:4336",
     checkoutBearer: process.env.DONATIONS_CHECKOUT_BEARER, settlementBearer: process.env.DONATIONS_SETTLEMENT_BEARER,

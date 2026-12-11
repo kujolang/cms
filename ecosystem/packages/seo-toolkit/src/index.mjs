@@ -120,7 +120,7 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
 async function readResponse(response) {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing CMS response body");
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let text = "";
   let bytes = 0;
   try {
@@ -134,6 +134,9 @@ async function readResponse(response) {
       }
       text += decoder.decode(value, { stream: true });
     }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
   } finally { reader.releaseLock(); }
   return JSON.parse(text + decoder.decode());
 }

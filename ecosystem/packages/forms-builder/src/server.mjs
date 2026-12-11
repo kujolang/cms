@@ -1,5 +1,6 @@
+import { open } from "node:fs/promises";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -430,6 +431,24 @@ export function createFormsServer({
   };
 }
 
+async function loadConfiguration(path) {
+  const limit = 4 * 1024 * 1024;
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Configuration must be a regular file.");
+    if (info.size > limit) throw new Error("Configuration exceeds 4 MiB.");
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of file.createReadStream({ autoClose: false })) {
+      size += chunk.length;
+      if (size > limit) throw new Error("Configuration exceeds 4 MiB.");
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } finally { await file.close(); }
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createFormsServer({
     origin: process.env.FORMS_ORIGIN ?? "http://127.0.0.1:4332",
@@ -440,10 +459,10 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     notificationKey: process.env.FORMS_NOTIFY_KEY,
     integrationBearer: process.env.FORMS_INTEGRATION_BEARER,
     integrationProjection: process.env.FORMS_LEAD_PROJECTION_FILE
-      ? JSON.parse(readFileSync(process.env.FORMS_LEAD_PROJECTION_FILE, "utf8")) : {},
+      ? await loadConfiguration(process.env.FORMS_LEAD_PROJECTION_FILE) : {},
     newsletterBearer: process.env.FORMS_NEWSLETTER_BEARER,
     newsletterMapping: process.env.FORMS_NEWSLETTER_PROJECTION_FILE
-      ? JSON.parse(readFileSync(process.env.FORMS_NEWSLETTER_PROJECTION_FILE, "utf8")) : {},
+      ? await loadConfiguration(process.env.FORMS_NEWSLETTER_PROJECTION_FILE) : {},
     retentionDays: Number(process.env.FORMS_RETENTION_DAYS ?? 90),
   });
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void app.close());

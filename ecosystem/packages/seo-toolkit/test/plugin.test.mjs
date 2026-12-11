@@ -119,3 +119,10 @@ test("redirects are reported separately and probe coverage exposes its budget", 
   assert.ok(report.pages[0].unchecked_links.includes("/article/link-03"));
   assert.deepEqual(report.probe_coverage, { eligible: 32, attempted: 30, unavailable: 3, truncated: true });
 });
+
+test("malformed navigation bytes do not produce a complete discovery report", async () => {
+  const { menuLinks } = await import("../src/discovery.mjs");
+  const buffer = Buffer.concat([Buffer.from('{"ok":true,"data":{"items":[],"total":0},"note":"'), Buffer.of(255), Buffer.from('"}')]);
+  const result = await menuLinks(cms, origin, undefined, async () => new Response(buffer));
+  assert.deepEqual(result, { available: false, paths: [], truncated: true });
+});

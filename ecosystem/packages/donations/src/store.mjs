@@ -95,7 +95,9 @@ export function openDonations(path, now) {
       const recurring = interval === null ? null : Number(interval === "month");
       const rows = sql.history.all(now(), campaign, campaign, currency, currency, from, from, until, until,
         recurring, recurring, state, state, offset);
-      return { rows: rows.slice(0, 25), next_offset: rows.length > 25 && offset < 10_000 ? offset + 25 : null };
+      const next = rows.length > 25 ? offset + 25 : null;
+      return { rows: rows.slice(0, 25), next_offset: next !== null && next <= 10_000 ? next : null,
+        ...(next !== null && next > 10_000 && { truncated: true }) };
     },
     summary: () => sql.summary.get(),
     close: () => database.close(),

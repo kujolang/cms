@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { link, lstat, mkdir, mkdtemp, open, readdir, realpath, rm } from "node:fs/promises";
+import { link, lstat, mkdir, mkdtemp, open, opendir, readdir, realpath, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -36,8 +36,17 @@ async function snapshotDigest(path) {
     const properties = await data.stat();
     if (!properties.isFile() || !privateOwner(properties)) throw new Error("Snapshot must be private and operator-owned");
     const sum = createHash("sha256");
-    for await (const buffer of data.createReadStream({ autoClose: false })) sum.update(buffer);
-    return { sha256: sum.digest("hex"), bytes: properties.size };
+    let bytes = 0;
+    for await (const buffer of data.createReadStream({ autoClose: false })) {
+      bytes += buffer.length;
+      if (bytes > properties.size) throw new VerificationError("snapshot_changed", "Snapshot changed during hashing");
+      sum.update(buffer);
+    }
+    const after = await data.stat();
+    if (bytes !== properties.size || after.size !== bytes || after.mtimeMs !== properties.mtimeMs || after.ctimeMs !== properties.ctimeMs) {
+      throw new VerificationError("snapshot_changed", "Snapshot changed during hashing");
+    }
+    return { sha256: sum.digest("hex"), bytes };
   } finally { await data.close(); }
 }
 
@@ -78,17 +87,26 @@ async function verify(root, name) {
 
 async function inventory(root, limit, diagnostics = false) {
   const stamp = name => /\.(\d{8}_\d{6})\.\d+\.bak$/u.exec(name)?.[1] ?? "";
-  const names = (await readdir(root)).filter(name => fileName.test(name))
-    .sort((left, right) => stamp(right).localeCompare(stamp(left), "en") || right.localeCompare(left, "en"));
+  const compare = (left, right) => stamp(right).localeCompare(stamp(left), "en") || right.localeCompare(left, "en");
+  const names = [];
+  let total = 0;
+  for await (const { name } of await opendir(root)) {
+    if (!fileName.test(name)) continue;
+    total++;
+    if (names.length === limit && compare(name, names.at(-1)) >= 0) continue;
+    names.push(name);
+    names.sort(compare);
+    if (names.length > limit) names.pop();
+  }
   const snapshots = [];
-  for (const name of names.slice(0, limit)) {
+  for (const name of names) {
     try { snapshots.push({ state: "verified", ...await verify(root, name) }); }
     catch (error) {
       const reason = error instanceof VerificationError ? error.code : error.code === "ENOENT" ? "file_missing" : "unavailable";
       snapshots.push({ name, state: "unverified", ...(diagnostics && { reason }) });
     }
   }
-  return { total: names.length, inspected: snapshots.length, truncated: snapshots.length < names.length, snapshots };
+  return { total, inspected: snapshots.length, truncated: snapshots.length < total, snapshots };
 }
 
 async function snapshot(root, repository, source) {

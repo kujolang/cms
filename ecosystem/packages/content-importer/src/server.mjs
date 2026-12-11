@@ -5,10 +5,11 @@ import { ImportError, workflow } from "./import.mjs";
 
 function send(response, status, value) {
   return response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(value));
+    "X-Content-Type-Options": "nosniff", ...(status === 413 && { Connection: "close" }) }).end(JSON.stringify(value));
 }
 async function payload(request) {
   if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new ImportError(415, "Expected application/json");
+  if (Number(request.headers["content-length"]) > 1024 * 1024) throw new ImportError(413, "Draft import payload is too large");
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
