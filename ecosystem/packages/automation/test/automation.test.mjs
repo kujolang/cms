@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createAutomationServer } from "../src/server.mjs";
+import { dispatchRunner } from "../src/dispatch.mjs";
 
 const source = JSON.parse(await readFile(new URL("../fixtures/rules.json", import.meta.url), "utf8"));
 const secret = () => randomBytes(32).toString("hex");
@@ -202,4 +203,24 @@ test("bounded retries persist, and changed/rejected proposals do not mutate", as
   f.entry.title = "Edited under the same CMS timestamp";
   assert.equal((await f.process()).state, "failed");
   assert.equal(f.writes(), 0);
+});
+
+
+test("Dispatch retry reuses bounded evidence and rejects damaged or excessive artifacts", async t => {
+  const root = await mkdtemp(join(tmpdir(), "cms-dispatch-evidence-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "00000000-0000-4000-8000-000000000001";
+  const runId = "run-123-1";
+  const directory = join(root, id, runId);
+  await mkdir(directory, { recursive: true });
+  const report = join(directory, "report.json");
+  const json = JSON.stringify({ schema_name: "dispatch-run-report", run_status: "completed", run_id: runId,
+    topic: "CMS review " + id + " missing_excerpt" });
+  await writeFile(report, Buffer.concat([Buffer.from(json.slice(0, -1) + ',"extra":"'), Buffer.of(255), Buffer.from('"}')]));
+  const review = dispatchRunner({ root, output: root, binary: process.execPath });
+  await assert.rejects(review(id, ["missing_excerpt"]), { status: 503 });
+  await writeFile(report, json);
+  assert.deepEqual(await review(id, ["missing_excerpt"]), { run_id: runId, status: "completed" });
+  await Promise.all(Array.from({ length: 30 }, (_, index) => writeFile(join(root, id, `extra-${index}`), "")));
+  await assert.rejects(review(id, ["missing_excerpt"]), { status: 503 });
 });
