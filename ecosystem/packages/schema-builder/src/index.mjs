@@ -60,10 +60,10 @@ function convert(kind, value, base, path) {
   switch (kind) {
     case "questions":
       if (!Array.isArray(value) || !value.length || value.length > 20) fail(path, "1 to 20 questions");
-      return value.map((item, index) => convert("question", item, base, `${path}[${index}]`));
+      return Array.from(value, (item, index) => convert("question", item, base, `${path}[${index}]`));
     case "breadcrumbs":
       if (!Array.isArray(value) || !value.length || value.length > 12) fail(path, "1 to 12 breadcrumb items");
-      return value.map((item, index) => {
+      return Array.from(value, (item, index) => {
         const at = `${path}[${index}]`;
         const row = fields(item, { name: ["text", true], item: ["url", true] }, base, at);
         if (new URL(row.item).origin !== base.origin) fail(at + ".item", "same-site breadcrumb URL");
@@ -81,7 +81,7 @@ function convert(kind, value, base, path) {
     }
     case "hours":
       if (!Array.isArray(value) || !value.length || value.length > 14) fail(path, "1 to 14 opening hours specifications");
-      return value.map((item, index) => {
+      return Array.from(value, (item, index) => {
         const at = `${path}[${index}]`;
         const interval = convert("businessHours", item, base, at);
         if (interval.opens === interval.closes) fail(at, "distinct opening and closing times");
@@ -110,7 +110,7 @@ function convert(kind, value, base, path) {
     }
     case "urls":
       if (!Array.isArray(value) || !value.length || value.length > 8) fail(path, "1 to 8 URLs");
-      return value.map((item, index) => convert("url", item, base, `${path}[${index}]`));
+      return Array.from(value, (item, index) => convert("url", item, base, `${path}[${index}]`));
     case "date": {
       const parts = typeof value === "string" && validDate.exec(value);
       const day = parts && new Date(parts[1] + "T00:00:00Z");

@@ -113,3 +113,9 @@ test("template inspection gives a direct error for non-file input", () => {
   const directory = fileURLToPath(new URL("../examples/", import.meta.url));
   assert.throws(() => execFileSync(process.execPath, [cli, "inspect", directory], { timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }), /regular template/u);
 });
+
+test("expanded metadata defaults stay within the declared string boundary", () => {
+  const raw = { ...definition, inputs: { ...definition.inputs, long: { type: "text", max: 512 } },
+    field_defaults: { label: "{{long}}".repeat(5) } };
+  assert.throws(() => prepareTemplate(raw, { ...inputs, long: "x".repeat(512) }, "release-desk"), /field_defaults.label/u);
+});

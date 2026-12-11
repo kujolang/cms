@@ -162,10 +162,21 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
         "\nBrowser logs: " + JSON.stringify(logs), { cause: error });
     });
   await evaluate(`
+    const realFetch = window.fetch.bind(window);
+    window.openRequests = 0;
+    window.fetch = (...args) => {
+      window.openRequests++;
+      return new Promise(resolve => { window.releaseOpen = () => resolve(realFetch(...args)); });
+    };
     document.getElementById('session').value = ${JSON.stringify(token)};
     document.getElementById('draft').value = ${draft.id};
     document.getElementById('open').requestSubmit();
+    document.getElementById('open').requestSubmit();
+    window.fetch = realFetch;
   `);
+  assert.equal(await evaluate("window.openRequests"), 1);
+  assert.equal(await evaluate("document.getElementById('workspace').inert"), true);
+  await evaluate("window.releaseOpen()");
   await waitFor(() => evaluate("document.getElementById('status')?.textContent === 'Editing a private draft.'"),
     "Opening a draft in Chromium did not succeed");
   await waitFor(() => images.get(media.storage_path) === 200 || received.get(editorOrigin + media.storage_path) === 200,

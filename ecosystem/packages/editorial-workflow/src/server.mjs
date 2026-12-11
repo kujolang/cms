@@ -45,6 +45,13 @@ function range(params) {
   return [new Date(from).toISOString(), new Date(until).toISOString()];
 }
 
+function checkQuery(params, allowed) {
+  const keys = [...params.keys()];
+  if (keys.length !== new Set(keys).size || keys.some(name => !allowed.includes(name))) {
+    throw new WorkflowError(400, "Use each supported workflow filter at most once.");
+  }
+}
+
 function queryInteger(params, name, fallback) {
   const value = params.get(name);
   if (value === null) return fallback;
@@ -63,8 +70,9 @@ export function createEditorialServer({ cmsOrigin, databasePath = ".data/editori
     const { status, data } = await fetchJson(base + path, {
       method, headers, body: body ? JSON.stringify(body) : undefined, maxBytes: 2 * 1024 * 1024,
     });
-    if (status < 200 || status >= 300 || data?.ok !== true) {
-      throw new WorkflowError(status, "CMS returned HTTP " + status + ".");
+    if (status < 200 || status >= 300) throw new WorkflowError(status, "CMS returned HTTP " + status + ".");
+    if (data?.ok !== true || !data.data || typeof data.data !== "object" || Array.isArray(data.data)) {
+      throw new WorkflowError(503, "CMS returned an invalid Editorial Workflow response.");
     }
     return data.data;
   }
@@ -100,16 +108,21 @@ export function createEditorialServer({ cmsOrigin, databasePath = ".data/editori
         return send(response, 201, await workflow.assign(actor, session, await read(request, ["entry_id", "assignee_id", "reviewer_id"])));
       }
       if (method === "GET" && pathname === "/v1/workflows") {
+        checkQuery(searchParams, ["stage", "role"]);
         return send(response, 200, { assignments: workflow.list(actor, { stage: searchParams.get("stage"), role: searchParams.get("role") }) });
       }
       if (method === "GET" && pathname === "/v1/inbox") {
+        checkQuery(searchParams, ["before", "limit"]);
         return send(response, 200, { events: workflow.inbox(actor, queryInteger(searchParams, "before", undefined), queryInteger(searchParams, "limit", undefined)) });
       }
       if (method === "GET" && pathname === "/v1/calendar") {
+        checkQuery(searchParams, ["from", "until", "stage"]);
         return send(response, 200, { assignments: workflow.calendar(actor, ...range(searchParams), searchParams.get("stage")) });
       }
       const match = /^\/v1\/workflows\/([1-9][0-9]{0,14})(\/actions)?$/u.exec(pathname);
       if (match && method === "GET" && !match[2]) {
+        checkQuery(searchParams, ["verify"]);
+        if (searchParams.has("verify") && searchParams.get("verify") !== "current") throw new WorkflowError(400, "Use verify=current to verify a workflow.");
         const id = Number(match[1]);
         return send(response, 200, searchParams.get("verify") === "current" ?
           await workflow.getVerified(actor, session, id) : workflow.get(actor, id));

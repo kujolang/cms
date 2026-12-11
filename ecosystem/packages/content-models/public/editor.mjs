@@ -255,7 +255,11 @@ byId("models").addEventListener("change", () => {
 byId("source").addEventListener("change", perform(async () => {
   const file = byId("source").files[0];
   if (!file || file.size > 65_536) throw new Error("Choose a portable model file up to 64 KiB.");
-  const model = JSON.parse(await file.text());
+  invalidate();
+  const importGeneration = generation;
+  const bytes = await file.arrayBuffer();
+  if (importGeneration !== generation) return;
+  const model = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (!isObject(model) || model.schema !== schema ||
       Object.keys(model).some(key => ![...modelKeys, "schema", "taxonomies", "fields"].includes(key)) ||
       !modelKeys.every(name => typeof model[name] === "string") ||

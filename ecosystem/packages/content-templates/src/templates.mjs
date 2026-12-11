@@ -92,7 +92,10 @@ function substitutions(value, path, values, preserveType = false) {
 function projectMetadata(value, path, variables, depth = 0, budget = { remaining: 512 }) {
   if (depth > 4 || --budget.remaining < 0) fail(path, "field defaults exceed the nesting or size limit");
   if (value === null || typeof value === "boolean" || Number.isFinite(value)) return value;
-  if (typeof value === "string") return substitutions(text(value, path, 2048, 0), path, variables, true);
+  if (typeof value === "string") {
+    const rendered = substitutions(text(value, path, 2048, 0), path, variables, true);
+    return typeof rendered === "string" ? text(rendered, path, 2048, 0) : rendered;
+  }
   if (Array.isArray(value)) {
     if (value.length > 40) fail(path, "too many list defaults");
     return value.map((item, index) => projectMetadata(item, path + "[" + index + "]", variables, depth + 1, budget));

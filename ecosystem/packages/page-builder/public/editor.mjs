@@ -10,7 +10,7 @@ const seeds = {
   feature: { type: "feature", title: "Featured section", text: "Add your introduction." },
   columns: { type: "columns", columns: [[{ type: "text", text: "Left column" }], [{ type: "text", text: "Right column" }]] },
 };
-let entry, documentState, history = [], dragged, saving = false, timer, activeSession;
+let entry, documentState, history = [], dragged, saving = false, opening = false, timer, activeSession;
 const status = value => { byId("status").textContent = value; };
 
 async function api(id, value, session = activeSession) {
@@ -104,7 +104,7 @@ function draw() {
   });
 }
 async function save() {
-  if (saving || !entry) return;
+  if (saving || opening || !entry) return;
   saving = true;
   byId("save").disabled = true;
   const draft = entry;
@@ -125,6 +125,9 @@ async function save() {
 byId("open").addEventListener("submit", async event => {
   event.preventDefault();
   if (saving) { status("Wait for the current save."); return; }
+  if (opening) return;
+  opening = true;
+  byId("workspace").inert = true;
   clearTimeout(timer);
   try {
     const session = byId("session").value;
@@ -143,7 +146,8 @@ byId("open").addEventListener("submit", async event => {
       byId("autosave").checked = false;
       status("This draft has invalid blocks. Add replacement sections and save manually to repair it.");
     } else status("Editing a private draft.");
-  } catch (error) { status(error.message); }
+  } catch (error) { status(error.message); schedule(); }
+  finally { opening = false; byId("workspace").inert = false; }
 });
 byId("add").addEventListener("click", () => update(() => { documentState.blocks.push(structuredClone(seeds[byId("starter").value])); }));
 byId("undo").addEventListener("click", () => {

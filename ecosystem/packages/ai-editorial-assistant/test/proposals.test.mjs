@@ -86,3 +86,9 @@ test("projects citation line spans and removes duplicate evidence without accept
   assert.deepEqual([result.citations[0].first_line,result.citations[0].last_line],[2,3]);
   await assert.rejects(propose(input,{read:readSource,provider:async()=>({proposal:" ".repeat(15),citations:[],open_questions:[" " ]})}),{status:422});
 });
+
+test("an empty successful provider response is rejected as an invalid proposal", async () => {
+  const provider = editorialProvider({ providerOrigin: "https://provider.example", apiKey: "fixture-token", model: "fixture-model",
+    fetcher: async () => new Response(null, { status: 204 }) });
+  await assert.rejects(provider({ brief: "Check a fixture draft." }), { status: 422 });
+});

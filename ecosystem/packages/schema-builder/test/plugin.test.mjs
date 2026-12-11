@@ -106,3 +106,8 @@ test("entry preview CLI rejects non-file input", () => {
   assert.throws(() => execFileSync(process.execPath, [cli, "preview-entry", directory, origin], { timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }),
     /regular file/u);
 });
+
+test("structured data rejects sparse arrays through the JavaScript interface", () => {
+  const breadcrumb = { type: "BreadcrumbList", fields: { itemListElement: Array(1) } };
+  assert.throws(() => structuredData(breadcrumb, "https://site.example"), /itemListElement\[0\]/u);
+});
