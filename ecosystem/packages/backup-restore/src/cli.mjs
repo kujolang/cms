@@ -1,5 +1,5 @@
-import { constants } from "node:fs";
-import { link, lstat, mkdir, mkdtemp, open, opendir, readdir, realpath, rm } from "node:fs/promises";
+import { constants, opendirSync } from "node:fs";
+import { link, lstat, mkdir, mkdtemp, open, readdir, realpath, rm } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -87,19 +87,23 @@ async function verify(root, name) {
 
 async function inventory(root, limit, diagnostics = false) {
   const stamp = name => /\.(\d{8}_\d{6})\.\d+\.bak$/u.exec(name)?.[1] ?? "";
-  const compare = (left, right) => stamp(right).localeCompare(stamp(left), "en") || right.localeCompare(left, "en");
+  const compare = (left, right) => right.stamp.localeCompare(left.stamp, "en") || right.name.localeCompare(left.name, "en");
   const names = [];
   let total = 0;
-  for await (const { name } of await opendir(root)) {
-    if (!fileName.test(name)) continue;
-    total++;
-    if (names.length === limit && compare(name, names.at(-1)) >= 0) continue;
-    names.push(name);
-    names.sort(compare);
-    if (names.length > limit) names.pop();
-  }
+  const directory = opendirSync(root, { bufferSize: 128 });
+  try {
+    for (let entry; (entry = directory.readSync()) !== null;) {
+      if (!fileName.test(entry.name)) continue;
+      total++;
+      const item = { name: entry.name, stamp: stamp(entry.name) };
+      if (names.length === limit && compare(item, names.at(-1)) >= 0) continue;
+      names.push(item);
+      names.sort(compare);
+      if (names.length > limit) names.pop();
+    }
+  } finally { directory.closeSync(); }
   const snapshots = [];
-  for (const name of names) {
+  for (const { name } of names) {
     try { snapshots.push({ state: "verified", ...await verify(root, name) }); }
     catch (error) {
       const reason = error instanceof VerificationError ? error.code : error.code === "ENOENT" ? "file_missing" : "unavailable";
