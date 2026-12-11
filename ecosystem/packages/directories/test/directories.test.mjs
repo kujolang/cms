@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { test } from "node:test";
 import { directoryModel, draftListing, searchListings } from "../src/index.mjs";
 import configuration from "../examples/properties.json" with { type: "json" };
@@ -48,4 +52,20 @@ test("directory facets combine taxonomy, exact typed fields, numeric ranges and 
   assert.deepEqual(searchListings(rows,configuration,{ sort:"field",sort_field:"bedrooms",descending:true }).items.map(row=>row.slug),
     ["cafe-house","cafe-loft","cafe-corner"]);
   assert.throws(()=>searchListings(rows,configuration,{ ranges:{ location:{ min:2 } } }),/facets/u);
+});
+
+
+test("directory CLI refuses a page that repeats a CMS entry", async t => {
+  const server = createServer((request, response) => {
+    const offset = Number(new URL(request.url, "http://fixture").searchParams.get("offset"));
+    const items = offset === 0 ? Array.from({ length: 50 }, (_, index) => ({ id: index + 1 })) : [{ id: 50 }];
+    response.end(JSON.stringify({ ok: true, data: { items, total: 51 } }));
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const source = fileURLToPath(new URL("../examples/properties.json", import.meta.url));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  await assert.rejects(promisify(execFile)(process.execPath, [cli, "search", origin, source], { timeout: 5000 }),
+    /invalid or duplicate entries/u);
 });

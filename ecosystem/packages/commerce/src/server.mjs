@@ -255,7 +255,6 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       if (pathname === "/v1/orders" && method === "GET") {
         const offset = searchParams.get("offset") ?? "0";
         if (!/^\d{1,4}$/u.test(offset)) throw new CheckoutError(400, "Invalid history offset");
-        store.expire();
         return reply(response, 200, { orders: store.history(actor.id, Number(offset)) });
       }
       const order = pathname.match(/^\/v1\/orders\/([^/]+)(\/cancel)?$/u);

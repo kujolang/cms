@@ -69,15 +69,26 @@ try {
   if (action === "submit") result = await api(origin.origin, "/v1/entries", draftListing(configuration, await read(argument)));
   if (action === "search") {
     const entries = [];
-    let total = 0;
-    for (let offset = 0; offset < 300; offset += 50) {
+    const ids = new Set();
+    let total;
+    const pageSize = 50;
+    for (let offset = 0; offset < 300; offset += pageSize) {
       const query = new URLSearchParams({ content_type: model.type_key, status: "published", include: "terms",
-        limit: "50", offset: String(offset) });
+        limit: String(pageSize), offset: String(offset) });
       const page = await api(origin.origin, "/v1/entries?" + query);
-      if (!Array.isArray(page.items) || page.items.length > 50 || !Number.isSafeInteger(page.total)) throw new Error("Invalid CMS directory listing");
-      entries.push(...page.items);
+      if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total < offset ||
+          page.items.length !== Math.min(pageSize, page.total - offset) || (total !== undefined && total !== page.total)) {
+        throw new Error("CMS directory listing changed while paging; retry the search");
+      }
       total = page.total;
-      if (entries.length >= total || page.items.length < 50) break;
+      for (const item of page.items) {
+        if (!Number.isSafeInteger(item?.id) || item.id <= 0 || ids.has(item.id)) {
+          throw new Error("CMS directory listing contains invalid or duplicate entries; retry the search");
+        }
+        ids.add(item.id);
+        entries.push(item);
+      }
+      if (entries.length >= total) break;
     }
     result = { ...searchListings(entries, configuration, argument ? await read(argument) : {}), truncated: total > entries.length };
   }

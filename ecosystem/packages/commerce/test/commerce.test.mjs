@@ -206,3 +206,21 @@ test("checkout requires an intact upstream quote and a valid shipping revision",
   response = JSON.stringify({ methods: [{ method: "ground", currency: "USD", amount_minor: 100 }], revision: null });
   await assert.rejects(pricing.plan(cart, lines), { status: 503, message: "Invalid shipping quote response" });
 });
+
+
+test("order history releases only expired holds on the requesting owner's page", t => {
+  let now = Date.now();
+  const store = ordersStore(":memory:", () => now);
+  t.after(() => store.close());
+  store.setStock("moss-m", 2, 0);
+  const selection = [{ sku: "moss-m", product: "moss-shirt", label: "Moss", quantity: 1, price_minor: 1000, currency: "USD" }];
+  store.create(cart("moss-m"), 2, selection);
+  store.create(cart("moss-m"), 3, selection);
+  now += 31 * 60_000;
+  assert.equal(store.history(2, 0)[0].state, "cancelled");
+  assert.equal(store.stock("moss-m").available, 1);
+  assert.equal(store.history(2, 0)[0].state, "cancelled");
+  assert.equal(store.stock("moss-m").available, 1);
+  assert.equal(store.history(3, 0)[0].state, "cancelled");
+  assert.equal(store.stock("moss-m").available, 2);
+});

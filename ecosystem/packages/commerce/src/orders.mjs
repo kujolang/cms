@@ -191,7 +191,19 @@ export function ordersStore(path, now = Date.now) {
         if (row?.state === "held" && pricing && !pricing.receipt) cancel(row);
       });
     },
-    history(user, offset) { return sql.history.all(user, offset); },
+    history(user, offset) {
+      return transaction(() => {
+        const rows = sql.history.all(user, offset);
+        const time = now();
+        for (const row of rows) {
+          if ((row.state === "held" || row.state === "pricing_pending") && row.expires <= time) {
+            cancel(row);
+            row.state = "cancelled";
+          }
+        }
+        return rows;
+      });
+    },
     order(id, user) {
       const record = sql.order.get(id);
       if (!record || (user !== undefined && record.owner !== user)) throw new CheckoutError(404, "Order not found");
