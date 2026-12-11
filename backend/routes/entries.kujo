@@ -1,4 +1,3 @@
-from backend.routes.content_workflows import reviewed_schedule_snapshot_sql
 from backend.core.utils import dict_get_or, ensure_json_text, parse_list_query
 from backend.core.http import fail, get_header, guard_request, idempotency_complete, ok, req_ip, write_audit
 
@@ -776,7 +775,7 @@ export register_entry_routes := func(server, ctx) {
 		published_ids := []
 		try {
 			publish_rows := db_query(db,
-				"UPDATE entries SET status = 'published', updated_at = ? WHERE id IN (SELECT entries.id FROM entries LEFT JOIN reviewed_entry_schedules review ON review.entry_id = entries.id WHERE entries.status = 'scheduled' AND entries.published_at IS NOT NULL AND CASE WHEN instr(CAST(entries.published_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', entries.published_at) AS INTEGER) * 1000 ELSE CAST(entries.published_at AS INTEGER) END <= ? AND (review.entry_id IS NULL OR review.snapshot = " + reviewed_schedule_snapshot_sql + ") ORDER BY entries.id LIMIT 500) RETURNING id",
+				"UPDATE entries SET status = 'published', updated_at = ? WHERE id IN (SELECT id FROM eligible_scheduled_entries WHERE published_at IS NOT NULL AND CASE WHEN instr(CAST(published_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', published_at) AS INTEGER) * 1000 ELSE CAST(published_at AS INTEGER) END <= ? ORDER BY id LIMIT 500) RETURNING id",
 				[now_ts, now_epoch])
 			for row in publish_rows { published_ids = push(published_ids, row["id"]) }
 			published_ids = sort(published_ids)

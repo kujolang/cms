@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -233,7 +233,22 @@ try {
   assert.ok(!processed.published_ids.includes(held.id));
   check(await call(heldPath, { token: null }), 404);
   assert.equal(check(await call(heldPath), 200).status, "scheduled");
-  console.log("Editorial review, native publication, changed-content blocking and legacy scheduling verified");
+  const workerEntry = check(await call("/v1/entries", { method: "POST", body: {
+    content_type_key: draft.content_type_key, slug: "worker-schedule-fixture", title: "Worker schedule", body: "Ready for the worker.",
+    status: "scheduled", published_at: due,
+  } }), 201);
+  const databasePath = join(dir, "cms.sqlite");
+  const schedulerDatabase = new DatabaseSync(databasePath);
+  try {
+    schedulerDatabase.exec("INSERT INTO background_jobs (job_type,payload_json,status,run_after,created_at,updated_at) VALUES ('scheduler.run','{}','pending',0,0,0)");
+  } finally { schedulerDatabase.close(); }
+  const worker = execFileSync("bash", ["scripts/process-background-jobs.sh"], {
+    cwd: root, env: { ...process.env, CMS_DB_PATH: databasePath }, encoding: "utf8", timeout: 15_000,
+  });
+  assert.match(worker, /\[COMPLETED\].*scheduler\.run/u);
+  check(await call("/v1/entries/" + workerEntry.id, { token: null }), 200);
+  check(await call(heldPath, { token: null }), 404);
+  console.log("Editorial review, API and worker publication, changed-content blocking and legacy scheduling verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");

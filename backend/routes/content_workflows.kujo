@@ -1,3 +1,4 @@
+from backend.core.database import reviewed_schedule_snapshot_sql
 from backend.core.http import fail, guard_request, ok, parse_json_body, write_audit
 from backend.core.utils import dict_get_or, ensure_json_text
 
@@ -27,9 +28,6 @@ func entry_compose_hash(entry, term_rows) {
 	for term_row in term_rows { term_ids = push(term_ids, to_string(term_row["term_id"])) }
 	return sha256(join(field_digests, "") + ":" + join(term_ids, ","))
 }
-
-// Use the same canonical SQLite projection at approval and at scheduler execution.
-export reviewed_schedule_snapshot_sql := "json_array(entries.content_type_key, entries.slug, entries.title, entries.excerpt, entries.body, entries.meta_json, entries.author_id, entries.published_at, entries.unpublish_at, (SELECT group_concat(term_id, ',') FROM (SELECT term_id FROM entry_terms WHERE entry_id = entries.id ORDER BY term_id)))"
 
 export register_content_workflow_routes := func(server, ctx) {
 	server = server.route("PATCH", "/v1/entries/:id/compose", func(req) {

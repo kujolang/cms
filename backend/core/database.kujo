@@ -1,6 +1,9 @@
 from backend.core.utils import dict_get_or, ensure_json_text
 from backend.core.migrations import get_schema_version, run_post_bootstrap_migrations
 
+// Use the same canonical SQLite projection at approval and at scheduler execution.
+export reviewed_schedule_snapshot_sql := "json_array(entries.content_type_key, entries.slug, entries.title, entries.excerpt, entries.body, entries.meta_json, entries.author_id, entries.published_at, entries.unpublish_at, (SELECT group_concat(term_id, ',') FROM (SELECT term_id FROM entry_terms WHERE entry_id = entries.id ORDER BY term_id)))"
+
 export db_query_safe := func(db, sql, params) {
 	rows := []
 	query_err := null
@@ -85,6 +88,7 @@ func ensure_schema(db) {
 		"CREATE TABLE IF NOT EXISTS entry_locks (entry_id INTEGER PRIMARY KEY, lock_token TEXT NOT NULL, locked_by TEXT NOT NULL, lock_note TEXT NOT NULL, locked_at TEXT NOT NULL, expires_at TEXT NOT NULL, FOREIGN KEY(entry_id) REFERENCES entries(id) ON DELETE CASCADE)",
 		"CREATE INDEX IF NOT EXISTS idx_entry_locks_expires_at ON entry_locks(expires_at)",
 		"CREATE TABLE IF NOT EXISTS entry_terms (entry_id INTEGER NOT NULL, term_id INTEGER NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(entry_id, term_id), FOREIGN KEY(entry_id) REFERENCES entries(id) ON DELETE CASCADE, FOREIGN KEY(term_id) REFERENCES taxonomy_terms(id) ON DELETE CASCADE)",
+		"CREATE VIEW IF NOT EXISTS eligible_scheduled_entries AS SELECT entries.id, entries.published_at FROM entries LEFT JOIN reviewed_entry_schedules review ON review.entry_id = entries.id WHERE entries.status = 'scheduled' AND (review.entry_id IS NULL OR review.snapshot = " + reviewed_schedule_snapshot_sql + ")",
 		"CREATE TABLE IF NOT EXISTS media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL, mime_type TEXT NOT NULL, storage_path TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0, alt_text TEXT NOT NULL, meta_json TEXT NOT NULL, uploaded_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
 		"CREATE INDEX IF NOT EXISTS idx_media_mime ON media_items(mime_type)",
 		"CREATE TABLE IF NOT EXISTS menus (id INTEGER PRIMARY KEY AUTOINCREMENT, menu_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, location TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",

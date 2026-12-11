@@ -138,12 +138,20 @@ run_scheduler_job() {
 	now_epoch_sec="$(date +%s)"
 	now_ms="$((now_epoch_sec * 1000))"
 
+	local schedule_source schema_state
+	schema_state="$(sqlite3 "${DB_PATH}" "SELECT count(*) FROM sqlite_master WHERE name IN ('eligible_scheduled_entries', 'reviewed_entry_schedules');")" || return 1
+	case "${schema_state}" in
+		2) schedule_source="eligible_scheduled_entries" ;;
+		0) schedule_source="(SELECT id, published_at FROM entries WHERE status = 'scheduled')" ;;
+		*) echo "Reviewed schedule schema is incomplete. Start CMS before running the scheduler."; return 1 ;;
+	esac
+
 	# One write transaction keeps selection, state checks and counts consistent.
 	sqlite3 -cmd ".timeout 5000" "${DB_PATH}" "
 		BEGIN IMMEDIATE;
 		CREATE TEMP TABLE scheduler_counts (kind TEXT, total INTEGER);
 		UPDATE entries SET status = 'published', updated_at = '${now_epoch_sec}'
-		WHERE id IN (SELECT id FROM entries WHERE status = 'scheduled' AND published_at IS NOT NULL
+		WHERE id IN (SELECT id FROM ${schedule_source} WHERE published_at IS NOT NULL
 		AND CASE WHEN instr(CAST(published_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', published_at) AS INTEGER) * 1000 ELSE CAST(published_at AS INTEGER) END <= ${now_ms}
 		ORDER BY id ASC LIMIT 500);
 		INSERT INTO scheduler_counts VALUES ('published', changes());

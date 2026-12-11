@@ -10,6 +10,8 @@ on:
       - 'backend/**'
       - 'scripts/cms-extensions.sh'
       - 'scripts/read-extension-package.mjs'
+      - 'scripts/process-background-jobs.sh'
+      - 'scripts/test-worker-claims.py'
   workflow_dispatch:
 
 permissions:

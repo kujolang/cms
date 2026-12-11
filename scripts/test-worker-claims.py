@@ -41,7 +41,9 @@ sys.exit(result.returncode)
                 connection.execute("INSERT INTO webhook_outbox (hook_id,event_id,event_type,payload_json,handler_url,shared_secret,status,next_attempt_at,created_at,updated_at) VALUES (1,'fixture','entry.updated','{}','http://127.0.0.1/blocked','fixture','pending',0,0,0)")
         env = dict(os.environ, PATH=str(temp) + os.pathsep + os.environ['PATH'], REAL_SQLITE3=shutil.which('sqlite3'), RACE_TABLE=table,
                    CMS_DB_PATH=str(db), CMS_PLUGIN_HOOK_ALLOW_HTTP='false')
-        subprocess.run(['bash', str(SCRIPT_ROOT / 'scripts' / script)], env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
+        result = subprocess.run(['bash', str(SCRIPT_ROOT / 'scripts' / script)], env=env,
+                                capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, (script, result.returncode, result.stdout, result.stderr)
         with sqlite3.connect(db) as connection:
             row = connection.execute(f'SELECT status,attempt_count,claim_token,claim_expires_at FROM {table}').fetchone()
             assert row == ('dead_letter', 3, None, None), (table, row)
