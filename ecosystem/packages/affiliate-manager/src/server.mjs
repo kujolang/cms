@@ -20,7 +20,7 @@ async function body(request) {
     if (size > 4096) throw new AffiliateError(413, "Referral request is too large");
     chunks.push(chunk);
   }
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
   catch { throw new AffiliateError(400, "Invalid referral request"); }
 }
 
@@ -97,6 +97,11 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
       }
       if (method === "GET" && pathname === "/v1/report") {
         await reportingUser(headers);
+        const supported = ["from", "until", "offset", "affiliate", "currency", "settlement", "checked_before", "limit", "summary"];
+        const filters = [...searchParams.keys()];
+        if (new Set(filters).size !== filters.length || filters.some(key => !supported.includes(key))) {
+          throw new AffiliateError(400, "Use each supported report filter at most once");
+        }
         const until = Date.parse(searchParams.get("until") ?? new Date(now() + 1).toISOString());
         const from = searchParams.has("from") ? Date.parse(searchParams.get("from")) : until - 30 * 86400_000;
         if (!Number.isFinite(until) || !Number.isFinite(from) || until <= from || until - from > 366 * 86400_000) {

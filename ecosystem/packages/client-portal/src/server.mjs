@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { cleanText, readConfig, requiredFields, userId, uuidPattern } from "./model.mjs";
@@ -191,9 +192,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const database = process.env.PORTAL_DATABASE;
   const port = Number(process.env.PORTAL_PORT || 4346);
   if (!path || !database || !Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Configure PORTAL_CONFIG, PORTAL_DATABASE and a valid PORTAL_PORT");
-  const bytes = await readFile(path);
-  if (bytes.length > 256 * 1024) throw new Error("Portal configuration exceeds 256 KiB");
+  const configFile = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  let config;
+  try {
+    if (!(await configFile.stat()).isFile()) throw new Error("Portal configuration must be a regular file");
+    config = await readBody(configFile.createReadStream({ autoClose: false }), 256 * 1024);
+  } finally { await configFile.close(); }
   process.umask(0o077);
-  const server = await createClientPortal({ cmsOrigin: process.env.CMS_ORIGIN, config: JSON.parse(bytes), filesDirectory: process.env.PORTAL_FILES, database });
+  const server = await createClientPortal({ cmsOrigin: process.env.CMS_ORIGIN, config, filesDirectory: process.env.PORTAL_FILES, database });
   server.listen(port, process.env.PORTAL_HOST || "127.0.0.1", () => console.log("Client Portal listening on port " + port));
 }

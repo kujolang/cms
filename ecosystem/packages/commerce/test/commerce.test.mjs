@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createCommerceServer } from "../src/server.mjs";
 import { ordersStore } from "../src/orders.mjs";
+import { createPricing } from "../src/pricing.mjs";
 
 const bearer = "separate-local-payments-fixture-bearer";
 const admin = "cms_session_" + "a".repeat(64);
@@ -191,4 +192,17 @@ test("stock reconciliation skips unrelated expiries and commits bounded batches 
   store.reconcileStock({ prefix: "focus" });
   assert.equal(store.stock("focus").available, 101);
   assert.equal(store.stock("unrelated").available, 0);
+});
+
+
+test("checkout requires an intact upstream quote and a valid shipping revision", async t => {
+  let response = Buffer.concat([Buffer.from('{"extra":"'), Buffer.of(255), Buffer.from('"}')]);
+  const base = await bind(t, createServer((_request, reply) => reply.end(response)));
+  const pricing = createPricing({ shippingOrigin: base, taxesOrigin: base, discountsOrigin: base, taxesBearer: "t".repeat(32),
+    discountsBearer: "d".repeat(32), shippingTaxCode: "shipping" });
+  const cart = { checkout: { country: "US", method: "ground" } };
+  const lines = [{ currency: "USD", tax_code: "standard", kind: "physical", weight_grams: 500, quantity: 1, price_minor: 1000 }];
+  await assert.rejects(pricing.plan(cart, lines), { status: 503, message: "Invalid checkout service response" });
+  response = JSON.stringify({ methods: [{ method: "ground", currency: "USD", amount_minor: 100 }], revision: null });
+  await assert.rejects(pricing.plan(cart, lines), { status: 503, message: "Invalid shipping quote response" });
 });

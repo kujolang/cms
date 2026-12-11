@@ -53,7 +53,7 @@ async function upstream(base, path, headers) {
     if (size > 2 * 1024 * 1024) throw new Error("Upstream response is too large");
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
 }
 
 async function verifiedFile(root, file) {

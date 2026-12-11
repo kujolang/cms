@@ -17,7 +17,7 @@ async function payload(request) {
     chunks.push(chunk);
   }
   let input;
-  try { input = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  try { input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
   catch { throw new FactoryError(400, "Invalid Factory JSON"); }
   if (!input || Array.isArray(input) || typeof input !== "object" ||
       Object.keys(input).some(key => !["run", "sha256", "reviewed_draft", "expected_draft_sha256"].includes(key)) ||

@@ -10,7 +10,7 @@ export async function privateRoot(path) {
   return realpath(path);
 }
 export async function loadFile(root, record) {
-  const handle = await open(join(root, record.filename), constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await open(join(root, record.filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const metadata = await handle.stat();
     if (!metadata.isFile() || metadata.size !== record.bytes || (metadata.mode & 0o077) !== 0 ||

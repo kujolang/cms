@@ -139,7 +139,7 @@ export function createPortalWorkspace({ siteOrigin, portalOrigin, resolveSession
   }
   async function json(path, token) {
     const response = await upstream(path, token);
-    return JSON.parse((await bytes(response.body, 2 * 1024 * 1024, 503)).toString("utf8"));
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await bytes(response.body, 2 * 1024 * 1024, 503)));
   }
 
   return async function portalWorkspace(request, response) {

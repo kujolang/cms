@@ -25,7 +25,11 @@ async function service(base, path, payload, bearer) {
     if (size > 65_536) throw new CheckoutError(503, "Invalid checkout service response");
     chunks.push(item);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  let value;
+  try { value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
+  catch { throw new CheckoutError(503, "Invalid checkout service response"); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new CheckoutError(503, "Invalid checkout service response");
+  return value;
 }
 
 export function createPricing({ shippingOrigin, taxesOrigin, discountsOrigin, taxesBearer, discountsBearer, shippingTaxCode }) {
@@ -50,7 +54,10 @@ export function createPricing({ shippingOrigin, taxesOrigin, discountsOrigin, ta
         if (physical.some(item => !Number.isSafeInteger(item.weight_grams))) throw new CheckoutError(409, "A physical variant has no shipping weight");
         const grams = physical.reduce((sum, item) => sum + item.weight_grams * item.quantity, 0);
         const quoted = await service(shipping, "/v1/quote", { ...destination, grams, subtotal_minor: subtotal });
-        const selected = quoted.methods?.find(method => method.method === checkout.method && method.currency === currency);
+        if (!Number.isSafeInteger(quoted.revision) || quoted.revision < 1 || quoted.revision > 1_000_000 || !Array.isArray(quoted.methods)) {
+          throw new CheckoutError(503, "Invalid shipping quote response");
+        }
+        const selected = quoted.methods.find(method => method?.method === checkout.method && method.currency === currency);
         if (!selected || !Number.isSafeInteger(selected.amount_minor) || selected.amount_minor < 0) {
           throw new CheckoutError(409, "Shipping method is unavailable");
         }

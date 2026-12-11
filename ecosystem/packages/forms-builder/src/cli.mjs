@@ -27,7 +27,7 @@ async function run() {
     if (size > 32_768) throw new Error("Forms Builder returned an oversized report.");
     chunks.push(chunk);
   }
-  process.stdout.write(JSON.stringify(JSON.parse(Buffer.concat(chunks).toString("utf8"))) + "\n");
+  process.stdout.write(JSON.stringify(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)))) + "\n");
 }
 
 run().catch((error) => {

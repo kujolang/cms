@@ -49,7 +49,7 @@ async function api(base, path, body) {
       bytes.push(Buffer.from(value));
     }
   } finally { reader.releaseLock(); }
-  const data = JSON.parse(Buffer.concat(bytes).toString("utf8"));
+  const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(bytes)));
   if (data.ok !== true || !data.data) throw new Error("Invalid CMS response");
   return data.data;
 }
