@@ -151,3 +151,9 @@ test("scheduled entries require public relationship targets before native public
   assert.equal((await workflow(input)).references[0].id, 3);
   assert.deepEqual(requests, [null, null]);
 });
+
+test("sparse authored choices and repeated rows fail before serialization", () => {
+  assert.throws(() => compileDefinition({ schema: "kujo.cms.custom-fields/v1",
+    fields: { category: { type: "select", choices: Array(1) } } }), /choices/u);
+  assert.throws(() => validateFields(definition, { ...sample, photos: Array(1) }), /photos\[0\]/u);
+});

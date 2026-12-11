@@ -36,23 +36,24 @@ function cap(value) {
   return null;
 }
 
+function routeList(value, minimum) {
+  return Array.isArray(value) && value.length >= minimum && value.length <= 10 &&
+    Array.from(value).every(route => record(route, ["path", "match"]) && typeof route.path === "string" &&
+      route.path.length <= 120 && pathPattern.test(route.path) && ["exact", "prefix"].includes(route.match));
+}
+
 export function validatePromotions(input) {
   if (!Array.isArray(input) || input.length > 12) throw new Error("Configure up to 12 promotions");
   const seen = new Set();
-  return input.map((item, index) => {
+  return Array.from(input, (item, index) => {
     const fail = () => { throw new Error("Invalid promotion at index " + index); };
     if (!record(item, ["id", "campaign", "title", "description", "routes", "trigger", "cap", "starts_at", "ends_at", "requires_consent", "link", "exclude", "priority"])) fail();
     if (typeof item.id !== "string" || !keyPattern.test(item.id) || seen.has(item.id) ||
         typeof item.campaign !== "string" || !keyPattern.test(item.campaign) ||
         !text(item.title, 100) || !text(item.description, 600) || typeof item.requires_consent !== "boolean") fail();
     const { routes, trigger } = item;
-    if ((item.exclude !== undefined && (!Array.isArray(item.exclude) || item.exclude.length > 10 ||
-        item.exclude.some(route => !record(route, ["path", "match"]) || typeof route.path !== "string" ||
-          route.path.length > 120 || !pathPattern.test(route.path) || !["exact", "prefix"].includes(route.match)))) ||
+    if (!routeList(routes, 1) || (item.exclude !== undefined && !routeList(item.exclude, 0)) ||
         (item.priority !== undefined && (!Number.isInteger(item.priority) || item.priority < 0 || item.priority > 100))) fail();
-    if (!Array.isArray(routes) || routes.length < 1 || routes.length > 10 ||
-        routes.some((route) => !record(route, ["path", "match"]) || typeof route.path !== "string" ||
-          route.path.length > 120 || !pathPattern.test(route.path) || !["exact", "prefix"].includes(route.match))) fail();
     if (!record(trigger, ["type", "milliseconds"]) || !["button", "delay"].includes(trigger.type) ||
         (trigger.type === "button" && Object.keys(trigger).length !== 1) ||
         (trigger.type === "delay" && (!Number.isInteger(trigger.milliseconds) || trigger.milliseconds < 1500 || trigger.milliseconds > 60000))) fail();

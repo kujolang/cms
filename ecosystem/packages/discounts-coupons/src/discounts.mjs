@@ -36,11 +36,11 @@ function instant(value) {
 function validateCoupon(raw) {
   const code = couponCode(raw.code);
   check(Array.isArray(raw.currencies) && raw.currencies.length >= 1 && raw.currencies.length <= 25 &&
-    raw.currencies.every((value) => typeof value === "string" && currencyCode.test(value)) &&
+    Array.from(raw.currencies).every((value) => typeof value === "string" && currencyCode.test(value)) &&
     new Set(raw.currencies).size === raw.currencies.length, 400, "Provide distinct uppercase currency codes.");
   const currencies = [...raw.currencies].sort();
   const skuInput = raw.eligible_skus ?? [];
-  check(Array.isArray(skuInput) && skuInput.length <= 100 && skuInput.every((sku) => typeof sku === "string" && productKey.test(sku)) &&
+  check(Array.isArray(skuInput) && skuInput.length <= 100 && Array.from(skuInput).every((sku) => typeof sku === "string" && productKey.test(sku)) &&
     new Set(skuInput).size === skuInput.length, 400, "Provide distinct eligible SKUs.");
   const eligible_skus = [...skuInput].sort();
   const mins = raw.minimum_by_currency ?? {};

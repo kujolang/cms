@@ -38,6 +38,9 @@ function array(value, minimum, maximum, path) {
   if (!Array.isArray(value) || value.length < minimum || value.length > maximum) {
     fail(path, `expected ${minimum} to ${maximum} items`);
   }
+  for (let index = 0; index < value.length; index++) {
+    if (!Object.hasOwn(value, index)) fail(path + "[" + index + "]", "array item is missing");
+  }
 }
 
 function url(value, path, extension) {

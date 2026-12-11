@@ -27,6 +27,7 @@ test("downloads require an authenticated paid owner and a configured, verified p
   let state = "held";
   let refunded_minor = 0;
   let malformedMetadata = false;
+  let quantity = 1;
   let sku = "liner-notes";
   let product = "session-notes";
   const cmsOrigin = await bind(t, createServer((req, res) => {
@@ -35,7 +36,7 @@ test("downloads require an authenticated paid owner and a configured, verified p
   }));
   const commerceOrigin = await bind(t, createServer((req, res) => {
     if (req.headers.authorization !== owner || req.url !== "/v1/orders/" + orderId) return res.writeHead(404).end();
-    const entitlement = JSON.stringify({ id: orderId, state, total_minor: 1000, refunded_minor, lines: [{ sku, product, quantity: 1 }] });
+    const entitlement = JSON.stringify({ id: orderId, state, total_minor: 1000, refunded_minor, lines: [null, { sku, product, quantity }] });
     res.end(malformedMetadata ? Buffer.concat([Buffer.from(entitlement.slice(0, -1) + ',"note":"'), Buffer.of(255), Buffer.from('"}')]) : entitlement);
   }));
   const files = { booklet: { sku, product, file: "liner-notes.txt", sha256: createHash("sha256").update(bytes).digest("hex") } };
@@ -58,6 +59,9 @@ test("downloads require an authenticated paid owner and a configured, verified p
   product = "other-product";
   await (await download(owner, 404)).body.cancel();
   product = "session-notes";
+  quantity = "1";
+  await (await download(owner, 404)).body.cancel();
+  quantity = 1;
   const response = await download(owner, 200);
   assert.equal(await response.text(), bytes);
   assert.match(response.headers.get("content-disposition"), /^attachment; filename="liner-notes.txt"$/u);

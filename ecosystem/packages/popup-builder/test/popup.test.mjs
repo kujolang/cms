@@ -102,3 +102,9 @@ test("campaign exceptions, ordering, and preview timing use the browser eligibil
   assert.equal(explain("/shop", "2028-02-29T23:59:59Z").delay_fits_window, false);
   assert.equal(delayFitsWindow(promotion, Date.parse(starting.starts_at)), true);
 });
+
+test("sparse promotions, inclusion routes, and exclusion routes fail configuration", () => {
+  assert.throws(() => validatePromotions(Array(1)), /Invalid promotion at index 0/u);
+  assert.throws(() => validatePromotions([{ ...starting, routes: Array(1) }]), /Invalid promotion at index 0/u);
+  assert.throws(() => validatePromotions([{ ...starting, exclude: Array(1) }]), /Invalid promotion at index 0/u);
+});

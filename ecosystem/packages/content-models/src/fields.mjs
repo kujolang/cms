@@ -105,7 +105,7 @@ function compileFields(fields, path, depth, budget) {
       if (!Array.isArray(descriptor.choices) || !descriptor.choices.length || descriptor.choices.length > 50) {
         fail(fieldPath + ".choices", "expected 1 to 50 choices");
       }
-      const choices = descriptor.choices.map((value) => boundedText(value, fieldPath + ".choices", 1, 128));
+      const choices = Array.from(descriptor.choices, (value) => boundedText(value, fieldPath + ".choices", 1, 128));
       rule.choices = new Set(choices);
       if (rule.choices.size !== choices.length) fail(fieldPath + ".choices", "choices must be unique");
     }
@@ -149,7 +149,7 @@ function useValue(rule, value, path, context) {
       return value;
     case "multi_select": {
       if (!Array.isArray(value) || value.length < rule.min || value.length > rule.max ||
-          value.some((item) => !rule.choices.has(item)) || new Set(value).size !== value.length) {
+          Array.from(value).some((item) => !rule.choices.has(item)) || new Set(value).size !== value.length) {
         fail(path, "expected a bounded list of distinct configured choices");
       }
       return [...value];
@@ -169,7 +169,7 @@ function useValue(rule, value, path, context) {
     case "repeater": {
       if (!Array.isArray(value) || value.length < rule.min || value.length > rule.max) fail(path, "expected a bounded list of groups");
       const keys = new Set();
-      return value.map((item, index) => {
+      return Array.from(value, (item, index) => {
         const rowPath = path + "[" + index + "]";
         const row = useFields(rule.fields, item, rowPath, context);
         if (rule.uniqueBy) {

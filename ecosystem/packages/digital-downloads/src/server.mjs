@@ -125,7 +125,8 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
     const order = await upstream(commerce, "/v1/orders/" + id, { Authorization: credential });
     return order?.id === id && order.state === "paid" && Number.isSafeInteger(order.total_minor) &&
       Number.isSafeInteger(order.refunded_minor) && order.refunded_minor >= 0 && order.refunded_minor < order.total_minor &&
-      Array.isArray(order.lines) && order.lines.some(item => item.sku === file.sku && item.product === file.product && item.quantity > 0);
+      Array.isArray(order.lines) && order.lines.some(item => item?.sku === file.sku && item.product === file.product &&
+        Number.isSafeInteger(item.quantity) && item.quantity > 0);
   }
   async function buyer(session) {
     const account = await upstream(cms, "/v1/auth/me", { "x-cms-session": session });

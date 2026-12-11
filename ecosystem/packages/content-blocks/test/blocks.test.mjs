@@ -76,3 +76,8 @@ test("feature headings honor an authored level beside plain section headings", (
   assert.match(renderDocument(doc(feature)), /<h4>Nested feature<\/h4>/u);
   assert.throws(() => validateDocument(doc({ ...feature, heading_level: 1 })), /heading_level/u);
 });
+
+test("sparse list items cannot serialize as null or vanish from rendering", () => {
+  assert.throws(() => renderDocument(doc({ type: "list", ordered: false, items: Array(1) })),
+    /items\[0\]: array item is missing/u);
+});
