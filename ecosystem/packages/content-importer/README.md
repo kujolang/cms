@@ -36,3 +36,6 @@ The local normalizer accepts comma, semicolon or tab delimiters via
 names. Generated slugs retain Latin text with accents folded; supply a slug
 when a title cannot produce one. For WXR, use `--type-map workshop=event`
 to map an explicitly reviewed custom record type to a CMS model.
+
+Generic XML entry fields contain plain text or CDATA. The normalizer rejects
+nested markup so a review cannot miss text silently discarded by XML parsing.

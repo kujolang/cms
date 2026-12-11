@@ -182,3 +182,60 @@ test("calendar filters stage and verified queued state flags native schedule dri
   assert.equal(verified.stage, "queued");
   assert.equal(verified.version, 5);
 });
+
+test("sync does not certify a native publication from a changed scheduled date", async t => {
+  const app = fixture(t);
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  await app.action(editor, 2, "approve");
+  const queued = await app.action(editor, 3, "schedule", { at: tomorrow });
+  const published_at = new Date(Date.parse(tomorrow) + 3600_000).toISOString();
+  for (const status of ["scheduled", "published"]) {
+    app.set({ status, published_at });
+    assert.equal((await app.workflow.getVerified(editor, "session", 1)).publication_state, "requires_review");
+    await assert.rejects(app.action(editor, queued.version, "sync"), { status: 409 });
+    assert.equal(app.workflow.get(editor, 1).stage, "queued");
+  }
+  app.set({ status: "published", published_at: tomorrow });
+  assert.equal((await app.action(editor, queued.version, "sync")).stage, "published");
+});
+
+test("queued observations and sync verify approved content through the native status transition", async t => {
+  const app = fixture(t);
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  await app.action(editor, 2, "approve");
+  const queued = await app.action(editor, 3, "schedule", { at: tomorrow });
+  assert.equal((await app.workflow.getVerified(editor, "session", 1)).content_verified, true);
+  for (const status of ["scheduled", "published"]) {
+    app.set({ status, body: "Content edited after review" });
+    const observation = await app.workflow.getVerified(editor, "session", 1);
+    assert.equal(observation.publication_state, "requires_review");
+    assert.equal(observation.content_verified, false);
+    await assert.rejects(app.action(editor, queued.version, "sync"), { status: 409 });
+  }
+  app.set({ body: "Draft text", terms: [{ id: 1 }, { id: 2 }] });
+  const publication = await app.workflow.getVerified(editor, "session", 1);
+  assert.equal(publication.content_verified, true);
+  assert.equal(publication.publication_state, "published");
+  assert.equal((await app.action(editor, queued.version, "sync")).stage, "published");
+});
+
+test("legacy queued records retain schedule checks with explicit content verification status", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "kujo-editorial-schedule-legacy-"));
+  const file = join(directory, "workflow.db");
+  const app = fixture(t, file);
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  await app.assign();
+  await app.action(author, 1, "request_review");
+  await app.action(editor, 2, "approve");
+  const queued = await app.action(editor, 3, "schedule", { at: tomorrow });
+  const database = new DatabaseSync(file);
+  try { database.exec("DELETE FROM scheduled_content_fingerprints"); }
+  finally { database.close(); }
+  app.set({ status: "published" });
+  const observed = await app.workflow.getVerified(editor, "session", 1);
+  assert.equal(observed.publication_state, "published");
+  assert.equal(observed.content_verified, false);
+  assert.equal((await app.action(editor, queued.version, "sync")).stage, "published");
+});

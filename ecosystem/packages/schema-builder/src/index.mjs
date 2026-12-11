@@ -102,7 +102,9 @@ function convert(kind, value, base, path) {
     case "url": {
       if (typeof value !== "string" || value.length > 2048 || /[\s\\]/u.test(value) ||
           (!value.startsWith("https://") && !(value.startsWith("/") && !value.startsWith("//")))) fail(path, "HTTPS or site-relative URL");
-      const url = new URL(value, base);
+      let url;
+      try { url = new URL(value, base); }
+      catch { fail(path, "valid HTTPS or site-relative URL"); }
       if (url.protocol !== "https:" || url.username || url.password) fail(path, "public HTTPS URL");
       return url.href;
     }
@@ -146,7 +148,9 @@ export function structuredData(configuration, siteOrigin) {
   object(configuration, { type: true, fields: true }, "configuration");
   const { type, fields: input } = configuration;
   if (typeof type !== "string" || !Object.hasOwn(schemas, type)) fail("type", "supported content type");
-  const base = new URL(siteOrigin);
+  let base;
+  try { base = new URL(siteOrigin); }
+  catch { fail("siteOrigin", "HTTPS origin"); }
   if (base.protocol !== "https:" || base.username || base.password || base.pathname !== "/" || base.search || base.hash) fail("siteOrigin", "HTTPS origin");
   const compiled = fields(input, schemas[type], base, "fields");
   if ((type === "Article" && compiled.dateModified && Date.parse(compiled.dateModified) < Date.parse(compiled.datePublished)) ||

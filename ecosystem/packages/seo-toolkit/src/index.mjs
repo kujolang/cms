@@ -224,17 +224,19 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
       } catch { results.set(path, null); }
     }));
   }
+  const isRedirect = status => [301, 302, 303, 307, 308].includes(status);
+  const isMissing = status => [404, 410].includes(status);
+  const isReachable = status => status >= 200 && status < 300;
   function annotate(item) {
     return {
-      ...item, broken_links: item.unchecked_links.filter(path => [404, 410].includes(results.get(path))),
-      redirected_links: item.unchecked_links.filter(path => [301, 302, 303, 307, 308].includes(results.get(path))),
-      unchecked_links: item.unchecked_links.filter(path => !(results.get(path) >= 200 && results.get(path) < 300) &&
-        ![404, 410].includes(results.get(path))),
+      ...item, broken_links: item.unchecked_links.filter(path => isMissing(results.get(path))),
+      redirected_links: item.unchecked_links.filter(path => isRedirect(results.get(path))),
+      unchecked_links: item.unchecked_links.filter(path => !isReachable(results.get(path)) && !isMissing(results.get(path))),
     };
   }
   if (report.discovery) report.discovery.navigation = annotate(report.discovery.navigation);
   return { ...report, probe_coverage: { eligible: eligible.length, attempted: candidates.length,
-    unavailable: [...results.values()].filter(status => status === null).length, truncated: candidates.length < eligible.length },
+    unavailable: [...results.values()].filter(status => !isReachable(status) && !isRedirect(status) && !isMissing(status)).length, truncated: candidates.length < eligible.length },
     pages: report.pages.map(annotate) };
 }
 

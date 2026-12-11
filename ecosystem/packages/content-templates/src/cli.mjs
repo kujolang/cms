@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createTemplateWorkflow } from "./cms.mjs";
@@ -8,8 +9,10 @@ const usage = "Usage: npm run --silent cli -- list <directory> | inspect <templa
   "preview <template.json> <inputs.json> <slug> | apply <template.json> <inputs.json> <slug> [preview-signature]";
 
 async function load(path) {
-  const file = await open(path);
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size > 128 * 1024) throw new Error("Use a regular template or input JSON file up to 128 KiB.");
     const buffer = Buffer.alloc(128 * 1024 + 1);
     let size = 0;
     while (size < buffer.length) {

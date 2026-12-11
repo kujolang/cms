@@ -38,3 +38,5 @@ Text inputs accept length bounds; integer inputs accept value bounds.
 Use the date input type for calendar values. A section may choose a
 `heading_level` from 2 through 6 or show only when an input equals a typed
 value through `when: {input, equals}`. At least one section must be included.
+
+The CLI accepts regular template and input JSON files up to 128 KiB.

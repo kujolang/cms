@@ -108,10 +108,14 @@ test("redirects are reported separately and probe coverage exposes its budget", 
     assert.equal(options.redirect, "manual");
     if (url.endsWith("00")) return new Response(null, { status: 302, headers: { location: "https://foreign.invalid" } });
     if (url.endsWith("01")) throw new Error("Timed out");
+    if (url.endsWith("02")) return new Response(null, { status: 429 });
+    if (url.endsWith("03")) return new Response(null, { status: 503 });
     return new Response(null, { status: 200 });
   } });
   assert.deepEqual(report.pages[0].redirected_links, ["/article/link-00"]);
   assert.ok(report.pages[0].unchecked_links.includes("/article/link-00"));
   assert.ok(report.pages[0].unchecked_links.includes("/article/link-01"));
-  assert.deepEqual(report.probe_coverage, { eligible: 32, attempted: 30, unavailable: 1, truncated: true });
+  assert.ok(report.pages[0].unchecked_links.includes("/article/link-02"));
+  assert.ok(report.pages[0].unchecked_links.includes("/article/link-03"));
+  assert.deepEqual(report.probe_coverage, { eligible: 32, attempted: 30, unavailable: 3, truncated: true });
 });

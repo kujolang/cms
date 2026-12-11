@@ -4,8 +4,10 @@ import argparse
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 import unicodedata
 from xml.etree import ElementTree
@@ -79,11 +81,19 @@ def rows(content, kind, delimiter=",", type_map=None):
         return normalized
     if root.tag != "entries":
         raise ValueError("XML export must use the entries root")
-    return [unique_fields((child.tag, child.text or "") for child in entry) for entry in root.findall("entry")]
+    output = []
+    for index, entry in enumerate(root.findall("entry"), start=1):
+        for field in entry:
+            if len(field):
+                raise ValueError(f"Nested XML in entry {index} field {field.tag}; use escaped text or CDATA")
+        output.append(unique_fields((child.tag, child.text or "") for child in entry))
+    return output
 
 
 def normalize(filename, kind, mappings, delimiter=",", type_map=None):
-    with filename.open("rb") as source:
+    with os.fdopen(os.open(filename, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)), "rb") as source:
+        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+            raise ValueError("Use a regular source file")
         raw = source.read(LIMIT + 1)
     if len(raw) > LIMIT:
         raise ValueError("Use a source file up to 1 MiB")

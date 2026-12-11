@@ -126,3 +126,28 @@ test("repeated rows can require unique scalar keys after normalization", () => {
   assert.deepEqual(checkField(rule, [{ name: " A " }, { name: "B" }]), [{ name: "A" }, { name: "B" }]);
   for (const row of [{ name: " A " }, {}]) assert.throws(() => checkField(rule, [{ name: "A" }, row]), /values.example\[1\].name.*unique/u);
 });
+
+test("scheduled entries require public relationship targets before native publication", async t => {
+  const model = { schema: "kujo.cms.custom-fields/v1", fields: { related: { type: "relationship", content_type: "page" } } };
+  let targetPublic = false;
+  const requests = [];
+  const server = createServer((request, response) => {
+    if (request.url === "/v1/entries/3") {
+      requests.push(request.headers.authorization ?? null);
+      if (!targetPublic && !request.headers.authorization) return response.writeHead(404).end();
+    }
+    const data = request.url === "/v1/content-types/2"
+      ? { type_key: "page", supports_json: JSON.stringify({ custom_fields: model }) }
+      : request.url === "/v1/entries/3" ? { content_type_key: "page", status: targetPublic ? "published" : "draft" }
+        : { content_type_key: "page", updated_at: "fixed", status: "scheduled", meta_json: "{}" };
+    response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ ok: true, data }));
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(done => server.close(done)));
+  const workflow = createFieldWorkflow({ cmsOrigin: "http://127.0.0.1:" + server.address().port, bearer: "fixture" });
+  const input = { entryId: 1, contentTypeId: 2, values: { related: 3 } };
+  await assert.rejects(workflow(input), { path: "values.related" });
+  targetPublic = true;
+  assert.equal((await workflow(input)).references[0].id, 3);
+  assert.deepEqual(requests, [null, null]);
+});

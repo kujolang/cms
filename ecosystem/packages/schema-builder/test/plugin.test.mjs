@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { entryJsonLdScript, jsonLdScript, previewEntrySchema, structuredData } from "../src/index.mjs";
 import fixture from "../examples/article.json" with { type: "json" };
 
@@ -89,4 +91,18 @@ test("business hours accept distinct weekdays and overnight intervals", () => {
     dayOfWeek: ["https://schema.org/Friday", "https://schema.org/Saturday"], opens: "21:30", closes: "02:00" });
   assert.throws(() => data({ ...opening, dayOfWeek: ["Friday", "Friday"] }), /dayOfWeek/u);
   assert.throws(() => data({ ...opening, closes: "24:00" }), /closes/u);
+});
+
+test("URL parser failures retain the affected field in entry preview", () => {
+  const value = { ...fixture, fields: { ...fixture.fields, author: { name: "Author", url: "https://[" } } };
+  const row = { status: "published", meta_json: JSON.stringify({ structured_data: value }) };
+  assert.match(previewEntrySchema(row, origin).error, /^fields\.author\.url:/u);
+  assert.throws(() => structuredData(fixture, "malformed origin"), /^TypeError: siteOrigin:/u);
+});
+
+test("entry preview CLI rejects non-file input", () => {
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const directory = fileURLToPath(new URL("../examples/", import.meta.url));
+  assert.throws(() => execFileSync(process.execPath, [cli, "preview-entry", directory, origin], { timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }),
+    /regular file/u);
 });

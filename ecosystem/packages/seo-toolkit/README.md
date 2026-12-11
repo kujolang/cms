@@ -49,3 +49,6 @@ for orphans. If link extraction reaches its body or link limit, orphan advice
 is suppressed and the report identifies the affected source count. Probing
 reports redirects separately and shows eligible, attempted and unavailable
 checks without following redirects.
+
+Unavailable probe counts include network failures and inconclusive HTTP
+results such as rate limits or service errors. Those links stay unchecked.

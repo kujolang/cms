@@ -107,3 +107,9 @@ test("typed conditional sections appear only on the matching input", () => {
   assert.match(prepare({ sections }, { ...inputs, preview: true }).body, /Preview notes/u);
   assert.throws(() => prepare({ sections: [sections.at(-1)] }), /at least one/u);
 });
+
+test("template inspection gives a direct error for non-file input", () => {
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const directory = fileURLToPath(new URL("../examples/", import.meta.url));
+  assert.throws(() => execFileSync(process.execPath, [cli, "inspect", directory], { timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }), /regular template/u);
+});

@@ -34,3 +34,6 @@ same-site item links and positions. Articles and courses accept
 `inLanguage`. Events accept an [event status](https://schema.org/EventStatusType).
 Local businesses can declare [opening hours](https://schema.org/OpeningHoursSpecification)
 with days, opening times and closing times.
+
+Use a regular JSON file for command-line validation, rendering or entry preview.
+Malformed schema URLs report the field that needs editing.

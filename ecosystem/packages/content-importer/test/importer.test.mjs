@@ -99,6 +99,10 @@ test("local normalization handles explicit dialect, shape checking, duplicate fi
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, "input");
   const cli = fileURLToPath(new URL("../scripts/normalize.py", import.meta.url));
+  if (process.platform !== "win32") {
+    assert.throws(() => execFileSync("python3", [cli, "csv", "/dev/null"], { timeout: 3000, stdio: ["ignore", "pipe", "pipe"] }),
+      /regular source file/u);
+  }
   const normalize = async (kind, content, ...args) => {
     await writeFile(path, content);
     return JSON.parse(execFileSync("python3", [cli, kind, path, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
@@ -108,6 +112,10 @@ test("local normalization handles explicit dialect, shape checking, duplicate fi
   await assert.rejects(normalize("csv", "title,body\nTitle,Body,Extra"), /column count/u);
   await assert.rejects(normalize("json", '[{"title":"First","title":"Other","body":"Text"}]'), /Duplicate field/u);
   await assert.rejects(normalize("xml", "<entries><entry><title>First</title><title>Second</title><body>Text</body></entry></entries>"), /Duplicate field/u);
+  await assert.rejects(normalize("xml", "<entries><entry><title>First</title><body>Before <em>important</em> after</body></entry></entries>"),
+    /Nested XML in entry 1 field body/u);
+  const flat = await normalize("xml", "<entries><entry><title>First entry</title><body><![CDATA[Before <em>important</em> after]]></body></entry></entries>");
+  assert.equal(flat.entries[0].body, "Before <em>important</em> after");
   await assert.rejects(normalize("csv", "title,body\n東京,Fixture"), /explicit slug/u);
   const wxr = '<rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/">' +
     '<channel><item><title>Workshop</title><wp:post_type>workshop</wp:post_type><wp:post_name>workshop</wp:post_name>' +

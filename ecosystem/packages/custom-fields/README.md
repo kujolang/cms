@@ -40,3 +40,6 @@ Field authors can enable `trim` for text, `integer` for numbers, inclusive
 calendar `min` and `max` for dates, and `at_least_one` for groups. A repeater
 can set `unique_by` to a scalar child key; each row must provide a distinct value.
 These constraints are opt-in for each field definition.
+
+Scheduled entries use the same public relationship checks as published entries.
+Use a published target before scheduling a typed relationship through this workflow.

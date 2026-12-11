@@ -66,3 +66,10 @@ Assignment lists accept a stage and `role=writer` or `role=reviewer` for the
 current user. Calendar queries accept `stage=queued` or `stage=published`.
 Inbox queries accept `limit` up to 100 and an exclusive `before` event ID.
 A queued assignment whose native schedule has moved reports `requires_review`.
+
+Verified queued reads and synchronization compare the approved time against the
+native publication timestamp. New schedules also bind the reviewed content.
+Changing the prose, metadata or terms causes a review conflict, including
+after the scheduler publishes. Older schedules keep timestamp verification
+and report `content_verified: false`. The CMS scheduler operates independently
+of these connector checks.

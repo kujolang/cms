@@ -45,6 +45,7 @@ export function createFieldWorkflow({ cmsOrigin, bearer }) {
     const meta = JSON.parse(entry.meta_json ?? "{}");
     if (!isObject(meta)) throw new Error("The entry metadata must be a JSON object.");
     const checked = validateFields(supports?.custom_fields, values);
+    const publicDestination = ["published", "scheduled"].includes(entry.status);
     const resolved = new Map();
     for (const item of checked.references) {
       const key = item.kind + ":" + item.id;
@@ -57,7 +58,7 @@ export function createFieldWorkflow({ cmsOrigin, bearer }) {
         const media = item.kind === "media";
         try {
           const resource = await cms((media ? "/v1/media/" : "/v1/entries/") + item.id,
-            { anonymous: media || entry.status === "published", signal });
+            { anonymous: media || publicDestination, signal });
           targets.set(key, resource);
         } catch (error) {
           if (error.status === 404) throw new InvalidFields(item.path, "referenced CMS resource is unavailable");
@@ -68,7 +69,7 @@ export function createFieldWorkflow({ cmsOrigin, bearer }) {
     for (const item of checked.references) {
       const resource = targets.get(item.kind + ":" + item.id);
       if (item.kind === "relationship" && (resource.content_type_key !== item.content_type ||
-          (entry.status === "published" && resource.status !== "published"))) {
+          (publicDestination && resource.status !== "published"))) {
         throw new InvalidFields(item.path, "expected an eligible entry of type " + item.content_type);
       }
     }

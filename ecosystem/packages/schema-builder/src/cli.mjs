@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { jsonLdScript, previewEntrySchema, structuredData } from "./index.mjs";
 
@@ -6,7 +7,7 @@ try {
   if (!file || !origin || extra.length || !["validate", "render", "preview-entry"].includes(command)) {
     throw new Error("Usage: npm run cli -- validate|render CONFIG.json HTTPS_ORIGIN | preview-entry ENTRY.json HTTPS_ORIGIN");
   }
-  const handle = await open(file);
+  const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK);
   let configuration;
   try {
     if (!(await handle.stat()).isFile()) throw new Error("Configuration must be a regular file");

@@ -24,6 +24,10 @@ export function composeEntryHash(entry) {
   return digest(fields.join("") + ":" + terms.join(","));
 }
 
+function scheduledContent(entry) {
+  return composeEntryHash({ ...entry, status: null, published_at: null });
+}
+
 function ordered(value) {
   if (Array.isArray(value)) return value.map(ordered);
   if (value && typeof value === "object") {
@@ -70,11 +74,17 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
     CREATE TABLE IF NOT EXISTS review_fingerprints (
       entry_id INTEGER PRIMARY KEY REFERENCES workflows(entry_id), fingerprint TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS scheduled_content_fingerprints (
+      entry_id INTEGER PRIMARY KEY REFERENCES workflows(entry_id), fingerprint TEXT NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS recipient_events ON events(recipient_id, id DESC);
   `);
   const get = db.prepare("SELECT * FROM workflows WHERE entry_id=?");
   const loadReview = db.prepare("SELECT fingerprint FROM review_fingerprints WHERE entry_id=?");
   const saveReview = db.prepare(`INSERT INTO review_fingerprints(entry_id,fingerprint) VALUES(?,?)
+    ON CONFLICT(entry_id) DO UPDATE SET fingerprint=excluded.fingerprint`);
+  const loadScheduled = db.prepare("SELECT fingerprint FROM scheduled_content_fingerprints WHERE entry_id=?");
+  const saveScheduled = db.prepare(`INSERT INTO scheduled_content_fingerprints(entry_id,fingerprint) VALUES(?,?)
     ON CONFLICT(entry_id) DO UPDATE SET fingerprint=excluded.fingerprint`);
   const event = db.prepare("INSERT INTO events(entry_id, actor_id, recipient_id, action, created_at) VALUES(?,?,?,?,?)");
   const save = db.prepare(`
@@ -108,6 +118,11 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
     const stored = loadReview.get(row.entry_id)?.fingerprint;
     return Boolean(stored && entry.status === "draft" && String(entry.updated_at) === row.cms_version && stored === reviewedDraft(entry));
   }
+  function checkedSchedule(row, entry) {
+    const fingerprint = loadScheduled.get(row.entry_id)?.fingerprint;
+    const contentVerified = Boolean(fingerprint && fingerprint === scheduledContent(entry));
+    return { contentVerified, matches: String(entry.published_at) === row.run_at && (!fingerprint || contentVerified) };
+  }
   function advance(row, actor, changes, action, recipient) {
     return tx(() => {
       const updated = { ...row, ...changes, updated_at: stamp() };
@@ -115,6 +130,7 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
         updated.note, updated.updated_at, row.entry_id, row.version);
       rule(result.changes === 1, 409, "Editorial assignment changed.");
       if (changes.reviewFingerprint) saveReview.run(row.entry_id, changes.reviewFingerprint);
+      if (changes.scheduledFingerprint) saveScheduled.run(row.entry_id, changes.scheduledFingerprint);
       event.run(row.entry_id, actor.id, recipient, action, updated.updated_at);
       return get.get(row.entry_id);
     });
@@ -144,8 +160,8 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       }
       const alreadyPublished = target === "scheduled" && entry.status === "published";
       rule(entry.status === target || alreadyPublished, 409, "CMS entry state differs from the approved operation.");
-      if (target === "scheduled" && !alreadyPublished) {
-        rule(String(entry.published_at) === row.run_at, 409, "CMS schedule differs from the approved operation.");
+      if (target === "scheduled") {
+        rule(checkedSchedule(row, entry).matches, 409, "CMS schedule or content differs from the approved operation.");
       }
       return advance(row, actor, { stage: alreadyPublished ? "published" : row.next_stage,
         cms_version: String(entry.updated_at), operation: null, next_stage: null },
@@ -181,9 +197,9 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       const row = visible(rowFor(entryId), actor);
       if (row.stage === "queued") {
         const entry = await cms(token, "/v1/entries/" + entryId);
-        const matchesSchedule = entry.status === "scheduled" && String(entry.published_at) === row.run_at;
-        const publicationState = matchesSchedule ? "scheduled" : entry.status === "published" ? "published" : "requires_review";
-        return { ...row, review_verified: false, publication_state: publicationState };
+        const checked = checkedSchedule(row, entry);
+        const publicationState = checked.matches && ["scheduled", "published"].includes(entry.status) ? entry.status : "requires_review";
+        return { ...row, review_verified: false, content_verified: checked.contentVerified, publication_state: publicationState };
       }
       const reviewVerified = ["review_requested", "approved"].includes(row.stage) &&
         currentReview(row, await cms(token, "/v1/entries/" + entryId));
@@ -240,8 +256,9 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       if (action === "sync") {
         rule(row.stage === "queued", 409, "Only queued assignments can be synchronized.");
         const entry = await cms(token, "/v1/entries/" + entryId);
+        rule(["scheduled", "published"].includes(entry.status), 409, "CMS entry is no longer scheduled or published.");
+        rule(checkedSchedule(row, entry).matches, 409, "CMS schedule or content differs from the approved operation.");
         if (entry.status === "scheduled") return row;
-        rule(entry.status === "published", 409, "CMS entry is no longer scheduled or published.");
         return advance(row, actor, { stage: "published", cms_version: String(entry.updated_at) }, action, row.assignee_id);
       }
       if (action === "approve" || action === "request_changes") {
@@ -262,7 +279,8 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       const entry = await cms(token, "/v1/entries/" + entryId);
       rule(currentReview(row, entry), 409, "The approved draft changed or needs a fresh review.");
       const applying = advance(row, actor, { stage: "applying", next_stage: action === "schedule" ? "queued" : "published",
-        operation: randomUUID(), run_at: action === "schedule" ? date.toISOString() : stamp(), note },
+        operation: randomUUID(), run_at: action === "schedule" ? date.toISOString() : stamp(), note,
+        ...(action === "schedule" && { scheduledFingerprint: scheduledContent(entry) }) },
       "apply_" + action, row.assignee_id);
       return execute(applying, actor, token);
     },
