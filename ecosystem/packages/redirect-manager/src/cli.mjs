@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { MAX_BODY_BYTES } from "./rules.mjs";
 
@@ -18,12 +19,18 @@ Environment: REDIRECT_URL (default http://127.0.0.1:4318) and REDIRECT_ADMIN_BEA
 
 async function readCsv(path) {
   if (!path) throw new Error("Supply a CSV file.");
-  const file = await open(path);
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
+    if (!(await file.stat()).isFile()) throw new Error("Input must be a regular file.");
     const target = Buffer.alloc(MAX_BODY_BYTES + 1);
-    const { bytesRead } = await file.read({ buffer: target, length: target.length });
-    if (bytesRead > MAX_BODY_BYTES) throw new Error("The CSV exceeds 128 KiB.");
-    return new TextDecoder("utf-8", { fatal: true }).decode(target.subarray(0, bytesRead));
+    let size = 0;
+    while (size < target.length) {
+      const { bytesRead } = await file.read(target, size, target.length - size);
+      if (bytesRead === 0) break;
+      size += bytesRead;
+    }
+    if (size > MAX_BODY_BYTES) throw new Error("The CSV exceeds 128 KiB.");
+    return new TextDecoder("utf-8", { fatal: true }).decode(target.subarray(0, size));
   } finally {
     await file.close();
   }

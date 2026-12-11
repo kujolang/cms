@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { fetchJson, origin } from "./http.mjs";
 
@@ -5,8 +6,9 @@ const [method, path, file] = process.argv.slice(2);
 const help = "Usage: npm run --silent cli -- GET /v1/contacts | POST /v1/contacts payload.json | PATCH /v1/contacts/42 payload.json\n" +
   "Environment: CRM_URL (default loopback port 4326), CMS_SESSION_TOKEN, or CRM_STATUS_BEARER for /v1/status.";
 async function bodyFrom(path) {
-  const stream = await open(path);
+  const stream = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
+    if (!(await stream.stat()).isFile()) throw new Error("Request input must be a regular file.");
     const pieces = [];
     let size = 0;
     for await (const chunk of stream.createReadStream({ autoClose: false })) {

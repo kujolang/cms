@@ -1,10 +1,11 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { renderDocument, validateDocument } from "./blocks.mjs";
 
 const [action, path] = process.argv.slice(2);
 try {
   if (!path || !["validate", "render"].includes(action)) throw new Error("Usage: node src/cli.mjs validate|render BLOCKS.json");
-  const file = await open(path);
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     if (!(await file.stat()).isFile()) throw new Error("Input must be a regular file");
     const buffer = Buffer.alloc(1_024_001);

@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { compileDefinition, validateFields } from "./fields.mjs";
 import { createFieldWorkflow } from "./cms.mjs";
@@ -8,10 +9,11 @@ const usage = "Usage: npm run --silent cli -- definition <schema.json> | validat
 
 async function readJsonFile(path) {
   if (!path) throw new Error(usage);
-  const file = await open(path);
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
-    const { size } = await file.stat();
-    if (size > 128 * 1024) throw new Error("JSON input exceeds 128 KiB.");
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error("Input must be a regular file.");
+    if (info.size > 128 * 1024) throw new Error("JSON input exceeds 128 KiB.");
     const buffer = Buffer.alloc(128 * 1024 + 1);
     let used = 0;
     while (used < buffer.length) {

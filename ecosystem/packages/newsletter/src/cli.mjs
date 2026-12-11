@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { fetchJson, origin } from "./http.mjs";
 
@@ -7,8 +8,9 @@ const usage = "Usage: npm run --silent cli -- status | campaigns [segment] [stat
 
 async function readFile(path) {
   if (!path) throw new Error(usage);
-  const file = await open(path);
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
+    if (!(await file.stat()).isFile()) throw new Error("Input must be a regular file.");
     const contents = Buffer.alloc(32_769);
     let size = 0;
     while (size < contents.length) {
