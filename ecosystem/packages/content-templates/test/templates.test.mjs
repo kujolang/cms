@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { inspectTemplate, InvalidTemplate, prepareTemplate } from "../src/templates.mjs";
@@ -118,4 +120,15 @@ test("expanded metadata defaults stay within the declared string boundary", () =
   const raw = { ...definition, inputs: { ...definition.inputs, long: { type: "text", max: 512 } },
     field_defaults: { label: "{{long}}".repeat(5) } };
   assert.throws(() => prepareTemplate(raw, { ...inputs, long: "x".repeat(512) }, "release-desk"), /field_defaults.label/u);
+});
+
+test("directory listing validates template identity and caps the inventory", async t => {
+  const root = await mkdtemp(join(tmpdir(), "cms-template-inventory-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const list = () => execFileSync(process.execPath, [cli, "list", root], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  await writeFile(join(root, "broken.template.json"), "{}");
+  assert.throws(list, /invalid identity/u);
+  await Promise.all(Array.from({ length: 100 }, (_, index) => writeFile(join(root, index + ".template.json"), JSON.stringify(definition))));
+  assert.throws(list, /at most 100 templates/u);
 });

@@ -128,3 +128,19 @@ test("report comparisons preserve units and leave unavailable measurements unqua
     {path:"/", delta:{ttfb_ms:-5,body_ms:1,decoded_bytes:200}, added_violations:["decoded_bytes"],cleared_violations:["ttfb_ms"]},
   ]);
 });
+
+test("a failed stream cancellation preserves a measured size violation and releases the reader", async () => {
+  const profile = { samples: 2, routes: [{ path: "/", ttfb_ms: 1000, body_ms: 1000, decoded_bytes: 1024 }] };
+  const bodies = [];
+  const result = await measure({ site: "https://site.example", profile, request: async () => {
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(8 * 1024 * 1024 + 1)); },
+      cancel() { throw new Error("The response closed during cancellation."); },
+    });
+    bodies.push(body);
+    return new Response(body);
+  } });
+  assert.deepEqual(result.routes[0].violations, ["decoded_bytes", "sampling_size_limit"]);
+  assert.equal(result.routes[0].observed_samples, 2);
+  assert.ok(bodies.every(body => !body.locked));
+});

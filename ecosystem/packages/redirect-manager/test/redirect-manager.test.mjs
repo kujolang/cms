@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -227,4 +231,23 @@ test("review digests, per-rule impact, trace, status filters and guarded removal
   assert.deepEqual(matches, { rules: [{ source: "/end", target: "/archive", status: 308 }], total: 1 });
   assert.equal((await post("remove", { source: "/old", expected: { target: "/other", status: 301 } })).status, 409);
   assert.deepEqual(await (await post("remove", { source: "/old", expected: { target: "/end", status: 301 } })).json(), { removed: true });
+});
+
+test("CLI bounds streamed responses and preserves valid CSV bytes", async t => {
+  let payload = Buffer.alloc(256 * 1024 + 1, 65);
+  const service = createServer((request, response) => {
+    response.write(payload.subarray(0, 10));
+    response.end(payload.subarray(10));
+  }).listen(0, "127.0.0.1");
+  await once(service, "listening");
+  t.after(() => new Promise(resolve => service.close(resolve)));
+  const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+  const invoke = command => promisify(execFile)(process.execPath, [cli, command], { env: {
+    ...process.env, REDIRECT_URL: "http://127.0.0.1:" + service.address().port, REDIRECT_ADMIN_BEARER: secret(),
+  } });
+  await assert.rejects(invoke("health"), { code: 1, stdout: "", stderr: /size limit/u });
+  payload = Buffer.of(0xc3, 0x28);
+  await assert.rejects(invoke("health"), { code: 1, stdout: "", stderr: /UTF-8/iu });
+  payload = Buffer.from("source,target,status\r\n/old,/new,301\r\n");
+  assert.equal((await invoke("export")).stdout, payload.toString());
 });

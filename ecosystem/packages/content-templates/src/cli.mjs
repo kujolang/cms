@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { open, opendir } from "node:fs/promises";
 import { join } from "node:path";
 import { createTemplateWorkflow } from "./cms.mjs";
 import { inspectTemplate, prepareTemplate } from "./templates.mjs";
@@ -29,11 +29,15 @@ async function run() {
   if (!command || command === "--help") return usage;
   if (command === "inspect" && args.length === 1) return inspectTemplate(await load(args[0]));
   if (command === "list" && args.length === 1) {
-    const files = (await readdir(args[0], { withFileTypes: true })).filter((file) => file.isFile() && file.name.endsWith(".template.json"));
-    if (files.length > 100) throw new Error("A template directory can contain at most 100 templates.");
+    const files = [];
+    for await (const file of await opendir(args[0])) {
+      if (!file.isFile() || !file.name.endsWith(".template.json")) continue;
+      if (files.length === 100) throw new Error("A template directory can contain at most 100 templates.");
+      files.push(file);
+    }
     const templates = [];
     for (const file of files.sort((left, right) => left.name.localeCompare(right.name))) {
-      const { key, name, version, content_type } = await load(join(args[0], file.name));
+      const { key, name, version, content_type } = inspectTemplate(await load(join(args[0], file.name)));
       templates.push({ file: file.name, key, name, version, content_type });
     }
     return { templates };

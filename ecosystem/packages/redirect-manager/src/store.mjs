@@ -2,9 +2,8 @@ import { createHash, createHmac } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { canonicalPath, readRulesCsv, rejectLoops, RuleError, writeRulesCsv } from "./rules.mjs";
+import { canonicalPath, MAX_RULES, readRulesCsv, rejectLoops, RuleError, writeRulesCsv } from "./rules.mjs";
 
-const MAX_RULES = 5_000;
 const DAILY_MONITOR_LIMIT = 1_000;
 const MILLIS_PER_DAY = 86_400_000;
 

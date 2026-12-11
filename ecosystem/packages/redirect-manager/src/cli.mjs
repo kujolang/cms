@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
-import { MAX_BODY_BYTES } from "./rules.mjs";
+import { MAX_BODY_BYTES, MAX_EXPORT_BYTES } from "./rules.mjs";
 
 const [command, value, flag] = process.argv.slice(2);
 const help = `Usage: npm run --silent cli -- <command>
@@ -34,6 +34,23 @@ async function readCsv(path) {
   } finally {
     await file.close();
   }
+}
+
+async function readOutput(response, limit) {
+  if (!response.body) return "";
+  if (Number(response.headers.get("content-length")) > limit) {
+    await response.body.cancel();
+    throw new Error("Redirect Manager response exceeds its size limit.");
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let output = "";
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > limit) throw new Error("Redirect Manager response exceeds its size limit.");
+    output += decoder.decode(chunk, { stream: true });
+  }
+  return output + decoder.decode();
 }
 
 async function run() {
@@ -77,7 +94,7 @@ async function run() {
     redirect: "error",
     signal: AbortSignal.timeout(5_000),
   });
-  const output = await response.text();
+  const output = await readOutput(response, command === "export" && response.ok ? MAX_EXPORT_BYTES : 2 * MAX_BODY_BYTES);
   if (!response.ok) throw new Error("Redirect Manager HTTP " + response.status + "\n" + output);
   process.stdout.write(output + (command === "export" ? "" : "\n"));
 }

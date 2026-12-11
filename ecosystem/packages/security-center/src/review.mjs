@@ -14,7 +14,9 @@ export function parseReview(source) {
   if (s !== undefined &&
       (!s || typeof s !== "object" || Array.isArray(s) || Object.keys(s).length !== 4 ||
        typeof s.captured_at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(s.captured_at) ||
-       !Number.isFinite(Date.parse(s.captured_at)) || ![s.high, s.critical, s.moderate].every(count))) {
+       !Number.isFinite(Date.parse(s.captured_at)) ||
+       new Date(s.captured_at).toISOString().replace(".000Z", "Z") !== s.captured_at ||
+       ![s.high, s.critical, s.moderate].every(count))) {
     throw new Error("Invalid dependency snapshot");
   }
   return structuredClone(source);
@@ -25,7 +27,7 @@ function evaluatedRoles(roles) {
     let values;
     try { values = typeof row.permissions_json === "string" ? JSON.parse(row.permissions_json) : row.permissions; }
     catch { values = null; }
-    const readable = Array.isArray(values) && values.every(permission => typeof permission === "string" && permission.length > 0);
+    const readable = Array.isArray(values) && Array.from(values).every(permission => typeof permission === "string" && permission.length > 0);
     return {
       role_key: row.role_key,
       policy_readable: readable,

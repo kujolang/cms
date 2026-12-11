@@ -126,7 +126,9 @@ async function findLegacy(cms, draft) {
     }
     const next = page.pagination.next_cursor;
     if (next === null) return candidate;
-    if (!Number.isSafeInteger(next) || next <= cursor) throw new FactoryError(503, "CMS returned inconsistent handoff pagination.");
+    if (!Number.isSafeInteger(next) || next <= cursor || next !== inspected || page.items.length === 0) {
+      throw new FactoryError(503, "CMS returned inconsistent handoff pagination.");
+    }
     cursor = next;
   }
   throw new FactoryError(503,"Legacy handoff search exceeded the reviewed inventory boundary.");

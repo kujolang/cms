@@ -46,7 +46,13 @@ async function sample(site, route, request, clock) {
       if (decoded_bytes > maximumBytes) { capped = true; break; }
     }
   } finally {
-    if (reader) { if (capped) await reader.cancel(); reader.releaseLock(); }
+    if (reader) {
+      try {
+        if (capped) await reader.cancel().catch(() => {});
+      } finally {
+        reader.releaseLock();
+      }
+    }
   }
   return {
     status: reply.status, ttfb_ms, body_ms: Math.max(0, Math.ceil(clock() - started)), decoded_bytes, capped,

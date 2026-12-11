@@ -9,6 +9,9 @@ import configuration from "../examples/review.json" with { type: "json" };
 
 test("finds defensive configuration, policy and dependency issues without returning raw data", () => {
   assert.throws(() => parseReview({ ...configuration, api_key: "not-a-review-field" }), /Invalid declarative/u);
+  assert.throws(() => parseReview({ ...configuration, dependency_snapshot: {
+    captured_at: "2026-02-30T00:00:00Z", critical: 0, high: 0, moderate: 0,
+  } }), /Invalid dependency snapshot/u);
   const config = parseReview({ ...configuration, allow_bootstrap_tokens: true,
     dependency_snapshot: { captured_at: "2026-10-01T00:00:00Z", critical: 1, high: 0, moderate: 2 } });
   const result = review(config, { https: false, management_status: 401, security_txt: 404,

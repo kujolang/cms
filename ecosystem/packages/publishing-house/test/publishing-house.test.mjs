@@ -115,6 +115,8 @@ test("rejects duplicate and over-bound legacy catalog rows before creating a dra
   const draft=cmsDraft({title:"Fixture",body:"Draft text",provenance:{run:"fixture-run",package_sha256:"a".repeat(64)}});
   const page=(items,next_cursor)=>({status:200,data:{ok:true,data:{items,pagination:{mode:"cursor",next_cursor}}}});
   await assert.rejects(handoffDraft(draft,async path=>path.includes("by-slug") ? {status:404}:page([{id:1},{id:1}],null),store), /inconsistent handoff rows/u);
+  await assert.rejects(handoffDraft(draft,async path=>path.includes("by-slug") ? {status:404}:page([{id:1}],2),store),
+    /inconsistent handoff pagination/u);
   let cursor=0;
   await assert.rejects(handoffDraft(draft,async path=>path.includes("by-slug") ? {status:404}:page([{id:++cursor}],cursor),store), /inventory boundary/u);
   assert.equal(store.receipt("fixture-run"),undefined);

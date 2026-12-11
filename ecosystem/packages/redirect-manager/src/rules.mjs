@@ -1,6 +1,9 @@
 export const MAX_BODY_BYTES = 128 * 1024;
 export const MAX_PATH_BYTES = 512;
 export const MAX_IMPORT_ROWS = 100;
+export const MAX_RULES = 5_000;
+// Canonical paths contain only ASCII. Each row adds two delimiters, the status and CRLF.
+export const MAX_EXPORT_BYTES = "source,target,status\r\n".length + MAX_RULES * (2 * MAX_PATH_BYTES + 7);
 export const STATUSES = [301, 302, 307, 308];
 
 export class RuleError extends Error {
