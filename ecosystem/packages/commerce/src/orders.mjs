@@ -64,6 +64,11 @@ export function ordersStore(path, now = Date.now) {
       THEN 'pricing_pending' ELSE o.state END AS state, o.currency, o.total_minor, o.placed, o.expires
       FROM orders o LEFT JOIN priced_checkouts p ON o.id=p.order_id WHERE o.owner=? ORDER BY o.placed DESC,o.id LIMIT 50 OFFSET ?`,
     holds: "SELECT COUNT(*) AS total FROM orders WHERE owner=? AND state='held' AND expires>?",
+    expiredStock: `SELECT o.id FROM orders o WHERE o.state='held' AND o.expires<=?
+      AND ((? IS NULL AND ? IS NULL) OR EXISTS (SELECT 1 FROM lines l WHERE l.order_id=o.id
+        AND (? IS NULL OR l.sku IN (SELECT value FROM json_each(?)))
+        AND (? IS NULL OR substr(l.sku,1,length(?))=?)))
+      ORDER BY o.expires,o.id LIMIT 101`,
     expired: "SELECT id FROM orders WHERE state='held' AND expires<=? ORDER BY expires LIMIT 100",
     addOrder: "INSERT INTO orders VALUES(?,?,?,'held',?,?,?,?)",
     addLine: "INSERT INTO lines VALUES(?,?,?,?,?,?)",
@@ -122,6 +127,15 @@ export function ordersStore(path, now = Date.now) {
         throw new CheckoutError(409, "Stock changed; reload before editing");
       }
       return sql.stock.get(sku);
+    },
+    reconcileStock({ skus = null, prefix = null } = {}) {
+      const exact = skus && JSON.stringify(skus);
+      const pending = transaction(() => {
+        const rows = sql.expiredStock.all(now(), exact, prefix, exact, exact, prefix, prefix, prefix);
+        for (const row of rows.slice(0, 100)) cancel(row);
+        return rows.length > 100;
+      });
+      if (pending) throw new CheckoutError(503, "Inventory expiry is still reconciling; retry shortly");
     },
     expire() {
       return transaction(() => {

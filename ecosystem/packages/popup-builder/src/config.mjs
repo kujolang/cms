@@ -83,7 +83,7 @@ export function promotionStatus(promotion, pathname, now) {
   const path = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (!matchPath(promotion.routes, path)) return "route_mismatch";
   if (promotion.exclude && matchPath(promotion.exclude, path)) return "excluded";
-  if (now < Date.parse(promotion.starts_at)) return "not_started";
+  if (!Number.isFinite(now) || now < Date.parse(promotion.starts_at)) return "not_started";
   if (now >= Date.parse(promotion.ends_at)) return "expired";
   return "eligible";
 }

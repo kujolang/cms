@@ -143,3 +143,6 @@ Narrow the reconciliation queue using `kind`, exact `order_id`,
 `delivery`, or an exclusive UTC `before` timestamp. Use `order=latest`
 to reverse the default age order. These reads use persisted local state
 and do not contact the payment provider.
+
+Once a checkout records a payment intent, later observations must match
+that reference so refunds stay bound to the original settled payment.

@@ -153,6 +153,9 @@ export function openPayments(path, recurring = false) {
         const status = current.status === "paid" || current.status === "expired" && observed !== "paid" ||
           current.status === "pending" && observed === "open" ? current.status : observed;
         const intent = typeof session.payment_intent === "string" ? session.payment_intent : null;
+        if (current.intent_id && intent && current.intent_id !== intent) {
+          throw new PaymentError("Stripe returned a different payment intent for the recorded checkout.", 409);
+        }
         queries.observe.run(session.id, intent ?? current.intent_id, status, status === "open" ? checkoutUrl ?? current.checkout_url : null, orderId);
         if (status === "paid") queries.paid.run(current.checkout_id, randomUUID());
         if (event) queries.receive.run(event.id, session.id, time);

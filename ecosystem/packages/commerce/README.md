@@ -67,3 +67,8 @@ A stock manager can omit `sku` to list inventory, optionally filtered by
 `prefix` and inclusive `maximum` available units. Use `order=low_first`
 to prioritize shortages. The response includes matching and zero-stock
 totals and `next_offset` for pages of 25.
+
+Before reporting or editing inventory, Commerce reconciles expired holds
+for the selected SKU or family. Checkout does the same for cart SKUs.
+Large expiry backlogs return a retryable error after releasing one batch,
+so a stale stock total does not appear authoritative.

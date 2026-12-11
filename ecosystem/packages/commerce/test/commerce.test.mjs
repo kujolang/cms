@@ -159,3 +159,36 @@ test("stock operators have a protected, paged low-inventory report with exact SK
   assert.equal((await call("/v1/admin/stock?prefix=moss&offset=25", admin)).items.length, 2);
   await call("/v1/admin/stock?prefix=moss", buyer, undefined, 403);
 });
+
+test("checkout releases an expired hold without an operator sweep and stock edits reject the resulting stale version", async t => {
+  const f = await fixture(t);
+  await f.call("/v1/admin/stock", admin, stock("moss-m", 1));
+  const prior = await f.call("/v1/orders", buyer, cart("moss-m"), 201);
+  const old = await f.call("/v1/admin/stock?sku=moss-m", admin);
+  assert.equal(old.available, 0);
+  f.advance();
+  const next = await f.call("/v1/orders", other, cart("moss-m"), 201);
+  assert.notEqual(next.id, prior.id);
+  assert.equal((await f.call("/v1/orders/" + prior.id, buyer)).state, "cancelled");
+  await f.call("/v1/admin/stock", admin, stock("moss-m", 5, old.version), 409);
+});
+
+test("stock reconciliation skips unrelated expiries and commits bounded batches before retry", t => {
+  let now = Date.UTC(2026, 11, 11);
+  const store = ordersStore(":memory:", () => now);
+  t.after(() => store.close());
+  store.setStock("focus", 101, 0);
+  store.setStock("unrelated", 1, 0);
+  const reserve = (sku, buyerId) => store.create(cart(sku), buyerId, [{
+    sku, product: "fixture-item", label: "Fixture item", price_minor: 100, currency: "USD", quantity: 1,
+  }]);
+  reserve("unrelated", 1);
+  for (let i = 0; i < 101; i++) reserve("focus", i + 2);
+  now += 1_800_001;
+  assert.throws(() => store.reconcileStock({ skus: ["focus"] }), { status: 503 });
+  assert.equal(store.stock("focus").available, 100);
+  assert.equal(store.stock("unrelated").available, 0);
+  store.reconcileStock({ prefix: "focus" });
+  assert.equal(store.stock("focus").available, 101);
+  assert.equal(store.stock("unrelated").available, 0);
+});

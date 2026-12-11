@@ -207,7 +207,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
           const sku = searchParams.get("sku");
           if (sku !== null) {
             if (!key.test(sku) || searchParams.size !== 1) throw new CheckoutError(400, "Select one valid inventory SKU");
-            store.expire();
+            store.reconcileStock({ skus: [sku] });
             const inventory = store.stock(sku);
             if (!inventory) throw new CheckoutError(404, "Stock record not found");
             return reply(response, 200, inventory);
@@ -220,7 +220,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
               !["sku", "low_first"].includes(order) || !/^(0|[1-9][0-9]{0,14})$/u.test(offset)) {
             throw new CheckoutError(400, "Invalid inventory list filters");
           }
-          store.expire();
+          store.reconcileStock({ prefix });
           return reply(response, 200, store.listStock({
             prefix, maximum: maximum === null ? null : Number(maximum), lowFirst: order === "low_first", offset: Number(offset),
           }));
@@ -231,6 +231,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
             value.available < 0 || value.available > 10_000_000 || !Number.isSafeInteger(value.version) || value.version < 0) {
           throw new CheckoutError(400, "Invalid inventory edit");
         }
+        store.reconcileStock({ skus: [value.sku] });
         return reply(response, 200, store.setStock(value.sku, value.available, value.version));
       }
       if (method === "POST" && ["/v1/orders", "/v1/orders/quote"].includes(pathname)) {
@@ -247,6 +248,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         const plan = pricing && await pricing.plan(cart, items);
         if ((plan && publicQuote(plan).quote !== cart.checkout.quote) ||
             (!plan && cart.quote && simpleQuote(items).quote !== cart.quote)) throw new CheckoutError(409, "Review the current order quote");
+        store.reconcileStock({ skus: items.map(item => item.sku) });
         const result = store.create(cart, actor.id, items, plan);
         return reply(response, result.reused ? 200 : 201, { ...await confirm(result), reused: result.reused });
       }

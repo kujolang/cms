@@ -134,6 +134,12 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
         !Number.isSafeInteger(user.id) || user.id < 1) throw new ClaimError(401, "CMS session required");
     return user.id;
   }
+  async function prepareDelivery(id, file, credential) {
+    if (!await eligible(id, file, credential)) return null;
+    const bytes = await verifiedFile(root, file);
+    const [enabled, entitled] = await Promise.all([active(), eligible(id, file, credential)]);
+    return enabled && entitled ? bytes : null;
+  }
   function deliver(response, file, bytes) {
     return response.writeHead(200, {
       ...security, "Content-Type": "application/octet-stream", "Content-Length": bytes.length,
@@ -165,8 +171,10 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
       if (!await active()) return unavailable(response);
       if (direct) {
         const file = entries.get(direct[2]);
-        if (!await eligible(direct[1], file, credential)) return unavailable(response);
-        return deliver(response, file, await verifiedFile(root, file));
+        const bytes = await prepareDelivery(direct[1], file, credential);
+        if (!bytes) return unavailable(response);
+        if (response.destroyed) return;
+        return deliver(response, file, bytes);
       }
 
       const owner = await buyer(session);
@@ -206,8 +214,8 @@ export function createDownloadsServer({ cmsOrigin, commerceOrigin, root, files, 
       const reference = claims.find(claimed[1], owner);
       const file = reference && entries.get(reference.file_key);
       if (!file || reference.fingerprint !== fingerprint(file)) return unavailable(response);
-      if (!await eligible(reference.order_id, file, credential)) return unavailable(response);
-      const bytes = await verifiedFile(root, file);
+      const bytes = await prepareDelivery(reference.order_id, file, credential);
+      if (!bytes) return unavailable(response);
       if (response.destroyed) return;
       claims.consume(reference.id, owner, reference.fingerprint);
       return deliver(response, file, bytes);

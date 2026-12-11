@@ -4,8 +4,8 @@
   "key": "payments",
   "version": "1.0.0",
   "artifact": "payments-1.0.0.zip",
-  "sha256": "e63127a8ea4a4ec044b8da322038c638560a4ccc40496aba520b5696ebad3ef7",
-  "size_bytes": 32952,
+  "sha256": "68fb776f182f0aaad1f62c704caec65ff22a58697a94f98cbf544922cc770fef",
+  "size_bytes": 33214,
   "file_count": 17,
-  "expanded_bytes": 94831
+  "expanded_bytes": 96190
 }

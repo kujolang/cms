@@ -166,6 +166,9 @@ try {
   const report = await request(scoped, { token: manager });
   assert.equal(report.status, 200);
   assert.deepEqual(report.data.items.map(row => row.order_id), [winner.order_id]);
+  const upper = "/v1/admin/redemptions?minimum=";
+  assert.equal((await request(upper + Number.MAX_SAFE_INTEGER, { token: manager })).status, 200);
+  assert.equal((await request(upper + (Number.MAX_SAFE_INTEGER + 1), { token: manager })).status, 400);
   assert.equal((await request(scoped, { token: outsider })).status, 403);
   const conflict = await request("/v1/redeem", {
     token: integrationBearer, body: { ...contenders[winnerIndex], lines: [{ sku: "harbor-shirt", quantity: 2, unit_minor: 3500 }] },

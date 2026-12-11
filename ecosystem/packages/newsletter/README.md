@@ -95,3 +95,7 @@ The protected `GET /v1/campaigns` reports subject, segment, state and schedule
 without message bodies. Filter exact `segment` or `state`, or provide
 an inclusive `since` UTC instant. Pass `next_offset` until it is null.
 For a terminal review, run `npm run --silent cli -- campaigns general draft`.
+
+Removing a configured segment stops new confirmations and queued sends
+for that segment after restart. The all-segment audience includes only
+currently enabled lists. Existing unsubscribe links remain available.

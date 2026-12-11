@@ -92,11 +92,12 @@ export function createDiscountServer({
       if (method === "GET" && pathname === "/v1/admin/redemptions") {
         const params = Object.fromEntries(searchParams);
         const { code, currency, minimum, from, before, offset = "0" } = params;
-        const numeric = value => value === undefined || /^(0|[1-9][0-9]{0,14})$/u.test(value);
+        const numeric = value => value === undefined ||
+          (/^(0|[1-9][0-9]{0,15})$/u.test(value) && Number.isSafeInteger(Number(value)));
         const utc = value => value === undefined || Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
         if (searchParams.size !== Object.keys(params).length ||
             Object.keys(params).some(key => !["code", "currency", "minimum", "from", "before", "offset"].includes(key)) ||
-            !numeric(minimum) || !numeric(offset) || !utc(from) || !utc(before)) {
+            !numeric(minimum) || !/^(0|[1-9][0-9]{0,14})$/u.test(offset) || !utc(from) || !utc(before)) {
           throw new DiscountError(400, "Invalid redemption report filters.");
         }
         return send(response, 200, store.redemptionReport(actor, {

@@ -177,3 +177,32 @@ test("operator campaign inventory filters current state, segment and date, pages
   assert.ok(first.items.every(row => !Object.hasOwn(row, "body")));
   assert.throws(() => store.campaigns({ state: "bad" }), { status: 400 });
 });
+
+test("removing a list stops new confirmations and queued sends after restart", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "newsletter-retired-list-"));
+  const deliveries = [];
+  let clock = Date.UTC(2026, 11, 9);
+  const base = { databasePath: join(folder, "store.sqlite"), secret: randomBytes(32).toString("hex"),
+    publicOrigin: "https://newsletter.example", now: () => clock,
+    send: async mail => { deliveries.push(mail); return "fixture_" + mail.id; } };
+  let store = createNewsletterStore({ ...base, segments: ["general", "retiring"] });
+  t.after(async () => { store.close(); await rm(folder, { recursive: true, force: true }); });
+  const subscribe = (email, segment) => store.subscribe({ email, segment, consent: true, consentVersion: "v1" });
+  subscribe("active@example.test", "retiring");
+  subscribe("pending@example.test", "retiring");
+  await store.work();
+  const mailToken = address => new URL(deliveries.find(mail => mail.to === address).text.match(/https:[^\s]+/u)[0]).searchParams.get("token");
+  store.confirm(mailToken("active@example.test"));
+  const queued = store.create({ subject: "Review", body: "Fictional message", segment: "all" });
+  store.schedule(queued.id, new Date(clock + 2000).toISOString());
+  const draft = store.create({ subject: "Review", body: "Fictional message", segment: "all" });
+  store.close();
+  store = createNewsletterStore({ ...base, segments: ["general"] });
+  assert.equal(store.preview(draft.id).eligible, 0);
+  assert.throws(() => store.confirm(mailToken("pending@example.test")), { status: 400 });
+  assert.throws(() => store.schedule(draft.id, new Date(clock).toISOString()), { status: 409 });
+  clock += 2000;
+  await store.work();
+  assert.equal(deliveries.length, 2);
+  assert.deepEqual(store.report(queued.id).deliveries, { skipped: 1 });
+});

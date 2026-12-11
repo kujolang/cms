@@ -61,7 +61,8 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
     WHERE (? IS NULL OR segment=?) AND (? IS NULL OR state=?) AND (? IS NULL OR created_at>=?)
     ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?`);
   const campaign = db.prepare("SELECT * FROM campaigns WHERE id=?");
-  const audienceFilter = "FROM subscribers WHERE state='active' AND (?='all' OR segment=?)";
+  const enabledSegmentJson = JSON.stringify([...enabledSegments]);
+  const audienceFilter = "FROM subscribers WHERE state='active' AND (?='all' OR segment=?) AND segment IN (SELECT value FROM json_each(?))";
   const campaignAudience = db.prepare(`SELECT id,generation ${audienceFilter} ORDER BY id`);
   const audienceCount = db.prepare(`SELECT count(*) AS total ${audienceFilter}`);
   const newJob = db.prepare("INSERT INTO outbox(id,kind,subscriber_id,generation,campaign_id,state,due) VALUES(?,?,?,?,?,'pending',?)");
@@ -127,9 +128,10 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
     const subscriber = byId.get(job.subscriber_id);
     const item = job.campaign_id ? campaign.get(job.campaign_id) : null;
     const confirming = job.kind === "confirm";
-    const eligible = subscriber?.generation === job.generation && (confirming
+    const eligible = subscriber?.generation === job.generation && enabledSegments.has(subscriber.segment) && (confirming
       ? subscriber.state === "pending" && now() - subscriber.requested_at < day
-      : subscriber.state === "active" && item?.state === "scheduled");
+      : subscriber.state === "active" && item?.state === "scheduled" &&
+        (item.segment === "all" || item.segment === subscriber.segment));
     function finish(state, providerId = null, failure = null, due = job.due) {
       db.prepare("UPDATE outbox SET state=?,provider_id=?,failure=?,due=?,lease=NULL,lease_until=NULL WHERE id=? AND lease=?")
         .run(state, providerId, failure, due, job.id, job.lease);
@@ -198,7 +200,10 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       return transaction(() => {
         const row = identify(token, "confirm");
         check(row.state !== "unsubscribed" && (row.state === "active" || now() - row.requested_at < day), 400, "This link is invalid or has expired.");
-        if (row.state === "pending") db.prepare("UPDATE subscribers SET state='active',confirmed_at=? WHERE id=?").run(now(), row.id);
+        if (row.state === "pending") {
+          check(enabledSegments.has(row.segment), 400, "This link is invalid or has expired.");
+          db.prepare("UPDATE subscribers SET state='active',confirmed_at=? WHERE id=?").run(now(), row.id);
+        }
         return { subscribed: true };
       });
     },
@@ -230,7 +235,7 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       check(item, 404, "Campaign was not found.");
       check(item.state === "draft", 409, "An unscheduled campaign draft is required.");
       return { id, subject: item.subject, body: item.body, segment: item.segment,
-        eligible: audienceCount.get(item.segment, item.segment).total };
+        eligible: audienceCount.get(item.segment, item.segment, enabledSegmentJson).total };
     },
     schedule(id, at) {
       check(uuid.test(id) && typeof at === "string", 400, "Campaign ID and schedule time are required.");
@@ -239,7 +244,7 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       return transaction(() => {
         const item = campaign.get(id);
         check(item?.state === "draft", 409, "An unscheduled campaign draft is required.");
-        const audience = campaignAudience.all(item.segment, item.segment);
+        const audience = campaignAudience.all(item.segment, item.segment, enabledSegmentJson);
         check(audience.length > 0, 409, "The segment has no confirmed subscribers.");
         db.prepare("UPDATE campaigns SET state='scheduled',run_at=? WHERE id=?").run(planned, id);
         for (const row of audience) newJob.run(randomUUID(), "campaign", row.id, row.generation, id, planned);

@@ -292,3 +292,19 @@ test("local reconciliation can put the latest unsettled payment first without to
   assert.deepEqual(references(true), ["newer", "older"]);
   assert.equal(store.summary().incomplete, 2);
 });
+
+test("a settled checkout cannot acquire a different payment intent on a later observation", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "payments-intent-"));
+  const store = openPayments(join(folder, "state.sqlite"));
+  t.after(async () => { store.close(); await rm(folder, { recursive: true, force: true }); });
+  const at = Date.UTC(2026, 11, 9);
+  store.reserveOrder(orderId, 1000, "USD", at);
+  const paid = { id: sessionId, status: "complete", payment_status: "paid", payment_intent: intentId };
+  store.observeOrder(orderId, paid, null, null, at);
+  const settled = store.order(orderId);
+  assert.throws(() => store.observeOrder(orderId, { ...paid, payment_intent: "pi_different_fixture" }, null,
+    { id: "evt_fixture_rebound" }, at + 1), { status: 409 });
+  assert.deepEqual(store.order(orderId), settled);
+  assert.equal(store.event("evt_fixture_rebound"), undefined);
+  assert.equal(store.observeOrder(orderId, { ...paid, payment_intent: null }, null, null, at + 2).intent_id, intentId);
+});

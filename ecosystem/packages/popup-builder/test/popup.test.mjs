@@ -26,6 +26,7 @@ test("Validates the exact operator contract and canonical date range", () => {
   const [promotion] = validatePromotions([starting]);
   assert.deepEqual(promotion, starting);
   assert.equal(targets(promotion, "/shop/item/", Date.parse(starting.starts_at)), true);
+  assert.equal(targets(promotion, "/shop/item/", NaN), false);
   assert.equal(targets(promotion, "/shopper", Date.parse(starting.starts_at)), false);
   assert.equal(targets(promotion, "/shop", Date.parse(starting.ends_at)), false);
   assert.equal(targets(promotion, "/", Date.parse(starting.starts_at)), false);

@@ -57,3 +57,7 @@ Download history can be filtered by exact `order_id`, `file_key`,
 inclusive UTC `from` and exclusive `before`. Continue with the returned
 `next_offset` until it is null. Filters only select from the current
 buyer's own delivered records.
+
+The connector rechecks plugin activation and the current paid order after
+file verification, before it sends bytes or consumes a claim. An order
+refunded during verification leaves its download allowance unchanged.

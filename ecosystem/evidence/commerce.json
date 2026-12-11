@@ -4,8 +4,8 @@
   "key": "commerce",
   "version": "1.0.0",
   "artifact": "commerce-1.0.0.zip",
-  "sha256": "a505954a231d174a62a0c10ef86c238a3b3fa268aed00151dd7f4d630bf83f79",
-  "size_bytes": 21436,
+  "sha256": "d5fab930787bec36cd7b05fefa87eed5702b78caeb9e248456499331c581ced9",
+  "size_bytes": 22244,
   "file_count": 12,
-  "expanded_bytes": 61373
+  "expanded_bytes": 64238
 }

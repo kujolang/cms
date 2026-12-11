@@ -89,6 +89,7 @@ test("optional claims expire, stay with the buyer, recheck refunds and atomicall
   const file = join(root, "guide.txt");
   await writeFile(file, bytes, { mode: 0o600 });
   const available = new Map([[firstOrder, 0], [laterOrder, 0]]);
+  let refundAfterRead = false;
   let cmsReads = 0;
   let commerceReads = 0;
   let now = 1_797_000_000_000;
@@ -111,7 +112,9 @@ test("optional claims expire, stay with the buyer, recheck refunds and atomicall
     if (![owner, rotated].some(session => request.headers.authorization === "Bearer " + session) || !available.has(id)) {
       return response.writeHead(404).end();
     }
-    return response.end(JSON.stringify({ id, state: "paid", total_minor: 1000, refunded_minor: available.get(id),
+    const refunded = available.get(id);
+    if (refundAfterRead && id === laterOrder) available.set(id, 1000);
+    return response.end(JSON.stringify({ id, state: "paid", total_minor: 1000, refunded_minor: refunded,
       lines: [{ product: "private-guide", sku: "guide-file", quantity: 1 }] }));
   }));
 
@@ -190,8 +193,9 @@ test("optional claims expire, stay with the buyer, recheck refunds and atomicall
   await (await expect("/v1/claims", owner, 429, { order_id: firstOrder, file_key: "guide" })).body.cancel();
 
   const beforeRefund = await issue(laterOrder);
-  available.set(laterOrder, 1000);
+  refundAfterRead = true;
   await (await expect(beforeRefund.path, owner, 404)).body.cancel();
+  assert.equal(available.get(laterOrder), 1000);
   await (await expect("/v1/claims", owner, 404, { order_id: laterOrder, file_key: "guide" })).body.cancel();
   const history = await (await expect("/v1/history", rotated, 200)).json();
   assert.deepEqual(history.items.map(item => item.claim_id).sort(), [one.claim_id, two.claim_id].sort());
