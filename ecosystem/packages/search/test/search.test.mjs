@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
@@ -25,7 +29,7 @@ async function run(server, t) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {}) {
+async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights, metricsPath = ":memory:" } = {}) {
   const index = [
     row("best", { title: "Café walking paths" }),
     row("good", { summary: "Café walking paths", language: "fr-CA", taxonomies: { category: ["Outdoor Trips"] } }),
@@ -70,7 +74,7 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights } = {
   const cmsOrigin = await run(cms, t);
   const bearer = randomBytes(32).toString("hex");
   const service = createSearchServer({ cmsOrigin, siteOrigin: publicOrigin, adminBearer: bearer, maxDocuments,
-    requestsPerMinute, weights, metricsPath: ":memory:" });
+    requestsPerMinute, weights, metricsPath });
   const serviceOrigin = await run(service, t);
   const operate = (path, method = "GET", headers = {}, body) => fetch(serviceOrigin + path, {
     method, headers: { authorization: "Bearer " + bearer, ...headers }, body,
@@ -282,4 +286,16 @@ test("synthetic relevance checks required and blocked hits, minimum and maximum 
   const result = { results: [{ id: "article:good" }], truncated: true };
   const limits = previewChecks(result, { required_ids: ["article:best"], min_results: 2, max_results: 0, require_complete: true });
   assert.deepEqual(limits, { required_present: false, minimum_met: false, maximum_met: false, complete: false });
+});
+
+test("optional metrics failures preserve eligible public results and flag an incomplete report", async t => {
+  const scratch = await mkdtemp(join(tmpdir(), "cms-search-metrics-"));
+  const metricsPath = join(scratch, "metrics.sqlite");
+  const app = await fixture(t, { metricsPath });
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const db = new DatabaseSync(metricsPath);
+  db.exec("CREATE TRIGGER refuse_write BEFORE INSERT ON query_days BEGIN SELECT RAISE(FAIL, 'fixture write failure'); END;");
+  db.close();
+  assert.ok((await app.query("cafe")).results.length > 0);
+  assert.deepEqual(await (await app.operate("/v1/metrics")).json(), { days: [], incomplete: true });
 });

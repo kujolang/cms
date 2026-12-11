@@ -125,7 +125,7 @@ export function createReviewsServer({
     collection: "SELECT * FROM collections WHERE key=?",
     collections: "SELECT * FROM collections ORDER BY key LIMIT 100",
     write: "INSERT INTO reviews(id,collection,author,title,body,rating,consent,evidence,issuer,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    public: "SELECT * FROM reviews WHERE collection=? AND status='approved' AND (?=0 OR testimonial=1) ORDER BY created_at DESC,id DESC LIMIT 12 OFFSET ?",
+    public: "SELECT * FROM reviews WHERE collection=? AND status='approved' AND (?=0 OR testimonial=1) ORDER BY created_at DESC,id DESC LIMIT 13 OFFSET ?",
     inbox: `SELECT r.*, COALESCE((SELECT MAX(sequence) FROM moderation WHERE review_id=r.id), 0) AS revision
       FROM reviews r WHERE (?='' OR status=?) AND (? IS NULL OR collection=?)
         AND (? IS NULL OR (evidence IS NOT NULL)=?) AND (? IS NULL OR testimonial=?)
@@ -191,8 +191,9 @@ export function createReviewsServer({
   }
 
   function pagination(query, pageSize) {
-    const number = Number(query.get("offset") ?? "0");
-    if (!Number.isInteger(number) || number < 0 || number > 12_000 || number % pageSize) {
+    const raw = query.get("offset") ?? "0";
+    const number = Number(raw);
+    if (!/^\d{1,5}$/u.test(raw) || number > 12_000 || number % pageSize) {
       throw new InputError("Use a valid page offset.");
     }
     return number;
@@ -222,11 +223,15 @@ export function createReviewsServer({
         if (version) throw new InputError("Collection not found.", 404);
         return send(response, 404, notFound, "text/html; charset=utf-8");
       }
+      if (searchParams.size > 1 || [...searchParams.keys()].some(name => name !== "offset")) {
+        throw new InputError("Use the public offset at most once.");
+      }
       const offset = pagination(searchParams, 12);
       const curated = kind === "testimonials";
-      const reviews = sql.public.all(key, curated ? 1 : 0, offset).map(projection);
+      const rows = sql.public.all(key, curated ? 1 : 0, offset);
+      const reviews = rows.slice(0, 12).map(projection);
       if (version) return send(response, 200, { collection, items: reviews, offset });
-      return send(response, 200, publicPage(collection, reviews, curated, offset), "text/html; charset=utf-8");
+      return send(response, 200, publicPage(collection, reviews, curated, offset, rows.length > 12), "text/html; charset=utf-8");
     }
     if (request.headers.origin && request.headers.origin !== sameOrigin) throw new InputError("Origin is not allowed.", 403);
     if (visitor && visitor[1] && visitor[2] === "reviews" && method === "POST") {

@@ -1,16 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { fetchJson } from "./http.mjs";
-import { serviceOrigin, validateCampaign } from "./index.mjs";
+import { serviceOrigin, utcDay, validateCampaign } from "./index.mjs";
 
-const dayMs = 86_400_000;
 const windowDays = 90;
-
-function utcDay(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return NaN;
-  const time = Date.parse(value);
-  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) return NaN;
-  return time / dayMs;
-}
 
 async function breakdown(origin, bearer, range, filters) {
   const url = new URL("/v1/report/breakdown", origin);

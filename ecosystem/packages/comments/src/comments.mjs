@@ -89,7 +89,9 @@ export function openComments(path, now = Date.now) {
       const comments=rows.slice(0,limit).map(row=>ancestry?{...row,
         approval_visible:!row.parent || Boolean(approvedParent.get(row.parent,row.entry_id,row.entry_id,row.parent)),
       }:row);
-      return {comments,next_offset:rows.length>limit && offset+limit<=9999?offset+limit:null,
+      const next = rows.length > limit ? offset + limit : null;
+      return { comments, next_offset: next !== null && next <= 9999 ? next : null,
+        ...(next !== null && next > 9999 && { truncated: true }),
         ...(summary && {states:Object.fromEntries(queueCounts.all(...bindings).map(row=>[row.state,row.count]))})};
     },
     submit(entry, actor, { request_id, parent = null, body }) {

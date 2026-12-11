@@ -203,3 +203,32 @@ test("protected reports filter allowlisted referrers and fill zero days only wit
   assert.equal((await report("referrer=unconfigured.test")).status, 422);
   assert.equal((await report("group=path&fill_days=true")).status, 400);
 });
+
+
+test("new daily dimensions stop at the persisted cap while an existing dimension can increment", async t => {
+  const scratch = await mkdtemp(join(tmpdir(), "cms-analytics-capacity-"));
+  const databasePath = join(scratch, "counts.sqlite");
+  const now = Date.parse("2026-01-12T12:00:00Z");
+  const server = analyticsServer({ siteOrigin: site, adminBearer: bearer, databasePath, now: () => now,
+    allowedPaths: ["/existing", "/new"] });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await rm(scratch, { recursive: true, force: true });
+  });
+  const db = new DatabaseSync(databasePath);
+  const day = Math.floor(now / 86_400_000);
+  const insert = db.prepare("INSERT INTO daily VALUES (?, 'page_view', ?, '', '', 1)");
+  db.exec("BEGIN");
+  insert.run(day, "/existing");
+  for (let index = 0; index < 999; index++) insert.run(day, `/fixture-${index}`);
+  db.exec("COMMIT");
+  db.close();
+  const url = `http://127.0.0.1:${server.address().port}/v1/events`;
+  const record = async path => fetch(url, { method: "POST", headers: { Origin: site, "Content-Type": "application/json" },
+    body: JSON.stringify({ event: "page_view", path }) });
+  const rejected = await record("/new");
+  assert.equal(rejected.status, 429);
+  await rejected.json();
+  assert.equal((await record("/existing")).status, 204);
+});

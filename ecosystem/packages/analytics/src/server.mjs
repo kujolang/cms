@@ -119,10 +119,11 @@ export function analyticsServer({
     PRIMARY KEY (day,event,path,campaign,referrer)
   ) STRICT, WITHOUT ROWID;`);
   const prune = db.prepare("DELETE FROM daily WHERE day < ?");
-  const add = db.prepare(`INSERT INTO daily VALUES (?,?,?,?,?,1)
+  const add = db.prepare(`INSERT INTO daily
+    SELECT ?1,?2,?3,?4,?5,1
+    WHERE EXISTS (SELECT 1 FROM daily WHERE day=?1 AND event=?2 AND path=?3 AND campaign=?4 AND referrer=?5)
+       OR (SELECT COUNT(*) FROM daily WHERE day=?1) < 1000
     ON CONFLICT(day,event,path,campaign,referrer) DO UPDATE SET count=count+1`);
-  const capacity = db.prepare("SELECT COUNT(*) AS count FROM daily WHERE day=?");
-  const find = db.prepare("SELECT count FROM daily WHERE day=? AND event=? AND path=? AND campaign=? AND referrer=?");
   const report = db.prepare("SELECT * FROM daily ORDER BY day DESC, count DESC, event, path, campaign, referrer LIMIT 201");
   const reportFilter = "WHERE day BETWEEN ? AND ? AND (? IS NULL OR event = ?) AND (? IS NULL OR campaign = ?) AND (? IS NULL OR path = ?) AND (? IS NULL OR referrer = ?)";
   const reportTotal = db.prepare(`SELECT COALESCE(SUM(count), 0) AS total FROM daily ${reportFilter}`);
@@ -168,8 +169,10 @@ export function analyticsServer({
         const values = [today, input.event, input.path,
           campaigns.has(input.campaign) ? input.campaign : "", referrers.has(input.referrer) ? input.referrer : ""];
         pruneExpired(today);
-        if (!find.get(...values) && capacity.get(today).count >= 1000) return response(reply, 429, { error: "Daily analytics dimensions exceeded" });
-        add.run(...values);
+        const [date, event, pathname, campaign, referrer] = values;
+        if (!add.run({ "?1": date, "?2": event, "?3": pathname, "?4": campaign, "?5": referrer }).changes) {
+          return response(reply, 429, { error: "Daily analytics dimensions exceeded" });
+        }
         return response(reply, 204);
       }
       const reportPath = path.split("?", 1)[0];

@@ -42,6 +42,9 @@ test("activity pages with cursor and exact filters, omitting raw audit data", as
   const forward=reader.list(new URLSearchParams({after:"0",limit:"1"}));
   assert.equal(forward.checkpoint,1);
   assert.equal(forward.has_more,true);
+  const html = activityPage(forward, new URLSearchParams({ after: "0", limit: "1", through: "3" }));
+  assert.match(html, /after=1&amp;limit=1&amp;through=3.*Newer activity/u);
+  assert.equal(summarizePage(reader.list(new URLSearchParams({ after: "2" }))).truncated, false);
   assert.deepEqual(reader.list(new URLSearchParams({after:forward.checkpoint})).records.map(({id})=>id),[2,3]);
   const aggregate=summarizePage(reader.list(new URLSearchParams({limit:"2"})));
   assert.equal(aggregate.truncated,true);

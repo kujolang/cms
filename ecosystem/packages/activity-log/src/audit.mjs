@@ -105,7 +105,7 @@ export function summarizePage(page) {
     statuses[Object.hasOwn(statuses,group) ? group : "other"]++;
     actions.set(record.action,(actions.get(record.action) ?? 0)+1);
   }
-  return { sampled:page.records.length, truncated:page.next_before !== null, status_counts:statuses,
+  return { sampled:page.records.length, truncated:page.has_more ?? (page.next_before !== null), status_counts:statuses,
     actions:[...actions].map(([action,count])=>({action,count})).sort((left,right)=>right.count-left.count || left.action.localeCompare(right.action,"en")) };
 }
 
@@ -115,8 +115,15 @@ export function activityPage(page, original) {
   const rows = page.records.map(row => "<tr>" + [row.time, row.action, row.actor, row.target_type, row.target_id, row.status]
     .map(value => "<td>" + escape(value) + "</td>").join("") + "</tr>").join("");
   const next = new URLSearchParams(original);
-  if (page.next_before) next.set("before", page.next_before);
-  const link = page.next_before ? '<p><a href="/activity?' + escape(next.toString()) + '">Older activity</a></p>' : "";
+  let label = "";
+  if (page.has_more) {
+    next.set("after", page.checkpoint);
+    label = "Newer activity";
+  } else if (page.next_before) {
+    next.set("before", page.next_before);
+    label = "Older activity";
+  }
+  const link = label ? '<p><a href="/activity?' + escape(next.toString()) + '">' + label + '</a></p>' : "";
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     "<title>CMS Activity</title><main><h1>CMS Activity</h1><form method=GET>" +
     [["action", "Action"], ["actor", "Actor"], ["target_type", "Target type"], ["target_id", "Target ID"], ["method", "HTTP method"], ["status", "HTTP status or class"]].map(([name, label]) =>

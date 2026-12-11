@@ -89,6 +89,10 @@ export function createCommentsServer({ cmsOrigin, databasePath, participation = 
           }
           return send(response, 200, store.decide(decision[1], body.state, body.version, actor.id));
         }
+        const names = [...searchParams.keys()];
+        if (names.length !== new Set(names).size || names.some(name => !["state", "offset", "entry", "before", "limit", "summary", "ancestry"].includes(name))) {
+          throw new CommentError(400, "Use each supported moderation filter at most once");
+        }
         const state = searchParams.get("state") ?? "pending";
         const offset = searchParams.get("offset") ?? "0";
         if (!states.includes(state) || !/^\d{1,4}$/u.test(offset)) throw new CommentError(400, "Invalid moderation query");

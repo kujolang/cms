@@ -17,10 +17,17 @@ async function readReport(file) {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(buffer.subarray(0, size)));
   } finally { await handle.close(); }
 }
+function rgb(value) {
+  const channels = value.split(",").map(channel => channel.trim());
+  if (channels.length !== 3 || channels.some(channel => !/^(?:\d+(?:\.\d+)?|\.\d+)$/u.test(channel))) {
+    throw new Error("Contrast requires three explicit decimal RGB channels per color");
+  }
+  return channels.map(Number);
+}
 const [command, file, path, key, status, ...extra] = process.argv.slice(2);
 try {
   if (command === "contrast" && file && path && key === undefined) {
-    console.log(contrastRatio(file.split(",").map(Number), path.split(",").map(Number)).toFixed(2));
+    console.log(contrastRatio(rgb(file), rgb(path)).toFixed(2));
   } else if (command === "status" && file && path && key && status && !extra.length) {
     console.log(JSON.stringify(updateReview(await readReport(file), path, key, status), null, 2));
   } else if (command === "reconcile" && file && path && key === undefined) {

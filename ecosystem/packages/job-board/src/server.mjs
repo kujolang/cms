@@ -70,7 +70,7 @@ function filters(query) {
   const sort = query.get("sort") ?? "closing";
   check(text.length <= 100 && (!workplace || workplaces.has(workplace)) && (!employment || categories.has(employment)) &&
     (!employer || slug.test(employer)) && ["closing", "title"].includes(sort) &&
-    ["q","workplace","employment","employer","sort","offset","limit"].every(key => query.getAll(key).length <= 1),
+    new Set(query.keys()).size === query.size && [...query.keys()].every(key => ["q","workplace","employment","employer","sort","offset","limit"].includes(key)),
     400, "Invalid listing filters.");
   const limit = number(query.get("limit"), 25, 50);
   check(limit >= 1, 400, "Use a listing page size from 1 to 50.");
@@ -274,7 +274,8 @@ export function createJobBoardServer({
         }
         if (operation === "overview" && !applicationId && method === "GET") return send(response, 200, applications.overview(user, jobId));
         if (operation === "applications" && method === "GET") {
-          if (!applicationId && ["offset", "status", "limit"].some(key => searchParams.getAll(key).length > 1)) {
+          if (!applicationId && (new Set(searchParams.keys()).size !== searchParams.size ||
+              [...searchParams.keys()].some(key => !["offset", "status", "limit"].includes(key)))) {
             throw new JobError(400, "Applicant filters may only be supplied once.");
           }
           const result = applicationId ? applications.detail(user, jobId, applicationId)

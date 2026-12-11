@@ -4,8 +4,8 @@
   "key": "campaign_manager",
   "version": "1.0.0",
   "artifact": "campaign-manager-1.0.0.zip",
-  "sha256": "e2eb4334f2527315f0c5bcafc583e002c12e55f47f64a0e002a7c8301893b8ad",
-  "size_bytes": 14347,
+  "sha256": "384f3051e4f7749438fae188edf27e7dc184786fb564ce79b7971416e8517a79",
+  "size_bytes": 14421,
   "file_count": 13,
-  "expanded_bytes": 33055
+  "expanded_bytes": 33320
 }

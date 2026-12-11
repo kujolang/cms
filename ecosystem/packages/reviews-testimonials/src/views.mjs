@@ -23,10 +23,10 @@ const form = `<section><h2>Share your experience</h2>
 <button type="submit">Submit review</button>
 </form></section>`;
 
-export function publicPage(collection, reviews, testimonials, offset) {
+export function publicPage(collection, reviews, testimonials, offset, hasMore) {
   const kind = testimonials ? "testimonials" : "reviews";
   const key = escape(collection.key);
-  const pages = `<nav aria-label="Review pages">${offset ? `<a href="/${kind}/${key}?offset=${offset - 12}">Previous</a>` : ""}${reviews.length === 12 && offset < 12_000 ? `<a href="/${kind}/${key}?offset=${offset + 12}">Next</a>` : ""}</nav>`;
+  const pages = `<nav aria-label="Review pages">${offset ? `<a href="/${kind}/${key}?offset=${offset - 12}">Previous</a>` : ""}${hasMore && offset < 12_000 ? `<a href="/${kind}/${key}?offset=${offset + 12}">Next</a>` : ""}</nav>`;
   const items = reviews.length ? reviews.map((review) => reviewCard(review, testimonials)).join("") :
     `<p>No published ${kind} yet.</p>`;
   return layout(collection.label + " " + kind, `<nav aria-label="Collection"><a href="/reviews/${key}">Reviews</a><a href="/testimonials/${key}">Testimonials</a></nav><section class="list">${items}</section>${pages}${testimonials ? "" : form}`);

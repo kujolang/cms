@@ -28,3 +28,9 @@ test("reports attributed landing and conversion counts without treating views as
   });
   assert.throws(() => campaignReport(sample, { truncated: false, rows: [{ ...record, count: 1.2 }] }), /count/);
 });
+
+test("saved campaign reports reject invalid calendar dates", () => {
+  const report = { truncated: false, rows: [{ day: "2026-02-30", count: 1, campaign: sample.key,
+    event: "page_view", path: sample.landing }] };
+  assert.throws(() => campaignReport(sample, report), /Invalid Analytics count/u);
+});

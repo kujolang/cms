@@ -66,6 +66,7 @@ export function createSearchServer({
   let minute = -1;
   let issued = 0;
   let pending = 0;
+  let metricsIncomplete = false;
   let previewMinute = -1;
   let previewsIssued = 0;
   let previewPending = false;
@@ -117,7 +118,11 @@ export function createSearchServer({
         try {
           const result = await queryActiveIndex(input);
           if (!result) return send(response, 404, { error: "Search is inactive." });
-          metrics.add(result.results.length === 0);
+          try { metrics.add(result.results.length === 0); }
+          catch {
+            if (!metricsIncomplete) process.emitWarning("Search metrics were not recorded for every query.", { code: "SEARCH_METRICS" });
+            metricsIncomplete = true;
+          }
           return send(response, 200, result);
         } finally {
           pending -= 1;
@@ -132,7 +137,7 @@ export function createSearchServer({
         return send(response, 200, { ...state, last_refresh: state.last_refresh ?? "", refresh_pending: refreshPending });
       }
       if (request.method === "GET" && url.pathname === "/v1/metrics") {
-        return send(response, 200, metrics.read());
+        return send(response, 200, { ...metrics.read(), ...(metricsIncomplete && { incomplete: true }) });
       }
       if (request.method === "POST" && url.pathname === "/v1/index/preview") {
         if (url.search || request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") {

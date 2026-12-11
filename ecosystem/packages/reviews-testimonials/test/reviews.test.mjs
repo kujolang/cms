@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { test } from "node:test";
+import { publicPage } from "../src/views.mjs";
 import { createReviewsServer } from "../src/server.mjs";
 
 const origin = "https://review.example.test";
@@ -173,4 +174,14 @@ test("moderation continuation stays in the selected collection across multiple p
   const last = await (await operator("inbox?collection=roofing&offset=" + page.next_offset)).json();
   assert.deepEqual(last.items.map(row => row.title), ["Fixture 0"]);
   assert.equal(last.next_offset, null);
+});
+
+
+test("public review navigation requires confirmed continuation", async t => {
+  const { api } = await boot(t);
+  assert.equal((await api("/v1/reviews/roofing?offset=0&offset=12")).status, 400);
+  assert.equal((await api("/v1/reviews/roofing?offset=0x0")).status, 400);
+  const collection = { key: "roofing", label: "Roofing" };
+  assert.doesNotMatch(publicPage(collection, [], false, 0, false), />Next<\/a>/u);
+  assert.match(publicPage(collection, [], false, 0, true), /offset=12">Next<\/a>/u);
 });

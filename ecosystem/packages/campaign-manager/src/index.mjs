@@ -35,6 +35,13 @@ export function campaignLink(raw, site) {
   return url.href;
 }
 
+export function utcDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return NaN;
+  const time = Date.parse(value);
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) return NaN;
+  return time / 86_400_000;
+}
+
 export function campaignReport(raw, report) {
   const campaign = validateCampaign(raw);
   if (!Array.isArray(report?.rows) || report.rows.length > 200 || typeof report.truncated !== "boolean") {
@@ -45,7 +52,7 @@ export function campaignReport(raw, report) {
   let conversions = 0;
   for (const row of report.rows) {
     if (row?.campaign !== campaign.key) continue;
-    if (typeof row.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(row.day) ||
+    if (!Number.isInteger(utcDay(row.day)) ||
         !Number.isSafeInteger(row.count) || row.count <= 0) throw new TypeError("Invalid Analytics count");
     const totals = days.get(row.day) ?? { day: row.day, landings: 0, conversions: 0 };
     if (row.event === "page_view" && row.path === campaign.landing) {
