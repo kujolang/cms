@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { createMembershipClient } from "../src/client.mjs";
 import { openMemberships } from "../src/memberships.mjs";
@@ -118,11 +122,16 @@ test("scoped subscription snapshots ignore stale revisions and revoke only their
 });
 
 
-test("resource inventory ends at its supported offset with an explicit truncation signal", t => {
-  const { store } = fixture(t);
-  for (let index = 0; index < 1101; index++) {
-    store.setResource(manager, resource(`fixture-${index}`, { mode: "minimum_rank", rank: 1 }));
-  }
+test("resource inventory supports a legacy database above the current write ceiling", t => {
+  const directory = mkdtempSync(join(tmpdir(), "kujo-members-"));
+  const path = join(directory, "members.db");
+  const store = openMemberships({ path });
+  t.after(() => { store.close(); rmSync(directory, { recursive: true, force: true }); });
+  const legacy = new DatabaseSync(path);
+  try {
+    legacy.exec(`WITH RECURSIVE rows(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM rows WHERE n < 1101)
+      INSERT INTO resources SELECT 'legacy-' || n, 'Title', 'Summary', 'Body', '{"mode":"minimum_rank","rank":1}', 1, 1, 0 FROM rows`);
+  } finally { legacy.close(); }
   assert.equal(store.manageResources(manager, 900).next_offset, 1000);
   const last = store.manageResources(manager, 1000);
   assert.equal(last.resources.length, 100);
