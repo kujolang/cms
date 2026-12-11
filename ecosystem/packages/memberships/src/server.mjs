@@ -35,6 +35,16 @@ async function read(request, fields) {
   return data;
 }
 
+function pageFilters(searchParams, allowed) {
+  const filters = Object.fromEntries(searchParams);
+  const offset = filters.offset ?? "0";
+  if (searchParams.size !== Object.keys(filters).length || !/^\d{1,6}$/u.test(offset) ||
+      Object.keys(filters).some(key => key !== "offset" && !allowed.includes(key))) {
+    throw new MembershipError(400, "Invalid page filters.");
+  }
+  return { ...filters, offset: Number(offset) };
+}
+
 export function createMembershipServer({
   cmsOrigin, statusBearer, subscriptionsBearer, subscriptionTiers = [], databasePath = ".data/memberships.sqlite", now,
 } = {}) {
@@ -108,9 +118,11 @@ export function createMembershipServer({
       if (method === "GET" && pathname === "/v1/admin/tiers") return send(response, 200, { tiers: store.tiers(actor) });
       if (method === "POST" && pathname === "/v1/admin/tiers") return send(response, 200, store.setTier(actor,
         await read(request, ["key", "name", "description", "rank", "active", "expected_version"])));
-      if (method === "GET" && pathname === "/v1/admin/grants") return send(response, 200, {
-        grants: store.grants(actor, Number(searchParams.get("subject")), Number(searchParams.get("offset") ?? 0)),
-      });
+      if (method === "GET" && pathname === "/v1/admin/grants") {
+        const { subject, offset } = pageFilters(searchParams, ["subject"]);
+        if (!/^\d{1,16}$/u.test(subject ?? "")) throw new MembershipError(400, "A valid CMS user ID is required.");
+        return send(response, 200, { grants: store.grants(actor, Number(subject), offset) });
+      }
       if (method === "POST" && pathname === "/v1/admin/grants") {
         if (!permits(actor, "memberships.manage")) throw new MembershipError(403, "Membership manager permission is required.");
         const input = await read(request, ["subject", "tier", "starts_at", "expires_at", "request_id"]);
@@ -126,15 +138,13 @@ export function createMembershipServer({
       if (method === "POST" && pathname === "/v1/admin/resources") return send(response, 200, store.setResource(actor,
         await read(request, ["key", "title", "summary", "body", "rule", "active", "expected_version"])));
       if (method === "GET" && pathname === "/v1/admin/resources") {
-        const params = Object.fromEntries(searchParams);
-        if (searchParams.size !== Object.keys(params).length ||
-            Object.keys(params).some(key => !["offset", "active", "mode", "tier", "maximum_rank", "q"].includes(key)) ||
-            (params.active !== undefined && !["true", "false"].includes(params.active)) ||
+        const params = pageFilters(searchParams, ["active", "mode", "tier", "maximum_rank", "q"]);
+        if ((params.active !== undefined && !["true", "false"].includes(params.active)) ||
             (params.maximum_rank !== undefined && !/^(0|[1-9][0-9]{0,3})$/u.test(params.maximum_rank))) {
           throw new MembershipError(400, "Invalid resource filters.");
         }
-        const { offset = "0", active, maximum_rank, ...filters } = params;
-        return send(response, 200, store.manageResources(actor, Number(offset), { ...filters,
+        const { offset, active, maximum_rank, ...filters } = params;
+        return send(response, 200, store.manageResources(actor, offset, { ...filters,
           ...(active !== undefined && { active: active === "true" }),
           ...(maximum_rank !== undefined && { maximum_rank: Number(maximum_rank) }),
         }));
@@ -142,7 +152,7 @@ export function createMembershipServer({
       const adminResource = /^\/v1\/admin\/resources\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
       if (method === "GET" && adminResource) return send(response, 200, store.inspectResource(actor, adminResource[1]));
       if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200,
-        { events: store.audit(actor, Number(searchParams.get("offset") ?? 0)) });
+        { events: store.audit(actor, pageFilters(searchParams, []).offset) });
       return send(response, 404, { error: "Unknown membership operation." });
     } catch (error) {
       if (response.destroyed) return;

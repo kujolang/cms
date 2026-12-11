@@ -137,6 +137,7 @@ try {
   assert.equal((await request("/v1/admin/coupons", { token: outsider, body: terms })).status, 403);
   assert.equal((await request("/v1/admin/coupons", { token: integrationBearer, body: terms })).status, 401);
   assert.equal((await request("/v1/admin/coupons", { token: manager, body: terms })).status, 200);
+  assert.equal((await request("/v1/admin/coupons?offset=0x0", { token: manager })).status, 400);
   assert.equal((await request("/v1/preview", { token: manager, body: order })).status, 401);
   assert.equal((await request("/v1/preview", { token: adminBearer, body: order })).status, 401);
   const preview = await request("/v1/preview", { token: integrationBearer, body: order });

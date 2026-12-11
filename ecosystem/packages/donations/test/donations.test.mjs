@@ -182,6 +182,9 @@ test("private reconciliation filters ledger times, currency, intervals and curre
   const history = "/v1/admin/contributions";
   const admin = { bearer: f.adminBearer };
   const ledger = await f.call(history + "?view=ledger&currency=USD&interval=once&state=held", admin);
+  for (const query of ["state=paid&state=held", "offset=0x19", "curreny=USD"]) {
+    assert.equal((await f.call(history + "?" + query, admin)).code, 400);
+  }
   assert.equal(ledger.data.items.length, 1);
   const [row] = ledger.data.items;
   assert.equal(row.contribution_id, donor.request_id);

@@ -206,8 +206,15 @@ export function createNewsletterServer({
       const supplied = digest(request.headers.authorization ?? "");
       if (request.headers.origin || !timingSafeEqual(supplied, admin)) throw new NewsletterError(401, "The newsletter operator bearer is required.");
       if (method === "GET" && pathname === "/v1/status") return send(response, 200, store.stats());
-      if (method === "GET" && pathname === "/v1/subscribers") return send(response, 200,
-        { subscribers: store.subscribers(searchParams.get("segment") ?? "all", Number(searchParams.get("offset") ?? 0)) });
+      if (method === "GET" && pathname === "/v1/subscribers") {
+        const filters = Object.fromEntries(searchParams);
+        const offset = filters.offset ?? "0";
+        if (searchParams.size !== Object.keys(filters).length ||
+            Object.keys(filters).some(key => !["segment", "offset"].includes(key)) || !/^\d{1,5}$/u.test(offset)) {
+          throw new NewsletterError(400, "Invalid subscriber filters.");
+        }
+        return send(response, 200, { subscribers: store.subscribers(filters.segment ?? "all", Number(offset)) });
+      }
       if (method === "GET" && pathname === "/v1/campaigns") {
         const filters = Object.fromEntries(searchParams);
         if (searchParams.size !== Object.keys(filters).length ||

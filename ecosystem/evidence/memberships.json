@@ -4,8 +4,8 @@
   "key": "memberships",
   "version": "1.0.0",
   "artifact": "memberships-1.0.0.zip",
-  "sha256": "693a0bb01f8af0f84a585f6a73442499d59a552ab4def479cd23add41b3c4180",
-  "size_bytes": 24046,
+  "sha256": "e1bded5966257c60c98c1370949afe43fb9f5b434be962ad3e51554fa3ab990c",
+  "size_bytes": 24212,
   "file_count": 15,
-  "expanded_bytes": 67700
+  "expanded_bytes": 68408
 }

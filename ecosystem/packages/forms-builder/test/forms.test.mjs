@@ -215,6 +215,7 @@ test("the authenticated inbox filters notification, historic revision, and UTC w
   assert.equal(earlier.items[0].revision, 1);
   assert.equal(earlier.next_offset, null);
   assert.equal((await operator("inbox?revision=1&revision=2")).status, 400);
+  assert.equal((await operator("inbox?offset=0x0")).status, 400);
   assert.equal((await request("/v1/admin/inbox?notification=off")).status, 401);
   for (let i = 0; i < 25; i++) {
     time += 60_001;

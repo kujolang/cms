@@ -355,8 +355,9 @@ export function createFormsServer({
     if (method === "GET" && pathname === "/v1/admin/inbox") {
       const key = searchParams.get("form") ?? "";
       const status = searchParams.get("status") ?? "";
-      const offset = Number(searchParams.get("offset") ?? "0");
-      if (key && !keyPattern.test(key) || status && !statusValues.includes(status) || !Number.isInteger(offset) || offset < 0 || offset > 10_000) {
+      const rawOffset = searchParams.get("offset") ?? "0";
+      const offset = Number(rawOffset);
+      if (key && !keyPattern.test(key) || status && !statusValues.includes(status) || !/^\d{1,5}$/u.test(rawOffset) || offset > 10_000) {
         throw new FormError("Invalid inbox filters.");
       }
       const filters = Object.fromEntries(searchParams);

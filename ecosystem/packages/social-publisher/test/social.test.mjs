@@ -257,6 +257,7 @@ test("the scheduled queue orders by delivery and paginates only authorized rows"
   const page = await f.call(route + "?order=scheduled", { actor: reviewer });
   assert.deepEqual(page.items.slice(0, 3).map(row => row.id), [foreign.request_id, second.request_id, first.request_id]);
   assert.equal(page.next_offset, 25);
+  await f.call(route + "?offset=0x19", { actor: reviewer, expected: 400 });
   assert.equal((await f.call(route + "?order=scheduled&offset=" + page.next_offset, { actor: reviewer })).items.length, 2);
   assert.deepEqual((await f.call(route + "?order=scheduled", { actor: other })).items.map(row => row.id), [foreign.request_id]);
   assert.equal(f.posted.length, 0);

@@ -195,6 +195,8 @@ try {
     body: { post_id: reply.id, reason: "off_topic" } });
   await request("/v1/admin/reports", { token: second.token, status: 403 });
   const queue = await request("/v1/admin/reports", { token: manager.token });
+  await request("/v1/admin/reports?state=open&state=resolved", { token: manager.token, status: 400 });
+  await request("/v1/groups/member-lounge/threads?offset=0x0", { token: first.token, status: 400 });
   assert.equal(queue.reports.at(0).id, report.id);
   await request("/v1/admin/posts/" + reply.id, { token: manager.token,
     body: { action: "hide", expected_version: queue.reports[0].post_version } });

@@ -143,6 +143,8 @@ try {
     body: "Fictitious private member content", active: true, expected_version: 0, rule: { mode: "minimum_rank", rank: 3 } };
   await membership("/v1/admin/resources", { token: manager.token, body: confidential });
   const inventory = await membership("/v1/admin/resources", { token: manager.token });
+  await membership("/v1/admin/resources?offset=0x0", { token: manager.token, status: 400 });
+  await membership("/v1/admin/grants?subject=1&subject=2", { token: manager.token, status: 400 });
   assert.deepEqual(inventory.data.resources.map(row => [row.key, row.version]), [[confidential.key, 1]]);
   assert.ok(!JSON.stringify(inventory.data).includes(confidential.body));
   await membership("/v1/admin/resources", { token: member.token, status: 403 });

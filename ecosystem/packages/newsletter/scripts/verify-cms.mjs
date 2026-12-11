@@ -153,6 +153,8 @@ try {
   await newsletter("/subscribe", { body: sample, status: 202 });
   await newsletter("/subscribe", { body: sample, status: 202 });
   await newsletter("/v1/subscribers", { status: 401 });
+  await newsletter("/v1/subscribers?segment=general&segment=all", { token: adminBearer, status: 400 });
+  await newsletter("/v1/subscribers?offset=0x0", { token: adminBearer, status: 400 });
   await newsletter("/v1/work", { body: {}, token: adminBearer });
   assert.equal(sandbox.length, 1);
   const token = (message) => new URL(message.text.match(/https:[^\s]+/u)[0]).searchParams.get("token");

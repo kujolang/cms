@@ -271,7 +271,8 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
           AND (? IS NULL OR instr(lower(title),lower(?))>0) ORDER BY key LIMIT 101 OFFSET ?`)
         .all(active === null ? null : Number(active), active === null ? null : Number(active), mode, mode, tier, tier, maximumRank, maximumRank, q, q, offset);
       return { resources: rows.slice(0, 100).map(row => ({ ...row, rule: JSON.parse(row.rule), active: row.active === 1 })),
-        next_offset: rows.length === 101 ? offset + 100 : null };
+        next_offset: rows.length === 101 && offset + 100 <= 1000 ? offset + 100 : null,
+        ...(rows.length === 101 && offset + 100 > 1000 && { truncated: true }) };
     },
     audit(actor, offset) {
       manage(actor);

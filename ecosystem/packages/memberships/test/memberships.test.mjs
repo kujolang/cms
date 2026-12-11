@@ -116,3 +116,16 @@ test("scoped subscription snapshots ignore stale revisions and revoke only their
   assert.equal(store.readResource(user, "gold-reading").key, "gold-reading");
   assert.equal(store.stats().active_grants, 1);
 });
+
+
+test("resource inventory ends at its supported offset with an explicit truncation signal", t => {
+  const { store } = fixture(t);
+  for (let index = 0; index < 1101; index++) {
+    store.setResource(manager, resource(`fixture-${index}`, { mode: "minimum_rank", rank: 1 }));
+  }
+  assert.equal(store.manageResources(manager, 900).next_offset, 1000);
+  const last = store.manageResources(manager, 1000);
+  assert.equal(last.resources.length, 100);
+  assert.equal(last.next_offset, null);
+  assert.equal(last.truncated, true);
+});

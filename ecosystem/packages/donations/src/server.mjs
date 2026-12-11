@@ -191,8 +191,14 @@ export function createDonationsServer({
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return reply(res, 200, { campaigns: options.size, ...store.summary() });
     if (method === "GET" && pathname === "/v1/admin/contributions") {
-      const offset = Number(searchParams.get("offset") ?? "0");
-      if (!Number.isInteger(offset) || offset < 0 || offset > 10_000 || offset % 25) throw new DonationError("Use a valid history offset.");
+      const filters = ["offset", "campaign", "from", "until", "currency", "interval", "state", "view"];
+      const supplied = [...searchParams.keys()];
+      if (new Set(supplied).size !== supplied.length || supplied.some(name => !filters.includes(name))) {
+        throw new DonationError("Use each supported history filter at most once.");
+      }
+      const rawOffset = searchParams.get("offset") ?? "0";
+      const offset = Number(rawOffset);
+      if (!/^\d{1,5}$/u.test(rawOffset) || offset > 10_000 || offset % 25) throw new DonationError("Use a valid history offset.");
       const campaign = searchParams.get("campaign");
       if (campaign !== null && !key.test(campaign)) throw new DonationError("Use a valid campaign key.");
       const timestamp = name => {

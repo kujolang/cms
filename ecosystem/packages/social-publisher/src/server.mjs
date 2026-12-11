@@ -75,8 +75,9 @@ export function createSocialPublisher({
         return reply(response, result.reused ? 200 : 201, result.post);
       }
       if (method === "GET") {
-        const offset = Number(searchParams.get("offset") ?? 0);
-        if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % 25) throw new SocialError(400, "Use an offset in multiples of 25.");
+        const rawOffset = searchParams.get("offset") ?? "0";
+        const offset = Number(rawOffset);
+        if (!/^\d{1,6}$/u.test(rawOffset) || offset > 100_000 || offset % 25) throw new SocialError(400, "Use an offset in multiples of 25.");
         const state = searchParams.get("state");
         if (searchParams.getAll("state").length > 1 ||
             (state !== null && !["draft", "approved", "retry", "delivering", "delivered", "needs_review", "canceled", "failed"].includes(state))) {

@@ -86,9 +86,15 @@ export function createDiscountServer({
       if (!identity.authenticated || !Number.isSafeInteger(actor?.id) || actor.id <= 0 || actor.status !== "active") {
         throw new DiscountError(401, "The CMS session is inactive.");
       }
-      if (method === "GET" && pathname === "/v1/admin/coupons") return send(response, 200, {
-        coupons: store.list(actor, Number(searchParams.get("offset") ?? 0)),
-      });
+      if (method === "GET" && pathname === "/v1/admin/coupons") {
+        const filters = Object.fromEntries(searchParams);
+        const offset = filters.offset ?? "0";
+        if (searchParams.size !== Object.keys(filters).length ||
+            Object.keys(filters).some(key => !["offset"].includes(key)) || !/^\d{1,5}$/u.test(offset)) {
+          throw new DiscountError(400, "Invalid coupon list filters.");
+        }
+        return send(response, 200, { coupons: store.list(actor, Number(offset)) });
+      }
       if (method === "GET" && pathname === "/v1/admin/redemptions") {
         const params = Object.fromEntries(searchParams);
         const { code, currency, minimum, from, before, offset = "0" } = params;

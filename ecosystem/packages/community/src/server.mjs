@@ -35,6 +35,16 @@ async function read(request, fields) {
   return data;
 }
 
+function pageFilters(searchParams, allowed) {
+  const filters = Object.fromEntries(searchParams);
+  const offset = filters.offset ?? "0";
+  if (searchParams.size !== Object.keys(filters).length || !/^\d{1,6}$/u.test(offset) ||
+      Object.keys(filters).some(key => key !== "offset" && !allowed.includes(key))) {
+    throw new CommunityError(400, "Invalid page filters.");
+  }
+  return { ...filters, offset: Number(offset) };
+}
+
 export function createCommunityServer({
   cmsOrigin, membershipsOrigin, statusBearer, databasePath = ".data/community.sqlite", now,
 } = {}) {
@@ -99,7 +109,6 @@ export function createCommunityServer({
         }
         return send(response, 200, store.saveProfile(actor, input));
       }
-      const offset = Number(searchParams.get("offset") ?? 0);
       if (method === "GET" && pathname === "/v1/admin/groups") {
         return send(response, 200, { groups: store.managedGroups(actor) });
       }
@@ -115,10 +124,13 @@ export function createCommunityServer({
         }
         return send(response, 200, store.setGroup(actor, input));
       }
-      if (method === "GET" && pathname === "/v1/admin/reports") return send(response,200,{reports:store.moderatorQueue(actor,offset,{
-        group:searchParams.get("group") ?? "",reason:searchParams.get("reason") ?? "",state:searchParams.get("state") ?? "",
-      })});
-      if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200, { events: store.audit(actor, offset) });
+      if (method === "GET" && pathname === "/v1/admin/reports") {
+        const { offset, ...filters } = pageFilters(searchParams, ["group", "reason", "state"]);
+        return send(response, 200, { reports: store.moderatorQueue(actor, offset, filters) });
+      }
+      if (method === "GET" && pathname === "/v1/admin/audit") {
+        return send(response, 200, { events: store.audit(actor, pageFilters(searchParams, []).offset) });
+      }
       const moderation = /^\/v1\/admin\/(threads|posts|reports)\/([a-f0-9-]{36})$/u.exec(pathname);
       if (method === "POST" && moderation) {
         return send(response, 200, store.moderate(actor, moderation[1].slice(0, -1), moderation[2], await read(request, ["action", "expected_version"])));
@@ -131,15 +143,15 @@ export function createCommunityServer({
       const membershipTiers = await tiers(session);
       if (method === "GET" && pathname === "/v1/groups") return send(response, 200, { groups: store.groups(membershipTiers) });
       if (method === "GET" && groupRoute) {
-        const limit=searchParams.get("limit") ?? "50";
-        const value=searchParams.get("counts");
-        if (!/^\d{1,2}$/u.test(limit) || (value!==null && !["true","false"].includes(value))) throw new CommunityError(400,"Invalid discussion page.");
-        return send(response,200,store.threadPage(groupRoute[1],membershipTiers,offset,{search:searchParams.get("q") ?? "",
-          state:searchParams.get("state") ?? "",order:searchParams.get("order") ?? "activity",limit:Number(limit),counts:value==="true"}));
+        const { offset, limit = "50", counts = "false", q: search = "", state = "", order = "activity" } =
+          pageFilters(searchParams, ["limit", "counts", "q", "state", "order"]);
+        if (!/^\d{1,2}$/u.test(limit) || !["true", "false"].includes(counts)) throw new CommunityError(400, "Invalid discussion page.");
+        return send(response, 200, store.threadPage(groupRoute[1], membershipTiers, offset,
+          { search, state, order, limit: Number(limit), counts: counts === "true" }));
       }
       if (method === "POST" && groupRoute) return send(response, 201,
         store.create(actor, membershipTiers, groupRoute[1], await read(request, ["title", "body"])));
-      if (method === "GET" && threadRoute && !threadRoute[2]) return send(response, 200, store.read(threadRoute[1], membershipTiers, offset));
+      if (method === "GET" && threadRoute && !threadRoute[2]) return send(response, 200, store.read(threadRoute[1], membershipTiers, pageFilters(searchParams, []).offset));
       if (method === "POST" && threadRoute?.[2] === "replies") return send(response, 201,
         store.reply(actor, membershipTiers, threadRoute[1], await read(request, ["body"])));
       if (method === "POST" && threadRoute?.[2] === "reports") {
