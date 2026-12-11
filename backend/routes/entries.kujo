@@ -1,3 +1,4 @@
+from backend.routes.content_workflows import reviewed_schedule_snapshot_sql
 from backend.core.utils import dict_get_or, ensure_json_text, parse_list_query
 from backend.core.http import fail, get_header, guard_request, idempotency_complete, ok, req_ip, write_audit
 
@@ -771,82 +772,27 @@ export register_entry_routes := func(server, ctx) {
 		db := ctx["db"]
 		now_ts := now()
 
-		publish_rows := []
-		publish_err := null
-		try {
-			publish_rows = db_query(
-				db,
-				"SELECT id FROM entries WHERE status = 'scheduled' AND published_at IS NOT NULL AND CASE WHEN instr(CAST(published_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', published_at) AS INTEGER) * 1000 ELSE CAST(published_at AS INTEGER) END <= ? ORDER BY id ASC LIMIT 500",
-				[current_timestamp()]
-			)
-		} except e {
-			publish_err = e
-		}
-		if type(publish_err) != "null" {
-			return fail(cfg, 500, "db_query_failed", "Failed to load scheduled publish queue", {})
-		}
-
+		now_epoch := current_timestamp()
 		published_ids := []
-		for row in publish_rows {
-			entry_id := to_int(dict_get_or(row, "id", 0))
-			if entry_id <= 0 {
-				continue
-			}
-			update_err := null
-			try {
-				db_execute(
-					db,
-					"UPDATE entries SET status = 'published', updated_at = ? WHERE id = ?",
-					[now_ts, entry_id]
-				)
-			} except e {
-				update_err = e
-			}
-			if type(update_err) != "null" {
-				return fail(cfg, 500, "scheduler_failed", "Failed to publish scheduled entry", {
-					"entry_id": entry_id
-				})
-			}
-			published_ids = push(published_ids, entry_id)
-		}
-
-		unpublish_rows := []
-		unpublish_err := null
 		try {
-			unpublish_rows = db_query(
-				db,
-				"SELECT id FROM entries WHERE status = 'published' AND unpublish_at IS NOT NULL AND CASE WHEN instr(CAST(unpublish_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', unpublish_at) AS INTEGER) * 1000 ELSE CAST(unpublish_at AS INTEGER) END <= ? ORDER BY id ASC LIMIT 500",
-				[current_timestamp()]
-			)
+			publish_rows := db_query(db,
+				"UPDATE entries SET status = 'published', updated_at = ? WHERE id IN (SELECT entries.id FROM entries LEFT JOIN reviewed_entry_schedules review ON review.entry_id = entries.id WHERE entries.status = 'scheduled' AND entries.published_at IS NOT NULL AND CASE WHEN instr(CAST(entries.published_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', entries.published_at) AS INTEGER) * 1000 ELSE CAST(entries.published_at AS INTEGER) END <= ? AND (review.entry_id IS NULL OR review.snapshot = " + reviewed_schedule_snapshot_sql + ") ORDER BY entries.id LIMIT 500) RETURNING id",
+				[now_ts, now_epoch])
+			for row in publish_rows { published_ids = push(published_ids, row["id"]) }
+			published_ids = sort(published_ids)
 		} except e {
-			unpublish_err = e
-		}
-		if type(unpublish_err) != "null" {
-			return fail(cfg, 500, "db_query_failed", "Failed to load scheduled unpublish queue", {})
+			return fail(cfg, 500, "scheduler_failed", "Failed to publish scheduled entries", {})
 		}
 
 		unpublished_ids := []
-		for row in unpublish_rows {
-			entry_id := to_int(dict_get_or(row, "id", 0))
-			if entry_id <= 0 {
-				continue
-			}
-			update_err := null
-			try {
-				db_execute(
-					db,
-					"UPDATE entries SET status = 'archived', unpublish_at = NULL, updated_at = ? WHERE id = ?",
-					[now_ts, entry_id]
-				)
-			} except e {
-				update_err = e
-			}
-			if type(update_err) != "null" {
-				return fail(cfg, 500, "scheduler_failed", "Failed to unpublish scheduled entry", {
-					"entry_id": entry_id
-				})
-			}
-			unpublished_ids = push(unpublished_ids, entry_id)
+		try {
+			unpublish_rows := db_query(db,
+				"UPDATE entries SET status = 'archived', unpublish_at = NULL, updated_at = ? WHERE id IN (SELECT id FROM entries WHERE status = 'published' AND unpublish_at IS NOT NULL AND CASE WHEN instr(CAST(unpublish_at AS TEXT), '-') > 0 THEN CAST(strftime('%s', unpublish_at) AS INTEGER) * 1000 ELSE CAST(unpublish_at AS INTEGER) END <= ? ORDER BY id LIMIT 500) RETURNING id",
+				[now_ts, now_epoch])
+			for row in unpublish_rows { unpublished_ids = push(unpublished_ids, row["id"]) }
+			unpublished_ids = sort(unpublished_ids)
+		} except e {
+			return fail(cfg, 500, "scheduler_failed", "Failed to unpublish scheduled entries", {})
 		}
 		audit_err := null
 		try {

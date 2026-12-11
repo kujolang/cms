@@ -264,12 +264,15 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       if (action === "approve" || action === "request_changes") {
         const accept = action === "approve";
         const reopen = !accept && row.stage === "approved";
-        rule(row.stage === "review_requested" || reopen, 409, "A pending review or stale approval is required.");
+        const unscheduled = !accept && row.stage === "queued";
+        rule(row.stage === "review_requested" || reopen || unscheduled, 409, "A pending review, stale approval, or returned draft is required.");
         const entry = await cms(token, "/v1/entries/" + entryId);
         if (accept) rule(currentReview(row, entry), 409, "The draft changed or needs a fresh review.");
         if (reopen) rule(entry.status === "draft" && entry.updated_at && !currentReview(row, entry),
           409, "Only a changed approved draft can be returned for review.");
-        return advance(row, actor, { stage: accept ? "approved" : "changes_requested", note }, action, row.assignee_id);
+        if (unscheduled) rule(entry.status === "draft" && entry.updated_at, 409, "Return the scheduled entry to draft before requesting changes.");
+        return advance(row, actor, { stage: accept ? "approved" : "changes_requested", note,
+          ...(unscheduled && { cms_version: null, run_at: null }) }, action, row.assignee_id);
       }
       rule(action === "schedule" || action === "publish", 400, "Unknown editorial operation.");
       rule(row.stage === "approved", 409, "An approved draft is required.");

@@ -33,6 +33,8 @@ null values and `v` followed by the text for every other value. Keep the
 `:` and the numerically sorted term IDs separated by commas to the
 concatenated lowercase digests, then SHA-256 the result.
 
+When Editorial Workflow uses guarded compose to schedule an entry, CMS saves a comparison snapshot in the same transaction. The native scheduler promotes the entry only while its reviewed fields, taxonomy assignments and publication time still match. To revise a blocked entry, return it to draft and reopen review. Existing schedules without a snapshot continue on the standard scheduler path.
+
 ZIP and media uploads can use base64 API upload endpoints for bounded administration forms. A filesystem media adapter can read a verified object with `mediaFile` and stream the decoded bytes from its own public route; the example does this at `/media/:key`. For larger or distributed deployments, use a two-step trusted adapter:
 
 - accept multipart bytes under the adapter's normal ingress limits;

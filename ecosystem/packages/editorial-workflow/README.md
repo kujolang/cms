@@ -29,7 +29,7 @@ npm run --silent cli -- calendar 2026-12-01 2027-01-01
 npm run --silent cli -- inbox
 ```
 
-Use each returned workflow version for the next operation. To publish immediately, use the explicit `publish` action. To request changes, use `request_changes` and an optional note. If an approved draft changes in CMS, the assigned reviewer can use `request_changes` to notify the writer and reopen the workflow. The writer then requests a fresh review for the updated version. The native scheduler owns scheduled publication and must be running for queued entries to go live.
+Use each returned workflow version for the next operation. To publish immediately, use the explicit `publish` action. To request changes, use `request_changes` and an optional note. If an approved draft changes in CMS, the assigned reviewer can use `request_changes` to notify the writer and reopen the workflow. The writer then requests a fresh review for the updated version. The native scheduler owns scheduled publication and must be running for queued entries to go live. In current CMS versions it checks newly composed Editorial Workflow schedules against their approved content, taxonomy assignments, and schedule. If an edit blocks publication, return the entry to draft in CMS, then have the assigned reviewer use `request_changes` to reopen it for review. Older schedules without a native snapshot retain their existing behavior.
 
 ## Service API
 

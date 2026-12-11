@@ -239,3 +239,20 @@ test("legacy queued records retain schedule checks with explicit content verific
   assert.equal(observed.content_verified, false);
   assert.equal((await app.action(editor, queued.version, "sync")).stage, "published");
 });
+
+
+test("only the assigned reviewer can reopen a queued entry returned to draft", async t => {
+  const { assign, action, set, workflow } = fixture(t);
+  await assign();
+  await action(author, 1, "request_review");
+  await action(editor, 2, "approve");
+  const queued = await action(editor, 3, "schedule", { at: tomorrow });
+  await assert.rejects(action(editor, queued.version, "request_changes"), { status: 409 });
+  set({ status: "draft", body: "New draft", updated_at: "r4" });
+  await assert.rejects(action(author, queued.version, "request_changes"), { status: 403 });
+  const reopened = await action(editor, queued.version, "request_changes");
+  assert.equal(reopened.stage, "changes_requested");
+  assert.equal(reopened.run_at, null);
+  assert.equal(workflow.stats().queued, 0);
+  assert.equal((await action(author, reopened.version, "request_review")).cms_version, "r4");
+});

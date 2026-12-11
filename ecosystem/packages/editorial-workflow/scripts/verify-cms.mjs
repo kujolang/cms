@@ -213,7 +213,27 @@ try {
   assert.equal(observed.version, queued.version);
   const synced = await workflow(editor, item + "/actions", { action: "sync", expected_version: queued.version });
   assert.equal(synced.stage, "published");
-  console.log("Distinct assignments and inbox notifications, stale approval recovery, fresh review, native scheduling, calendar and publication verified");
+  const held = check(await call("/v1/entries", { method: "POST", body: {
+    content_type_key: draft.content_type_key, slug: "blocked-reviewed-schedule", title: "Reviewed hold", body: "Reviewed draft.", status: "draft",
+  } }), 201);
+  const heldPath = "/v1/entries/" + held.id;
+  const due = new Date(Date.now() - 60_000).toISOString();
+  const current = check(await call(heldPath), 200);
+  check(await call(heldPath + "/compose", { method: "PATCH", body: {
+    entry: { status: "scheduled", published_at: due }, expected_entry_sha256: composeEntryHash(current),
+    revision_note: "editorial-workflow:fixture-reviewed-hold",
+  } }), 200);
+  check(await call(heldPath + "/compose", { method: "PATCH", body: { entry: { body: "Revised after review." } } }), 200);
+  const legacy = check(await call("/v1/entries", { method: "POST", body: {
+    content_type_key: draft.content_type_key, slug: "legacy-schedule-fixture", title: "Legacy schedule", body: "Legacy draft.",
+    status: "scheduled", published_at: due,
+  } }), 201);
+  const processed = check(await call("/v1/entries/scheduler/run", { method: "POST", body: {} }), 200);
+  assert.ok(processed.published_ids.includes(legacy.id));
+  assert.ok(!processed.published_ids.includes(held.id));
+  check(await call(heldPath, { token: null }), 404);
+  assert.equal(check(await call(heldPath), 200).status, "scheduled");
+  console.log("Editorial review, native publication, changed-content blocking and legacy scheduling verified");
 } finally {
   if (cms.pid && cms.exitCode === null && cms.signalCode === null) {
     cms.kill("SIGTERM");

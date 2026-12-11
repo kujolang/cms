@@ -28,6 +28,9 @@ func entry_compose_hash(entry, term_rows) {
 	return sha256(join(field_digests, "") + ":" + join(term_ids, ","))
 }
 
+// Use the same canonical SQLite projection at approval and at scheduler execution.
+export reviewed_schedule_snapshot_sql := "json_array(entries.content_type_key, entries.slug, entries.title, entries.excerpt, entries.body, entries.meta_json, entries.author_id, entries.published_at, entries.unpublish_at, (SELECT group_concat(term_id, ',') FROM (SELECT term_id FROM entry_terms WHERE entry_id = entries.id ORDER BY term_id)))"
+
 export register_content_workflow_routes := func(server, ctx) {
 	server = server.route("PATCH", "/v1/entries/:id/compose", func(req) {
 		guard := guard_request(req, ctx, true); if guard["ok"] == false { return guard["response"] }
@@ -110,6 +113,9 @@ export register_content_workflow_routes := func(server, ctx) {
 			if has_entry_changes { db_execute(ctx["db"], "UPDATE entries SET title = ?, slug = ?, status = ?, excerpt = ?, body = ?, meta_json = ?, published_at = ?, unpublish_at = ? WHERE id = ?", [title_value, slug_value, status_value, excerpt_value, content_value, meta_value, published_value, unpublish_value, entry_id_value]) }
 			if has_term_changes { db_execute(ctx["db"], "DELETE FROM entry_terms WHERE entry_id = ?", [entry_id_value]); for term_id_value in term_ids_value { db_execute(ctx["db"], "INSERT INTO entry_terms (entry_id, term_id, created_at) VALUES (?, ?, ?)", [entry_id_value, term_id_value, now()]) } }
 			db_execute(ctx["db"], "UPDATE entries SET updated_at = printf('%.3f', MAX(CAST(updated_at AS REAL) + 0.001, ?)) WHERE id = ?", [current_timestamp() / 1000.0, entry_id_value])
+			if check_entry_hash && has_key(entry_changes, "status") == 1 && status_value == "scheduled" && starts_with(revision_note_value, "editorial-workflow:") {
+				db_execute(ctx["db"], "INSERT INTO reviewed_entry_schedules (entry_id, snapshot) SELECT id, " + reviewed_schedule_snapshot_sql + " FROM entries WHERE id = ? ON CONFLICT(entry_id) DO UPDATE SET snapshot = excluded.snapshot", [entry_id_value])
+			}
 			updated_entry_rows = db_query(ctx["db"], "SELECT * FROM entries WHERE id = ? LIMIT 1", [entry_id_value])
 			updated_terms_rows = db_query(ctx["db"], "SELECT t.id, t.name, t.slug, tx.taxonomy_key FROM taxonomy_terms t INNER JOIN taxonomies tx ON tx.id = t.taxonomy_id INNER JOIN entry_terms et ON et.term_id = t.id WHERE et.entry_id = ? ORDER BY tx.taxonomy_key, t.name", [entry_id_value])
 			if len(updated_entry_rows) != 1 || len(revision_rows) != 1 {
