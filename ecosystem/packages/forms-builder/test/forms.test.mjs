@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test } from "node:test";
+import { formDefinition } from "../src/form.mjs";
 import { createFormsServer } from "../src/server.mjs";
 
 const origin = "https://forms.example.test";
@@ -227,4 +228,9 @@ test("the authenticated inbox filters notification, historic revision, and UTC w
   const final = await find("revision=2&offset=" + page.next_offset);
   assert.equal(final.items.length, 1);
   assert.equal(final.next_offset, null);
+});
+
+test("authored field and option lists reject missing items", () => {
+  assert.throws(() => formDefinition({ ...definition, fields: Array(1) }), /unsupported fields/u);
+  assert.throws(() => formDefinition({ ...definition, fields: [{ ...definition.fields[1], options: Array(2) }] }), /characters/u);
 });

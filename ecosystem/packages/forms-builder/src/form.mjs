@@ -32,7 +32,7 @@ export function formDefinition(input) {
   if (!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > 24 ||
       typeof input.published !== "boolean") throw new FormError("Define 1–24 fields and a publication state.");
   const prior = new Map();
-  const fields = input.fields.map((field) => {
+  const fields = Array.from(input.fields, (field) => {
     assertShape(field, ["key", "label", "type", "required", "options", "when"]);
     if (typeof field.key !== "string" || !keyPattern.test(field.key) || prior.has(field.key) ||
         !fieldTypes.includes(field.type) || typeof field.required !== "boolean") {
@@ -43,7 +43,7 @@ export function formDefinition(input) {
       if (!Array.isArray(field.options) || field.options.length < 2 || field.options.length > 15) {
         throw new FormError("Select fields require 2–15 options.", 400, field.key);
       }
-      normalized.options = field.options.map((option) => text(option, 80, field.key));
+      normalized.options = Array.from(field.options, (option) => text(option, 80, field.key));
       if (new Set(normalized.options).size !== normalized.options.length) throw new FormError("Select options must be distinct.", 400, field.key);
     } else if (field.options !== undefined) throw new FormError("Options are supported on select fields.", 400, field.key);
     if (field.when !== undefined) {
