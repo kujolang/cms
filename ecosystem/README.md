@@ -106,11 +106,15 @@ Only a completed end-to-end acceptance record qualifies a package as release
 ready. Artifact publication, repository creation, deployment and merges require
 separate authorization.
 
-To verify built candidate digests and evaluate the whole acceptance graph, run
+To verify built candidate digests, packed manifest identities and detached
+receipt counts, and evaluate the whole acceptance graph, run
 `node ecosystem/scripts/certify.mjs --summary`. Review the full JSON report by
 omitting `--summary`. A nonzero exit means at least one mission has open release
 acceptance or missing evidence. Use `--artifact-check` in build verification to
 check candidate archive bytes independently of release approval.
+The final hosted acceptance step uses strict certification and exits nonzero
+when any mission remains pending. Rebuild the blueprint ZIPs before updating the
+local catalog when a blueprint source manifest changes.
 
 ## Try the expansion packages together
 
