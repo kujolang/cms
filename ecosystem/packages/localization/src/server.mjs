@@ -223,7 +223,10 @@ export function createLocalizationServer({ cmsOrigin, siteOrigin, statusBearer, 
       const record = await cms("/v1/entries/by-slug/" + result.translation.type + "/" + result.translation.slug, AbortSignal.timeout(4000));
       const fresh = buildProjection([record], options, site).routes.get(result.translation.path.slice("/lang/".length));
       if (!fresh || fresh.group !== result.translation.group) throw new LocalizationError(404, "Published localized route changed.");
-      return send(response, 200, article(result, record, options.definitions.get(result.resolved_locale)), "text/html; charset=utf-8",
+      const groupWithFreshRecord = new Map(current.groups.get(fresh.type + "/" + fresh.group));
+      groupWithFreshRecord.set(fresh.locale, fresh);
+      const verified = describe(groupWithFreshRecord, fresh.locale, options, { exact: true });
+      return send(response, 200, article(verified, record, options.definitions.get(fresh.locale)), "text/html; charset=utf-8",
         { "content-security-policy": "default-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
     } catch (error) {
       if (response.destroyed) return;

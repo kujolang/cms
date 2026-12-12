@@ -75,3 +75,5 @@ the fallback chain. Locale definitions infer text direction unless explicitly
 configured. Use `x_default` to select another default hreflang locale or
 set it to null to omit the tag. Noindex variants remain available in the
 language switcher and omit their hreflang links. Sitemap entries are URL-sorted.
+
+Localized HTML checks the current entry before rendering indexability and alternates, including a change made between the list and detail reads.

@@ -62,6 +62,8 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
       firstRead.resolve();
       await unblock.promise;
       data = { items: rows, total: cursorOverride ? rows.length + 1 : rows.length, next_cursor: cursorOverride };
+    } else if (path === "/v1/entries/by-slug/article/shore") {
+      data = { ...item("en", "shore", { noindex: true }), id: 4, body: "Updated publication." };
     }
     response.writeHead(data ? 200 : 404, { "content-type": "application/json" });
     response.end(JSON.stringify({ ok: Boolean(data), data }));
@@ -103,6 +105,12 @@ test("cold aggregate returns without waiting for CMS and never supplies a cached
   assert.deepEqual(await completed.json(), { groups: 1, translations: 1, rejected: 0 });
   assert.equal(reads, before);
 
+  const served = await request("/lang/en/article/shore");
+  assert.equal(served.status, 200);
+  const markup = await served.text();
+  assert.match(markup, /name="robots" content="noindex"/u);
+  assert.doesNotMatch(markup, /hreflang=/u);
+  assert.match(markup, /Updated publication/u);
   cursorOverride = 3;
   const drift = await request("/v1/groups/article/coast");
   assert.equal(drift.status, 503);

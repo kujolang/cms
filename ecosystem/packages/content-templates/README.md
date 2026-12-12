@@ -40,3 +40,5 @@ Use the date input type for calendar values. A section may choose a
 value through `when: {input, equals}`. At least one section must be included.
 
 The CLI accepts regular template and input JSON files up to 128 KiB.
+
+A reused entry reports `edited: true` if its prepared fields or template-owned metadata have changed since creation. The command retains the current editorial revision.

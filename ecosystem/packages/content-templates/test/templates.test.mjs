@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { createTemplateWorkflow } from "../src/cms.mjs";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,4 +133,37 @@ test("directory listing validates template identity and caps the inventory", asy
   assert.throws(list, /invalid identity/u);
   await Promise.all(Array.from({ length: 100 }, (_, index) => writeFile(join(root, index + ".template.json"), JSON.stringify(definition))));
   assert.throws(list, /at most 100 templates/u);
+});
+
+test("template reuse identifies changed drafts without writing them again", async t => {
+  let current;
+  let writes = 0;
+  const server = createServer(async (request, response) => {
+    if (request.method === "POST") {
+      writes++;
+      let data = "";
+      for await (const chunk of request) data += chunk;
+      const entry = JSON.parse(data);
+      current = { ...entry, id: 1, meta_json: JSON.stringify(entry.meta) };
+      response.statusCode = 201;
+    }
+    if (!current) return response.writeHead(404).end();
+    response.end(JSON.stringify({ ok: true, data: current }));
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const workflow = createTemplateWorkflow({ cmsOrigin: "http://127.0.0.1:" + server.address().port, bearer: "fixture-bearer" });
+  const payload = { definition, inputs, slug: "release-desk", apply: true };
+  assert.equal((await workflow(payload)).applied, true);
+  assert.equal((await workflow(payload)).edited, undefined);
+  const metadata = JSON.parse(current.meta_json);
+  metadata.blocks.blocks[0].text = "Reviewed heading";
+  current.meta_json = JSON.stringify(metadata);
+  assert.equal((await workflow(payload)).edited, true);
+  current.body = "An editor's revision.";
+  const replayed = await workflow(payload);
+  assert.equal(replayed.reused, true);
+  assert.equal(replayed.edited, true);
+  assert.equal(current.body, "An editor's revision.");
+  assert.equal(writes, 1);
 });

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { prepareTemplate } from "./templates.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
@@ -19,10 +20,15 @@ export function createTemplateWorkflow({ cmsOrigin, bearer }) {
     const lookup = await fetchJson(entryUrl, { headers, maxBytes: responseLimit });
     const result = { signature, entry, applied: false, reused: false };
     if (lookup.status === 200 && lookup.data?.ok === true) {
+      const current = lookup.data.data;
+      const entryId = current?.id;
+      if (!Number.isSafeInteger(entryId) || entryId <= 0) throw new Error("CMS lookup returned an invalid entry receipt.");
       let previous;
-      try { previous = JSON.parse(lookup.data.data.meta_json); } catch { /* Other entries may have legacy metadata. */ }
+      try { previous = JSON.parse(current.meta_json); } catch { /* Other entries may have legacy metadata. */ }
       if (previous?.template?.signature === signature) {
-        return { ...result, reused: true, entry_id: lookup.data.data.id };
+        const edited = ["title", "excerpt", "body", "status"].some(field => current[field] !== entry[field]) ||
+          Object.entries(entry.meta).some(([key, value]) => !isDeepStrictEqual(previous[key], value));
+        return { ...result, reused: true, entry_id: entryId, ...(edited && { edited: true }) };
       }
       const error = new Error("An existing entry already owns the requested content type and slug.");
       error.status = 409;

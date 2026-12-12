@@ -16,7 +16,7 @@ export function parseImport(input) {
     throw new ImportError(400, "Invalid portable draft import");
   }
   const seen = new Set();
-  return input.entries.map(item => {
+  return Array.from(input.entries, item => {
     if (!item || Array.isArray(item) || typeof item !== "object" || Object.keys(item).length !== 5 ||
         typeof item.type !== "string" || !slug.test(item.type) || typeof item.slug !== "string" || !entrySlug.test(item.slug) ||
         !text(item.title, 2, 180) || !text(item.excerpt, 0, 600) || !text(item.body, 1, 32000)) {
@@ -38,8 +38,9 @@ export function workflow(cms) {
     let receipt;
     try { receipt = JSON.parse(current.meta_json ?? "{}")?.draft_import; }
     catch { return { operation: "conflict", entry, source, id: current.id }; }
-    return { operation: receipt?.sha256 === source && current.status === "draft" ? "reused" : "conflict",
-      entry, source, id: current.id };
+    const reused = receipt?.sha256 === source && current.status === "draft";
+    return { operation: reused ? "reused" : "conflict", entry, source, id: current.id,
+      edited: reused && ["title", "excerpt", "body"].some(field => current[field] !== entry[field]) };
   }
   async function plan(input) {
     const entries = parseImport(input);
@@ -50,8 +51,8 @@ export function workflow(cms) {
     for (const entry of entries) operations.push(await inspect(entry));
     return { digest: hash(entries), operations };
   }
-  const brief = ({ operation, entry, source, id }) => ({ operation, type: entry.content_type_key,
-    slug: entry.slug, title: entry.title, sha256: source, ...(id && { id }) });
+  const brief = ({ operation, entry, source, id, edited }) => ({ operation, type: entry.content_type_key,
+    slug: entry.slug, title: entry.title, sha256: source, ...(id && { id }), ...(edited && { edited: true }) });
   return {
     async preview(input) {
       const overview = await plan(input);

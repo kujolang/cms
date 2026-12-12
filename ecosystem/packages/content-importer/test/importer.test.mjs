@@ -60,8 +60,12 @@ test("dry run writes nothing, commits exact drafts once and preserves edits", as
   assert.equal(preview.operations[0].operation, "create");
   assert.equal(entries.size, 0);
   assert.equal((await imported.apply(document, preview.plan)).receipts[0].operation, "create");
+  assert.equal((await imported.preview(document)).operations[0].edited, undefined);
   entries.get(article.slug).body = "An editor's revision.";
-  assert.equal((await imported.apply(document, preview.plan)).receipts[0].operation, "reused");
+  assert.equal((await imported.preview(document)).operations[0].edited, true);
+  const reused = (await imported.apply(document, preview.plan)).receipts[0];
+  assert.equal(reused.operation, "reused");
+  assert.equal(reused.edited, true);
   assert.equal(entries.get(article.slug).body, "An editor's revision.");
   entries.get(article.slug).status = "published";
   await assert.rejects(imported.apply(document, preview.plan), /conflicting/u);
