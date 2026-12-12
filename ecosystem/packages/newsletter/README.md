@@ -100,4 +100,4 @@ Removing a configured segment stops new confirmations and queued sends
 for that segment after restart. The all-segment audience includes only
 currently enabled lists. Existing unsubscribe links remain available.
 
-A send already in flight can record its result while its lease is active, even at the retry deadline. If a provider accepts a send and the local receipt write fails, recovery reuses the same message key.
+A send already in flight can record its result while its lease is active, even at the retry deadline. Custom delivery adapters return a receipt ID string or an object containing that ID. If a provider accepts a send and the local receipt write fails, recovery reuses the same message key.

@@ -233,7 +233,7 @@ test("an active send retains its lease when its retry window closes", async t =>
       if (++sends === 1) throw new Error("Temporary provider response.");
       requested.resolve();
       await release.promise;
-      return "accepted-campaign";
+      return { id: "accepted-campaign" };
     },
   };
   const first = createNewsletterStore(config);
@@ -256,6 +256,8 @@ test("an active send retains its lease when its retry window closes", async t =>
     const report = secondary.report(campaign.id);
     assert.equal(report.state, "completed");
     assert.equal(report.deliveries.accepted, 1);
+    secondary.recordOutcome({ emailId: "accepted-campaign", recipient: "member@example.test", status: "delivered", at: time });
+    assert.equal(secondary.report(campaign.id).provider_outcomes.delivered, 1);
     assert.equal(sends, 2);
   } finally { first.close(); secondary.close(); }
 });

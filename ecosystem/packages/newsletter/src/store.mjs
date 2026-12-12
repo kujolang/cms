@@ -146,8 +146,12 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
       : item.body + "\n\nUnsubscribe: " + link;
     let providerId;
     try {
-      providerId = await send({ id: job.id, to: subscriber.email, subject, text,
+      const receipt = await send({ id: job.id, to: subscriber.email, subject, text,
         ...(confirming ? {} : { unsubscribe: link }) });
+      providerId = typeof receipt === "string" ? receipt : receipt?.id;
+      if (typeof providerId !== "string" || !/^[a-z0-9_-]{1,128}$/iu.test(providerId)) {
+        throw new Error("Delivery provider returned an invalid receipt.");
+      }
     } catch (error) {
       if (error?.retryable !== false && job.attempts < 3) finish("pending", null, "provider_retry", now() + 60_000 * job.attempts);
       else finish("failed", null, "provider_failure");

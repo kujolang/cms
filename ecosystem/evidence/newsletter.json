@@ -4,8 +4,8 @@
   "key": "newsletter",
   "version": "1.0.0",
   "artifact": "newsletter-1.0.0.zip",
-  "sha256": "80085c44151295a31e0922214bd2e61d4f93f740f64559ff649fbc83c790bcfc",
-  "size_bytes": 30917,
+  "sha256": "8b9b8cc6f4b9dda909b236edc9b86c5f28a81200c0b8c5d71dedf9578028d3db",
+  "size_bytes": 31070,
   "file_count": 15,
-  "expanded_bytes": 86978
+  "expanded_bytes": 87526
 }
