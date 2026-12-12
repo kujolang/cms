@@ -48,7 +48,13 @@ export function workflow(cms) {
     const keys = new Set(types.items?.map(item => item.type_key));
     if (entries.some(entry => !keys.has(entry.content_type_key))) throw new ImportError(409, "Register the target CMS content types first");
     const operations = [];
-    for (const entry of entries) operations.push(await inspect(entry));
+    for (let offset = 0; offset < entries.length; offset += 5) {
+      const batch = await Promise.allSettled(entries.slice(offset, offset + 5).map(inspect));
+      for (const result of batch) {
+        if (result.status === "rejected") throw result.reason;
+        operations.push(result.value);
+      }
+    }
     return { digest: hash(entries), operations };
   }
   const brief = ({ operation, entry, source, id, edited }) => ({ operation, type: entry.content_type_key,

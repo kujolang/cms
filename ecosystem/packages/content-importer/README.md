@@ -41,3 +41,5 @@ Generic XML entry fields contain plain text or CDATA. The normalizer rejects
 nested markup so a review cannot miss text silently discarded by XML parsing.
 
 When an existing draft has a matching import receipt but its title, excerpt or body changed, preview and apply mark that reused entry with `edited: true`. This retains the current editorial revision.
+
+Preview checks up to five existing drafts concurrently and returns operations in source order. Apply still verifies each destination before writing it.

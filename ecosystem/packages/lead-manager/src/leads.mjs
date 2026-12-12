@@ -43,6 +43,7 @@ export function openLeads({ path, receiptSecret, crm, now = Date.now }) {
   const save = db.prepare("UPDATE leads SET owner_id=?,state=?,follow_up=?,version=version+1,updated_at=? WHERE id=? AND version=? RETURNING *");
   const log = db.prepare("INSERT INTO history(lead_id,actor_id,action,note,at) VALUES(?,?,?,?,?)");
   const stamp = () => new Date(now()).toISOString();
+  const deliveries = new Map();
 
   function tx(operation) {
     db.exec("BEGIN IMMEDIATE");
@@ -82,15 +83,22 @@ export function openLeads({ path, receiptSecret, crm, now = Date.now }) {
         return insert.get(request_id, fingerprint, source, description, stamp(), stamp());
       });
       if (row.contact_id) return { received: true, lead_id: row.id, contact_id: row.contact_id, reused: true };
-      const result = await crm({ event_id: request_id, email: address, name: label, consent: true, consent_version });
-      require(positive(result?.contact_id), 503, "The CRM did not confirm receipt.");
-      return tx(() => {
-        const updated = finish.run(result.contact_id, stamp(), row.id).changes === 1;
-        const current = fetchLead.get(row.id);
-        require(current.contact_id === result.contact_id, 409, "The lead and CRM receipts do not match.");
-        if (updated) log.run(row.id, 0, "received", "", stamp());
-        return { received: true, lead_id: row.id, contact_id: current.contact_id, reused: !updated };
+      const pending = deliveries.get(request_id);
+      if (pending) return { ...await pending, reused: true };
+      const delivery = Promise.resolve().then(async () => {
+        const result = await crm({ event_id: request_id, email: address, name: label, consent: true, consent_version });
+        require(positive(result?.contact_id), 503, "The CRM did not confirm receipt.");
+        return tx(() => {
+          const updated = finish.run(result.contact_id, stamp(), row.id).changes === 1;
+          const current = fetchLead.get(row.id);
+          require(current.contact_id === result.contact_id, 409, "The lead and CRM receipts do not match.");
+          if (updated) log.run(row.id, 0, "received", "", stamp());
+          return { received: true, lead_id: row.id, contact_id: current.contact_id, reused: !updated };
+        });
       });
+      deliveries.set(request_id, delivery);
+      try { return await delivery; }
+      finally { deliveries.delete(request_id); }
     },
     get(actor, id) {
       return { lead: publicFields(visible(actor, id)), history: db.prepare("SELECT * FROM history WHERE lead_id=? ORDER BY id DESC LIMIT 100").all(id) };

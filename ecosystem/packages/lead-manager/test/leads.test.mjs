@@ -89,3 +89,30 @@ test("lead queue selects owners, intake source, follow-up windows, unscheduled w
   assert.equal(counts.states[0].count,2);
   assert.deepEqual(store.queue(other,{owner:writer.id,summary:true}).states,[]);
 });
+
+
+test("simultaneous intake retries share one CRM request and preserve the first receipt", async t => {
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  let calls = 0;
+  const store = openLeads({ path: ":memory:", receiptSecret: "fixture-secret",
+    crm: async () => {
+      calls++;
+      started.resolve();
+      return finish.promise;
+    },
+  });
+  t.after(() => store.close());
+  const input = submission();
+  const first = store.intake(input);
+  await started.promise;
+  const duplicates = Array.from({ length: 9 }, () => store.intake(input));
+  try {
+    await assert.rejects(store.intake({ ...input, message: "Different inquiry" }), { status: 409 });
+  } finally { finish.resolve({ contact_id: 7 }); }
+  const [created, ...replays] = await Promise.all([first, ...duplicates]);
+  assert.equal(created.reused, false);
+  assert.ok(replays.every(receipt => receipt.reused && receipt.lead_id === created.lead_id && receipt.contact_id === 7));
+  assert.equal(calls, 1);
+  assert.equal(store.get(manager, created.lead_id).history.length, 1);
+});

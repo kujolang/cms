@@ -128,3 +128,28 @@ test("local normalization handles explicit dialect, shape checking, duplicate fi
   assert.equal(parseImport(mapped)[0].content_type_key, "event");
   await assert.rejects(normalize("wordpress", wxr), /between 1 and 100/u);
 });
+
+test("preview overlaps a bounded number of reads and preserves the authored order", { timeout: 5000 }, async () => {
+  const reached = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let active = 0;
+  let peak = 0;
+  let arrived = 0;
+  const entries = Array.from({ length: 12 }, (_, index) => ({ ...article, slug: "fixture-article-" + index }));
+  const importer = workflow(async path => {
+    if (path.startsWith("/v1/content-types")) return { items: [{ type_key: "article" }] };
+    active++;
+    peak = Math.max(peak, active);
+    if (++arrived === 5) reached.resolve();
+    try { await release.promise; }
+    finally { active--; }
+    return null;
+  });
+  const preview = importer.preview({ ...document, entries });
+  await reached.promise;
+  assert.equal(active, 5);
+  release.resolve();
+  const result = await preview;
+  assert.equal(peak, 5);
+  assert.deepEqual(result.operations.map(row => row.slug), entries.map(row => row.slug));
+});
