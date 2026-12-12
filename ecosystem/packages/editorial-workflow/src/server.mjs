@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { openWorkflow, WorkflowError } from "./workflow.mjs";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
@@ -37,8 +38,8 @@ async function read(request, fields) {
 }
 
 function range(params) {
-  const from = Date.parse(params.get("from") ?? "");
-  const until = Date.parse(params.get("until") ?? "");
+  const from = parseIsoInstant(params.get("from"), { allowDate: true });
+  const until = parseIsoInstant(params.get("until"), { allowDate: true });
   if (!Number.isFinite(from) || !Number.isFinite(until) || until <= from || until - from > 366 * 86_400_000) {
     throw new WorkflowError(400, "Supply from and until dates within one year.");
   }

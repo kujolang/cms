@@ -59,6 +59,8 @@ test("separate people request, approve and schedule a draft; calendar and inbox 
   await assert.rejects(action(author, 2, "approve"), { status: 403 });
   await assert.rejects(action(editor, 1, "approve"), { status: 409 });
   assert.equal((await action(editor, 2, "approve")).stage, "approved");
+  await assert.rejects(action(editor, 3, "schedule", { at: tomorrow.slice(0, -1) }), { status: 400 });
+  await assert.rejects(action(editor, 3, "schedule", { at: "2027-02-30T12:00:00Z" }), { status: 400 });
   const queued = await action(editor, 3, "schedule", { at: tomorrow });
   assert.equal(queued.stage, "queued");
   assert.equal(queued.run_at, tomorrow);

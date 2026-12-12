@@ -5,6 +5,7 @@ import { open } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
 import { AffiliateError, code, commission, compilePrograms, openLedger, order, signer } from "./attribution.mjs";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 const hash = value => createHash("sha256").update(value).digest();
 const bearer = /^[A-Za-z0-9_-]{32,128}$/u;
@@ -103,8 +104,8 @@ export function createAffiliateServer({ cmsOrigin, siteOrigin, commerceOrigin, c
         if (new Set(filters).size !== filters.length || filters.some(key => !supported.includes(key))) {
           throw new AffiliateError(400, "Use each supported report filter at most once");
         }
-        const until = Date.parse(searchParams.get("until") ?? new Date(now() + 1).toISOString());
-        const from = searchParams.has("from") ? Date.parse(searchParams.get("from")) : until - 30 * 86400_000;
+        const until = searchParams.has("until") ? parseIsoInstant(searchParams.get("until"), { allowDate: true }) : now() + 1;
+        const from = searchParams.has("from") ? parseIsoInstant(searchParams.get("from"), { allowDate: true }) : until - 30 * 86400_000;
         if (!Number.isFinite(until) || !Number.isFinite(from) || until <= from || until - from > 366 * 86400_000) {
           throw new AffiliateError(400, "Use a valid report period of up to one year");
         }

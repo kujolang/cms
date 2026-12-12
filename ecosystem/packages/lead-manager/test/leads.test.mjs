@@ -48,8 +48,10 @@ test("owner visibility, qualification, notes, due dates and concurrency checks",
   const assigned = store.update(manager, linked.id, { expected_version: linked.version, owner_id: writer.id });
   assert.throws(() => store.update(writer, linked.id, { expected_version: linked.version, note: "Conflicting" }), { status: 409 });
   assert.throws(() => store.update(writer, linked.id, { expected_version: assigned.version, state: "won" }), { status: 409 });
+  assert.throws(() => store.update(writer, linked.id, { expected_version: assigned.version, follow_up: "2026-12-09T09:00" }), { status: 400 });
+  assert.throws(() => store.update(writer, linked.id, { expected_version: assigned.version, follow_up: "2026-02-30" }), { status: 400 });
   const qualified = store.update(writer, linked.id, { expected_version: assigned.version, state: "qualified",
-    follow_up: "2026-12-08T00:00:00Z", note: "The owner requests a callback." });
+    follow_up: "2026-12-08", note: "The owner requests a callback." });
   assert.throws(() => store.get(other, linked.id), { status: 404 });
   assert.equal(store.list(writer, { due: true }).at(0).state, "qualified");
   assert.equal(store.get(writer, linked.id).history.at(0).note, "The owner requests a callback.");

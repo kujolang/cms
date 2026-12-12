@@ -9,6 +9,7 @@ const json = "application/json; charset=utf-8";
 const html = "text/html; charset=utf-8";
 const orderReference = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const privateBearer = /^[A-Za-z0-9._~-]{32,200}$/u;
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 function send(response, status, data, type = json) {
   const body = type === json ? JSON.stringify(data) : data;
@@ -109,23 +110,27 @@ export function createEventsServer({
     if (["from", "until"].some(key => params.getAll(key).length > 1)) {
       throw new EventsError(400, "Repeated schedule filter.");
     }
-    const from = params.has("from") ? Date.parse(params.get("from")) : now();
-    const until = params.has("until") ? Date.parse(params.get("until")) : from + 180 * 86_400_000;
+    const from = params.has("from") ? parseIsoInstant(params.get("from"), { allowDate: true }) : now();
+    const until = params.has("until") ? parseIsoInstant(params.get("until"), { allowDate: true }) : from + 180 * 86_400_000;
     if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until || until - from > 366 * 86_400_000) {
       throw new EventsError(400, "Provide a date range within one year.");
     }
     const payload = await cms("/v1/entries?content_type=event&status=published&limit=200" +
       "&fields=id,content_type_key,title,slug,status,excerpt,meta_json");
+    if (!Array.isArray(payload?.items) || payload.items.length > 200 || !Number.isSafeInteger(payload.total) ||
+        payload.total < payload.items.length || (payload.total > 0 && payload.items.length === 0)) {
+      throw new EventsError(503, "CMS event schedule page is invalid.");
+    }
     const result = [];
-    for (const row of payload.items ?? []) {
+    for (const row of payload.items) {
       try {
         const item = publicEvent(row);
-        if (Date.parse(item.ends_at) >= from && Date.parse(item.starts_at) < until) result.push(item);
+        if (Date.parse(item.ends_at) > from && Date.parse(item.starts_at) < until) result.push(item);
       } catch (error) {
         if (!(error instanceof EventsError)) throw error;
       }
     }
-    result.sort((left, right) => left.starts_at.localeCompare(right.starts_at));
+    result.sort((left, right) => left.starts_at.localeCompare(right.starts_at) || left.id - right.id);
     return { events: result.slice(0, 50), truncated: payload.total > payload.items.length || result.length > 50 };
   }
 

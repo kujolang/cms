@@ -41,8 +41,8 @@ Use each returned workflow version for the next operation. To publish immediatel
 | GET `/v1/workflows` | CMS user session | Recent assignments visible to that session |
 | GET `/v1/workflows/:entry_id` | CMS user session | Read one authorized assignment |
 | GET `/v1/workflows/:entry_id?verify=current` | CMS user session | Read an authorized assignment with `review_verified` set from the current draft |
-| POST `/v1/workflows/:entry_id/actions` | CMS user session | Send `action`, `expected_version`, optional `note` and scheduling `at` |
-| GET `/v1/calendar?from=...&until=...` | CMS user session | Queued and published assignments in a bounded time range |
+| POST `/v1/workflows/:entry_id/actions` | CMS user session | Send `action`, `expected_version`, optional `note` and scheduling `at` as an ISO timestamp with a time zone |
+| GET `/v1/calendar?from=...&until=...` | CMS user session | Queued and published assignments between ISO dates or timestamps with a time zone |
 | GET `/v1/inbox` | CMS user session | Recent workflow notifications for that user |
 
 For a queued assignment, the verified read also reports `publication_state` as `scheduled`, `published`, or `requires_review` from the current CMS entry. The read leaves the workflow stage and version intact. The assigned reviewer can still record the outcome with `sync`.

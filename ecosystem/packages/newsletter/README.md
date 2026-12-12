@@ -37,7 +37,7 @@ contains no subscriber addresses. Scheduling recomputes the audience.
 | GET or POST `/unsubscribe` | Unsubscribe link | Display unsubscribe form or submit `{token}` |
 | GET `/v1/subscribers` | Operator | List subscribers with optional `segment` and `offset` |
 | POST `/v1/campaigns` | Operator | Create a campaign draft |
-| POST `/v1/campaigns/:id/schedule` | Operator | Schedule a draft using `{at}` |
+| POST `/v1/campaigns/:id/schedule` | Operator | Schedule a draft using `{at}` as an ISO timestamp with a time zone |
 | GET `/v1/campaigns/:id` | Operator | Read job-state and verified provider outcome counts |
 | POST `/v1/integrations/resend/webhook` | Resend signature | Receive `email.delivered` and `email.bounced` |
 | POST `/v1/work` | Operator | Process one bounded due batch |

@@ -10,6 +10,7 @@ import { fetchJson, origin } from "./http.mjs";
 const digest = (value) => createHash("sha256").update(value).digest();
 const json = "application/json; charset=utf-8";
 const html = "text/html; charset=utf-8";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 function send(response, status, data, type = json) {
   const body = type === json ? JSON.stringify(data) : data;
@@ -173,8 +174,8 @@ export function createBookingServer({
             [...searchParams.keys()].some(key => !["from", "until", "staff", "state", "service", "zone", "view", "offset", "limit", "summary"].includes(key))) {
           throw new BookingError(400, "Unknown or repeated query filter.");
         }
-        const from = Date.parse(searchParams.get("from") ?? "");
-        const until = Date.parse(searchParams.get("until") ?? "");
+        const from = parseIsoInstant(searchParams.get("from"), { allowDate: true });
+        const until = parseIsoInstant(searchParams.get("until"), { allowDate: true });
         const boundedNumber = (name, fallback) => {
           const raw = searchParams.get(name);
           if (raw === null) return fallback;

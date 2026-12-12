@@ -27,7 +27,7 @@ Set `EVENTS_URL` if hosting somewhere other than loopback port 4329. Registratio
 
 | Method and route | Operation |
 | --- | --- |
-| GET `/v1/events?from=...&until=...` | List published events in a bounded window |
+| GET `/v1/events?from=...&until=...` | List published events overlapping a bounded window using ISO dates or timestamps with a time zone |
 | GET `/v1/events/:slug` | Read one event, venue, speakers, agenda and availability |
 | POST `/v1/events/:slug/registrations` | Reserve one place using the authenticated CMS identity |
 | GET `/v1/me/registrations` | Read the user's registrations |

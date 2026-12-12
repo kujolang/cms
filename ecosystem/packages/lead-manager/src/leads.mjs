@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 export class LeadError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -132,7 +133,7 @@ export function openLeads({ path, receiptSecret, crm, now = Date.now }) {
         }
         let followUp = row.follow_up;
         if (Object.hasOwn(input, "follow_up")) {
-          const date = typeof input.follow_up === "string" ? Date.parse(input.follow_up) : Number.NaN;
+          const date = parseIsoInstant(input.follow_up, { allowDate: true });
           require(input.follow_up === null || Number.isFinite(date), 400, "Follow-up requires an ISO date or null.");
           followUp = input.follow_up === null ? null : new Date(date).toISOString();
         }

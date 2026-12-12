@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 export class WorkflowError extends Error {
   constructor(status, message) {
@@ -276,13 +277,13 @@ export function openWorkflow({ databasePath, now = Date.now, cms }) {
       }
       rule(action === "schedule" || action === "publish", 400, "Unknown editorial operation.");
       rule(row.stage === "approved", 409, "An approved draft is required.");
-      const date = typeof at === "string" ? new Date(at) : null;
-      if (action === "schedule") rule(date && Number.isFinite(date.getTime()) && date.getTime() > now() &&
-        date.getTime() < now() + 365 * 86_400_000, 400, "Choose a scheduled instant within the next year.");
+      const scheduled = action === "schedule" ? parseIsoInstant(at) : NaN;
+      if (action === "schedule") rule(Number.isFinite(scheduled) && scheduled > now() &&
+        scheduled < now() + 365 * 86_400_000, 400, "Choose a scheduled instant within the next year.");
       const entry = await cms(token, "/v1/entries/" + entryId);
       rule(currentReview(row, entry), 409, "The approved draft changed or needs a fresh review.");
       const applying = advance(row, actor, { stage: "applying", next_stage: action === "schedule" ? "queued" : "published",
-        operation: randomUUID(), run_at: action === "schedule" ? date.toISOString() : stamp(), note,
+        operation: randomUUID(), run_at: action === "schedule" ? new Date(scheduled).toISOString() : stamp(), note,
         ...(action === "schedule" && { scheduledFingerprint: scheduledContent(entry) }) },
       "apply_" + action, row.assignee_id);
       return execute(applying, actor, token);

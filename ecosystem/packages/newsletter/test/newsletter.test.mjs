@@ -206,3 +206,12 @@ test("removing a list stops new confirmations and queued sends after restart", a
   assert.equal(deliveries.length, 2);
   assert.deepEqual(store.report(queued.id).deliveries, { skipped: 1 });
 });
+
+test("campaign scheduling rejects local wall times and impossible dates before queuing", t => {
+  const { store } = fixture(t);
+  const item = store.create({ segment: "general", subject: "Scheduled newsletter", body: "Fixture message." });
+  for (const at of ["2026-12-09T10:00:00", "2027-02-30T12:00:00Z", "2026-12-09"]) {
+    assert.throws(() => store.schedule(item.id, at), { status: 400, message: /time zone/u });
+  }
+  assert.equal(store.preview(item.id).eligible, 0);
+});

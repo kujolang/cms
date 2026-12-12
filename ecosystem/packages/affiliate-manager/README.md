@@ -23,7 +23,7 @@ eligible items amount after discounts, excluding tax and shipping.
 Replays preserve the recorded conversion.
 
 An authorized CMS reviewer with `affiliates.report` can export grouped
-commission evidence from `GET /v1/report` using optional ISO timestamps
+commission evidence from `GET /v1/report` using optional ISO dates or timestamps with a time zone
 `from` and `until`. Reports group affiliate and currency pairs by the
 recorded conversion date, up to 200 pairs per page. If `truncated` is
 true, pass `next_offset` as `offset` with the same `from` and `until`.

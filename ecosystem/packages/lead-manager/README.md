@@ -28,7 +28,7 @@ npm run --silent cli -- GET '/v1/leads?due=true'
 npm run --silent cli -- PATCH /v1/leads/42 change.json
 ```
 
-A patch supplies `expected_version` and may include `owner_id`, `state`, `follow_up` as an ISO date or null, and a private `note`. Leads can progress from new to qualified, contacted and won, or close as lost. Every change enters the private timeline. The CMS Ability `plugin-lead_manager/leads-status` requires `admin.settings` and exposes only aggregate lead and due counts.
+A patch supplies `expected_version` and may include `owner_id`, `state`, `follow_up` as an ISO date, an ISO timestamp with a time zone, or null, and a private `note`. Leads can progress from new to qualified, contacted and won, or close as lost. Every change enters the private timeline. The CMS Ability `plugin-lead_manager/leads-status` requires `admin.settings` and exposes only aggregate lead and due counts.
 
 Back up the private database with SQLite's backup facility. Preserve the receipt secret through upgrades and restore. Deactivation stops new intake and private operations while preserving records. The connector provides a public contact form, private API and CLI. A Studio workspace and outbound follow-up notifications are outside this release.
 

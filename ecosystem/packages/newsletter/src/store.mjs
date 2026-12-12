@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { parseIsoInstant } from "./iso-instant.mjs";
 
 const day = 86_400_000;
 const cooldown = 15 * 60_000;
@@ -239,8 +240,8 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
     },
     schedule(id, at) {
       check(uuid.test(id) && typeof at === "string", 400, "Campaign ID and schedule time are required.");
-      const planned = Date.parse(at);
-      check(Number.isFinite(planned) && planned >= now() - 1000 && planned <= now() + 365 * day, 400, "Schedule within the next year.");
+      const planned = parseIsoInstant(at);
+      check(Number.isFinite(planned) && planned >= now() - 1000 && planned <= now() + 365 * day, 400, "Use an ISO timestamp with a time zone within the next year.");
       return transaction(() => {
         const item = campaign.get(id);
         check(item?.state === "draft", 409, "An unscheduled campaign draft is required.");
