@@ -163,7 +163,7 @@ try {
   const reported = check(await call("/v1/abilities/plugin-search/search-status/run", { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(reported.result, refreshed);
   const search = createSearchClient(connectorOrigin);
-  const runPreview = async (expected_top_id) => {
+  const runPreview = async (expected_top_id, require_complete = false) => {
     const child = spawn(process.execPath, [resolve(process.env.SEARCH_ARCHIVE_DIR ?? packageRoot, "src/cli.mjs"), "preview"], {
       env: { ...process.env, SEARCH_URL: connectorOrigin, SEARCH_ADMIN_BEARER: adminBearer },
       stdio: ["pipe", "pipe", "pipe"], timeout: 12_000,
@@ -172,7 +172,7 @@ try {
     let stderr = "";
     child.stdout.setEncoding("utf8").on("data", chunk => { stdout += chunk; });
     child.stderr.setEncoding("utf8").on("data", chunk => { stderr += chunk; });
-    child.stdin.end(JSON.stringify({ synthetic: true, q: words, expected_top_id }));
+    child.stdin.end(JSON.stringify({ synthetic: true, q: words, expected_top_id, ...(require_complete && { require_complete }) }));
     const [code] = await once(child, "close");
     return { code, result: stdout ? JSON.parse(stdout) : null, stderr };
   };
@@ -188,7 +188,10 @@ try {
   assert.equal(metrics.result.days[0].queries, 1);
   assert.equal(metrics.result.days[0].empty, 0);
   check(await call("/v1/entries/" + publicEntry.id, { method: "PATCH", body: { status: "draft" } }), 200);
-  assert.deepEqual((await runPreview(null)).result, { results: [], truncated: false, top_hit: null, expectation_met: true });
+  assert.deepEqual((await runPreview(null)).result, { results: [], truncated: true, top_hit: null, expectation_met: true });
+  const incomplete = await runPreview(null, true);
+  assert.equal(incomplete.code, 1);
+  assert.deepEqual(incomplete.result.checks, { complete: false });
   assert.deepEqual((await search(words)).results, []);
   console.log("Live body search, private CLI relevance preview, isolated metrics, stale-record suppression and Ability audit verified");
   check(await call("/v1/plugins/" + plugin.id, { method: "PATCH", body: { status: "inactive" } }), 200);
