@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { open, readFile, realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyThemeDeployment } from "../deployment/qualification.mjs";
-import { inspectZip } from "../../scripts/read-extension-package.mjs";
+import { validateBlueprint } from "../blueprints/manifest.mjs";
+import { inspectBlueprintZip, inspectZip, readPackageArchive } from "../../scripts/read-extension-package.mjs";
 
 const ecosystem = fileURLToPath(new URL("../", import.meta.url));
 const ledger = JSON.parse(await readFile(resolve(ecosystem, "mission.json"), "utf8"));
@@ -29,6 +30,7 @@ async function verifyCandidate(item) {
   if (!item.release) throw new Error("Detached artifact evidence is missing");
   const receipt = JSON.parse(await readFile(inside(item.release.receipt), "utf8"));
   const blueprint = item.kind === "blueprint";
+  const label = item.kind[0].toUpperCase() + item.kind.slice(1);
   const scheme = blueprint ? "kujo.cms.blueprint-release/v1" : "kujo.cms.extension-release/v1";
   const identity = blueprint ? receipt.id === item.id : receipt.kind === item.kind && receipt.key === item.release.key;
   const digest = receipt.sha256;
@@ -39,27 +41,22 @@ async function verifyCandidate(item) {
   const artifact = inside(item.release.directory + "/" + receipt.artifact);
   const physical = await realpath(artifact);
   if (physical !== artifact) throw new Error("Candidate archive must be a regular file in the configured release directory");
-  const file = await open(artifact, "r");
-  try {
-    const info = await file.stat();
-    if (!info.isFile() || info.size !== receipt.size_bytes) throw new Error("Artifact size differs from the receipt");
-    const sum = createHash("sha256");
-    const chunks = item.kind === "plugin" ? [] : null;
-    for await (const chunk of file.createReadStream({ autoClose: false, end: info.size - 1 })) {
-      sum.update(chunk);
-      chunks?.push(chunk);
+  const bytes = await readPackageArchive(artifact);
+  if (bytes.length !== receipt.size_bytes) throw new Error("Artifact size differs from the receipt");
+  if (createHash("sha256").update(bytes).digest("hex") !== digest) throw new Error("Artifact digest differs from the receipt");
+  const { manifest, fileCount, uncompressedBytes } = blueprint ? inspectBlueprintZip(bytes) : inspectZip(bytes);
+  if (blueprint) {
+    validateBlueprint(manifest);
+    if (manifest.id !== receipt.id || manifest.version !== receipt.version) {
+      throw new Error("Blueprint manifest identity differs from the receipt");
     }
-    if (sum.digest("hex") !== digest) throw new Error("Artifact digest differs from the receipt");
-    if (chunks) {
-      const { manifest, fileCount, uncompressedBytes } = inspectZip(Buffer.concat(chunks));
-      if (manifest?.schema !== "kujo.plugin/v1" || manifest.key !== receipt.key || manifest.version !== receipt.version) {
-        throw new Error("Plugin manifest identity differs from the receipt");
-      }
-      if (fileCount !== receipt.file_count || uncompressedBytes !== receipt.expanded_bytes) {
-        throw new Error("Plugin archive contents differ from the receipt");
-      }
-    }
-  } finally { await file.close(); }
+  } else if (manifest?.schema !== `kujo.${item.kind}/v1` ||
+      manifest.key !== receipt.key || manifest.version !== receipt.version) {
+    throw new Error(`${label} manifest identity differs from the receipt`);
+  }
+  if (fileCount !== receipt.file_count || (!blueprint && uncompressedBytes !== receipt.expanded_bytes)) {
+    throw new Error(`${label} archive contents differ from the receipt`);
+  }
   return { version: receipt.version, artifact: receipt.artifact, sha256: digest };
 }
 

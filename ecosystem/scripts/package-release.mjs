@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { inspectExtensionPackage } from "../../scripts/read-extension-package.mjs";
 
-const inspectScript = fileURLToPath(new URL("../../scripts/read-extension-package.mjs", import.meta.url));
 const [command, archive, metadata] = process.argv.slice(2);
 if (!["record", "verify"].includes(command) || !archive || (command === "verify" && !metadata)) {
   console.error("Usage: node ecosystem/scripts/package-release.mjs record ZIP | verify ZIP RELEASE_JSON");
@@ -12,7 +10,7 @@ if (!["record", "verify"].includes(command) || !archive || (command === "verify"
 }
 
 try {
-  const inspected = JSON.parse(execFileSync(process.execPath, [inspectScript, archive], { encoding: "utf8" }));
+  const inspected = await inspectExtensionPackage(archive);
   const { schema, key, version } = inspected.manifest;
   const kind = { "kujo.theme/v1": "theme", "kujo.plugin/v1": "plugin" }[schema];
   if (!kind || typeof key !== "string" || !key || typeof version !== "string" || !version) {
@@ -28,7 +26,7 @@ try {
     expanded_bytes: inspected.package.uncompressed_bytes,
   };
   if (command === "verify") {
-    const expected = JSON.parse(readFileSync(metadata, "utf8"));
+    const expected = JSON.parse(await readFile(metadata, "utf8"));
     for (const [field, value] of Object.entries(release)) {
       if (expected?.[field] !== value) throw new Error(`Release metadata mismatch for ${field}`);
     }

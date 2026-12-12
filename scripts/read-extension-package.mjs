@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
-import { readFile, realpath } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, realpath } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
@@ -23,7 +24,7 @@ function crc32(bytes) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export function inspectZip(bytes) {
+function inspectArchive(bytes, manifestPattern, manifestDescription, manifestLimit) {
   if (!bytes.length || bytes.length > MAX_ARCHIVE) fail("The ZIP must be 16 MB or smaller.");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
@@ -60,29 +61,55 @@ export function inspectZip(bytes) {
     cursor += 46 + nameLength + extraLength + commentLength;
   }
   if (entries.length !== fileCount) fail("The ZIP file count does not match its directory.");
-  const manifests = entries.filter((entry) => /(^|\/)kujo-(theme|plugin)\.json$/.test(entry.path));
-  if (manifests.length !== 1) fail("The ZIP must contain exactly one kujo-theme.json or kujo-plugin.json manifest.");
+  const manifests = entries.filter((entry) => manifestPattern.test(entry.path));
+  if (manifests.length !== 1) fail(`The ZIP must contain exactly one ${manifestDescription} manifest.`);
   const entry = manifests[0];
-  if (entry.uncompressedSize > MAX_MANIFEST) fail("The extension manifest is too large.");
+  if (entry.uncompressedSize > manifestLimit) fail("The package manifest is too large.");
   if (view.getUint32(entry.localOffset, true) !== 0x04034b50) fail("The ZIP manifest entry is malformed.");
   const localNameLength = view.getUint16(entry.localOffset + 26, true);
   const localExtraLength = view.getUint16(entry.localOffset + 28, true);
   const dataOffset = entry.localOffset + 30 + localNameLength + localExtraLength;
   if (dataOffset + entry.compressedSize > bytes.length) fail("The ZIP manifest data is truncated.");
   const compressed = bytes.subarray(dataOffset, dataOffset + entry.compressedSize);
-  const manifestBytes = entry.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: MAX_MANIFEST + 1 });
+  const manifestBytes = entry.method === 0 ? compressed : inflateRawSync(compressed, { maxOutputLength: manifestLimit + 1 });
   if (manifestBytes.length !== entry.uncompressedSize || crc32(manifestBytes) !== entry.crc) fail("The ZIP manifest failed its integrity check.");
   let manifest;
-  try { manifest = JSON.parse(decoder.decode(manifestBytes)); } catch { fail("The extension manifest is not valid JSON."); }
+  try { manifest = JSON.parse(decoder.decode(manifestBytes)); } catch { fail("The package manifest is not valid JSON."); }
   return { manifest, fileCount: entries.length, uncompressedBytes: expanded, manifestPath: entry.path };
 }
 
-if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
-  const archivePath = process.argv[2];
-  if (!archivePath) fail("Usage: node scripts/read-extension-package.mjs <package.zip>");
-  const bytes = await readFile(archivePath);
+export function inspectZip(bytes) {
+  return inspectArchive(bytes, /(^|\/)kujo-(theme|plugin)\.json$/, "kujo-theme.json or kujo-plugin.json", MAX_MANIFEST);
+}
+
+export function inspectBlueprintZip(bytes) {
+  return inspectArchive(bytes, /^blueprint\.json$/u, "root blueprint.json", 512 * 1024);
+}
+
+export async function readPackageArchive(path) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) fail("The ZIP must be a regular file.");
+    if (info.size < 1 || info.size > MAX_ARCHIVE) fail("The ZIP must be 16 MB or smaller.");
+    const bytes = Buffer.allocUnsafe(info.size);
+    let offset = 0;
+    while (offset < info.size) {
+      const { bytesRead } = await file.read(bytes, offset, info.size - offset, offset);
+      if (!bytesRead) fail("The ZIP changed while being read.");
+      offset += bytesRead;
+    }
+    if ((await file.stat()).size !== info.size) fail("The ZIP changed while being read.");
+    return bytes;
+  } finally {
+    await file.close();
+  }
+}
+
+export async function inspectExtensionPackage(archivePath) {
+  const bytes = await readPackageArchive(archivePath);
   const inspected = inspectZip(bytes);
-  process.stdout.write(JSON.stringify({
+  return {
     manifest: inspected.manifest,
     package: {
       format: "zip",
@@ -93,5 +120,11 @@ if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fil
       manifest_path: inspected.manifestPath,
       sha256: createHash("sha256").update(bytes).digest("hex"),
     },
-  }));
+  };
+}
+
+if (process.argv[1] && await realpath(process.argv[1]).catch(() => null) === fileURLToPath(import.meta.url)) {
+  const archivePath = process.argv[2];
+  if (!archivePath) fail("Usage: node scripts/read-extension-package.mjs <package.zip>");
+  process.stdout.write(JSON.stringify(await inspectExtensionPackage(archivePath)));
 }

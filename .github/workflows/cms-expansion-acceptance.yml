@@ -87,7 +87,7 @@ jobs:
           node --test --test-concurrency=1 ecosystem/deployment/*.test.mjs ecosystem/blueprints/installer.test.mjs ecosystem/scripts/*.test.mjs
           node --test --test-concurrency=2 ecosystem/scripts/verify-native-packages.mjs
           node ecosystem/scripts/prepare-local-catalog.mjs ecosystem/packages/*/catalog-entry.json --blueprints
-          node ecosystem/scripts/certify.mjs --artifact-check --summary
+          node ecosystem/scripts/certify.mjs --summary
 
 
   core-release-gate:
