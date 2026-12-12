@@ -20,12 +20,17 @@ async function connectBrowser(t, scratch) {
     "--disable-default-apps", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   t.after(async () => {
-    if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
-      const ended = once(chrome, "exit");
-      chrome.kill();
-      await ended;
+    try {
+      if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
+        const ended = once(chrome, "exit");
+        chrome.kill();
+        await ended;
+      }
+    } finally {
+      // Chromium helpers may still own the write end after the browser exits.
+      chrome.stderr.destroy();
+      await rm(profile, { recursive: true, force: true });
     }
-    await rm(profile, { recursive: true, force: true });
   });
   let stderr = "";
   let launchError;
