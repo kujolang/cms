@@ -64,15 +64,26 @@ export function cmsClient(base, token) {
 
 async function list(request, path) {
   const items = [];
+  const ids = new Set();
   const size = 100;
+  let total;
   for (let offset = 0; offset < 5000; offset += size) {
     const page = await request(`${path}?limit=${size}&offset=${offset}`);
-    if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.items.length > size) {
+    if (!Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total < 0 ||
+        page.items.length !== Math.min(size, page.total - offset)) {
       throw new Error(`Invalid CMS listing for ${path}`);
     }
+    total ??= page.total;
+    if (total !== page.total) throw new Error(`CMS listing changed during preview for ${path}`);
+    if (total > 5000) throw new Error(`CMS listing exceeds blueprint preview limit for ${path}`);
+    for (const item of page.items) {
+      if (!Number.isSafeInteger(item?.id) || item.id < 1 || ids.has(item.id)) {
+        throw new Error(`Invalid or repeated resource ID in CMS listing for ${path}`);
+      }
+      ids.add(item.id);
+    }
     items.push(...page.items);
-    if (items.length >= page.total) return items;
-    if (page.items.length !== size) break;
+    if (items.length === total) return items;
   }
   throw new Error(`Incomplete CMS listing for ${path}`);
 }
@@ -84,7 +95,7 @@ const stable = value => {
   }
   return value;
 };
-const same = (left, right) => isDeepStrictEqual(stable(left), stable(right));
+const same = isDeepStrictEqual;
 const metadata = raw => typeof raw === "string" ? JSON.parse(raw) : raw;
 const matches = (current, expected) => Object.entries(expected).every(([key, value]) => same(current?.[key], value));
 const safeMediaUrl = value => typeof value === "string" &&
@@ -171,10 +182,27 @@ export async function planBlueprint(input, request, env = process.env) {
     add("media", item.key, candidate, candidates.length === 1 && candidate.alt_text === item.alt && safeMediaUrl(candidate.storage_path),
       () => "/v1/media/upload", () => ({ filename: item.file, alt_text: item.alt, data_base64: bytes.toString("base64") }));
   }
-  for (const entry of value.entries) {
+  const currentEntries = [];
+  for (let start = 0; start < value.entries.length; start += 4) {
+    const batch = await Promise.allSettled(value.entries.slice(start, start + 4).map(async entry => {
+      const summary = await request(`/v1/entries/by-slug/${entry.type}/${entry.slug}`, { missing: true });
+      if (!summary) return null;
+      if (!Number.isSafeInteger(summary.id) || summary.id < 1) throw new Error("Invalid CMS entry resource ID");
+      const current = await request(`/v1/entries/${summary.id}`);
+      if (current?.id !== summary.id || current.content_type_key !== entry.type || current.slug !== entry.slug ||
+          !Array.isArray(current.terms)) {
+        throw new Error(`CMS entry changed during preview for ${entry.type}/${entry.slug}`);
+      }
+      return current;
+    }));
+    for (const result of batch) {
+      if (result.status === "rejected") throw result.reason;
+      currentEntries.push(result.value);
+    }
+  }
+  for (const [index, entry] of value.entries.entries()) {
     const position = `${entry.type}/${entry.slug}`;
-    const summary = await request(`/v1/entries/by-slug/${position}`, { missing: true });
-    const current = summary ? await request(`/v1/entries/${summary.id}`) : null;
+    const current = currentEntries[index];
     const expected = { content_type_key: entry.type, slug: entry.slug, title: entry.title,
       excerpt: entry.excerpt, body: entry.body, author_id: entry.author, status: "published" };
     function entryPayload() {
@@ -223,23 +251,30 @@ export async function applyBlueprint(input, request, env = process.env) {
   const plan = await planBlueprint(input, request, env);
   if (plan.summary.blocked) return { ...plan.summary, applied: [] };
   const applied = [];
-  try {
-    for (const operation of plan.operations) {
+  for (const operation of plan.operations) {
+    try {
       const path = operation.path();
       const payload = operation.payload();
       const replay = `blueprint-${createHash("sha256").update(JSON.stringify(stable([path, payload]))).digest("hex")}`;
       const result = await request(path, { payload, replay });
-      if (!Number.isSafeInteger(result.id) || result.id < 1) throw new Error("CMS create receipt has no resource identifier");
+      if (!Number.isSafeInteger(result?.id) || result.id < 1) throw new Error("CMS create receipt has no resource identifier");
+      applied.push({ ref: operation.ref, id: result.id });
       if (operation.ref.startsWith("media:") && !safeMediaUrl(result.storage_path)) {
         throw new Error("CMS create receipt has an invalid media URL");
       }
       plan.lookup.set(operation.ref, result);
-      applied.push({ ref: operation.ref, id: result.id });
+    } catch (error) {
+      return { ...plan.summary, blocked: true, applied, failedRef: operation.ref, error: error.message };
     }
-    const final = await planBlueprint(input, request, env);
-    if (final.summary.blocked || final.operations.length) throw new Error("CMS state changed during import; run preview again");
-    return { ...final.summary, applied };
-  } catch (error) {
-    return { ...plan.summary, blocked: true, applied, error: error.message };
   }
+  let final;
+  try {
+    final = await planBlueprint(input, request, env);
+  } catch (error) {
+    return { ...plan.summary, blocked: true, applied, error: `Could not verify import: ${error.message}` };
+  }
+  if (final.summary.blocked || final.operations.length) {
+    return { ...final.summary, blocked: true, applied, error: "CMS state changed during import. Run preview again." };
+  }
+  return { ...final.summary, applied };
 }

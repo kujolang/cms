@@ -48,5 +48,10 @@ model definition and entry value shape, with the source entry metadata also
 available to theme templates. The targeted CMS instance needs default
 idempotency enabled for concurrent retries of identical payloads. The import
 uses multiple CMS operations. It records resource IDs for completed actions
-if a later operation fails. Take a backup of the database and media store
-before applying. Inspect a fresh preview before retrying or recovering.
+if a later operation fails. A write failure includes the affected resource as
+`failedRef`. A create receipt with an ID can appear in `applied` even when
+other fields in that receipt prevented the installer from continuing. If the
+final validation finds a conflict, the report shows the latest observed rows.
+Preview stops when a required listing changes during pagination or exceeds
+5,000 records. Take a backup of the database and media store before applying.
+Inspect a fresh preview before retrying or recovering.
