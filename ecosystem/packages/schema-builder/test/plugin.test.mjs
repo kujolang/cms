@@ -91,6 +91,7 @@ test("business hours accept distinct weekdays and overnight intervals", () => {
     dayOfWeek: ["https://schema.org/Friday", "https://schema.org/Saturday"], opens: "21:30", closes: "02:00" });
   assert.throws(() => data({ ...opening, dayOfWeek: ["Friday", "Friday"] }), /dayOfWeek/u);
   assert.throws(() => data({ ...opening, closes: "24:00" }), /closes/u);
+  assert.throws(() => data({ ...opening, dayOfWeek: Array(1) }), /dayOfWeek/u);
 });
 
 test("URL parser failures retain the affected field in entry preview", () => {

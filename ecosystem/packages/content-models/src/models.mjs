@@ -20,7 +20,7 @@ export function parseModel(input) {
   if (!isObject(input) || Object.keys(input).some(key => !allowed.includes(key)) ||
       input.schema !== "kujo.cms.content-model/v1" || typeof input.type_key !== "string" || !slug.test(input.type_key) ||
       !Array.isArray(input.taxonomies) || input.taxonomies.length > 30 ||
-      input.taxonomies.some(value => typeof value !== "string" || !slug.test(value)) ||
+      Array.from(input.taxonomies).some(value => typeof value !== "string" || !slug.test(value)) ||
       new Set(input.taxonomies).size !== input.taxonomies.length || !isObject(input.fields)) {
     throw new ModelError(400, "Invalid portable content model");
   }

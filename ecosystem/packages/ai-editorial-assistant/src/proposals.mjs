@@ -10,7 +10,7 @@ export function requestPrompt(input, { requireProvider = true } = {}) {
   const allowed = ["mode", "sources", "brief", "allow_provider", "expected_source_sha256", "expected_prompt_sha256", "source_policy"];
   if (!input || Array.isArray(input) || typeof input !== "object" || Object.keys(input).some(key => !allowed.includes(key)) ||
       !modes.includes(input.mode) || !Array.isArray(input.sources) || input.sources.length < 1 || input.sources.length > 6 ||
-      input.sources.some(value => !Number.isSafeInteger(value) || value <= 0) ||
+      Array.from(input.sources).some(value => !Number.isSafeInteger(value) || value <= 0) ||
       new Set(input.sources).size !== input.sources.length || typeof input.brief !== "string" || input.brief.trim().length < 10 ||
       input.brief.length > 1500 || (requireProvider && input.allow_provider !== true) ||
       (!requireProvider && input.allow_provider !== undefined && typeof input.allow_provider !== "boolean")) {
@@ -20,7 +20,7 @@ export function requestPrompt(input, { requireProvider = true } = {}) {
   const expectedPrompt = input.expected_prompt_sha256;
   const sourcePolicy = input.source_policy ?? "readable";
   if (expected !== undefined && (!Array.isArray(expected) || expected.length !== input.sources.length ||
-      expected.some(value => typeof value !== "string" || !/^[a-f0-9]{64}$/u.test(value)))) throw new EditorialError(400, "Invalid source digests");
+      Array.from(expected).some(value => typeof value !== "string" || !/^[a-f0-9]{64}$/u.test(value)))) throw new EditorialError(400, "Invalid source digests");
   if ((expectedPrompt !== undefined && (typeof expectedPrompt !== "string" || !/^[a-f0-9]{64}$/u.test(expectedPrompt))) ||
       !["readable","published"].includes(sourcePolicy)) throw new EditorialError(400,"Invalid prompt digest or source policy");
   return { mode: input.mode, ids: input.sources, brief: input.brief.trim(), sourcePolicy,

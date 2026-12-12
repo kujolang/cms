@@ -21,7 +21,7 @@ function luminance(rgb) {
   return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
 }
 const validColor = rgb => Array.isArray(rgb) && rgb.length === 3 &&
-  rgb.every(value => Number.isFinite(value) && value >= 0 && value <= 255);
+  Array.from(rgb).every(value => Number.isFinite(value) && value >= 0 && value <= 255);
 
 export function contrastRatio(text, background) {
   if (!validColor(text) || !validColor(background)) throw new TypeError("Contrast requires two RGB triples");

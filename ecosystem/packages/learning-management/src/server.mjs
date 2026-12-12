@@ -120,8 +120,12 @@ export function createLearningServer({
       }
       const certificate = /^\/v1\/certificates\/([a-f0-9-]{36})$/u.exec(pathname);
       if (certificate && method === "GET") {
+        const format = searchParams.get("format") ?? "json";
+        if (!["json", "html"].includes(format) || searchParams.size > Number(searchParams.has("format"))) {
+          throw new LearningError(400, "Choose one certificate format, json or html.");
+        }
         const record = store.certificate(actor, certificate[1]);
-        if (searchParams.get("format") !== "html") return send(response, 200, record);
+        if (format === "json") return send(response, 200, record);
         const body = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
           'Course completion certificate</title></head><body><main><h1>Course completion certificate</h1><p>' + clean(record.recipient) +
           " completed " + clean(record.course_title) + ".</p><p>Issued " + clean(new Date(record.issued_at).toISOString()) +

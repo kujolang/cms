@@ -90,7 +90,7 @@ function convert(kind, value, base, path) {
     case "weekdays": {
       const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
       if (!Array.isArray(value) || !value.length || value.length > 7 || new Set(value).size !== value.length ||
-          value.some(day => !names.includes(day))) fail(path, "distinct days of the week");
+          Array.from(value).some(day => !names.includes(day))) fail(path, "distinct days of the week");
       return value.map(day => "https://schema.org/" + day);
     }
     case "time":

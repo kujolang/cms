@@ -40,7 +40,7 @@ export function campaigns(source) {
         minimum_minor < 100 || maximum_minor < minimum_minor || maximum_minor > 10_000_000 ||
         !Number.isInteger(goal_minor) || goal_minor < minimum_minor || goal_minor > 1_000_000_000 ||
         !Array.isArray(presets_minor) || presets_minor.length < 1 || presets_minor.length > 6 ||
-        presets_minor.some((amount) => !Number.isInteger(amount) || amount < minimum_minor || amount > maximum_minor) ||
+        Array.from(presets_minor).some((amount) => !Number.isInteger(amount) || amount < minimum_minor || amount > maximum_minor) ||
         new Set(presets_minor).size !== presets_minor.length || typeof accepting !== "boolean" ||
         (monthly_minor !== undefined && (!Number.isInteger(monthly_minor) || monthly_minor < minimum_minor || monthly_minor > maximum_minor))) {
       throw new Error("Invalid donation campaign configuration.");

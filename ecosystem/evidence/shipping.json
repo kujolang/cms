@@ -4,8 +4,8 @@
   "key": "shipping",
   "version": "1.0.0",
   "artifact": "shipping-1.0.0.zip",
-  "sha256": "74843782c2b2d5fe6d32ba149245fa9c780012778673c64c8a84ba84a157de61",
-  "size_bytes": 12850,
+  "sha256": "55ca8ffdc8e24ab97268cfc0ee91e37fad2b73639cac1f82536c2c87f7adb60a",
+  "size_bytes": 12914,
   "file_count": 12,
-  "expanded_bytes": 29467
+  "expanded_bytes": 29633
 }

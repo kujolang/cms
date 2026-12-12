@@ -78,7 +78,7 @@ async function fixture(t, campaignSource = source) {
 test("only exact approved campaign money and safe configuration are accepted", () => {
   assert.equal(campaigns(source).size, 1);
   for (const patch of [
-    { currency: "JPY" }, { minimum_minor: 0 }, { presets_minor: [100, 100] }, { maximum_minor: 4000.25 },
+    { currency: "JPY" }, { minimum_minor: 0 }, { presets_minor: Array(1) }, { presets_minor: [100, 100] }, { maximum_minor: 4000.25 },
     { purpose: "" }, { key: "../bad" }, { provider_api_key: "ignored" },
   ]) assert.throws(() => campaigns([{ ...source[0], ...patch }]));
   assert.throws(() => campaigns([source[0], source[0]]));

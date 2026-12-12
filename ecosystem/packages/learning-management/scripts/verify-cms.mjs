@@ -193,6 +193,8 @@ try {
   const certificate = "/v1/certificates/" + complete.certificate.id;
   await request(certificate, { token: outsider.token, status: 404 });
   assert.match(await request(certificate + "?format=html", { token: student.token }), /Course completion certificate/u);
+  assert.equal((await request(certificate + "?format=json", { token: student.token })).id, complete.certificate.id);
+  await request(certificate + "?format=html&format=json", { token: student.token, status: 400 });
   const aggregate = check(await call("/v1/abilities/plugin-learning_management/learning-status/run",
     { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(aggregate.result, { enrollments: 1, certificates: 1 });

@@ -22,7 +22,7 @@ export function compileRates(input) {
     keys(zone, ["key", "country", "regions", "currency", "methods"]);
     if (!text(zone.key, 2, 34) || !id.test(zone.key) || zoneNames.has(zone.key) ||
         !text(zone.country, 2, 2) || !country.test(zone.country) || !text(zone.currency, 3, 3) || !currency.test(zone.currency) ||
-        !Array.isArray(zone.regions) || zone.regions.length > 60 || zone.regions.some(value => !text(value, 1, 6) || !region.test(value)) ||
+        !Array.isArray(zone.regions) || zone.regions.length > 60 || Array.from(zone.regions).some(value => !text(value, 1, 6) || !region.test(value)) ||
         !Array.isArray(zone.methods) || !integer(zone.methods.length, 1, 12)) throw new ShippingError(400, "Invalid shipping zone");
     zoneNames.add(zone.key);
     const methodKeys = new Set();

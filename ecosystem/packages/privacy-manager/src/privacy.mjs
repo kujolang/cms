@@ -32,7 +32,7 @@ function string(value, length, name) {
 
 function policyInput(purposes, retention) {
   check(Array.isArray(purposes) && purposes.length <= 20, 400, "Define up to 20 optional purposes.");
-  const entries = purposes.map((item) => {
+  const entries = Array.from(purposes, (item) => {
     check(item && typeof item === "object" && !Array.isArray(item) &&
       Object.keys(item).length === 3 && typeof item.key === "string" && slug.test(item.key), 400, "Invalid purpose key.");
     return { key: item.key, label: string(item.label, 100, "purpose label"), description: string(item.description, 600, "purpose description") };

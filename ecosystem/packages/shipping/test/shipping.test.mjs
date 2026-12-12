@@ -6,6 +6,9 @@ import { openFulfillment } from "../src/fulfillment.mjs";
 import rates from "../examples/rates.json" with { type: "json" };
 
 test("specific zones, weight rounding, free thresholds and currency are deterministic", () => {
+  const incomplete = structuredClone(rates);
+  incomplete.zones[0].regions = Array(1);
+  assert.throws(() => compileRates(incomplete), /shipping zone/u);
   const quote = compileRates(rates);
   const destination = { country: "US", region: "MI", currency: "USD", grams: 1001, subtotal_minor: 4000 };
   assert.equal(quote(destination).methods[0].amount_minor, 550);

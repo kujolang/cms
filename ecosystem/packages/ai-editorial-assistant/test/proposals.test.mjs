@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { preflight, propose } from "../src/proposals.mjs";
+import { preflight, propose, requestPrompt } from "../src/proposals.mjs";
 import { editorialProvider } from "../src/server.mjs";
 
 const body = "The fixture documents a short local observation.";
@@ -91,4 +91,9 @@ test("an empty successful provider response is rejected as an invalid proposal",
   const provider = editorialProvider({ providerOrigin: "https://provider.example", apiKey: "fixture-token", model: "fixture-model",
     fetcher: async () => new Response(null, { status: 204 }) });
   await assert.rejects(provider({ brief: "Check a fixture draft." }), { status: 422 });
+});
+
+test("authored sparse source identities and digests fail before a provider read", () => {
+  assert.throws(() => requestPrompt({ ...input, sources: Array(1) }), { status: 400 });
+  assert.throws(() => requestPrompt({ ...input, expected_source_sha256: Array(1) }), { status: 400 });
 });

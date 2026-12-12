@@ -8,6 +8,7 @@ const portable = {
 };
 
 test("rejects undocumented or invalid fields in a portable model", () => {
+  assert.throws(() => parseModel({ ...portable, taxonomies: Array(1) }), /Invalid/u);
   assert.deepEqual(parseModel(portable), portable);
   assert.throws(() => parseModel({ ...portable, file: "/private" }), /Invalid portable/u);
   assert.throws(() => parseModel({ ...portable, fields: { score: { type: "number", min: "0" } } }), /numeric bounds/u);

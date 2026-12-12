@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { auditDocument, contrastRatio, reconcileReviews, updateReview } from "../src/index.mjs";
 
 test("measures WCAG contrast for opaque numeric colors", () => {
+  assert.throws(() => contrastRatio(Array(3), [255,255,255]), /RGB triples/u);
   assert.equal(contrastRatio([0,0,0], [255,255,255]), 21);
   assert.equal(contrastRatio([255,255,255], [255,255,255]), 1);
   assert.ok(contrastRatio([118,118,118], [255,255,255]) >= 4.5);

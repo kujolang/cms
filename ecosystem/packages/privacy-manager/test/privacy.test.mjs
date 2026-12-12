@@ -24,6 +24,7 @@ test("policy revisions and consent compare-and-set require renewed, separately r
   const { store } = fixture(t);
   assert.deepEqual(store.currentConsent(subject), { policy: 0, revision: 0, effective: [] });
   assert.throws(() => store.updatePolicy(subject, { ...config, expected_version: 0 }), { status: 403 });
+  assert.throws(() => store.updatePolicy(manager, { ...config, purposes: Array(1), expected_version: 0 }), { status: 400 });
   const first = store.updatePolicy(manager, { ...config, expected_version: 0 });
   const grant = store.recordConsent(subject, { expected_policy: first.version, expected_revision: 0, grants: ["usage"] });
   assert.deepEqual(store.currentConsent(subject).effective, ["usage"]);
