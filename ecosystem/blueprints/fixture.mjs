@@ -32,24 +32,32 @@ export async function fixtureCms(t, overrides = {}) {
   const runtime = spawn(process.env.KUJO_BIN ?? "kujo", ["run", "--interpreter", "backend/runtime/main.kujo"], {
     env, cwd: repository, stdio: ["ignore", "ignore", "inherit"],
   });
+  let launchError;
+  runtime.once("error", error => { launchError = error; });
   t.after(async () => {
-    if (runtime.exitCode === null && runtime.signalCode === null) {
+    if (runtime.pid && runtime.exitCode === null && runtime.signalCode === null) {
       const stopped = new Promise(resolve => runtime.once("exit", resolve));
       runtime.kill("SIGTERM");
       await stopped;
     }
     await rm(scratch, { recursive: true, force: true });
   });
-  for (let i = 0; i < 80; i += 1) {
-    if (runtime.exitCode !== null) throw new Error("CMS exited before blueprint test");
-    const response = await fetch(base + "/health", { signal: AbortSignal.timeout(500) }).catch(() => null);
-    if (response?.ok) {
-      await response.body.cancel();
+  const startupDeadline = performance.now() + 20_000;
+  while (performance.now() < startupDeadline) {
+    if (launchError) throw new Error("Could not start Kujo for the CMS blueprint fixture", { cause: launchError });
+    if (runtime.exitCode !== null || runtime.signalCode !== null) throw new Error("CMS exited before blueprint test");
+    const remaining = Math.max(1, Math.ceil(startupDeadline - performance.now()));
+    const ready = await fetch(base + "/health", { signal: AbortSignal.timeout(Math.min(500, remaining)) })
+      .then(async response => {
+        await response.body?.cancel();
+        return response.ok;
+      }).catch(() => false);
+    if (ready) {
       return { base, scratch, request: cmsClient(base, token), env: { CMS_BASE_URL: base, CMS_API_TOKEN: token } };
     }
     await delay(150);
   }
-  throw new Error("CMS did not become healthy");
+  throw new Error("CMS did not become healthy within 20 seconds");
 }
 
 const exec = promisify(launch);
