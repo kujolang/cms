@@ -40,9 +40,9 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
     const row = store.claim();
     if (!row) return null;
     if (row.destination !== provider.digest) return view(store.finish(row, "failed", { reason: "destination_changed" }));
+    let receipt;
     try {
-      const receipt = await provider.deliver(row, assertActive);
-      return view(store.finish(row, "delivered", { reason: "provider_receipt_verified", receipt }));
+      receipt = await provider.deliver(row, assertActive);
     } catch (error) {
       if (error instanceof DeliveryGateError) {
         store.defer(row);
@@ -55,6 +55,7 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
       }
       return view(store.finish(row, disposition === "retry" ? "failed" : disposition, { reason }));
     }
+    return view(store.finish(row, "delivered", { reason: "provider_receipt_verified", receipt }));
   }
 
   return {

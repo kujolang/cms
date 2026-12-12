@@ -234,3 +234,39 @@ test("authored field and option lists reject missing items", () => {
   assert.throws(() => formDefinition({ ...definition, fields: Array(1) }), /unsupported fields/u);
   assert.throws(() => formDefinition({ ...definition, fields: [{ ...definition.fields[1], options: Array(2) }] }), /characters/u);
 });
+
+
+test("a late failure from a second notification attempt cannot overwrite delivery", async t => {
+  const requested = Promise.withResolvers();
+  const finishFirst = Promise.withResolvers();
+  t.after(() => finishFirst.resolve());
+  let attempts = 0;
+  const { boot } = await fixture(t, {
+    notificationUrl: "https://operator.example.test/notifications",
+    notificationKey: "fixture-notification-key-0123456789",
+    fetchImpl: async () => {
+      if (++attempts !== 1) return new Response(null, { status: 204 });
+      requested.resolve();
+      await finishFirst.promise;
+      return new Response(null, { status: 503 });
+    },
+  });
+  const first = await boot();
+  const second = await boot();
+  try {
+    await first.save(0);
+    const submit = await first.submit({ email: "private@example.test", topic: "General" });
+    assert.equal(submit.status, 202);
+    await requested.promise;
+    const { items: [pending] } = await (await second.operator("inbox")).json();
+    assert.equal((await second.operator("inbox/" + pending.id + "/notify", {})).status, 202);
+    await second.app.close();
+  } finally {
+    finishFirst.resolve();
+    await first.app.close();
+  }
+  const reopened = await boot();
+  const { items: [receipt] } = await (await reopened.operator("inbox")).json();
+  assert.equal(receipt.notification, "sent");
+  assert.equal(attempts, 2);
+});

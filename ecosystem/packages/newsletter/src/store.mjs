@@ -112,9 +112,11 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
   function nextJob() {
     return transaction(() => {
       const current = now();
+      const cutoff = current - 20 * 60 * 60_000;
       db.prepare(`UPDATE outbox SET state='failed', failure='attempt_window_expired', lease=NULL, lease_until=NULL
-        WHERE state IN ('pending','sending') AND (first_attempt<? OR (state='sending' AND attempts>=3 AND lease_until<=?))`)
-        .run(current - 20 * 60 * 60_000, current);
+        WHERE (state='pending' AND first_attempt<=?) OR
+          (state='sending' AND lease_until<=? AND (first_attempt<=? OR attempts>=3))`)
+        .run(cutoff, current, cutoff);
       const row = db.prepare(`SELECT * FROM outbox WHERE due<=? AND
         (state='pending' OR (state='sending' AND lease_until<=?)) ORDER BY due,id LIMIT 1`).get(current, current);
       if (!row) return null;
@@ -142,14 +144,16 @@ export function createNewsletterStore({ databasePath, secret, segments, publicOr
     const link = makeLink(subscriber, confirming ? "confirm" : "unsubscribe");
     const text = confirming ? "Confirm your subscription using the link below. This request expires in 24 hours.\n\n" + link
       : item.body + "\n\nUnsubscribe: " + link;
+    let providerId;
     try {
-      const providerId = await send({ id: job.id, to: subscriber.email, subject, text,
+      providerId = await send({ id: job.id, to: subscriber.email, subject, text,
         ...(confirming ? {} : { unsubscribe: link }) });
-      finish("accepted", providerId);
     } catch (error) {
-      if (error.retryable !== false && job.attempts < 3) finish("pending", null, "provider_retry", now() + 60_000 * job.attempts);
+      if (error?.retryable !== false && job.attempts < 3) finish("pending", null, "provider_retry", now() + 60_000 * job.attempts);
       else finish("failed", null, "provider_failure");
+      return;
     }
+    finish("accepted", providerId);
   }
 
   function requestConfirmation({ email, segment, consent, consentVersion }) {

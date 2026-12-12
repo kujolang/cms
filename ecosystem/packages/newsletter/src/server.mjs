@@ -108,6 +108,7 @@ export function createNewsletterServer({
   let signups = 0;
   let timer;
   let running;
+  let reportedWorkerFailure = false;
 
   async function active() {
     const response = await fetchJson(cms + "/v1/extensions/catalog", { maxBytes: 4 * 1024 * 1024 });
@@ -251,7 +252,13 @@ export function createNewsletterServer({
   server.maxConnections = 64;
   if (workerSeconds > 0) server.once("listening", () => {
     timer = setInterval(() => {
-      running ??= processQueue().catch(() => {}).finally(() => { running = undefined; });
+      running ??= processQueue().then(() => { reportedWorkerFailure = false; }, error => {
+        if (error instanceof NewsletterError && error.status === 409) return;
+        if (!reportedWorkerFailure) process.emitWarning("Newsletter background processing failed. Pending jobs remain available for retry.", {
+          code: "NEWSLETTER_WORKER",
+        });
+        reportedWorkerFailure = true;
+      }).finally(() => { running = undefined; });
     }, workerSeconds * 1000).unref();
   });
   server.once("close", () => {

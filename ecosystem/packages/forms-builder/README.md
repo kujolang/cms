@@ -181,3 +181,5 @@ Manager, route the signed notification through your trusted dispatcher.
 For inbox review, combine exact `notification` and `revision` filters with
 an inclusive `from` and exclusive `before` canonical UTC timestamp.
 The protected response includes `next_offset` for the next 25 matches.
+
+The recorded delivery outcome stays sent if a slower concurrent notification attempt later fails. All attempts retain the same idempotency key.

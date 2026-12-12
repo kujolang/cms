@@ -1,3 +1,4 @@
+import { socialService } from "../src/service.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -271,4 +272,20 @@ test("a previously saved draft remains replayable after its scheduling window cl
   assert.equal((await app.call(route, { body: input, expected: 200 })).id, accepted.id);
   await app.call(route, { body: { ...input, request_id: randomUUID() }, expected: 400 });
   await app.call(route, { body: { ...input, text: "Changed payload" }, expected: 409 });
+});
+
+
+test("a local write failure is surfaced separately from the provider send outcome", async () => {
+  const claimed = { id: "fixture", destination: "fixture-destination", attempts: 1 };
+  const outcomes = [];
+  const service = socialService({
+    enabled: true, assertActive: async () => {}, now: () => 0,
+    provider: { digest: "fixture-destination", deliver: async () => ({ id: "verified-provider-1" }) },
+    store: { claim: () => claimed, finish(_row, state) {
+      outcomes.push(state);
+      throw new Error("Fixture result store unavailable.");
+    } },
+  });
+  await assert.rejects(service.process(), /result store unavailable/u);
+  assert.deepEqual(outcomes, ["delivered"]);
 });

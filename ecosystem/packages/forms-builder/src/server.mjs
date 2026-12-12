@@ -170,7 +170,7 @@ export function createFormsServer({
     moderate: "UPDATE submissions SET status=? WHERE id=?",
     notification: "SELECT id,key,revision,notification,created_at FROM submissions WHERE id=?",
     project: "SELECT key,revision,status,values_json,created_at FROM submissions WHERE id=?",
-    delivery: "UPDATE submissions SET notification=? WHERE id=?",
+    delivery: "UPDATE submissions SET notification=? WHERE id=? AND notification<>'sent'",
     expiring: "SELECT COUNT(*) AS count FROM submissions WHERE status IN ('spam', 'archived') AND created_at < ?",
     expire: "DELETE FROM submissions WHERE status IN ('spam', 'archived') AND created_at < ?",
 

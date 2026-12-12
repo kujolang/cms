@@ -49,3 +49,5 @@ Run `npm test` for private preview, separate approval, scheduling, verified loca
 The operator queue accepts exact `visibility`, inclusive ISO UTC `from` and
 exclusive `before` delivery timestamps. Use `order=scheduled` to see the
 earliest delivery first. `next_offset` continues with the same filters.
+
+Local receipt persistence failures leave the post in its reviewed delivery lease for existing interrupted-delivery recovery. Operators can reconcile it against the provider receipt.

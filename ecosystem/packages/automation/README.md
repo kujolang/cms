@@ -46,3 +46,5 @@ An operator can send `POST /v1/admin/rules/preview` with `{"type":"entry.created
 ## Inspect rules and run history
 
 Review live conditions at `GET /v1/admin/rules`. Set `explain:true` in a preview to see which predicates prevented each unmatched rule from running. Filter run records with `state` or `rule`, follow `next_offset`, inspect due times, and read an increasing history checkpoint via `GET /v1/admin/runs/:id/history?after=SEQ`. These operations use the same private operator scope.
+
+A failure to persist a successful worker result leaves the active claim available for lease recovery. A recovered apply checks CMS for the recorded marker before issuing a new write.

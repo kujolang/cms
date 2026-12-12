@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createAutomationServer } from "../src/server.mjs";
+import { automationService } from "../src/service.mjs";
 import { dispatchRunner } from "../src/dispatch.mjs";
 
 const source = JSON.parse(await readFile(new URL("../fixtures/rules.json", import.meta.url), "utf8"));
@@ -223,4 +224,25 @@ test("Dispatch retry reuses bounded evidence and rejects damaged or excessive ar
   assert.deepEqual(await review(id, ["missing_excerpt"]), { run_id: runId, status: "completed" });
   await Promise.all(Array.from({ length: 30 }, (_, index) => writeFile(join(root, id, `extra-${index}`), "")));
   await assert.rejects(review(id, ["missing_excerpt"]), { status: 503 });
+});
+
+test("an Automation store failure after native success stays eligible for lease recovery", async () => {
+  const claim = { id: "fixture-run", state: "applying", trigger: "entry.created", action: "propose_review_marker",
+    report: "{}", actor: 1, version: "reviewed", entry_id: 5, slug: "guide", content_type: "article" };
+  const outcomes = [];
+  let writes = 0;
+  const service = automationService({
+    rules: [], now: () => 0,
+    store: { hasDue: () => true, claim: () => claim, finish(_claim, state) {
+      outcomes.push(state);
+      throw new Error("Fixture result store unavailable.");
+    } },
+    cms: { active: async () => true,
+      entry: async () => ({ status: "draft", version: "reviewed", slug: "guide", type: "article", metadata: {} }),
+      markReview: async () => { writes++; return { version: "updated" }; },
+    },
+  });
+  await assert.rejects(service.tick(), /result store unavailable/u);
+  assert.equal(writes, 1);
+  assert.deepEqual(outcomes, ["completed"]);
 });

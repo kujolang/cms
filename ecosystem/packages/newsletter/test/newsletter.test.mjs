@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -214,4 +215,72 @@ test("campaign scheduling rejects local wall times and impossible dates before q
     assert.throws(() => store.schedule(item.id, at), { status: 400, message: /time zone/u });
   }
   assert.equal(store.preview(item.id).eligible, 0);
+});
+
+
+test("an active send retains its lease when its retry window closes", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "newsletter-active-lease-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  let time = Date.UTC(2026, 11, 9);
+  const requested = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  let mail;
+  let sends = 0;
+  const config = { databasePath: join(directory, "newsletter.sqlite"), secret: randomBytes(32).toString("hex"),
+    publicOrigin: "https://newsletter.example", segments: ["general"], now: () => time,
+    async send(message) {
+      if (!message.unsubscribe) { mail = message; return "confirming"; }
+      if (++sends === 1) throw new Error("Temporary provider response.");
+      requested.resolve();
+      await release.promise;
+      return "accepted-campaign";
+    },
+  };
+  const first = createNewsletterStore(config);
+  const secondary = createNewsletterStore(config);
+  try {
+    first.subscribe({ email: "member@example.test", segment: "general", consent: true, consentVersion: "fixture-v1" });
+    await first.work();
+    first.confirm(new URL(mail.text.match(/https:[^\s]+/u)[0]).searchParams.get("token"));
+    const campaign = first.create({ segment: "general", subject: "Fixture news", body: "Fixture body." });
+    first.schedule(campaign.id, new Date(time).toISOString());
+    await first.work();
+    time += 20 * 60 * 60_000 - 1000;
+    const sending = first.work();
+    await requested.promise;
+    try {
+      time += 1000;
+      assert.deepEqual(await secondary.work(), { processed: 0 });
+      assert.equal(secondary.report(campaign.id).state, "scheduled");
+    } finally { release.resolve(); await sending; }
+    const report = secondary.report(campaign.id);
+    assert.equal(report.state, "completed");
+    assert.equal(report.deliveries.accepted, 1);
+    assert.equal(sends, 2);
+  } finally { first.close(); secondary.close(); }
+});
+
+test("a local write failure leaves the accepted provider attempt recoverable", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "newsletter-result-write-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const databasePath = join(directory, "newsletter.sqlite");
+  const ids = [];
+  let time = Date.UTC(2026, 11, 9);
+  const store = createNewsletterStore({ databasePath, secret: randomBytes(32).toString("hex"),
+    publicOrigin: "https://newsletter.example", segments: ["general"], now: () => time,
+    send: async message => { ids.push(message.id); return "stable-provider-receipt"; } });
+  const db = new DatabaseSync(databasePath);
+  try {
+    db.exec("CREATE TRIGGER fail_accept BEFORE UPDATE ON outbox WHEN NEW.state='accepted' BEGIN SELECT RAISE(FAIL,'fixture storage error'); END;");
+    store.subscribe({ email: "member@example.test", segment: "general", consent: true, consentVersion: "fixture-v1" });
+    await assert.rejects(store.work(), /fixture storage error/u);
+    assert.equal(db.prepare("SELECT state FROM outbox").get().state, "sending");
+    assert.deepEqual(await store.work(), { processed: 0 });
+    db.exec("DROP TRIGGER fail_accept");
+    time += 60_001;
+    assert.deepEqual(await store.work(), { processed: 1 });
+    assert.equal(db.prepare("SELECT state FROM outbox").get().state, "accepted");
+    assert.equal(ids.length, 2);
+    assert.equal(ids[0], ids[1]);
+  } finally { db.close(); store.close(); }
 });
