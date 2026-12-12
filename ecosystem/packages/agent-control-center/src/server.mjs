@@ -7,6 +7,8 @@ import { automationSummary, baseOrigin, ControlError, hash, json, readBytes, reg
 import { gateway } from "./cms.mjs";
 import { evidenceReader } from "./evidence.mjs";
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 const page = readFileSync(new URL("./index.html", import.meta.url));
 const browser = readFileSync(new URL("./browser.mjs", import.meta.url));
 const stylesheet = readFileSync(new URL("./styles.css", import.meta.url));
@@ -81,12 +83,12 @@ export function createAgentControlServer({
     await cms.requireActive();
     if (method === "GET" && pathname === "/v1/admin/assignments") {
       paramsOnly(searchParams,["agent","entry_id","q"]);
-      const agent=searchParams.get("agent"), query=searchParams.get("q")?.trim().toLowerCase();
+      const agent=searchParams.get("agent"), query=searchKey(searchParams.get("q")?.trim() ?? "");
       if ((agent!==null && !scopeKey.test(agent)) || query?.length>90) throw new ControlError(400,"Invalid assignment filters.");
       const entry = searchParams.has("entry_id") ? queryNumber(searchParams.get("entry_id"),1,Number.MAX_SAFE_INTEGER) : null;
       const visible = [...books.assignments.values()].filter(item=>item.operators.includes(actor.id) &&
         (agent===null || item.agent===agent) && (entry===null || item.entry_id===entry) &&
-        (!query || item.label.toLowerCase().includes(query)));
+        (!query || searchKey(item.label).includes(query)));
       const agents = [...new Set(visible.map((item) => item.agent))].map((key) => {
         const listed = books.agents.get(key);
         return { key, name: listed.name, runtime: listed.runtime };

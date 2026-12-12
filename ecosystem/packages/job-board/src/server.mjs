@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 import { administrator, categories, check, JobError, openApplications, positive, publicEmployer, publicJob, slug, submission, workplaces } from "./jobs.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 const digest = (value) => createHash("sha256").update(value).digest();
 const json = "application/json; charset=utf-8";
 const html = "text/html; charset=utf-8";
@@ -63,7 +65,7 @@ function number(value, fallback, maximum) {
 }
 
 function filters(query) {
-  const text = (query.get("q") ?? "").trim().toLowerCase();
+  const text = searchKey((query.get("q") ?? "").trim());
   const workplace = query.get("workplace");
   const employment = query.get("employment");
   const employer = query.get("employer");
@@ -161,7 +163,7 @@ export function createJobBoardServer({
       const profile = profiles.get(job.employer_slug);
       if (!profile || (input.employer && job.employer_slug !== input.employer) || (input.workplace && job.workplace !== input.workplace) ||
           (input.employment && job.employment !== input.employment) ||
-          (input.text && ![job.title, job.location, profile.name].some((text) => text.toLowerCase().includes(input.text)))) return [];
+          (input.text && ![job.title, job.location, profile.name].some((text) => searchKey(text).includes(input.text)))) return [];
       return [{ ...job, employer: profile }];
     }).sort((left, right) => (input.sort === "title" ? left.title.localeCompare(right.title, "en") : 0) ||
       Date.parse(left.closes_at) - Date.parse(right.closes_at) || left.id - right.id);

@@ -69,3 +69,14 @@ test("directory CLI refuses a page that repeats a CMS entry", async t => {
   await assert.rejects(promisify(execFile)(process.execPath, [cli, "search", origin, source], { timeout: 5000 }),
     /invalid or duplicate entries/u);
 });
+
+test("literal search preserves non-Latin marks without losing Latin accent tolerance", () => {
+  const record = { ...draftListing(configuration, input), status: "published" };
+  const rows = [
+    { ...record, title: "किरण Café", slug: "one", meta_json: JSON.stringify(record.meta) },
+    { ...record, title: "कुरण Cafè", slug: "two", meta_json: JSON.stringify(record.meta) },
+  ];
+  assert.deepEqual(searchListings(rows, configuration, { query: "किरण cafe" }).items.map(item => item.slug), ["one"]);
+  assert.deepEqual(searchListings(rows, configuration, { query: "cafe" }).items.map(item => item.slug), ["one", "two"]);
+  assert.throws(() => draftListing(configuration, { ...input, term_ids: Array(1) }), /terms/u);
+});

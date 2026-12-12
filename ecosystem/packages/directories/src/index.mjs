@@ -60,7 +60,7 @@ export function draftListing(configuration, entry) {
   }
   const termIds = entry.term_ids ?? [];
   if (!Array.isArray(termIds) || termIds.length > 20 || new Set(termIds).size !== termIds.length ||
-      termIds.some(value => !Number.isSafeInteger(value) || value < 1)) fail("Invalid listing terms");
+      Array.from(termIds).some(value => !Number.isSafeInteger(value) || value < 1)) fail("Invalid listing terms");
   const values = entryFields(entry.fields, model);
   return {
     content_type_key: model.type_key, title: entry.title, slug: entry.slug,
@@ -79,7 +79,7 @@ function listingRow(row, model) {
   return { slug: row.slug, title: row.title, excerpt: typeof row.excerpt === "string" ? row.excerpt.slice(0, 500) : "", fields, terms };
 }
 
-const searchText = value => value.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+const searchText = value => value.normalize("NFKD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFKC").toLowerCase();
 
 export function searchListings(entries, configuration, {
   query = "", term = null, field = null, value = null, offset = 0, limit = 20, sort = "input",
@@ -93,7 +93,7 @@ export function searchListings(entries, configuration, {
       (field === null && value !== null) || (field !== null && !["number", "string", "boolean"].includes(typeof value)) ||
       !Number.isSafeInteger(offset) || offset < 0 || offset > 300 ||
       !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !["input", "title", "field"].includes(sort) ||
-      !Array.isArray(terms) || terms.length > 10 || terms.some(name => !Number.isSafeInteger(name) || name < 1) ||
+      !Array.isArray(terms) || terms.length > 10 || Array.from(terms).some(name => !Number.isSafeInteger(name) || name < 1) ||
       !record(filters) || Object.keys(filters).length > 10 || !record(ranges) || Object.keys(ranges).length > 10 ||
       typeof descending !== "boolean" || (sort === "field" ? !Object.hasOwn(definitions,sort_field) || definitions[sort_field].type !== "number"
         : sort_field !== null || descending)) fail("Invalid directory search query");

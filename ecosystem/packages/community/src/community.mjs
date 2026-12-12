@@ -32,9 +32,12 @@ function privateFile(path) {
   if (!info.isFile() || (info.mode & 0o077)) throw new Error("Community needs a private mode-0600 database file.");
 }
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 export function openCommunity({ path, now = Date.now }) {
   privateFile(path);
   const db = new DatabaseSync(path);
+  db.function("search_key", { deterministic: true }, searchKey);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000; PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS groups (key TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,
       tiers TEXT NOT NULL,enabled INTEGER NOT NULL,version INTEGER NOT NULL) STRICT;
@@ -145,12 +148,12 @@ export function openCommunity({ path, now = Date.now }) {
     threadPage(groupKey,tiers,skip,{ search="", state="", order="activity", limit=50, counts=false }={}) {
       return tx(() => {
         visibleGroup(groupKey,tiers);
-        const title = text(search,120,"discussion search",true);
+        const title = searchKey(text(search,120,"discussion search",true));
         check(["","open","locked"].includes(state) && ["activity","created"].includes(order) && Number.isSafeInteger(limit) &&
           limit>=1 && limit<=50 && typeof counts==="boolean",400,"Invalid discussion filters.");
         const orderBy = order==="created" ? "created_at" : "updated_at";
         const page = offset(skip);
-        const rows = db.prepare(`SELECT * FROM threads WHERE group_key=? AND hidden=0 AND (?='' OR instr(lower(title),lower(?))>0)
+        const rows = db.prepare(`SELECT * FROM threads WHERE group_key=? AND hidden=0 AND (?='' OR instr(search_key(title),?)>0)
           AND (?='' OR locked=?) ORDER BY ${orderBy} DESC,id LIMIT ? OFFSET ?`).all(groupKey,title,title,state,Number(state==="locked"),limit+1,page);
         const posts = counts ? db.prepare("SELECT COUNT(*) AS count FROM posts WHERE thread_id=? AND hidden=0") : null;
         return { threads:rows.slice(0,limit).map(row=>({...publicThread(row),...(posts && { visible_posts:posts.get(row.id).count })})),

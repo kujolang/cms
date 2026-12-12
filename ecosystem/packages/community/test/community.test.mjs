@@ -74,12 +74,13 @@ test("only explicitly shared profiles appear on visible posts and stale edits ca
 
 test("title search is literal and excludes hidden topics and inaccessible groups", t => {
   const store = fixture(t);
-  const visible = store.create(alice, ["gold"], "gold-room", { title: "July 100% Plans", body: "Example post" });
+  const visible = store.create(alice, ["gold"], "gold-room", { title: "Été 100% Plans", body: "Example post" });
   const hidden = store.create(alice, ["gold"], "gold-room", { title: "April 100% Plans", body: "Hidden post" });
   store.create(alice, ["gold"], "gold-room", { title: "July planning", body: "Example post" });
   store.moderate(moderator, "thread", hidden.id, { action: "hide", expected_version: 1 });
   assert.deepEqual(store.threads("gold-room", ["gold"], 0, "100% plans").map(row => row.id), [visible.id]);
   assert.deepEqual(store.threads("gold-room", ["gold"], 1, "100% plans"), []);
+  assert.deepEqual(store.threads("gold-room", ["gold"], 0, "E\u0301TE\u0301 100%").map(row => row.id), [visible.id]);
   assert.throws(() => store.threads("gold-room", ["bronze"], 0, "plans"), { status: 404 });
 });
 

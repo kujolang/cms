@@ -126,3 +126,14 @@ test("malformed navigation bytes do not produce a complete discovery report", as
   const result = await menuLinks(cms, origin, undefined, async () => new Response(buffer));
   assert.deepEqual(result, { available: false, paths: [], truncated: true });
 });
+
+test("duplicate checks and link suggestions handle canonical equivalence and marked words", () => {
+  const entries = [
+    { ...posts[0], title: "किरण अभ्यास", slug: "first", excerpt: "", meta_json: '{"seo":{"title":"Élodie"}}' },
+    { ...posts[0], title: "किरण अभ्यास", slug: "second", excerpt: "", meta_json: '{"seo":{"title":"E\\u0301lodie"}}' },
+    { ...posts[0], title: "कुरण अभ्यास", slug: "third", excerpt: "", meta_json: "{}" },
+  ];
+  const [first] = auditEntries(entries, origin).pages;
+  assert.ok(first.recommendations.some(item => item.code === "duplicate_title"));
+  assert.deepEqual(first.suggestions.map(item => item.path), ["/article/second"]);
+});

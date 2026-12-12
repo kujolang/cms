@@ -6,6 +6,8 @@ import { canEdit, canRead, openCollections } from "./collections.mjs";
 import { actualDigest, buildUsageMatcher, check, entryUsage, managedMedia, MediaError, metadata, positive, publicMedia } from "./media.mjs";
 import { fetchJson, origin } from "./http.mjs";
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 const digest = (value) => createHash("sha256").update(value).digest();
 const LIMIT = 16 * 1024;
 function send(response, status, data) {
@@ -191,14 +193,22 @@ export function createMediaServer({
 
       if (method === "GET" && pathname === "/v1/media") {
         filters(searchParams, ["q", "mime", "offset"]);
-        const query = (searchParams.get("q") ?? "").trim().toLowerCase();
+        const query = searchKey((searchParams.get("q") ?? "").trim());
         const mime = searchParams.get("mime") ?? "";
         check(query.length <= 120 && (!mime || /^[a-z0-9+.-]+\/[a-z0-9+.-]+$/u.test(mime)), 400, "Invalid media filters.");
         const offset = integer(searchParams.get("offset"), 0, 0, 100_000);
         const data = await cms("/v1/media?limit=100&offset=" + offset, token);
+        check(Array.isArray(data?.items) && Number.isSafeInteger(data.total) && data.total >= 0 &&
+          data.items.length <= Math.min(100, Math.max(0, data.total - offset)) &&
+          (data.items.length > 0 || offset >= data.total), 503, "CMS media page is invalid.");
         const items = data.items.map((row) => publicMedia(row, site)).filter((item) => (!mime || item.mime_type === mime) &&
-          (!query || [item.filename, item.alt_text, item.title].some((value) => String(value ?? "").toLowerCase().includes(query))));
-        return send(response, 200, { items, scanned: data.items.length, total: data.total, offset });
+          (!query || [item.filename, item.alt_text, item.title].some((value) => searchKey(String(value ?? "")).includes(query))));
+        const end = offset + data.items.length;
+        const hasMore = end < data.total;
+        return send(response, 200, { items, scanned: data.items.length, total: data.total, offset,
+          next_offset: hasMore && end <= 100_000 ? end : null,
+          ...(hasMore && end > 100_000 && { truncated: true }),
+        });
       }
       const detail = /^\/v1\/media\/([1-9][0-9]{0,14})$/u.exec(pathname);
       if (method === "GET" && detail) return send(response, 200, { media: publicMedia(await cms("/v1/media/" + detail[1], token), site) });

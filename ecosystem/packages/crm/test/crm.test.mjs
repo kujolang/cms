@@ -81,4 +81,7 @@ test("ownership-scoped contacts support name, triage, multiple tags, cursor and 
   assert.equal(page.next_after,first.id);
   assert.deepEqual(store.contactsPage(sales,{ name:"harbor",after:page.next_after }).contacts.map(row=>row.id),[second.id]);
   assert.equal(store.contactsPage(colleague,{ name:"harbor",summary:true }).total,0);
+  const accented = store.create(sales, { email: "accented@example.test", name: "Élodie" });
+  assert.deepEqual(store.contactsPage(sales, { name: "E\u0301LODIE", summary: true }).contacts.map(row => row.id), [accented.id]);
+  assert.equal(store.contactsPage(colleague, { name: "e\u0301lodie", summary: true }).total, 0);
 });

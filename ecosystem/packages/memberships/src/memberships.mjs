@@ -49,6 +49,8 @@ function privatePath(path) {
   if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error("Memberships needs a private mode-0600 database file.");
 }
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }) {
   check(Array.isArray(subscriptionTiers) && subscriptionTiers.length <= 100 &&
     subscriptionTiers.every(validKey) && new Set(subscriptionTiers).size === subscriptionTiers.length,
@@ -57,6 +59,7 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
   const sourceTierJson = JSON.stringify(subscriptionTiers);
   privatePath(path);
   const db = new DatabaseSync(path);
+  db.function("search_key", { deterministic: true }, searchKey);
   db.exec(`PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS tiers (key TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,
       rank INTEGER NOT NULL,active INTEGER NOT NULL,version INTEGER NOT NULL) STRICT;
@@ -264,12 +267,13 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
         (tier === null || validKey(tier)) && (maximumRank === null || Number.isSafeInteger(maximumRank) && maximumRank >= 0 && maximumRank <= 1000) &&
         (q === null || typeof q === "string" && q.length <= 100 && q.trim() && !/[\u0000-\u001f\u007f]/u.test(q)),
         400, "Invalid resource filters.");
+      const query = q === null ? null : searchKey(q.trim());
       const rows = db.prepare(`SELECT key,title,summary,rule,active,version,updated_at FROM resources
         WHERE (? IS NULL OR active=?) AND (? IS NULL OR json_extract(rule,'$.mode')=?)
           AND (? IS NULL OR EXISTS(SELECT 1 FROM json_each(resources.rule,'$.keys') WHERE value=?))
           AND (? IS NULL OR json_extract(rule,'$.rank')<=?)
-          AND (? IS NULL OR instr(lower(title),lower(?))>0) ORDER BY key LIMIT 101 OFFSET ?`)
-        .all(active === null ? null : Number(active), active === null ? null : Number(active), mode, mode, tier, tier, maximumRank, maximumRank, q, q, offset);
+          AND (? IS NULL OR instr(search_key(title),?)>0) ORDER BY key LIMIT 101 OFFSET ?`)
+        .all(active === null ? null : Number(active), active === null ? null : Number(active), mode, mode, tier, tier, maximumRank, maximumRank, query, query, offset);
       return { resources: rows.slice(0, 100).map(row => ({ ...row, rule: JSON.parse(row.rule), active: row.active === 1 })),
         next_offset: rows.length === 101 && offset + 100 <= 1000 ? offset + 100 : null,
         ...(rows.length === 101 && offset + 100 > 1000 && { truncated: true }) };

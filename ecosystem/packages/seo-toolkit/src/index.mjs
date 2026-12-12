@@ -5,7 +5,9 @@ const slug = /^[a-z0-9][a-z0-9_-]{0,127}$/u;
 const publicPath = /^\/(?:article|articles|page|pages)\/[a-z0-9_-]+\/?$/u;
 const localizedPath = /^\/lang\/[a-z][a-z0-9-]{0,23}\/(?:article|articles|page|pages)\/[a-z0-9-]{1,160}$/u;
 const localizedVariant = /^\/lang\/[a-z][a-z0-9-]{0,23}\/([a-z0-9][a-z0-9_-]{0,79})\/([a-z0-9][a-z0-9-]{0,159})$/u;
-const word = text => new Set((text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(item => !stopWords.has(item)));
+const searchKey = text => text.normalize("NFC").toLowerCase().normalize("NFC");
+const word = text => new Set((searchKey(text).match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [])
+  .filter(item => !stopWords.has(item) && /(?:[\p{L}\p{N}]\p{M}*){3}/u.test(item)));
 const normalPath = path => path.replace(/\/$/u, "") || "/";
 
 function parseOrigin(value) {
@@ -81,9 +83,9 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
   const descriptions = new Map();
   const linkSourcesTruncated = records.filter(record => record.linkSourceTruncated).length;
   for (const record of records) {
-    const label = (record.seoTitle || record.title).toLowerCase();
+    const label = searchKey(record.seoTitle || record.title);
     titles.set(label, (titles.get(label) ?? 0) + 1);
-    const description = record.seoDescription.toLowerCase().replace(/\s+/gu, " ");
+    const description = searchKey(record.seoDescription).replace(/\s+/gu, " ");
     if (description) descriptions.set(description, (descriptions.get(description) ?? 0) + 1);
   }
   const words = new Map(records.map(item => [item.path, word([item.title, item.excerpt].join(" "))]));
@@ -97,9 +99,9 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
       else if (record.seoTitle.length > 65) issues.push("long_title");
       if (!record.seoDescription) issues.push("missing_description");
       else if (record.seoDescription.length > 170) issues.push("long_description");
-      if (titles.get((record.seoTitle || record.title).toLowerCase()) > 1) issues.push("duplicate_title");
+      if (titles.get(searchKey(record.seoTitle || record.title)) > 1) issues.push("duplicate_title");
       if (record.body.trim().split(/\s+/u).filter(Boolean).length < 40) issues.push("thin_copy");
-      if ((descriptions.get(record.seoDescription.toLowerCase().replace(/\s+/gu, " ")) ?? 0) > 1) issues.push("duplicate_description");
+      if ((descriptions.get(searchKey(record.seoDescription).replace(/\s+/gu, " ")) ?? 0) > 1) issues.push("duplicate_description");
       if (!inbound.has(normalPath(record.path)) && !truncated && !linkSourcesTruncated) issues.push("orphan");
       const ownWords = words.get(record.path);
       const suggested = records.filter(item => item.path !== record.path && !record.links.some(path => normalPath(path) === normalPath(item.path)))

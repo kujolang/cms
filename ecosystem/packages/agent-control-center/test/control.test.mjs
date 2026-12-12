@@ -13,7 +13,7 @@ const fixtureSource = JSON.parse(await readFile(new URL("../fixtures/registry.js
 const operator = "cms_session_" + "a".repeat(64), reviewer = "cms_session_" + "b".repeat(64), stranger = "cms_session_" + "c".repeat(64);
 const dispatchId = "run-1796833308445-3112", ledgerId = "2026-12-09-codex-editorial-review-001";
 const redacted = "raw-content-must-never-leave-the-evidence-store";
-async function fixture(t) {
+async function fixture(t, { label = fixtureSource.assignments[0].label } = {}) {
   const folder = await mkdtemp(join(tmpdir(), "p50-fixture-"));
   const dispatchRoot = join(folder, "dispatch"), runledgerRoot = join(folder, "ledger");
   await mkdir(join(dispatchRoot, dispatchId), { recursive: true });
@@ -28,7 +28,7 @@ async function fixture(t) {
   await writeFile(files.ledger, JSON.stringify({ id: ledgerId, status: "pass", updated_at: "2026-12-09T11:32:00Z",
     prompt_file: "/secret", notes: [redacted], commands: [redacted], correlation: { dispatch_run_id: dispatchId } }));
   const data = structuredClone(fixtureSource);
-  Object.assign(data.assignments[0], { operators: [1, 2], dispatch: [dispatchId], runledger: [ledgerId],
+  Object.assign(data.assignments[0], { label, operators: [1, 2], dispatch: [dispatchId], runledger: [ledgerId],
     approvals: [{ ability: "seo/update-entry", invocation_id: "cms-reviewed-invocation-001", review: "Reviewed fixture SEO metadata." }] });
   const statusBearer = randomBytes(32).toString("hex");
   const requests = [];
@@ -119,12 +119,15 @@ test("registrations allow original capabilities only and reject arbitrary approv
 });
 
 test("scope and CMS permission guard projections, reject symlinks, and omit raw artifact internals", async (t) => {
-  const f = await fixture(t);
+  const f = await fixture(t, { label: "Éditorial review" });
   assert.match(await f.api("/", { bearer: null }), /Agent Control Center/);
   await f.api(scope, { bearer: f.statusBearer, expected: 401 });
   await f.api(scope, { bearer: stranger, expected: 404 });
   await f.api(scope, { headers: { origin: "https://unrelated.test" }, expected: 403 });
   assert.deepEqual(await f.api("/v1/status", { bearer: f.statusBearer }), { agents: 1, assignments: 1, evidence_references: 2 });
+  const match = await f.api("/v1/admin/assignments?q=" + encodeURIComponent("E\u0301DITORIAL"), { bearer: reviewer });
+  assert.equal(match.assignments.length, 1);
+  assert.equal((await f.api("/v1/admin/assignments?q=" + encodeURIComponent("E\u0301DITORIAL"), { bearer: stranger })).assignments.length, 0);
   const detail = await f.api(scope, { bearer: reviewer });
   assert.equal(detail.may_approve, false);
   assert.equal(detail.capabilities.length, 2);

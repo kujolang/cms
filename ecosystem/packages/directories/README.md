@@ -32,4 +32,4 @@ Content, drafts and moderation history remain in CMS.
 
 Use `sort:"title"` for an alphabetical archive with slug tie-breaking. Omit sorting to keep upstream order. `next_offset` continues within the matching published listings from the same bounded scan.
 
-The search input supports `terms` (match all listed taxonomy IDs), `filters` (exact typed custom-field matches), and `ranges` (inclusive numeric `min` / `max` bounds). Use `sort: "field"`, a configured numeric `sort_field` and optional `descending: true` to compare numeric listing attributes. Text search matches accented words when the query omits their diacritics.
+The search input supports `terms` (match all listed taxonomy IDs), `filters` (exact typed custom-field matches), and `ranges` (inclusive numeric `min` / `max` bounds). Use `sort: "field"`, a configured numeric `sort_field` and optional `descending: true` to compare numeric listing attributes. Text search matches accented Latin words when the query omits their diacritics and preserves meaningful marks in other scripts.

@@ -130,7 +130,7 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
   const database = new DatabaseSync(":memory:");
   database.exec(`
     CREATE VIRTUAL TABLE documents USING fts5(title, description, summary, term_text,
-      id UNINDEXED, type UNINDEXED, language UNINDEXED, projection UNINDEXED, tokenize='unicode61 remove_diacritics 2');
+      id UNINDEXED, type UNINDEXED, language UNINDEXED, projection UNINDEXED, tokenize="unicode61 remove_diacritics 2 categories 'L* N* Co M*'");
     CREATE TABLE terms (id TEXT, taxonomy TEXT, label TEXT, PRIMARY KEY (id, taxonomy, label)) WITHOUT ROWID;
   `);
   const put = database.prepare("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?, ?)");

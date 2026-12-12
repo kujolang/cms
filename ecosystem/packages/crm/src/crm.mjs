@@ -37,9 +37,12 @@ function tags(value) {
   return [...new Set(value)].sort();
 }
 
+const searchKey = value => value.normalize("NFC").toLowerCase().normalize("NFC");
+
 export function openCrm({ path, receiptSecret, now = Date.now }) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
+  db.function("search_key", { deterministic: true }, searchKey);
   db.exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS organizations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
       domain TEXT, created_at INTEGER NOT NULL) STRICT;
@@ -125,14 +128,14 @@ export function openCrm({ path, receiptSecret, now = Date.now }) {
     contactsPage(actor, { tag = "", organization = null, offset = 0, name = "", unassigned = false, allTags = [],
       after = null, limit = 100, summary = false } = {}) {
       check(canRead(actor), 403, "CRM read permission is required.");
-      const search = bounded(name, 100, "contact name filter", true);
+      const search = searchKey(bounded(name, 100, "contact name filter", true));
       const tagList = tags(allTags);
       check((tag === "" || slug.test(tag)) && (organization === null || positive(organization)) &&
         Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000 && (after === null || (positive(after) && offset === 0)) &&
         positive(limit) && limit <= 100 && typeof unassigned === "boolean" && typeof summary === "boolean",400,"Invalid contact filters.");
       const matching = `FROM contacts c WHERE (? OR c.owner_id=?) AND
         (?='' OR EXISTS(SELECT 1 FROM json_each(c.tags) WHERE value=?))
-        AND (? IS NULL OR c.organization_id=?) AND (?='' OR instr(lower(c.name),lower(?))>0)
+        AND (? IS NULL OR c.organization_id=?) AND (?='' OR instr(search_key(c.name),?)>0)
         AND (?=0 OR c.owner_id IS NULL)
         AND NOT EXISTS(SELECT 1 FROM json_each(?) requested WHERE requested.value NOT IN (SELECT value FROM json_each(c.tags)))`;
       const filters = [Number(manager(actor)),actor.id,tag,tag,organization,organization,search,search,Number(unassigned),JSON.stringify(tagList)];

@@ -14,7 +14,7 @@ Send the current `Authorization: Bearer <CMS session token>` from a trusted serv
 
 | Method and path | Input and result |
 | --- | --- |
-| `GET /v1/media?q=cover&mime=image/png&offset=0` | List the current page of 100 native records and filter that page. Step by `scanned` until you reach `total`. |
+| `GET /v1/media?q=cover&mime=image/png&offset=0` | List the current page of 100 native records and filter that page. Follow `next_offset` even when no records on the current page match. A null offset with `truncated: true` indicates the scan reached its supported ceiling. |
 | `GET /v1/media/42` | Inspect the filename, alt text, label, public URL and last update. |
 | `GET /v1/usage/42?limit=100` | Inspect references before changing metadata or collections. The scan covers up to 200 visible CMS entries and reports how many were read, the CMS total and whether the result is truncated. The `coverage` booleans show whether entry paging, the model list and supported reference extraction completed. |
 | `PATCH /v1/media/42` | Send `expected_updated_at` from the detail response and optionally `filename`, `alt_text` or `title`. The connector preserves existing metadata keys when setting the title. |

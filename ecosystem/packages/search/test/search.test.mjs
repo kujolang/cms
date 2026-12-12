@@ -299,3 +299,16 @@ test("optional metrics failures preserve eligible public results and flag an inc
   assert.ok((await app.query("cafe")).results.length > 0);
   assert.deepEqual(await (await app.operate("/v1/metrics")).json(), { days: [], incomplete: true });
 });
+
+test("FTS preserves meaningful marks in Hindi while retaining Latin accent tolerance", async t => {
+  const { index, published, query, operate } = await fixture(t);
+  const entries = [row("hindi-one", { title: "किरण café", entry_id: 55 }), row("hindi-two", { title: "कुरण cafè", entry_id: 56 })];
+  for (const entry of entries) {
+    index.push(entry);
+    published.set(entry.id, entry);
+  }
+  assert.equal((await operate("/v1/index/refresh", "POST")).status, 200);
+  assert.deepEqual((await query("किरण")).results.map(item => item.id), ["article:hindi-one"]);
+  assert.deepEqual((await query("कुरण")).results.map(item => item.id), ["article:hindi-two"]);
+  assert.ok((await query("cafe")).results.some(item => item.id === "article:hindi-one"));
+});

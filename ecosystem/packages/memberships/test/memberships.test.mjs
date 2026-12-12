@@ -46,9 +46,11 @@ test("private resources require current qualifying grants and deny even unentitl
   assert.deepEqual(store.manageResources(manager, 0, { maximum_rank: 2 }).resources, []);
   assert.equal(store.manageResources(manager, 0, { q: "READING" }).resources.length, 2);
   assert.deepEqual(store.manageResources(manager, 0, { q: "member text" }).resources, []);
+  store.setResource(manager, { ...resource("accented", { mode: "minimum_rank", rank: 1 }), title: "Éditorial" });
+  assert.deepEqual(store.manageResources(manager, 0, { q: " e\u0301DITORIAL " }).resources.map(row => row.key), ["accented"]);
   store.setResource(manager, { ...resource("retired", { mode: "minimum_rank", rank: 1 }), active: false });
   assert.deepEqual(store.manageResources(manager, 0, { active: false }).resources.map(row => row.key), ["retired"]);
-  assert.equal(store.manageResources(manager, 0, { active: true }).resources.length, 2);
+  assert.equal(store.manageResources(manager, 0, { active: true }).resources.length, 3);
   assert.throws(() => store.manageResources(user, 0), { status: 403 });
   assert.throws(() => store.readResource(manager, "gold-reading"), { status: 404 });
   travel(start + 100);
