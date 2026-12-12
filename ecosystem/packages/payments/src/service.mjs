@@ -117,6 +117,8 @@ export function paymentService(store, provider, commerce, now = Date.now) {
         delivery = (async () => {
           try {
             await settle(payment);
+            const paidDelivery = store.outbox(payment.checkout_id)?.delivery;
+            if (paidDelivery !== "paid" && paidDelivery !== "payment_review") return;
             await commerce.refunded({
               order_id: result.order_id, refund_id: result.request_id, provider_refund_id: result.provider_id,
               amount_minor: result.amount_minor, currency: payment.currency, status: "succeeded",

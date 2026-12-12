@@ -1,3 +1,4 @@
+import { billingService } from "../src/service.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -246,4 +247,23 @@ test("retrieving a Stripe subscription checkout rejects a different session", as
     fetchImpl: async () => Response.json({ id: "cs_test_different", object: "checkout.session", livemode: false,
       mode: "subscription", client_reference_id: reference, metadata: { kujo_subscription: reference }, status: "expired" }) });
   await assert.rejects(provider.checkout("cs_test_expected", reference), { status: 502 });
+});
+
+
+test("the subscription work bound includes queued requests for one reference", async () => {
+  const id = randomUUID();
+  const release = Promise.withResolvers();
+  const row = { id, provider_id: "sub_fixture_busy", provider_state: "active", initial_plan: plans[0].key,
+    revision: 0, delivered: 0, active_until: null };
+  const provider = {
+    async getSubscription() { await release.promise; return { id: row.provider_id, reference: id }; },
+    async paidPeriod() { return false; },
+  };
+  const service = billingService({ book: {}, provider, store: { get: () => row, observe: () => row },
+    membership: async () => assert.fail("No entitlement delivery is needed."), now: () => 0 });
+  const promises = Array.from({ length: 128 }, () => service.reconcile(id));
+  try {
+    await assert.rejects(service.reconcile(id), { status: 503 });
+  } finally { release.resolve(); await Promise.all(promises); }
+  assert.equal((await service.reconcile(id)).subscription_id, id);
 });

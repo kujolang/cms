@@ -45,3 +45,5 @@ Filter the pending entitlement queue by `plan`, provider `state`,
 `action=grant|revoke`, or exclusive expiry `before` (UTC ISO).
 Use `order=expiring` to prioritize dated expirations ahead of
 entries with no paid-through instant.
+
+The service admits up to 128 active and waiting subscription operations in total, including requests for a single subscription. HTTP 503 leaves the caller free to retry the same operation.

@@ -322,3 +322,23 @@ test("Stripe retrieval must return the exact checkout or refund reference reques
     metadata: { payment_refund: id }, status: "succeeded" };
   await assert.rejects(provider.retrieveRefund("re_expected", { currency: "USD", intent_id: intentId }, { amount_minor: 10, request_id: id }), { status: 502 });
 });
+
+
+test("refund forwarding waits for the verified payment receipt to reach Commerce", async t => {
+  const f = await fixture(t);
+  const { integration, operator, request } = f.initial;
+  assert.equal((await integration("checkout", { order_id: orderId })).status, 200);
+  f.paid();
+  f.failCallback();
+  assert.equal((await request("/webhooks/stripe", signed(f.event("pay_before_refund")))).status, 200);
+  const id = randomUUID();
+  const issued = await (await operator("refunds", { order_id: orderId, request_id: id, amount_minor: 300 })).json();
+  f.completeRefund(issued.provider_refund_id);
+  const pending = await (await operator("reconcile-refund", { request_id: id })).json();
+  assert.equal(pending.commerce_delivery, "pending");
+  assert.equal(f.refundActions.length, 0);
+  f.restoreCallback();
+  const delivered = await (await operator("reconcile-refund", { request_id: id })).json();
+  assert.equal(delivered.commerce_delivery, "delivered");
+  assert.equal(f.refundActions.length, 1);
+});

@@ -146,3 +146,5 @@ and do not contact the payment provider.
 
 Once a checkout records a payment intent, later observations must match
 that reference so refunds stay bound to the original settled payment.
+
+A succeeded refund remains pending in the local outbox until Commerce acknowledges the original payment. Reconciliation then delivers the same refund receipt.

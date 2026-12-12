@@ -25,11 +25,16 @@ export function membershipsBridge({ site, key, fetchImpl = fetch }) {
 
 export function billingService({ book, store, provider, membership, now }) {
   const inFlight = new Map();
+  let pending = 0;
   function serialized(id, work) {
-    if (!inFlight.has(id) && inFlight.size >= 128) throw new SubscriptionError("Subscription processing is busy.", 503);
+    if (pending >= 128) throw new SubscriptionError("Subscription processing is busy.", 503);
+    pending += 1;
     const next = (inFlight.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
     inFlight.set(id, next);
-    return next.finally(() => { if (inFlight.get(id) === next) inFlight.delete(id); });
+    return next.finally(() => {
+      pending -= 1;
+      if (inFlight.get(id) === next) inFlight.delete(id);
+    });
   }
   function existing(id) {
     if (typeof id !== "string" || !localId.test(id)) throw new SubscriptionError("Use a valid subscription reference.");
