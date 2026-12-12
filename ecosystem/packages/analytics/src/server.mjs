@@ -131,6 +131,9 @@ export function analyticsServer({
     SELECT ${group} AS value, SUM(count) AS count FROM daily ${reportFilter}
     GROUP BY ${group} ORDER BY ${group === "day" ? "value DESC" : "count DESC, value ASC"} LIMIT ? OFFSET ?
   `)]));
+  const retainedValues = new Map(reportGroups.filter(group => group !== "day").map(group => [group, db.prepare(
+    `SELECT 1 AS present FROM daily WHERE day BETWEEN ? AND ? AND ${group}=? LIMIT 1`
+  )]));
   const admin = hash("Bearer " + adminBearer);
   const reporter = reportBearer === undefined ? null : hash("Bearer " + reportBearer);
   let minute = 0;
@@ -185,8 +188,12 @@ export function analyticsServer({
         pruneExpired(today);
         if (reportPath === "/v1/report/breakdown") {
           const { from, to, group, event, campaign, path: pagePath, referrer, fillDays, offset, limit } = parseReport(new URL(path, site).searchParams, today, retentionDays);
-          if ((event && !events.has(event)) || (campaign && !campaigns.has(campaign)) || (pagePath && !paths.has(pagePath)) || (referrer && !referrers.has(referrer))) {
-            throw new InputError(422, "Report filter is not configured for collection");
+          const dimensions = [["event", event, events], ["campaign", campaign, campaigns],
+            ["path", pagePath, paths], ["referrer", referrer, referrers]];
+          for (const [dimension, value, configured] of dimensions) {
+            if (value && !configured.has(value) && !retainedValues.get(dimension).get(from, to, value)) {
+              throw new InputError(422, "Report filter is neither configured nor present in the selected retained dates");
+            }
           }
           const available = today - retentionDays + 1;
           const filters = [from, to, event, event, campaign, campaign, pagePath, pagePath, referrer, referrer];

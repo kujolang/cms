@@ -174,6 +174,18 @@ test("moderation continuation stays in the selected collection across multiple p
   const last = await (await operator("inbox?collection=roofing&offset=" + page.next_offset)).json();
   assert.deepEqual(last.items.map(row => row.title), ["Fixture 0"]);
   assert.equal(last.next_offset, null);
+  for (const row of [...page.items, ...last.items].slice(0, 13)) {
+    assert.equal((await operator("inbox/" + row.id, { status: "approved", testimonial: true })).status, 200);
+  }
+  for (const kind of ["reviews", "testimonials"]) {
+    const path = "/v1/" + kind + "/roofing";
+    const first = await (await api(path)).json();
+    assert.equal(first.items.length, 12);
+    assert.equal(first.next_offset, 12);
+    const rest = await (await api(path + "?offset=" + first.next_offset)).json();
+    assert.equal(rest.items.length, 1);
+    assert.equal(rest.next_offset, null);
+  }
 });
 
 

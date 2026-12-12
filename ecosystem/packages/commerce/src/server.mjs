@@ -129,13 +129,21 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
       if (method === "GET" && pathname === "/health") return reply(response, 200, { ready: true });
       if (method === "GET" && pathname === "/v1/products") {
         await active();
-        const offset = searchParams.get("offset") ?? "0";
-        if (!/^\d{1,4}$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
+        const rawOffset = searchParams.get("offset") ?? "0";
+        if (!/^\d{1,4}$/u.test(rawOffset) || searchParams.size > Number(searchParams.has("offset"))) {
           throw new CheckoutError(400, "Invalid catalog offset");
         }
+        const offset = Number(rawOffset);
         const page = await cms("/v1/entries?status=published&content_type=product&limit=30&offset=" + offset);
-        if (!Array.isArray(page.items) || page.items.length > 30) throw new CheckoutError(503, "Invalid CMS product page");
-        return reply(response, 200, { products: page.items.map(parseProduct).filter(Boolean), offset: Number(offset), total: page.total });
+        if (!Array.isArray(page?.items) || !Number.isSafeInteger(page.total) || page.total < 0 ||
+            page.items.length !== Math.min(30, Math.max(0, page.total - offset))) {
+          throw new CheckoutError(503, "Invalid CMS product page");
+        }
+        const end = offset + page.items.length;
+        return reply(response, 200, { products: page.items.map(parseProduct).filter(Boolean), offset, total: page.total,
+          next_offset: end < page.total && end <= 9999 ? end : null,
+          ...(end < page.total && end > 9999 && { truncated: true }),
+        });
       }
       const slug = pathname.match(/^\/v1\/products\/([^/]+)$/u)?.[1];
       if (method === "GET" && slug && key.test(slug)) {
@@ -259,7 +267,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         if (!/^\d{1,4}$/u.test(offset) || searchParams.size > Number(searchParams.has("offset"))) {
           throw new CheckoutError(400, "Invalid history offset");
         }
-        return reply(response, 200, { orders: store.history(actor.id, Number(offset)) });
+        return reply(response, 200, store.historyPage(actor.id, Number(offset)));
       }
       const order = pathname.match(/^\/v1\/orders\/([^/]+)(\/cancel)?$/u);
       if (order && uuid.test(order[1])) {

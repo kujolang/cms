@@ -109,3 +109,5 @@ and deactivation.
 Moderators can narrow the inbox by exact `collection`, boolean
 `verified`/ `testimonial`, or `minimum_rating` (1–5). The protected
 response returns `next_offset` when there are more matching reviews.
+
+The public review and testimonial APIs return `next_offset` for the current collection and view. A null continuation with `truncated: true` indicates the API reached its supported offset ceiling.

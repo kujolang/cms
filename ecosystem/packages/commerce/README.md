@@ -72,3 +72,5 @@ Before reporting or editing inventory, Commerce reconciles expired holds
 for the selected SKU or family. Checkout does the same for cart SKUs.
 Large expiry backlogs return a retryable error after releasing one batch,
 so a stale stock total does not appear authoritative.
+
+Product and buyer order lists include `next_offset` when another supported page exists. The catalog offset follows CMS rows before product validation, so follow it even when the page contains no qualified products. A null continuation with `truncated: true` indicates the supported offset ceiling.

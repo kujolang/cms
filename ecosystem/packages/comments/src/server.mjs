@@ -61,8 +61,8 @@ export function createCommentsServer({ cmsOrigin, databasePath, participation = 
         const entry = await cms("/v1/entries/by-slug/" + entryMatch[1] + "/" + entryMatch[2]);
         if (!Number.isSafeInteger(entry.id) || entry.status !== "published") throw new CommentError(404, "Entry is unavailable");
         if (method === "GET") {
-          const rows = store.publicComments(entry.id);
-          return send(response, 200, entryMatch[3] ? commentsSection(rows) : { comments: rows }, !!entryMatch[3]);
+          const page = store.publicPage(entry.id);
+          return send(response, 200, entryMatch[3] ? commentsSection(page.comments, page) : page, !!entryMatch[3]);
         }
         const actor = await member(request);
         if (participation === "closed" || (participation !== "signed_in" && !hasPermission(actor, participation))) {

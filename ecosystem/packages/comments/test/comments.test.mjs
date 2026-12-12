@@ -52,6 +52,9 @@ test("reply eligibility follows approved ancestry beyond the bounded display", t
     comments.decide(parent.id, "approved", 1, 500);
   }
   assert.equal(comments.publicComments(1).length, 200);
+  assert.equal(comments.publicPage(1).truncated, true);
+  assert.match(commentsSection(comments.publicPage(1).comments, comments.publicPage(1)), /Showing the first 200/u);
+  assert.equal(comments.publicPage(2).truncated, false);
   assert.ok(!comments.publicComments(1).some(row => row.id === parent.id));
   const followup = { request_id: randomUUID(), parent: parent.id, body: "A legitimate reply" };
   assert.equal(comments.submit(1, { id: 800 }, followup).state, "pending");

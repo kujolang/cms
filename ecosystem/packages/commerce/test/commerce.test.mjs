@@ -39,7 +39,10 @@ async function fixture(t) {
     let data;
     if (req.url === "/v1/extensions/catalog") data = { plugins: [{ status: active ? "active" : "inactive", manifest: { key: "commerce" } }] };
     if (req.url === "/v1/entries/by-slug/product/moss-shirt") data = product;
-    if (req.url?.startsWith("/v1/entries?")) data = { total: 2, items: [product, { ...product, status: "draft" }] };
+    if (req.url?.startsWith("/v1/entries?")) {
+      const offset = Number(new URL(req.url, "http://fixture.test").searchParams.get("offset"));
+      data = { total: 2, items: [product, { ...product, status: "draft" }].slice(offset) };
+    }
     if (req.url === "/v1/auth/me" && id) data = { authenticated: true, user: { id, status: "active", permissions: id === 1 ? ["admin.settings"] : [] } };
     res.writeHead(data ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: !!data, data }));
   }));
@@ -73,6 +76,8 @@ test("checkout reports invalid encoding as an input error and accepts a correcte
 test("published variants and exact server price survive checkout replays", async t => {
   const { call } = await fixture(t);
   assert.equal((await call("/v1/products")).products.length, 1);
+  assert.deepEqual(await call("/v1/products?offset=1"), { products: [], offset: 1, total: 2, next_offset: null });
+  assert.equal((await call("/v1/orders", buyer)).next_offset, null);
   await call("/v1/admin/stock", buyer, stock("moss-m", 1), 403);
   await call("/v1/admin/stock", admin, stock("moss-m", 1));
   const request = cart("moss-m");
@@ -223,4 +228,22 @@ test("order history releases only expired holds on the requesting owner's page",
   assert.equal(store.stock("moss-m").available, 1);
   assert.equal(store.history(3, 0)[0].state, "cancelled");
   assert.equal(store.stock("moss-m").available, 2);
+});
+
+test("buyer continuation exposes older orders with stable ordering and separate ownership", async t => {
+  const { call } = await fixture(t);
+  await call("/v1/admin/stock", admin, stock("moss-m", 2));
+  for (let index = 0; index < 51; index++) {
+    const order = await call("/v1/orders", buyer, cart("moss-m"), 201);
+    await call("/v1/orders/" + order.id + "/cancel", buyer, {});
+  }
+  await call("/v1/orders", other, cart("moss-m"), 201);
+  const first = await call("/v1/orders", buyer);
+  assert.equal(first.orders.length, 50);
+  assert.equal(first.next_offset, 50);
+  const last = await call("/v1/orders?offset=" + first.next_offset, buyer);
+  assert.equal(last.orders.length, 1);
+  assert.equal(last.next_offset, null);
+  assert.ok(first.orders.every(order => order.id !== last.orders[0].id));
+  assert.equal((await call("/v1/orders", other)).orders.length, 1);
 });

@@ -55,7 +55,7 @@ export function openComments(path, now = Date.now) {
       UNION ALL
       SELECT c.id,c.parent,c.author,c.posted,c.body,c.depth FROM comments c JOIN public_thread p ON c.parent=p.id
         WHERE c.entry_id=? AND c.state='approved'
-      ORDER BY 4,1 LIMIT 200
+      ORDER BY 4,1 LIMIT 201
     ) SELECT * FROM public_thread ORDER BY posted,id
   `);
   const approvedParent = db.prepare(`
@@ -72,12 +72,14 @@ export function openComments(path, now = Date.now) {
     try { const result = apply(); db.exec("COMMIT"); return result; }
     catch (error) { db.exec("ROLLBACK"); throw error; }
   }
-  function publicComments(entryId) {
-    return visible.all(entryId, entryId);
+  function publicPage(entryId) {
+    const rows = visible.all(entryId, entryId);
+    return { comments: rows.slice(0, 200), truncated: rows.length > 200 };
   }
   return {
     close: () => db.close(),
-    publicComments,
+    publicComments(entryId) { return publicPage(entryId).comments; },
+    publicPage,
     queue(state,offset) { return this.moderationPage(state,offset).comments; },
     moderationPage(state,offset,{ entry=null,before=null,limit=50,summary=false,ancestry=false }={}) {
       const positive = value => Number.isSafeInteger(value) && value>0;
@@ -127,7 +129,7 @@ export function openComments(path, now = Date.now) {
 
 const escape = text => String(text).replace(/[&<>"']/gu, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-export function commentsSection(rows) {
+export function commentsSection(rows, { truncated = false } = {}) {
   const children = Map.groupBy(rows, row => row.parent);
   function list(parent) {
     const items = children.get(parent) ?? [];
@@ -136,5 +138,6 @@ export function commentsSection(rows) {
       list(item.id) + "</li>").join("") + "</ol>" : "";
   }
   return '<section aria-labelledby="cms-comments"><h2 id="cms-comments">Comments</h2>' +
-    (list(null) || "<p>No approved comments yet.</p>") + "</section>";
+    (list(null) || "<p>No approved comments yet.</p>") +
+    (truncated ? "<p>Showing the first 200 approved comments and replies.</p>" : "") + "</section>";
 }

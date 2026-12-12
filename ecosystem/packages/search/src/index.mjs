@@ -235,7 +235,8 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
         sawStale ||= batch.includes(null);
         results.push(...batch.filter(Boolean));
       }
-      return { results: results.slice(0, limit), truncated: state.truncated || snapshot.length === MAX_RANKED };
+      return { results: results.slice(0, limit),
+        truncated: state.truncated || state.degraded || sawStale || snapshot.length === MAX_RANKED };
     },
     async close() {
       try { await inFlight; } catch { /* Failed refreshes already left the index unchanged. */ }

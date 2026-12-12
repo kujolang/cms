@@ -33,7 +33,7 @@ npm run --silent cli -- refresh
 npm run --silent cli -- metrics
 ```
 
-The public route is `GET /v1/search?q=coastal+walking`. Queries support 1–12 words and up to 200 characters. Every word must match indexed text. Search compares case and accents through the SQLite Unicode tokenizer. Query options include `type=article`, `lang=en`, `taxonomy=category&term=Travel`, and `limit=10` (1–20). The response includes `results` and a `truncated` indication when an index or candidate cap may have limited coverage.
+The public route is `GET /v1/search?q=coastal+walking`. Queries support 1–12 words and up to 200 characters. Every word must match indexed text. Search compares case and accents through the SQLite Unicode tokenizer. Query options include `type=article`, `lang=en`, `taxonomy=category&term=Travel`, and `limit=10` (1–20). The response includes `results` and a `truncated` indication when an index or candidate cap limits coverage, when a refresh has failed, or when live CMS checks discard stale candidates.
 
 To connect a theme, call the package's ordinary server-side client. Render response strings as text and link to the validated result URL.
 
@@ -70,7 +70,7 @@ npm run --silent cli -- preview < synthetic-preview.json
 {"synthetic":true,"q":"coastal walking","type":"article","limit":3,"expected_top_id":"article:coastal-paths"}
 ```
 
-The response contains ranked `results`, `truncated`, and `top_hit` (an ID or `null`). When an expectation is supplied, it also includes `expectation_met`. The CLI prints the result and exits with status 1 when the expectation fails. If `truncated` is true, the evaluation reflects the bounded index and candidate set. Preview accepts up to 2 KiB and 10 results, with six requests per minute and one in flight. The connector stores no preview terms or results and does not add previews to visitor metrics. Use synthetic input only and keep request-body logging disabled at your ingress.
+The response contains ranked `results`, `truncated`, and `top_hit` (an ID or `null`). When an expectation is supplied, it also includes `expectation_met`. The CLI prints the result and exits with status 1 when the expectation fails. If `truncated` is true, the evaluation has incomplete coverage. Refresh the index after underlying CMS changes before certifying a complete result. Preview accepts up to 2 KiB and 10 results, with six requests per minute and one in flight. The connector stores no preview terms or results and does not add previews to visitor metrics. Use synthetic input only and keep request-body logging disabled at your ingress.
 
 ## Settings and operations
 

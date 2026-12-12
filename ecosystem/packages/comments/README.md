@@ -34,3 +34,5 @@ Run `npm test` and `npm run package` under a supported Node version.
 Reply eligibility checks the target comment's full approved ancestry directly. Replies stay available when a valid parent falls outside the bounded public thread projection, while hidden ancestors and comments belonging to another post are rejected.
 
 The protected moderation list can target a CMS `entry` ID or comments posted before an epoch-millisecond `before` cutoff. Set `limit` and follow `next_offset`. Use `summary=true` for per-state counts within that entry/time scope and `ancestry=true` to identify whether each comment would be publicly eligible if approved.
+
+The public JSON projection includes `truncated` when the oldest 200 approved comments and replies cannot represent the whole thread. The HTML fragment also displays the coverage limit.

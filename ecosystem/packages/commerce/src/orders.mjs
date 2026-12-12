@@ -62,7 +62,7 @@ export function ordersStore(path, now = Date.now) {
     lines: "SELECT sku,product,label,price_minor,quantity FROM lines WHERE order_id=? ORDER BY sku",
     history: `SELECT o.id, CASE WHEN o.state='held' AND p.order_id IS NOT NULL AND p.receipt IS NULL
       THEN 'pricing_pending' ELSE o.state END AS state, o.currency, o.total_minor, o.placed, o.expires
-      FROM orders o LEFT JOIN priced_checkouts p ON o.id=p.order_id WHERE o.owner=? ORDER BY o.placed DESC,o.id LIMIT 50 OFFSET ?`,
+      FROM orders o LEFT JOIN priced_checkouts p ON o.id=p.order_id WHERE o.owner=? ORDER BY o.placed DESC,o.id LIMIT 51 OFFSET ?`,
     holds: "SELECT COUNT(*) AS total FROM orders WHERE owner=? AND state='held' AND expires>?",
     expiredStock: `SELECT o.id FROM orders o WHERE o.state='held' AND o.expires<=?
       AND ((? IS NULL AND ? IS NULL) OR EXISTS (SELECT 1 FROM lines l WHERE l.order_id=o.id
@@ -191,17 +191,21 @@ export function ordersStore(path, now = Date.now) {
         if (row?.state === "held" && pricing && !pricing.receipt) cancel(row);
       });
     },
-    history(user, offset) {
+    history(user, offset) { return this.historyPage(user, offset).orders; },
+    historyPage(user, offset) {
       return transaction(() => {
         const rows = sql.history.all(user, offset);
+        const orders = rows.slice(0, 50);
         const time = now();
-        for (const row of rows) {
+        for (const row of orders) {
           if ((row.state === "held" || row.state === "pricing_pending") && row.expires <= time) {
             cancel(row);
             row.state = "cancelled";
           }
         }
-        return rows;
+        return { orders, offset, next_offset: rows.length > 50 && offset + 50 <= 9999 ? offset + 50 : null,
+          ...(rows.length > 50 && offset + 50 > 9999 && { truncated: true }),
+        };
       });
     },
     order(id, user) {

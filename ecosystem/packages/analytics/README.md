@@ -74,3 +74,5 @@ declines malformed addresses and leaves attribution empty when a URL repeats
 its campaign parameter. Private reports accept an allowlisted `referrer`
 filter and day grouping can include zero-count dates within retention with
 `fill_days=true`. The CLI accepts `--referrer DOMAIN` and `--fill-days true`.
+
+Protected breakdown reports can filter by a retired path, event, campaign or referrer when the value still occurs in the selected retained dates. The current collection configuration continues to govern new events.

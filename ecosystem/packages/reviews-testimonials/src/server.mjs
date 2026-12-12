@@ -230,7 +230,10 @@ export function createReviewsServer({
       const curated = kind === "testimonials";
       const rows = sql.public.all(key, curated ? 1 : 0, offset);
       const reviews = rows.slice(0, 12).map(projection);
-      if (version) return send(response, 200, { collection, items: reviews, offset });
+      if (version) return send(response, 200, { collection, items: reviews, offset,
+        next_offset: rows.length > 12 && offset < 12_000 ? offset + 12 : null,
+        ...(rows.length > 12 && offset === 12_000 && { truncated: true }),
+      });
       return send(response, 200, publicPage(collection, reviews, curated, offset, rows.length > 12), "text/html; charset=utf-8");
     }
     if (request.headers.origin && request.headers.origin !== sameOrigin) throw new InputError("Origin is not allowed.", 403);

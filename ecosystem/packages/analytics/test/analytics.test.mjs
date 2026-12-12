@@ -232,3 +232,31 @@ test("new daily dimensions stop at the persisted cap while an existing dimension
   await rejected.json();
   assert.equal((await record("/existing")).status, 204);
 });
+
+test("reports can reconcile retained dimensions after collection configuration changes", async t => {
+  const folder = await mkdtemp(join(tmpdir(), "cms-analytics-retired-"));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const config = { siteOrigin: site, adminBearer: bearer, databasePath: join(folder, "history.sqlite"),
+    now: () => Date.parse("2026-12-09T12:00:00Z") };
+  async function bind(options) {
+    const app = analyticsServer({ ...config, ...options });
+    await new Promise(resolve => app.listen(0, "127.0.0.1", resolve));
+    return { app, url: "http://127.0.0.1:" + app.address().port };
+  }
+  const original = await bind({ allowedPaths: ["/retired"], allowedCampaigns: ["former"] });
+  try {
+    const recorded = await fetch(original.url + "/v1/events", { method: "POST", headers: { Origin: site, "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "page_view", path: "/retired", campaign: "former" }) });
+    assert.equal(recorded.status, 204);
+  } finally { await new Promise(resolve => original.app.close(resolve)); }
+  const updated = await bind({ allowedPaths: ["/current"], allowedCampaigns: ["current"] });
+  t.after(() => new Promise(resolve => updated.app.close(resolve)));
+  const headers = { Authorization: "Bearer " + bearer };
+  const path = updated.url + "/v1/report/breakdown?campaign=former&path=%2Fretired";
+  const good = await fetch(path, { headers });
+  assert.equal(good.status, 200);
+  assert.equal((await good.json()).total, 1);
+  const outside = await fetch(path + "&from=2026-12-08&to=2026-12-08", { headers });
+  assert.equal(outside.status, 422);
+  await outside.json();
+});
