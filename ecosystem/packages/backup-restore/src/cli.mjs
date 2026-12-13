@@ -66,7 +66,9 @@ async function verify(root, name) {
       size += bytesRead;
     }
     if (size === bytes.length) throw new VerificationError("receipt_format", "Backup receipt exceeds 16 KiB");
-    const contents = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size));
+    let contents;
+    try { contents = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)); }
+    catch { throw new VerificationError("receipt_format", "Backup receipt is not valid UTF-8"); }
     for (const line of contents.split("\n")) {
       const separator = line.indexOf("=");
       if (separator < 1) continue;

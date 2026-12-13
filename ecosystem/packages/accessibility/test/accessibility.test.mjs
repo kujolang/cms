@@ -106,3 +106,37 @@ test("covers navigational names, frame titles, decorative images and bounded sca
   assert.equal(result.coverage.beyond_limit,2);
   assert.equal(result.coverage.contrast_enabled,false);
 });
+
+test("a control name excludes hidden descendants and honors a directly referenced hidden label", () => {
+  const text = textContent => ({ nodeType: 3, textContent });
+  const doc = {
+    URL: "https://cms.example/",
+    querySelectorAll: selector => selector.startsWith("input") ? [unlabelled, labelled] : [],
+    getElementById: () => hiddenLabel,
+    createTreeWalker(root, mask, filter) {
+      const descendants = [];
+      function visit(parent) {
+        for (const child of parent.childNodes) {
+          if (filter.acceptNode(child) === 2) continue;
+          descendants.push(child);
+          if (child.childNodes) visit(child);
+        }
+      }
+      visit(root);
+      return { nextNode: () => descendants.shift() };
+    },
+  };
+  function element(tagName, attrs, children = []) {
+    return node(tagName, attrs, {
+      nodeType: 1, ownerDocument: doc, childNodes: children,
+      textContent: children.map(child => child.textContent).join(""),
+      closest: () => attrs.hidden || attrs["aria-hidden"] === "true" ? {} : null,
+      matches: () => Boolean(attrs.hidden || attrs["aria-hidden"] === "true"),
+    });
+  }
+  const hiddenText = element("SPAN", { "aria-hidden": "true" }, [text("Decorative text")]);
+  const hiddenLabel = element("SPAN", { hidden: true }, [text("Explicit label")]);
+  const unlabelled = element("BUTTON", {}, [hiddenText]);
+  const labelled = element("BUTTON", { "aria-labelledby": "label" }, [hiddenText]);
+  assert.deepEqual(auditDocument(doc).groups[0].findings.map(({ key }) => key), ["control-name-button-1"]);
+});

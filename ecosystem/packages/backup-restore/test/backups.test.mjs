@@ -33,6 +33,10 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   assert.equal((await invoke("check",backups)).snapshots[1].reason,"receipt_identity");
   await writeFile(manifest,original.replace(/created_at_utc=.*/u,"created_at_utc=2020-01-01T00:00:00Z"));
   await assert.rejects(invoke("check",backups,"1","24"), error => error.code===2 && JSON.parse(error.stdout).recent===0);
+  await writeFile(manifest, Buffer.concat([Buffer.from(original), Buffer.from([0xc3])]));
+  await assert.rejects(invoke("verify", backups, receipt.name), /receipt is not valid UTF-8/u);
+  await assert.rejects(invoke("check", backups), error => error.code === 2 &&
+    JSON.parse(error.stdout).snapshots.find(item => item.name === receipt.name)?.reason === "receipt_format");
   await writeFile(manifest,original+"integrity_check=ok\n");
   await assert.rejects(invoke("verify",backups,receipt.name), /duplicate field/u);
   await writeFile(manifest,original);

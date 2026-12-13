@@ -112,3 +112,11 @@ test("structured data rejects sparse arrays through the JavaScript interface", (
   const breadcrumb = { type: "BreadcrumbList", fields: { itemListElement: Array(1) } };
   assert.throws(() => structuredData(breadcrumb, "https://site.example"), /itemListElement\[0\]/u);
 });
+
+test("structured data accepts ordinary records and rejects class instances at the affected field", () => {
+  const author = Object.assign(Object.create(null), { name: "Author" });
+  assert.equal(structuredData({ ...fixture, fields: { ...fixture.fields, author } }, origin).author.name, "Author");
+  class Author { name = "Author"; }
+  assert.throws(() => structuredData({ ...fixture, fields: { ...fixture.fields, author: new Author() } }, origin),
+    /^TypeError: fields\.author:/u);
+});

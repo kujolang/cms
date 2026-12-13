@@ -54,10 +54,29 @@ function backgroundFor(element, styleOf) {
   return background;
 }
 
-function hasNameContent(element) {
-  return Boolean(element?.textContent?.trim() ||
-    Array.from(element?.querySelectorAll?.("img[alt]") ?? []).some(image =>
-      !image.closest?.("[hidden], [aria-hidden=true]") && image.getAttribute("alt").trim()));
+const hiddenSelector = "[hidden], [aria-hidden=true]";
+
+function hasNameContent(element, referenced = false) {
+  if (!element) return false;
+  const includeHidden = referenced && Boolean(element.closest?.(hiddenSelector));
+  if (!includeHidden && element.closest?.(hiddenSelector)) return false;
+  // A native control's visible descendants may supply its name. Skip entire hidden subtrees.
+  if (typeof element.ownerDocument?.createTreeWalker !== "function") {
+    return Boolean(element.textContent?.trim() ||
+      Array.from(element.querySelectorAll?.("img[alt]") ?? []).some(image =>
+        !image.closest?.(hiddenSelector) && image.getAttribute("alt").trim()));
+  }
+  const walker = element.ownerDocument.createTreeWalker(element, 5, {
+    acceptNode(node) {
+      return !includeHidden && node.nodeType === 1 && node.matches(hiddenSelector) ? 2 : 1;
+    },
+  });
+  if (element.tagName === "IMG" && element.getAttribute("alt")?.trim()) return true;
+  for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+    if (current.nodeType === 3 && current.textContent.trim()) return true;
+    if (current.tagName === "IMG" && current.getAttribute("alt")?.trim()) return true;
+  }
+  return false;
 }
 
 export function auditDocument(document, { styleOf } = {}) {
@@ -80,7 +99,7 @@ export function auditDocument(document, { styleOf } = {}) {
     coverage.beyond_limit += Math.max(0, nodes.length - 1000);
     for (let index = 0; index < Math.min(nodes.length, 1000); index += 1) {
       const element = nodes[index];
-      if (element.closest?.("[hidden], [aria-hidden=true]")) { coverage.hidden++; continue; }
+      if (element.closest?.(hiddenSelector)) { coverage.hidden++; continue; }
       coverage.examined++;
       callback(element, index + 1);
     }
@@ -94,7 +113,7 @@ export function auditDocument(document, { styleOf } = {}) {
   }
   function labelled(element) {
     const refs = (element.getAttribute("aria-labelledby") ?? "").trim().split(/\s+/u).filter(Boolean);
-    return Boolean(element.getAttribute("aria-label")?.trim() || refs.some(id => hasNameContent(document.getElementById?.(id))));
+    return Boolean(element.getAttribute("aria-label")?.trim() || refs.some(id => hasNameContent(document.getElementById?.(id), true)));
   }
   inspect("img", (image, index) => {
     const decorative = ["presentation","none"].includes(image.getAttribute("role")) && !image.hasAttribute("tabindex");
@@ -119,7 +138,7 @@ export function auditDocument(document, { styleOf } = {}) {
     level = next;
   });
   inspect("input:not([type=hidden]),textarea,select,button", (element, index) => {
-    const labels = Array.from(element.labels ?? []).some(hasNameContent);
+    const labels = Array.from(element.labels ?? []).some(label => hasNameContent(label));
     const explicit = labelled(element) || labels;
     const defaultAction = ["submit", "reset"].includes(element.type) && !element.hasAttribute("value");
     const native = (element.tagName === "BUTTON" && hasNameContent(element)) ||

@@ -45,7 +45,8 @@ function fail(path, expected) {
   throw new TypeError(`${path}: expected ${expected}`);
 }
 function object(value, props, path) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) fail(path, "object");
+  const prototype = value && typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
+  if (prototype !== Object.prototype && prototype !== null) fail(path, "object");
   for (const key of Object.keys(value)) if (!Object.hasOwn(props, key)) fail(`${path}.${key}`, "supported property");
 }
 
