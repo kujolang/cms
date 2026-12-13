@@ -32,6 +32,7 @@ try {
   const env = { ...process.env, CMS_REPO: resolve(ecosystem, ".."),
     TMPDIR: scratch, CAMPAIGN_ANALYTICS_PACKAGE: packages.get("analytics") };
   let passed = 0;
+  const failures = [];
   for (const [key, target] of packages) {
     let output;
     try {
@@ -39,14 +40,21 @@ try {
     } catch (error) {
       process.stderr.write(error.stdout ?? "");
       process.stderr.write(error.stderr ?? "");
-      throw new Error(`Exact archive tests failed for ${key}.`, { cause: error });
+      failures.push(key);
+      console.error(`Exact archive tests failed for ${key}.`);
+      continue;
     }
     const count = /^ℹ pass (\d+)$/mu.exec(output);
-    if (!count || Number(count[1]) === 0) throw new Error(`No passing tests reported for ${key}.`);
+    if (!count || Number(count[1]) === 0) {
+      failures.push(key);
+      console.error(`No passing tests reported for ${key}.`);
+      continue;
+    }
     passed += Number(count[1]);
     if (process.argv.includes("--details")) console.log(`${key} ${count[1]}`);
   }
-  console.log(`${packages.size} exact plugin ZIP suites passed (${passed} tests).`);
+  console.log(`${packages.size - failures.length} exact plugin ZIP suites passed (${passed} tests).`);
+  if (failures.length) throw new Error("Failed exact plugin ZIP suites: " + failures.join(", "));
 } finally {
   await rm(scratch, { force: true, recursive: true });
 }

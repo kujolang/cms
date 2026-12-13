@@ -80,3 +80,28 @@ test("extension settings project only supported scalars and merge with an exact 
   const publicActive = await activeResponse.json();
   assert.equal(JSON.parse(publicActive.data.config_json).settings.admin_token, undefined);
 });
+
+
+test("typed settings retain whole-configuration constraints", { timeout: 45000 }, async t => {
+  const { base, env, request } = await fixtureCms(t);
+  const result = await request("/v1/plugins/install", { payload: {
+    manifest: {
+      schema: "kujo.plugin/v1", key: "style_limits", name: "Style limits", version: "1.0.0",
+      license: "MIT", author: { name: "Fixture" }, runtime: "browser",
+      settings_schema: { type: "object", additionalProperties: false,
+        oneOf: [{ required: ["palette"] }, { required: ["spacing"] }],
+        properties: { palette: { type: "string" }, spacing: { type: "string" } } },
+      defaults: { palette: "paper" },
+    },
+  } });
+  const path = "/v1/extensions/settings/plugin/" + result.plugin.id;
+  const current = await request(path);
+  const update = await fetch(base + path, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer " + env.CMS_API_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_revision: current.revision, settings: { spacing: "wide" } }),
+  });
+  assert.equal(update.status, 400);
+  assert.match(await update.text(), /invalid_settings_combination/u);
+  assert.deepEqual(await request(path), current);
+});

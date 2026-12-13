@@ -95,3 +95,10 @@ test("live theme deployment evidence binds all 30 current exact pins and require
   omission.candidates[0].verified = omission.candidates[0].verified.filter(item => item !== "rollback");
   assert.equal(verifyThemeDeployment(omission, pins), false);
 });
+
+test("plugin operating details are searchable and bounded by the catalog contract", () => {
+  const plugin = { ...raw.packages[1], operator: { runtime: "hybrid", capabilities: ["forms.publish"], abilities: 2, connectors: 1 } };
+  const data = { ...raw, packages: [plugin] };
+  assert.deepEqual(filterCatalog(parseCatalog(data, url), { search: "forms.publish" })[0].operator, plugin.operator);
+  assert.throws(() => parseCatalog({ ...data, packages: [{ ...plugin, operator: { ...plugin.operator, connectors: 21 } }] }, url), /operating details/u);
+});

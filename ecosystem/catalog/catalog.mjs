@@ -28,6 +28,16 @@ function packageRow(entry) {
   details.append(element("p", `CMS ${entry.cms_compatibility} · Updated ${entry.updated_at} · ${entry.verification === "verified" ? "Verified" : "Verification pending"}`));
   if (entry.dependencies.length) details.append(element("p", `Dependencies: ${entry.dependencies.join(", ")}`));
   if (entry.sha256) details.append(element("p", `SHA-256: ${entry.sha256}`));
+  if (entry.operator) {
+    const operation = element("details");
+    operation.className = "operation";
+    operation.append(element("summary", "Operating details"));
+    const { runtime, capabilities, abilities, connectors } = entry.operator;
+    operation.append(element("p", `${runtime} runtime · ${abilities} declared abilities · ${connectors} declared connectors`));
+    if (capabilities.length) operation.append(element("p", `Capabilities: ${capabilities.join(", ")}`));
+    operation.append(element("code", `bash scripts/cms-extensions.sh plugin:inspect ${entry.key}`));
+    details.append(operation);
+  }
   const links = element("nav");
   links.setAttribute("aria-label", `${entry.name} resources`);
   for (const [field, label] of [["documentation_url", "Documentation"], ["source_url", "Source"], ["demo_url", "Demo"], ["artifact_url", "Download ZIP"]]) {

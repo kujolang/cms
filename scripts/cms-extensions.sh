@@ -19,6 +19,7 @@ usage() {
     '  theme:install-zip <archive> [active] Upload, verify, and install a theme ZIP.' \
     '  theme:export <id>                 Export a secret-free theme manifest.' \
     '  theme:activate <id>               Activate an installed theme.' \
+    '  plugin:inspect <key>              Inspect the installed plugin and its configuration.' \
     '  plugin:validate <manifest>        Validate kujo-plugin.json.' \
     '  plugin:install <manifest> [active] Install or update a plugin package.' \
     '  plugin:install-zip <archive> [active] Upload, verify, and install a plugin ZIP.' \
@@ -89,6 +90,11 @@ case "${command}" in
   theme:install-zip) require_token; require_file "${2:-}"; upload_zip "${2}" "${3:-false}" theme ;;
   theme:export) require_id "${2:-}"; request GET "/v1/themes/${2}/export" ;;
   theme:activate) require_token; require_id "${2:-}"; request POST "/v1/themes/${2}/activate" ;;
+  plugin:inspect)
+    require_token
+    if [[ ! "${2:-}" =~ ^[a-z0-9][a-z0-9_-]{1,63}$ || $# != 2 ]]; then usage >&2; exit 2; fi
+    request GET "/v1/extensions/plugins/${2}"
+    ;;
   plugin:validate) require_token; require_file "${2:-}"; request POST '/v1/plugins/validate' "${2}" ;;
   plugin:install) require_token; require_file "${2:-}"; request POST '/v1/plugins/install' '' "$(install_payload "${2}" "${3:-false}")" ;;
   plugin:install-zip) require_token; require_file "${2:-}"; upload_zip "${2}" "${3:-false}" plugin ;;

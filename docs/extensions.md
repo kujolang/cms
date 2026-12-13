@@ -90,6 +90,16 @@ service builds and serves theme code and starts plugin runtimes.
 
 `GET /v1/extensions/manage` gives authenticated administration adapters an all-installed catalog without exposing extension settings. Terminal users may continue to validate archives locally with `theme:install-zip` or `plugin:install-zip`; production administration surfaces should prefer staged server ingestion so the trust decision lives in CMS.
 
+Inspect one installed plugin using `GET /v1/extensions/plugins/:key` or
+`bash scripts/cms-extensions.sh plugin:inspect page_builder`. The route requires
+`admin.plugins`. It reports activation state, schema validity, editable field
+descriptors, declared connector and Ability names, and actionable configuration issues.
+Managed ZIP installs include their recorded package digest. The response gives a configuration
+indicator for external runtimes. Run the existing connector health action to
+check whether the configured service is reachable. The settings endpoint also
+rejects patches that would invalidate a previously valid combination of settings.
+
+
 ## Compatibility policy
 
 Manifest schemas are versioned independently from package versions. Consumers must reject unsupported schema identifiers and unknown fields. New optional capabilities should use a new manifest schema when their meaning changes existing behavior.
@@ -180,3 +190,10 @@ available through verification to allow this reversal. Ordinary ZIP imports
 remain available for packages with existing install procedures. For browser
 and webhook packages, verify the candidate externally before replacement
 because CMS does not run a service readiness probe for these runtimes.
+
+To browse the prerelease plugin collection privately, build the 50 plugin
+archives and run `node ecosystem/scripts/prepare-local-catalog.mjs --plugins`.
+The generated catalog includes an operator guide, an inspection command, and
+declared runtime and capabilities for each plugin. These details describe the
+package contract. The inspection command reads an installed plugin's current
+registration and configuration.

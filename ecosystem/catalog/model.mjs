@@ -1,3 +1,4 @@
+const runtimes = new Set(["browser", "connector", "hybrid", "webhook"]);
 const kinds = new Set(["theme", "plugin", "blueprint"]);
 const verification = new Set(["verified", "unverified"]);
 const linkFields = ["documentation_url", "source_url", "demo_url", "screenshot_url", "artifact_url"];
@@ -13,6 +14,18 @@ function catalogLink(value, base) {
   }
   if (!["https:", "http:"].includes(url.protocol)) throw new Error("Invalid catalog URL protocol");
   return url.href;
+}
+
+function parseOperator(value, kind) {
+  if (value === undefined) return undefined;
+  if (!value || kind !== "plugin" || !runtimes.has(value.runtime) ||
+      !Array.isArray(value.capabilities) || value.capabilities.length > 100 ||
+      Array.from(value.capabilities).some(item => !boundedText(item, 128)) ||
+      !Number.isInteger(value.abilities) || value.abilities < 0 || value.abilities > 50 ||
+      !Number.isInteger(value.connectors) || value.connectors < 0 || value.connectors > 20) {
+    throw new Error("Invalid plugin operating details");
+  }
+  return { runtime: value.runtime, capabilities: [...value.capabilities], abilities: value.abilities, connectors: value.connectors };
 }
 
 export function parseCatalog(value, catalogUrl) {
@@ -40,13 +53,14 @@ export function parseCatalog(value, catalogUrl) {
         throw new Error("Downloadable packages require version-specific URLs");
       }
     }
+    const operator = parseOperator(entry.operator, entry.kind);
     const identity = `${entry.kind}/${entry.key}@${entry.version}`;
     if (versions.has(identity)) throw new Error("Duplicate extension release");
     versions.add(identity);
     const links = Object.fromEntries(linkFields.filter(field => entry[field] !== undefined)
       .map(field => [field, catalogLink(entry[field], base)]));
     const { kind, key, version, name, description, category, cms_compatibility, verification: status, updated_at, dependencies, sha256 } = entry;
-    return { kind, key, version, name, description, category, cms_compatibility, verification: status, updated_at, dependencies, sha256, ...links };
+    return { kind, key, version, name, description, category, cms_compatibility, verification: status, updated_at, dependencies, sha256, ...links, ...(operator && { operator }) };
   });
 }
 
@@ -54,7 +68,7 @@ export function filterCatalog(entries, { search = "", kind = "", category = "" }
   const terms = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return entries.filter(entry => {
     if ((kind && kind !== entry.kind) || (category && category !== entry.category)) return false;
-    const contents = [entry.name, entry.key, entry.description, entry.category, ...entry.dependencies].join(" ").toLowerCase();
+    const contents = [entry.name, entry.key, entry.description, entry.category, ...entry.dependencies, ...(entry.operator?.capabilities ?? [])].join(" ").toLowerCase();
     return terms.every(term => contents.includes(term));
   });
 }

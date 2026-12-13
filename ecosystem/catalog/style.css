@@ -17,3 +17,7 @@ small, code { overflow-wrap: anywhere; }
 nav { display: flex; flex-wrap: wrap; gap: .8rem 1rem; margin-top: .75rem; }
 a { color: #294925; text-underline-offset: .18em; }
 @media (min-width: 50rem) { li.has-image { grid-template-columns: 12rem 1fr; } }
+.operation { margin-block: .75rem; padding: .6rem .75rem; background: #e9eee4; border-radius: .4rem; }
+.operation summary { cursor: pointer; font-weight: 650; }
+.operation[open] summary { margin-bottom: .35rem; }
+.operation code { display: block; }

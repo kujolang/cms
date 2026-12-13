@@ -1,22 +1,37 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 import { parseCatalog } from "../catalog/model.mjs";
 import { loadBlueprint } from "../blueprints/manifest.mjs";
 import { inspectBlueprintZip, inspectExtensionPackage, readPackageArchive } from "../../scripts/read-extension-package.mjs";
 
+const execute = promisify(execFile);
 const ecosystem = fileURLToPath(new URL("../", import.meta.url));
 const buildDirectory = resolve(ecosystem, "dist/catalog");
 const sourceDirectory = resolve(ecosystem, "catalog");
 
 const registry = JSON.parse(await readFile(join(sourceDirectory, "catalog.json"), "utf8"));
-const includesBlueprints = process.argv.slice(2).includes("--blueprints");
-const additions = process.argv.slice(2).filter(argument => argument !== "--blueprints");
+const args = process.argv.slice(2);
+const includesBlueprints = args.includes("--blueprints");
+const includesPlugins = args.includes("--plugins");
+const releasePins = new Map();
+const selected = args.filter(argument => argument !== "--blueprints" && argument !== "--plugins");
+if (includesPlugins) {
+  const { missions } = JSON.parse(await readFile(join(ecosystem, "mission.json"), "utf8"));
+  for (const mission of missions.filter(item => item.kind === "plugin")) {
+    const root = dirname(join(ecosystem, mission.release.directory));
+    const descriptor = join(root, "catalog-entry.json");
+    selected.push(descriptor);
+    releasePins.set(descriptor, mission.release);
+  }
+}
+const additions = [...new Set(selected.map(path => resolve(path)))];
 if (!includesBlueprints && additions.length === 0) {
-  console.error("Usage: node ecosystem/scripts/prepare-local-catalog.mjs PACKAGE_CATALOG_ENTRY_JSON [...] [--blueprints]");
+  console.error("Usage: node ecosystem/scripts/prepare-local-catalog.mjs [--plugins] [--blueprints] [PACKAGE_CATALOG_ENTRY_JSON ...]");
   process.exit(2);
 }
 
@@ -26,6 +41,16 @@ for (const descriptor of additions) {
   const archivePath = resolve(dirname(descriptor), archive);
   const inspected = await inspectExtensionPackage(archivePath);
   const { schema, key, name, version, description, compatibility } = inspected.manifest;
+  const pin = releasePins.get(descriptor);
+  if (pin) {
+    const receipt = JSON.parse(await readFile(join(ecosystem, pin.receipt), "utf8"));
+    if (key !== pin.key || version !== pin.version || receipt.key !== key || receipt.version !== version ||
+        receipt.artifact !== basename(archivePath) || receipt.sha256 !== inspected.package.sha256 ||
+        receipt.size_bytes !== inspected.package.size_bytes || receipt.file_count !== inspected.package.file_count ||
+        receipt.expanded_bytes !== inspected.package.uncompressed_bytes) {
+      throw new Error(`Plugin archive does not match its prerelease receipt for ${key}`);
+    }
+  }
   const kind = { "kujo.theme/v1": "theme", "kujo.plugin/v1": "plugin" }[schema];
   const artifactUrl = `./releases/${inspected.package.sha256}/${basename(archivePath)}`;
   const entry = {
@@ -35,6 +60,25 @@ for (const descriptor of additions) {
     sha256: inspected.package.sha256,
   };
   copies.push([archivePath, artifactUrl, inspected.package.sha256]);
+  if (kind === "plugin") {
+    const manifest = inspected.manifest;
+    entry.operator = {
+      runtime: manifest.runtime,
+      capabilities: manifest.capabilities ?? [],
+      abilities: manifest.abilities?.length ?? 0,
+      connectors: manifest.connectors?.length ?? 0,
+    };
+    if (!entry.documentation_url) {
+      const guide = join(dirname(descriptor), "README.md");
+      const { stdout: guideBytes } = await execute("unzip", ["-p", archivePath, "README.md"], { encoding: "buffer", maxBuffer: 128 * 1024 });
+      if (!guideBytes.equals(await readFile(guide))) throw new Error(`Operator guide differs from the packaged README for ${key}`);
+      if (guideBytes.length > 128 * 1024) throw new Error(`Operator guide exceeds 128 KiB for ${key}`);
+      const guideDigest = createHash("sha256").update(guideBytes).digest("hex");
+      const guideUrl = `./guides/${guideDigest}/${key}.md`;
+      entry.documentation_url = guideUrl;
+      copies.push([guide, guideUrl, guideDigest]);
+    }
+  }
   if (screenshot) {
     const screenshotPath = resolve(dirname(descriptor), screenshot);
     if (!/\.(?:avif|webp|png|jpe?g)$/i.test(screenshotPath)) throw new Error("Screenshot must be a raster image");
@@ -91,7 +135,7 @@ try {
     const staged = join(staging, "asset");
     await mkdir(dirname(destination), { recursive: true });
     if (expectedDigest) {
-      const bytes = await readPackageArchive(source);
+      const bytes = target.endsWith(".zip") ? await readPackageArchive(source) : await readFile(source);
       if (createHash("sha256").update(bytes).digest("hex") !== expectedDigest) {
         throw new Error(`Archive changed during catalog preparation: ${basename(source)}`);
       }

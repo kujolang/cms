@@ -350,6 +350,7 @@ func extension_settings(req, ctx, update_settings) {
 		return fail(cfg, 400, "invalid_settings", "Provide a revision and supported settings", {})
 	}
 	if dict_get_or(input, "expected_revision", "") != projected["revision"] { return fail(cfg, 409, "extension_settings_changed", "Reload settings before editing", {}) }
+	was_valid := valid_replacement_settings(settings, schema)
 	admitted := []; for descriptor in projected["fields"] { admitted = push(admitted, descriptor["key"]) }
 	for field in keys(changes) {
 		if contains(admitted, field) == false || valid_scalar_setting(changes[field], properties[field]) == false {
@@ -358,6 +359,9 @@ func extension_settings(req, ctx, update_settings) {
 		settings[field] := changes[field]
 	}
 	if len(to_json(settings)) > 65536 { return fail(cfg, 400, "invalid_settings", "Merged settings exceed 64 KiB", {}) }
+	if was_valid && valid_replacement_settings(settings, schema) == false {
+		return fail(cfg, 400, "invalid_settings_combination", "The changes violate the extension settings schema together", {})
+	}
 	config["settings"] := settings
 	next_config := to_json(config)
 	result := db_query_safe(db, "UPDATE " + table + " SET config_json = ?, updated_at = ? WHERE id = ? AND config_json = ? RETURNING id",
@@ -414,7 +418,67 @@ export extension_plugin_runtime := func(db, plugin_key) {
 	return {"ok": true, "plugin_id": row["id"], "plugin_key": manifest["key"], "manifest": manifest, "settings": settings}
 }
 
+func inspect_plugin(req, ctx) {
+	cfg := ctx["cfg"]
+	guard := guard_request(req, ctx, "admin.plugins")
+	if guard["ok"] == false { return guard["response"] }
+	req = guard["request"]
+	key := to_string(dict_get_or(dict_get_or(req, "params", {}), "key", ""))
+	if len(key) > 64 || is_valid_slug_key(key) == false { return fail(cfg, 404, "plugin_not_found", "Plugin not found", {}) }
+	result := db_query_safe(ctx["db"], "SELECT * FROM plugins WHERE plugin_key = ? LIMIT 1", [key])
+	if result["ok"] == false { return fail(cfg, 500, "plugin_read_failed", "Could not read plugin", {}) }
+	if len(result["rows"]) == 0 { return fail(cfg, 404, "plugin_not_found", "Plugin not found", {}) }
+	row := result["rows"][0]
+	manifest := plugin_manifest_from_row(row)
+	raw_config := to_string(row["config_json"])
+	config := parse_json_object(raw_config, {})
+	settings := dict_get_or(config, "settings", dict_get_or(manifest, "defaults", {}))
+	if type(settings) != "dict" { settings = {} }
+	settings_schema := dict_get_or(manifest, "settings_schema", {})
+	properties := dict_get_or(settings_schema, "properties", {})
+	if type(properties) != "dict" { properties = {} }
+	projected := settings_projection(raw_config, settings, properties)
+	package_info := dict_get_or(config, "package", {})
+	storage := dict_get_or(config, "storage", {})
+	digest := dict_get_or(package_info, "sha256", "")
+	managed_zip := digest != "" && digest == dict_get_or(storage, "digest", "") &&
+		dict_get_or(storage, "adapter", "") == "filesystem"
+	abilities := []
+	for item in dict_get_or(manifest, "abilities", []) {
+		abilities = push(abilities, {"name": item["name"], "method": item["method"], "permission": item["permission"]})
+	}
+	connectors := []
+	for item in dict_get_or(manifest, "connectors", []) {
+		connectors = push(connectors, {"key": item["key"], "label": item["label"], "mode": dict_get_or(item, "mode", "")})
+	}
+	installed := {"method": "manifest", "sha256": null}
+	if managed_zip { installed = {"method": "managed_zip", "sha256": digest} }
+	service_configured := false
+	service := dict_get_or(settings, "service_url", "")
+	if type(service) == "string" { service_configured = trim(service) != "" }
+	configuration_valid := valid_replacement_settings(settings, settings_schema)
+	issues := []
+	if row["status"] != "active" { issues = push(issues, "inactive") }
+	if configuration_valid == false { issues = push(issues, "invalid_settings") }
+	if has_key(properties, "service_url") == 1 && service_configured == false {
+		issues = push(issues, "runtime_url_missing")
+	}
+	return ok(cfg, {
+		"schema": "kujo.extensions.plugin-inspection/v1",
+		"id": row["id"], "key": manifest["key"], "label": manifest["name"], "version": manifest["version"],
+		"status": row["status"], "runtime": manifest["runtime"], "package": installed,
+		"capabilities": dict_get_or(manifest, "capabilities", []), "events": dict_get_or(manifest, "events", []),
+		"config_schema_valid": configuration_valid, "issues": issues,
+		"service_url_configured": service_configured, "settings_fields": projected["fields"],
+		"declared_abilities": abilities, "declared_connectors": connectors,
+		"links": {"settings": "/v1/extensions/settings/plugin/" + to_string(row["id"]),
+			"configuration": "/v1/plugins/" + to_string(row["id"]), "ability_discovery": "/v1/abilities/definitions",
+			"connector_discovery": "/v1/ai/connectors"},
+	})
+}
+
 export register_extension_routes := func(server, ctx) {
+	server = server.route("GET", "/v1/extensions/plugins/:key", func(req) { return inspect_plugin(req, ctx) })
 	server = server.route("GET", "/v1/extensions/settings/:kind/:id", func(req) { return extension_settings(req, ctx, false) })
 	server = server.route("PATCH", "/v1/extensions/settings/:kind/:id", func(req) { return extension_settings(req, ctx, true) })
 	server = server.route("GET", "/v1/extensions/contracts", func(req) { guard := guard_request(req, ctx, false); if guard["ok"] == false { return guard["response"] }
