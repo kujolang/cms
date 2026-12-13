@@ -7,6 +7,7 @@ import { pageEditor, PageError } from "./pages.mjs";
 const files = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/editor.mjs", ["editor.mjs", "text/javascript; charset=utf-8"]],
+  ["/block-fields.mjs", ["block-fields.mjs", "text/javascript; charset=utf-8"]],
   ["/blocks.mjs", ["blocks.mjs", "text/javascript; charset=utf-8"]],
   ["/page-builder.css", ["page-builder.css", "text/css; charset=utf-8"]],
   ["/blocks.css", ["blocks.css", "text/css; charset=utf-8"]],

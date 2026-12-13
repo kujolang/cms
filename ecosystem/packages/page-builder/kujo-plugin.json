@@ -2,7 +2,7 @@
   "schema": "kujo.plugin/v1",
   "key": "page_builder",
   "name": "Page Builder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Visual CMS draft composition with portable Content Blocks, responsive preview and versioned saves.",
   "license": "MIT",
   "author": {

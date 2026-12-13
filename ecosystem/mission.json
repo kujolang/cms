@@ -1775,7 +1775,7 @@
         "evidence/page-builder.json"
       ],
       "checks": [
-        "Visual Content Blocks editing and real draft compose revisions.",
+        "All twelve block types offer labeled visual editing fields. Browser verification covers drag-to-insert, nested edits and moves, undo, layout, validation, autosave, and reopening saved revisions against real CMS.",
         "Release ZIP and detached digest match."
       ],
       "independent_review": "Independent native and Chromium review found and verified draft open, text preservation and managed image fixes. Regression checks also verified non-fetching external previews, responsive viewport, reusable starter sections, drag reordering, undo, autosave and a CMS revision.",
@@ -1787,7 +1787,7 @@
       "release": {
         "receipt": "evidence/page-builder.json",
         "directory": "packages/page-builder/dist",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "key": "page_builder"
       }
     },

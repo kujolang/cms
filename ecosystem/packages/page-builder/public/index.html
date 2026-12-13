@@ -1,26 +1,69 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Page Builder</title>
-<link rel="stylesheet" href="/page-builder.css"><script type="module" src="/editor.mjs"></script>
-<main><h1>Page Builder</h1>
-<form id="open">
-<p><label>CMS editor session <input id="session" type="password" autocomplete="off" required></label>
-<label>Draft entry ID <input id="draft" type="number" min="1" required></label>
-<button>Open draft</button></p>
-</form>
-<section id="workspace" hidden>
-<h2 id="title"></h2>
-<p><label>Add section <select id="starter"><option value="heading">Heading</option><option value="text">Text</option>
-<option value="image">Image</option><option value="feature">Feature</option><option value="columns">Two columns</option></select></label>
-<button id="add">Add section</button> <button id="undo" disabled>Undo</button></p>
-<ol id="sections"></ol>
-<p><label>Layout <select id="layout"><option value="standard">Standard</option><option value="narrow">Narrow</option>
-<option value="wide">Wide</option></select></label>
-<label>Preview width <select id="viewport"><option value="390">Phone</option>
-<option value="768">Tablet</option><option value="1240">Desktop</option></select></label>
-<label><input id="autosave" type="checkbox"> Autosave changes</label>
-<button id="save">Save draft</button></p>
-<iframe id="preview" sandbox title="Rendered page preview" width="390" height="480"></iframe>
-</section>
-<p><output id="status" aria-live="polite"></output></p>
-</main></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Builder · Kujo CMS</title>
+  <link rel="stylesheet" href="/page-builder.css">
+  <script type="module" src="/editor.mjs"></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">K</span> Kujo CMS</a>
+    <span class="app-name">Page Builder</span>
+    <output id="status" aria-live="polite"></output>
+  </header>
+  <main>
+    <details id="connection" class="connection" open>
+      <summary id="connection-label">Open a draft</summary>
+      <form id="open">
+        <div class="open-fields">
+          <label>Draft entry ID <input id="draft" type="number" inputmode="numeric" min="1" max="99999999999999" step="1" required aria-describedby="draft-help"></label>
+          <label>CMS editor session <input id="session" type="password" autocomplete="off" spellcheck="false" required aria-describedby="draft-help"></label>
+          <button class="primary" type="submit">Open draft</button>
+        </div>
+        <p id="draft-help">Use the draft ID from Studio and a current CMS editor session.</p>
+      </form>
+    </details>
+    <section id="workspace" hidden aria-labelledby="title">
+      <div class="toolbar">
+        <div><p class="draft-label" id="draft-label">Private draft</p><h1 id="title" tabindex="-1"></h1></div>
+        <div class="toolbar-actions">
+          <label class="check-field"><input id="autosave" type="checkbox"> Autosave</label>
+          <button id="undo" type="button" disabled>Undo</button>
+          <button id="save" class="primary" type="button">Save draft</button>
+        </div>
+      </div>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <div class="workbench">
+        <aside class="panel inserter" aria-labelledby="library-title">
+          <h2 id="library-title">Block library</h2>
+          <p>Click to add a block, or drag it to a position in the page.</p>
+          <label class="library-search">Find a block <input id="block-search" type="search" placeholder="Search blocks"></label>
+          <div id="library"></div>
+          <p id="library-empty" hidden>No blocks found.</p>
+        </aside>
+        <section class="panel composer" aria-labelledby="composer-title">
+          <div class="panel-top">
+            <div><h2 id="composer-title">Page content</h2><p id="block-count"></p></div>
+            <label>Layout <select id="layout"><option value="standard">Standard</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
+          </div>
+          <div id="sections"></div>
+        </section>
+        <section class="panel preview-panel" aria-labelledby="preview-title">
+          <div class="panel-top">
+            <div><h2 id="preview-title">Live preview</h2><p id="preview-status">Draft · Phone</p></div>
+            <div class="preview-actions">
+              <label>Preview width <select id="viewport"><option value="390">Phone</option><option value="768">Tablet</option><option value="1240">Desktop</option></select></label>
+              <button id="expand-preview" type="button" aria-expanded="false">Expand</button>
+            </div>
+          </div>
+          <div class="preview-viewport">
+            <iframe id="preview" sandbox title="Rendered page preview" width="390" height="560"></iframe>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

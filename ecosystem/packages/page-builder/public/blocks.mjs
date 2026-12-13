@@ -169,7 +169,9 @@ const imageHtml = (block, preview) => {
   if (preview && !managedImage.test(block.src)) return paragraph("Image preview unavailable" + (block.alt ? " · " + block.alt : ""));
   return `<figure><img${block.width ? ` width="${block.width}" height="${block.height}"` : ""} loading="lazy" decoding="async" src="${escape(block.src)}" alt="${escape(block.alt)}">${block.caption ? `<figcaption>${escape(block.caption)}</figcaption>` : ""}</figure>`;
 };
-const buttonHtml = block => `<a class="kujo-block-action" href="${escape(block.href)}">${escape(block.label)}</a>`;
+const buttonHtml = (block, preview) => preview
+  ? `<span class="kujo-block-action">${escape(block.label)}</span>`
+  : `<a class="kujo-block-action" href="${escape(block.href)}">${escape(block.label)}</a>`;
 const paragraph = value => `<p>${escape(value)}</p>`;
 
 function render(blocks, preview) {
@@ -182,7 +184,7 @@ function render(blocks, preview) {
       case "video":
         if (preview) return paragraph("Video preview unavailable · " + block.label);
         return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="${escape(block.caption_language ?? "en")}" label="${escape(block.caption_label ?? "English")}" src="${escape(block.captions)}" default></video>`;
-      case "button": return buttonHtml(block);
+      case "button": return buttonHtml(block, preview);
       case "quotation":
         return `<figure><blockquote${block.cite ? ` cite="${escape(block.cite)}"` : ""}>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
       case "list": {
@@ -196,7 +198,7 @@ function render(blocks, preview) {
       case "accordion":
         return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
       case "feature":
-        return `<section><h${block.heading_level ?? 2}>${escape(block.title)}</h${block.heading_level ?? 2}>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action) : ""}</section>`;
+        return `<section><h${block.heading_level ?? 2}>${escape(block.title)}</h${block.heading_level ?? 2}>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action, preview) : ""}</section>`;
     }
   }).join("\n");
 }

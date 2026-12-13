@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -88,6 +88,7 @@ async function connectBrowser(t, scratch) {
   });
   const evaluate = async expression => {
     const result = await send("Runtime.evaluate", { expression, returnByValue: true });
+    assert.equal(result.exceptionDetails, undefined, result.exceptionDetails?.exception?.description);
     return result.result.value;
   };
   await send("Log.enable");
@@ -158,6 +159,7 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(draft.body, "");
 
   const { send, evaluate, logs, received } = await connectBrowser(t, scratch);
+  await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
   const navigation = await send("Page.navigate", { url: editorOrigin + "/" });
   assert.equal(navigation.errorText, undefined);
   await waitFor(() => evaluate("document.readyState === 'complete' && !!document.getElementById('open')"),
@@ -190,16 +192,69 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
       throw new Error(error.message + "\nImage requests: " + JSON.stringify([...images]) +
         "\nBrowser logs: " + JSON.stringify(logs), { cause: error });
     });
+  const { frameTree } = await send("Page.getFrameTree");
+  const frame = frameTree.childFrames.find(({ frame }) => frame.url === "about:srcdoc").frame;
+  const { executionContextId } = await send("Page.createIsolatedWorld", { frameId: frame.id });
+  const imageFit = await send("Runtime.evaluate", {
+    contextId: executionContextId, returnByValue: true,
+    expression: "document.querySelector('img').getBoundingClientRect().right <= document.documentElement.clientWidth",
+  });
+  assert.equal(imageFit.result.value, true, "Native-size CMS images must fit the phone preview");
   const preview = await evaluate("document.getElementById('preview').srcdoc");
   assert.match(preview, /Image preview unavailable/u);
   assert.ok(!preview.includes(externalImage.src));
   assert.equal(received.has(externalImage.src), false);
+  assert.equal(await evaluate("document.querySelectorAll('#sections textarea').length"), 0);
   await evaluate(`
-    document.getElementById('add').click();
+    document.querySelector('[data-name="heading"]').click();
+    const input = document.querySelector('[data-block-type="heading"] [data-field="text"]');
+    input.focus();
+    input.value = '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  `);
+  await waitFor(() => evaluate("document.getElementById('save').disabled && !document.getElementById('notice').hidden"),
+    "An incomplete heading must show an error and prevent saving");
+  await evaluate(`
+    {
+      const input = document.querySelector('[data-block-type="heading"] [data-field="text"]');
+      input.value = 'Plan a spring workshop';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     document.getElementById('layout').value = 'narrow';
     document.getElementById('layout').dispatchEvent(new Event('change'));
   `);
-  assert.match(await evaluate("document.getElementById('preview').srcdoc"), /layout-narrow[\s\S]*New section/u);
+  assert.match(await evaluate("document.getElementById('preview').srcdoc"), /layout-narrow[\s\S]*Plan a spring workshop/u);
+  assert.equal(await evaluate("document.getElementById('notice').hidden"), true);
+  await evaluate(`
+    {
+      const transfer = new DataTransfer();
+      document.querySelector('[data-name="columns"]').dispatchEvent(new DragEvent('dragstart', { dataTransfer: transfer, bubbles: true }));
+      document.querySelector('#sections .drop-slot').dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
+      const columns = document.querySelector('[data-block-type="columns"]');
+      const firstColumn = columns.querySelector('.collection');
+      const add = [...firstColumn.querySelectorAll('button')].find(button => button.textContent === 'Add block');
+      firstColumn.querySelector('.group-tools select').value = 'text';
+      add.click();
+      const input = document.querySelector('[data-block-type="columns"] [data-block-type="text"] textarea');
+      input.value = 'Bring a notebook.';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  `);
+  await waitFor(() => evaluate("document.getElementById('preview').srcdoc.includes('Bring a notebook.')"),
+    "A nested text field did not update the live preview");
+  await evaluate(`
+    {
+      const transfer = new DataTransfer();
+      const group = document.querySelector('#sections > .group');
+      const heading = group.querySelector('[data-block-type="heading"] .drag-handle');
+      const firstColumn = group.querySelector('[data-block-type="columns"] .collection');
+      heading.dispatchEvent(new DragEvent('dragstart', { dataTransfer: transfer, bubbles: true }));
+      [...firstColumn.querySelectorAll('.drop-slot')].at(-1).dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
+    }
+  `);
+  assert.equal(await evaluate("document.querySelector('[data-block-type=columns] [data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
+  await evaluate("document.getElementById('undo').click()");
+  assert.equal(await evaluate("document.querySelector('#sections > .group > [data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
   await evaluate("document.getElementById('save').click()");
   await waitFor(() => evaluate("document.getElementById('status')?.textContent.startsWith('Saved revision ')"),
     "Saving a draft in Chromium did not create a revision");
@@ -208,30 +263,49 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(saved.status, "draft");
   assert.deepEqual(JSON.parse(saved.meta_json), {
     fixture: true,
-    blocks: { ...blocks, blocks: [...blocks.blocks, { type: "heading", level: 2, text: "New section" }] },
+    blocks: { ...blocks, blocks: [
+      { type: "columns", columns: [[{ type: "text", text: "Bring a notebook." }], []] },
+      ...blocks.blocks,
+      { type: "heading", level: 2, text: "Plan a spring workshop" },
+    ] },
     page_builder: { layout: "narrow" },
   });
   const priorStatus = await evaluate("document.getElementById('status').textContent");
-  const firstSection = "JSON.parse(document.querySelector('#sections textarea').value).type";
-  await evaluate(`
-    const rows = document.getElementById('sections').children;
-    const transfer = new DataTransfer();
-    rows[2].dispatchEvent(new DragEvent('dragstart', { dataTransfer: transfer, bubbles: true }));
-    rows[0].dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true }));
-  `);
-  assert.equal(await evaluate(firstSection), "heading");
-  await evaluate("document.getElementById('undo').click()");
-  assert.equal(await evaluate(firstSection), "image");
   await evaluate(`
     document.getElementById('viewport').value = '1240';
     document.getElementById('viewport').dispatchEvent(new Event('change'));
     document.getElementById('autosave').click();
-    document.getElementById('starter').value = 'feature';
-    document.getElementById('add').click();
+    document.querySelector('[data-name="feature"]').click();
   `);
   assert.equal(await evaluate("document.getElementById('preview').width"), "1240");
   await waitFor(() => evaluate(`document.getElementById('status')?.textContent.startsWith('Saved revision ') &&
     document.getElementById('status').textContent !== ${JSON.stringify(priorStatus)}`), "Autosave did not create a revision");
   const autosaved = await request("/v1/entries/" + draft.id);
   assert.equal(JSON.parse(autosaved.meta_json).blocks.blocks.at(-1).type, "feature");
+  await evaluate(`
+    document.getElementById('connection').open = true;
+    document.getElementById('open').requestSubmit();
+  `);
+  await waitFor(() => evaluate("document.getElementById('status').textContent === 'Editing a private draft.'"),
+    "Reopening with the current editor session failed");
+  assert.equal(await evaluate("document.querySelector('[data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
+  assert.equal(await evaluate("document.querySelectorAll('.library-block').length"), 12);
+  await evaluate("document.getElementById('expand-preview').click()");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.composer')).display"), "none");
+  await evaluate("document.getElementById('expand-preview').click()");
+  assert.equal(await evaluate("document.getElementById('expand-preview').getAttribute('aria-expanded')"), "false");
+  assert.equal(await evaluate("document.getElementById('draft-label').textContent.includes('Unsaved changes')"), false);
+
+  if (process.env.CMS_PAGE_BUILDER_SCREENSHOT) {
+    await evaluate(`
+      document.getElementById('viewport').value = '390';
+      document.getElementById('viewport').dispatchEvent(new Event('change'));
+    `);
+    await delay(250);
+    const screenshot = await send("Page.captureScreenshot", { format: "png" });
+    await writeFile(process.env.CMS_PAGE_BUILDER_SCREENSHOT, Buffer.from(screenshot.data, "base64"));
+  }
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  assert.equal(await evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth"), true);
 });
