@@ -113,7 +113,8 @@ export function entryUsage(entry, model, match) {
     if (meta.blocks?.schema === "kujo.cms.blocks/v1" && Array.isArray(meta.blocks.blocks)) {
       let budget = 1024;
       function visit(value, path, depth) {
-        if (--budget < 0 || depth > 8) {
+        // Three valid accordion layers plus a gallery reach depth 15.
+        if (--budget < 0 || depth > 16) {
           truncated = true;
           return;
         }

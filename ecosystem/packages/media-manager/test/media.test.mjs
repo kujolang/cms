@@ -100,3 +100,16 @@ test("reports linked block assets including captions nested inside a layout", ()
     matches: ["meta.blocks.blocks[3].columns[0][0].captions"], truncated: false,
   });
 });
+
+test("reports assets at the deepest valid accordion nesting", () => {
+  const matcher = buildUsageMatcher(row, "https://cms.example.test", "https://api.example.test");
+  let blocks = [{ type: "gallery", images: [{ src: url, alt: "Sample image" }] }];
+  for (let level = 1; level <= 3; level += 1) {
+    blocks = [{ type: "accordion", items: [{ label: "Section " + level, blocks }] }];
+  }
+  const entry = { meta_json: JSON.stringify({ blocks: { schema: "kujo.cms.blocks/v1", blocks } }) };
+  assert.deepEqual(entryUsage(entry, {}, matcher), {
+    matches: ["meta.blocks.blocks[0]" + ".items[0].blocks[0]".repeat(3) + ".images[0].src"],
+    truncated: false,
+  });
+});
