@@ -65,7 +65,7 @@ For rows using the package-local JSON client, the new shared regression checks t
 
 ## Verification
 
-Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` and `e804d92`. The companion commit guards worker temporary output against inherited cleanup.
+Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` `e804d92` and `4d857b1`. The last commit guards worker temporary output against inherited cleanup.
 
 | Check | Result |
 |---|---|
@@ -74,7 +74,9 @@ Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` and `e804d92`. The com
 | `node --test --test-concurrency=2 ecosystem/scripts/verify-native-packages.mjs` | 30 exact ZIP runtime tests passed. The Client Portal also passed a separate run with `PORTAL_RUN_BROWSER=1`. |
 | Page Builder, Forms, Reviews, Popup and Accessibility | Chromium checked draft editing and styling under site isolation, workspace locking during delayed replies, popup activation, and name calculation for hidden text. The Forms and Reviews browser cases both reproduced the workspace reopen on `cd8cb18`. The native Page Builder case saved a Unicode composition above 128 KiB and rejected a request above its new bound. |
 | `node ecosystem/scripts/certify.mjs --summary` and the local catalog build | 99 mission records certified, all 90 artifact pins matched, and the plugin and blueprint catalog built. |
-| `CMS_GATE_RUN_PERF=false bash scripts/run-release-gate.sh` | Core release gate passed, including operational load, migration and recovery. The separate performance baseline and threshold stage was disabled for this local run. The instrumented worker integration also passed independently. |
+| `bash scripts/run-release-gate.sh` | Full core release gate passed on Kujo 1.10.0, including the concurrent worker fixture and performance budgets. |
+| Ecosystem composition, deployment, and compatibility on Kujo 1.2.2 | 259 cases passed. The two optional retained Factory cases both passed in a separate run with the approved fixture. All 50 plugin ZIPs were installed and their tool discovery and private reporting were exercised, including the pinned MCP bridge. |
+| Hosted CMS expansion acceptance at `4d857b1` | Both component and core jobs passed. [Hosted verification](https://github.com/kujolang/cms/actions/runs/49139100036) |
 
 The prior hosted run at `cd8cb18` exposed drift in the Campaign Manager HTTP helper and a Page Builder test that assumed the preview shared the parent debugger session. Campaign Manager still requests connection closure at its two call sites and its packaged helper matches the other 30. The browser proof now handles sandboxed previews with their own debugger session. The earlier hosted core run stopped at a worker exit without printing its output. After the fixture was changed to wait for both workers and print both logs on failure, Linux exposed the missing output file. An early-exiting helper could execute the parent cleanup before setting its own trap. Cleanup now verifies that it is running at the worker's shell depth. The new regression reproduces deletion before the guard and passes after it. [Hosted baseline](https://github.com/kujolang/cms/actions/runs/49136773086) · [Hosted diagnostic run](https://github.com/kujolang/cms/actions/runs/49138705829)
 
