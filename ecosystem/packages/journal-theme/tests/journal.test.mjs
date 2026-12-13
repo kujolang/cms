@@ -43,7 +43,10 @@ async function fixture(t, { broken = false, activeKey = "journal", items = [publ
       "/v1/entries": pageList(items),
       "/v1/entries/by-slug/article/tide": detail,
       "/v1/entries/by-slug/article/private": privateEntry,
-      "/v1/entries/by-slug/page/author-mara": { status: "published", title: "Mara Ellison", body: "A walking writer." },
+      "/v1/entries/by-slug/page/author-mara": {
+        id: 8, content_type_key: "page", slug: "author-mara", status: "published",
+        title: "Mara Ellison", body: "A walking writer.",
+      },
       "/v1/entries/3": detail,
       "/v1/taxonomies": pageList([{ id: 2, taxonomy_key: "tag" }]),
       "/v1/taxonomies/2/terms": pageList([{ id: 15, name: "Walking", slug: "walking" }]),

@@ -4,8 +4,8 @@
   "key": "journal",
   "version": "1.0.0",
   "artifact": "cms-journal-theme-1.0.0.zip",
-  "sha256": "d229f929aa5ed7e045e6b2a0bc7ad1a9812a6f4f861d7d06c9ffcace31dff16b",
-  "size_bytes": 259065,
+  "sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+  "size_bytes": 259142,
   "file_count": 20,
-  "expanded_bytes": 256825
+  "expanded_bytes": 256902
 }
