@@ -10,7 +10,7 @@ const exec = promisify(execFile);
 const missions = JSON.parse(await readFile(new URL("../mission.json", import.meta.url))).missions.filter(mission => mission.kind === "plugin");
 
 test("every prerelease plugin has a bounded installed-state inspection report", { timeout: 120_000 }, async t => {
-  const { base, env, request } = await fixtureCms(t);
+  const { base, env, request, scratch } = await fixtureCms(t);
   assert.equal(missions.length, 50);
   for (const { release } of missions) {
     const key = release.key;
@@ -32,12 +32,18 @@ test("every prerelease plugin has a bounded installed-state inspection report", 
     assert.ok(state.issues.includes("inactive"), key);
     assert.equal(state.issues.includes("runtime_url_missing"), Object.hasOwn(manifest.settings_schema?.properties ?? {}, "service_url"), key);
     assert.match(state.links.settings, /^\/v1\/extensions\/settings\/plugin\/\d+$/u);
-    await patch(base, env, "/v1/plugins/" + state.id, { config: { package_manifest: manifest, settings: [] } });
-    const damaged = await request("/v1/extensions/plugins/" + key);
-    assert.equal(damaged.config_schema_valid, false, key);
-    assert.ok(damaged.issues.includes("invalid_settings"), key);
-    assert.equal(damaged.service_url_configured, false, key);
-    assert.ok(damaged.settings_fields.every(field => !Object.hasOwn(field, "value")), key);
+  }
+  // Model persisted invalid data without making a second installation or patching each manifest.
+  await exec("sqlite3", ["-cmd", ".timeout 5000", join(scratch, "cms.db"),
+    "UPDATE plugins SET config_json = json_set(config_json, '$.settings', json('[]')) WHERE json_extract(config_json, '$.package_manifest.schema') = 'kujo.plugin/v1'"]);
+  for (let offset = 0; offset < missions.length; offset += 5) {
+    await Promise.all(missions.slice(offset, offset + 5).map(async ({ release: { key } }) => {
+      const damaged = await request("/v1/extensions/plugins/" + key);
+      assert.equal(damaged.config_schema_valid, false, key);
+      assert.ok(damaged.issues.includes("invalid_settings"), key);
+      assert.equal(damaged.service_url_configured, false, key);
+      assert.ok(damaged.settings_fields.every(field => !Object.hasOwn(field, "value")), key);
+    }));
   }
   assert.equal((await fetch(base + "/v1/extensions/plugins/page_builder")).status, 401);
   assert.equal((await fetch(base + "/v1/extensions/plugins/missing_plugin", {

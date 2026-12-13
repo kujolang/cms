@@ -4,14 +4,14 @@ import { randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
-import { createContentImporter } from "../packages/content-importer/src/server.mjs";
 
 test("P10 previews a portable file, safely creates real CMS drafts and replays its import receipt", { timeout: 45000 }, async t => {
   const { base, env, request, scratch } = await fixtureCms(t);
-  const service = await listen(t, createContentImporter({ cmsOrigin: base }));
   const upload = await install(env, "content_importer", "content-importer", "plugin");
+  const { createContentImporter } = await import(pathToFileURL(join(upload.storage.install_root, "src/server.mjs")));
+  const service = await listen(t, createContentImporter({ cmsOrigin: base }));
   const plugin = (await request("/v1/plugins")).items.find(item => item.plugin_key === "content_importer");
   await patch(base, env, "/v1/plugins/" + upload.extension.id, {
     status: "active", config: { ...JSON.parse(plugin.config_json), settings: { service_url: service } },
@@ -30,7 +30,7 @@ test("P10 previews a portable file, safely creates real CMS drafts and replays i
   const document = JSON.parse(execFileSync("python3", [normalizer, "wordpress", wxr]));
   async function call(route, body, status, auth = token) {
     const response = await fetch(service + route, { method: "POST", body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json", ...(auth && { Authorization: "Bearer " + auth }) },
+      headers: { "Content-Type": "Application/JSON ; Charset=UTF-8", ...(auth && { Authorization: "Bearer " + auth }) },
     });
     const value = await response.json();
     assert.equal(response.status, status, JSON.stringify(value));
