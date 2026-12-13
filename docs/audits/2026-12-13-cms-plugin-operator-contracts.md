@@ -49,7 +49,7 @@ The settings inspection regression exercises all 50 manifests before and after s
 | P26 Discounts & Coupons | Quota, exact quotes and redemption replay | Existing package behavior exercised. |
 | P27 Shipping | Quote requests, fulfillment records and workload filters | JSON media type. |
 | P28 Taxes | Quote and provider evidence, currency-specific receipt totals | JSON media type. |
-| P29 Donations | Contribution operations and invoice reconciliation | JSON media type. |
+| P29 Donations | Contribution operations and invoice reconciliation | JSON media type and distinct listeners in the exact-archive native fixture. |
 | P30 Affiliate Manager | Conversion input and scoped private reporting | JSON media type. |
 | P31 Bookings | Shift filters, overlapping reservations and durable schedule data | Existing package behavior exercised. |
 | P32 Events | Ticket reservations, verified settlement and host roster reporting | Existing package behavior exercised. |
@@ -74,7 +74,7 @@ The settings inspection regression exercises all 50 manifests before and after s
 
 ## Compatibility and measurements
 
-The 23 changed package ZIPs were rebuilt. Total pinned plugin ZIP bytes changed from 1,088,889 to 1,091,279. Existing configuration schemas, CLI commands, public output shapes, runtime dependencies and version pins were retained. The new strict Redirect Manager filters and invalid settings diagnostics correct previously ambiguous responses. No database migration is required.
+The 23 changed package ZIPs were rebuilt. Total pinned plugin ZIP bytes changed from 1,088,889 to 1,091,426. Existing configuration schemas, CLI commands, public output shapes, runtime dependencies and version pins were retained. The new strict Redirect Manager filters and invalid settings diagnostics correct previously ambiguous responses. No database migration is required.
 
 Reviewed input and output bounds, authentication and projection, request decoding, workflow state, pagination, browser request ordering, cross-package receipts, builds and release evidence. Package manifests, operator CLI and API discovery provide compact credential-free identities. Native and archive fixtures cover application behavior. No new dependency, cross-repository code change or deletion was needed. Provider workflows use isolated fixtures.
 
@@ -87,4 +87,9 @@ Verified implementation commits are `02ef9c7`, `15046ec` and `bcab1d7`. The inte
 - Exact plugin archive verification passed 350 tests across all 50 packages. Strict certification matched all 90 artifact pins and certified all 99 missions.
 - On Kujo 1.2.2, the installed-state suite passed all three cases, including all 50 healthy and malformed settings projections. The exact-archive Content Importer accepted mixed-case JSON, staged the native draft and reused the import receipt on replay.
 - Chromium passed the Forms and Reviews final-page cases with a full 25-row page, the truncation notice and no next offset. The Popup scripted-clock fixture passed across a future start boundary and the authored delay.
-- On Node 26.12.1, the 200-entry SEO fixture compared deep-equal reports with the earlier implementation. After three warmups per variant, 11 alternating samples had median wall times of 1,752 ms before and 478 ms after. The measured ranges were 1,152–2,378 ms and 367–1,109 ms under the same concurrent local load. This measures the audit computation with synthetic content.
+- On Node 26.12.1, the 200-entry SEO fixture compared deep-equal reports with the earlier implementation. After three warmups per variant, 11 alternating samples run after the local test jobs had median wall times of 407 ms before and 120 ms after. The respective ranges were 309–523 ms and 81–282 ms. A second comparison under concurrent verification measured 1,752 ms before and 478 ms after. Both measurements use synthetic content and measure only the audit computation.
+
+- The 30 exact native ZIP cases passed on Kujo 1.10.0. A final 55-case native and Chromium run on Kujo 1.2.2 installed all 50 plugins and verified tool discovery, scoped reports, and the pinned STDIO MCP bridge. A prior attempt timed out in the original per-plugin mutation loop and used an unsupported detail route to check one legacy fixture. The final suite seeds the malformed configuration in one fixture update and verifies the legacy configuration against the stored row.
+- The complete local CMS release gate passed, including recovery and performance budgets. The digest-checked local catalog also built.
+
+- The first hosted component job passed 260 composition cases and the core job passed. Its Donations native smoke test reached a healthy HTTP service before an authenticated CMS route was available. The fixture had released its CMS port reservation before binding its own connector. It now holds the reservation until the connector selects a different port, waits for authenticated CMS readiness and prints the failing route and status if a request fails. The rebuilt Donations ZIP passed the same native test on Kujo 1.2.2. [Initial hosted verification](https://github.com/kujolang/cms/actions/runs/49142792512)
