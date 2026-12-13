@@ -89,6 +89,14 @@ test "portable plugin manifests declare bounded external runtimes" {
 	manifest["runtime"] = "connector"
 	manifest["defaults"] = {"api_key": "must-not-live-in-manifest"}
 	assert_equal(validate_plugin_manifest(manifest)["code"], "invalid_settings")
+	manifest["defaults"] = {"label": "界"}
+	assert_true(validate_plugin_manifest(manifest)["ok"])
+	label := "界"
+	for i in range(0, 15) {
+		label = label + label
+	}
+	manifest["defaults"] = {"label": label}
+	assert_equal(validate_plugin_manifest(manifest)["code"], "invalid_settings")
 	contracts := extension_contracts()
 	assert_equal(contracts["security"]["remote_code_downloaded"], false)
 	assert_equal(contracts["security"]["secrets_exported"], false)

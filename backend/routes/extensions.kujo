@@ -167,7 +167,7 @@ export validate_theme_manifest := func(raw) {
 	if len(description) > 1000 || bounded_string(license, 2, 80) == false { return failure("invalid_metadata", "description or license is invalid", {}) }
 	author_result := validate_author(dict_get_or(raw, "author", {})); if author_result["ok"] == false { return author_result }
 	compatibility := dict_get_or(raw, "compatibility", {})
-	if type(compatibility) != "dict" || len(keys(compatibility)) > 4 || len(to_json(compatibility)) > 4096 || contains_sensitive_keys(compatibility) { return failure("invalid_compatibility", "compatibility must be a small secret-free object", {}) }
+	if type(compatibility) != "dict" || len(keys(compatibility)) > 4 || byte_length(to_json(compatibility)) > 4096 || contains_sensitive_keys(compatibility) { return failure("invalid_compatibility", "compatibility must be a small secret-free object", {}) }
 	entrypoints := dict_get_or(raw, "entrypoints", {})
 	if type(entrypoints) != "dict" || len(keys(entrypoints)) == 0 || len(keys(entrypoints)) > 8 { return failure("invalid_entrypoints", "entrypoints must define 1 to 8 relative paths", {}) }
 	for entrypoint_key in keys(entrypoints) { if is_valid_slug_key(entrypoint_key) == false || valid_relative_path(entrypoints[entrypoint_key]) == false { return failure("invalid_entrypoint", "entrypoints must use slug keys and relative paths", {"entrypoint": entrypoint_key}) } }
@@ -179,7 +179,7 @@ export validate_theme_manifest := func(raw) {
 	for asset_key in ["styles", "scripts", "images"] { asset_result := validate_string_array(dict_get_or(assets, asset_key, []), "assets_" + asset_key, 100, 512, true); if asset_result["ok"] == false { return asset_result } }
 	settings_schema := dict_get_or(raw, "settings_schema", {"type": "object", "additionalProperties": false})
 	defaults := dict_get_or(raw, "defaults", {})
-	if type(settings_schema) != "dict" || type(defaults) != "dict" || len(to_json(settings_schema)) > 65536 || len(to_json(defaults)) > 65536 || contains_sensitive_keys(settings_schema) || contains_sensitive_keys(defaults) { return failure("invalid_settings", "settings_schema and defaults must be bounded secret-free objects", {}) }
+	if type(settings_schema) != "dict" || type(defaults) != "dict" || byte_length(to_json(settings_schema)) > 65536 || byte_length(to_json(defaults)) > 65536 || contains_sensitive_keys(settings_schema) || contains_sensitive_keys(defaults) { return failure("invalid_settings", "settings_schema and defaults must be bounded secret-free objects", {}) }
 	supports_result := validate_string_array(dict_get_or(raw, "supports", []), "supports", 50, 80, false); if supports_result["ok"] == false { return supports_result }
 	content_result := validate_string_array(dict_get_or(raw, "content_types", []), "content_types", 50, 80, false); if content_result["ok"] == false { return content_result }
 	menu_result := validate_string_array(dict_get_or(raw, "menu_locations", []), "menu_locations", 20, 80, false); if menu_result["ok"] == false { return menu_result }
@@ -201,7 +201,7 @@ export validate_plugin_manifest := func(raw) {
 	description := trim(to_string(dict_get_or(raw, "description", ""))); license := trim(to_string(dict_get_or(raw, "license", "")))
 	if len(description) > 1000 || bounded_string(license, 2, 80) == false { return failure("invalid_metadata", "description or license is invalid", {}) }
 	author_result := validate_author(dict_get_or(raw, "author", {})); if author_result["ok"] == false { return author_result }
-	compatibility := dict_get_or(raw, "compatibility", {}); if type(compatibility) != "dict" || len(keys(compatibility)) > 4 || len(to_json(compatibility)) > 4096 || contains_sensitive_keys(compatibility) { return failure("invalid_compatibility", "compatibility must be a small secret-free object", {}) }
+	compatibility := dict_get_or(raw, "compatibility", {}); if type(compatibility) != "dict" || len(keys(compatibility)) > 4 || byte_length(to_json(compatibility)) > 4096 || contains_sensitive_keys(compatibility) { return failure("invalid_compatibility", "compatibility must be a small secret-free object", {}) }
 	runtime := to_lower(trim(to_string(dict_get_or(raw, "runtime", "connector"))))
 	if runtime != "connector" && runtime != "webhook" && runtime != "browser" && runtime != "hybrid" { return failure("invalid_runtime", "runtime must be connector, webhook, browser, or hybrid", {}) }
 	capabilities_result := validate_string_array(dict_get_or(raw, "capabilities", []), "capabilities", 100, 128, false); if capabilities_result["ok"] == false { return capabilities_result }
@@ -209,15 +209,15 @@ export validate_plugin_manifest := func(raw) {
 	abilities := dict_get_or(raw, "abilities", [])
 	if type(abilities) != "array" || len(abilities) > 50 { return failure("invalid_abilities", "abilities must be an array with at most 50 descriptors", {}) }
 	for ability in abilities {
-		if type(ability) != "dict" || len(keys(ability)) > 8 || len(to_json(ability)) > 8192 || contains_sensitive_keys(ability) { return failure("invalid_ability", "ability descriptors must be bounded secret-free objects", {}) }
+		if type(ability) != "dict" || len(keys(ability)) > 8 || byte_length(to_json(ability)) > 8192 || contains_sensitive_keys(ability) { return failure("invalid_ability", "ability descriptors must be bounded secret-free objects", {}) }
 		ability_result := validate_plugin_ability_descriptor(ability)
 		if ability_result["ok"] == false { return failure(ability_result["code"], ability_result["message"], ability_result["details"]) }
 	}
 	connectors := dict_get_or(raw, "connectors", [])
 	if type(connectors) != "array" || len(connectors) > 20 { return failure("invalid_connectors", "connectors must be an array with at most 20 descriptors", {}) }
-	for connector_item in connectors { if type(connector_item) != "dict" || len(keys(connector_item)) > 8 || len(to_json(connector_item)) > 4096 || contains_sensitive_keys(connector_item) || bounded_string(dict_get_or(connector_item, "key", ""), 2, 80) == false || bounded_string(dict_get_or(connector_item, "label", ""), 2, 160) == false { return failure("invalid_connector", "connector descriptors must be bounded secret-free objects with a key and label", {}) } }
+	for connector_item in connectors { if type(connector_item) != "dict" || len(keys(connector_item)) > 8 || byte_length(to_json(connector_item)) > 4096 || contains_sensitive_keys(connector_item) || bounded_string(dict_get_or(connector_item, "key", ""), 2, 80) == false || bounded_string(dict_get_or(connector_item, "label", ""), 2, 160) == false { return failure("invalid_connector", "connector descriptors must be bounded secret-free objects with a key and label", {}) } }
 	settings_schema := dict_get_or(raw, "settings_schema", {"type": "object", "additionalProperties": false}); defaults := dict_get_or(raw, "defaults", {})
-	if type(settings_schema) != "dict" || type(defaults) != "dict" || len(to_json(settings_schema)) > 65536 || len(to_json(defaults)) > 65536 || contains_sensitive_keys(settings_schema) || contains_sensitive_keys(defaults) { return failure("invalid_settings", "settings_schema and defaults must be bounded secret-free objects", {}) }
+	if type(settings_schema) != "dict" || type(defaults) != "dict" || byte_length(to_json(settings_schema)) > 65536 || byte_length(to_json(defaults)) > 65536 || contains_sensitive_keys(settings_schema) || contains_sensitive_keys(defaults) { return failure("invalid_settings", "settings_schema and defaults must be bounded secret-free objects", {}) }
 	distribution_result := validate_distribution(dict_get_or(raw, "distribution", {})); if distribution_result["ok"] == false { return distribution_result }
 	admin_result := validate_admin(dict_get_or(raw, "admin", {})); if admin_result["ok"] == false { return admin_result }
 	normalized := {"schema": "kujo.plugin/v1", "key": key, "name": plugin_name, "version": version, "description": description, "license": license, "author": author_result["value"], "compatibility": compatibility, "runtime": runtime, "capabilities": capabilities_result["value"], "events": events_result["value"], "abilities": abilities, "connectors": connectors, "settings_schema": settings_schema, "defaults": defaults, "distribution": distribution_result["value"], "admin": admin_result["value"]}
@@ -333,7 +333,7 @@ export register_extension_routes := func(server, ctx) {
 		if type(err) != "null" || type(body) != "dict" { return fail(ctx["cfg"], 400, "invalid_body", "Invalid JSON body", {}) }
 		manifest_raw := dict_get_or(body, "manifest", body); result := validate_theme_manifest(manifest_raw); if result["ok"] == false { return fail(ctx["cfg"], 400, result["code"], result["message"], result["details"]) }
 		manifest := result["manifest"]; package_state := installed_package_state(ctx["db"], "theme", manifest["key"], manifest["defaults"]); activate := bool_or(dict_get_or(body, "activate", false), false); settings := package_state["settings"]; if has_key(body, "settings") == 1 { settings = body["settings"] }
-		if type(settings) != "dict" || len(to_json(settings)) > 65536 || contains_sensitive_keys(settings) { return fail(ctx["cfg"], 400, "invalid_settings", "settings must be a bounded secret-free object", {}) }
+		if type(settings) != "dict" || byte_length(to_json(settings)) > 65536 || contains_sensitive_keys(settings) { return fail(ctx["cfg"], 400, "invalid_settings", "settings must be a bounded secret-free object", {}) }
 		package_result := validate_package_receipt(dict_get_or(body, "package", package_state["package"]), "theme"); if package_result["ok"] == false { return fail(ctx["cfg"], 400, package_result["code"], package_result["message"], package_result["details"]) }
 		config_json := to_json({"package_manifest": manifest, "settings": settings, "package": package_result["value"]}); status := package_state["status"]; if activate { status = "active" }
 		transaction := db_execute_safe(ctx["db"], "BEGIN IMMEDIATE", []); if transaction["ok"] == false { return fail(ctx["cfg"], 500, "install_failed", "Could not start theme installation", {}) }
@@ -350,7 +350,7 @@ export register_extension_routes := func(server, ctx) {
 		if type(err) != "null" || type(body) != "dict" { return fail(ctx["cfg"], 400, "invalid_body", "Invalid JSON body", {}) }
 		manifest_raw := dict_get_or(body, "manifest", body); result := validate_plugin_manifest(manifest_raw); if result["ok"] == false { return fail(ctx["cfg"], 400, result["code"], result["message"], result["details"]) }
 		manifest := result["manifest"]; package_state := installed_package_state(ctx["db"], "plugin", manifest["key"], manifest["defaults"]); activate := bool_or(dict_get_or(body, "activate", false), false); settings := package_state["settings"]; if has_key(body, "settings") == 1 { settings = body["settings"] }
-		if type(settings) != "dict" || len(to_json(settings)) > 65536 || contains_sensitive_keys(settings) { return fail(ctx["cfg"], 400, "invalid_settings", "settings must be a bounded secret-free object", {}) }
+		if type(settings) != "dict" || byte_length(to_json(settings)) > 65536 || contains_sensitive_keys(settings) { return fail(ctx["cfg"], 400, "invalid_settings", "settings must be a bounded secret-free object", {}) }
 		package_result := validate_package_receipt(dict_get_or(body, "package", package_state["package"]), "plugin"); if package_result["ok"] == false { return fail(ctx["cfg"], 400, package_result["code"], package_result["message"], package_result["details"]) }
 		status := package_state["status"]; if activate { status = "active" }; config_json := to_json({"package_manifest": manifest, "settings": settings, "package": package_result["value"]}); write_result := null
 		if package_state["exists"] == false { write_result = db_execute_safe(ctx["db"], "INSERT INTO plugins (plugin_key, name, version, status, capabilities_json, config_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [manifest["key"], manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, now(), now()]) } else { write_result = db_execute_safe(ctx["db"], "UPDATE plugins SET name = ?, version = ?, status = ?, capabilities_json = ?, config_json = ?, updated_at = ? WHERE id = ?", [manifest["name"], manifest["version"], status, to_json(manifest["capabilities"]), config_json, now(), package_state["id"]]) }
