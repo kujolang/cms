@@ -22,7 +22,7 @@ Visit `/book` to choose a staff member, service, local date and time. The browse
 | GET or POST `/cancel` | Confirm cancellation using signed `id` and `token` |
 | GET `/v1/admin/bookings?from=...&until=...` | List private reservations for a range up to 31 days using ISO dates or timestamps with a time zone |
 | POST `/v1/admin/bookings/:id/cancel` | Cancel for a customer |
-| POST `/v1/admin/retention` | Preview or apply historical contact redaction |
+| POST `/v1/admin/retention` | Preview or redact up to 100 historical contacts. `more_available` indicates another batch remains. |
 | GET `/health`, GET `/v1/status` | Public readiness and protected aggregate status |
 
 Reuse the same UUID for the same request when retrying. The connector verifies the slot against current hours and uses a transaction to prevent conflicting staff reservations across services. Keep the cancellation link private. A link GET displays a confirmation form and is read-only. Form submission cancels the appointment if it has not started. Deactivation stops new bookings while retaining cancellation and protected operator access.

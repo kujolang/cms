@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { openEvents, publicEvent } from "../src/events.mjs";
+import { createEventsServer } from "../src/server.mjs";
 
 const fixture = JSON.parse(await readFile(new URL("../examples/event.json", import.meta.url), "utf8"));
 const raw = (meta = fixture.meta) => ({ ...fixture, id: 24, status: "published", meta_json: JSON.stringify(meta) });
@@ -125,4 +128,53 @@ test("opening an existing events database preserves paid and refunded roster evi
   assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "paid", view: "counts" }).counts.total, 1);
   assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "refunded", view: "counts" }).counts.total, 1);
   assert.equal(reopened.rosterPage(administrator, event.id, { tickets: "free", view: "counts" }).counts.total, 0);
+});
+
+test("attendees can paginate their own registration history beyond the default 100", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "event-history-"));
+  const databasePath = join(directory, "events.sqlite");
+  const session = "cms_session_" + "a".repeat(64);
+  const cms = createServer((request, response) => {
+    const authenticated = request.url === "/v1/auth/me" && request.headers["x-cms-session"] === session;
+    response.setHeader("content-type", "application/json");
+    response.end(JSON.stringify({ ok: true, data: { authenticated, user: { ...user, status: "active" } } }));
+  });
+  let api;
+  t.after(async () => {
+    for (const server of [api, cms]) {
+      if (server?.listening) await new Promise(resolve => server.close(resolve));
+    }
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const seed = openEvents({ path: databasePath, now: () => yearStart });
+  const event = publicEvent(raw());
+  let foreign;
+  try {
+    for (let index = 0; index < 101; index += 1) seed.register(user, { ...event, id: index + 1 });
+    foreign = seed.register(other, { ...event, id: 102 }).id;
+  } finally {
+    seed.close();
+  }
+  cms.listen(0, "127.0.0.1");
+  await once(cms, "listening");
+  api = createEventsServer({
+    cmsOrigin: "http://127.0.0.1:" + cms.address().port,
+    statusBearer: "fixture-status-bearer-for-event-history",
+    databasePath,
+  });
+  api.listen(0, "127.0.0.1");
+  await once(api, "listening");
+  const get = suffix => fetch("http://127.0.0.1:" + api.address().port + "/v1/me/registrations" + suffix,
+    { headers: { authorization: "Bearer " + session } });
+  const first = await (await get("")).json();
+  assert.equal(first.registrations.length, 100);
+  assert.equal(first.next_offset, 100);
+  const last = await (await get("?limit=2&offset=" + first.next_offset)).json();
+  assert.equal(last.registrations.length, 1);
+  assert.equal(last.next_offset, null);
+  const ids = [...first.registrations, ...last.registrations].map(item => item.id);
+  assert.equal(new Set(ids).size, 101);
+  assert.ok(!ids.includes(foreign));
+  assert.equal((await get("?offset=0&offset=1")).status, 400);
+  assert.equal((await get("?limit=101")).status, 400);
 });

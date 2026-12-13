@@ -121,7 +121,7 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
       return { policy: active.version, revision: last?.id ?? 0, effective: valid ? JSON.parse(last.grants) : [] };
     },
     recordConsent(actor, { expected_policy, expected_revision, grants }) {
-      check(Array.isArray(grants) && grants.length <= 20 && grants.every((key) => typeof key === "string") &&
+      check(Array.isArray(grants) && grants.length <= 20 && Array.from(grants).every((key) => typeof key === "string") &&
         new Set(grants).size === grants.length, 400, "Consent grants must be explicit distinct purpose keys.");
       return tx(() => {
         const active = policy();
@@ -203,13 +203,19 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
       return tx(() => {
         const row = owned(actor, requestId);
         check(row.kind === "export" && ["approved", "completed"].includes(row.state), 409, "An approved export is required.");
+        const consentLimit = 2000;
+        const requestLimit = 1000;
+        const consents = db.prepare("SELECT id,policy,grants,recorded_at FROM consents WHERE subject=? ORDER BY id DESC LIMIT ?")
+          .all(actor.id, consentLimit + 1);
+        const requests = db.prepare("SELECT * FROM requests WHERE subject=? ORDER BY created_at DESC,id LIMIT ?")
+          .all(actor.id, requestLimit + 1);
         const data = {
           scope: ["cms_profile", "privacy_manager.consent", "privacy_manager.requests"],
           subject: Object.fromEntries(profileFields.filter((key) => Object.hasOwn(actor, key)).map((key) => [key, actor[key]])),
-          consents: db.prepare("SELECT id,policy,grants,recorded_at FROM consents WHERE subject=? ORDER BY id DESC LIMIT 2000").all(actor.id).map(asConsent),
-          requests: db.prepare("SELECT * FROM requests WHERE subject=? ORDER BY created_at DESC,id LIMIT 1000").all(actor.id),
+          consents: consents.slice(0, consentLimit).map(asConsent),
+          requests: requests.slice(0, requestLimit),
+          truncated: consents.length > consentLimit || requests.length > requestLimit,
         };
-        data.truncated = data.consents.length === 2000 || data.requests.length === 1000;
         if (row.state === "approved") {
           const complete = next(row, row.version, "completed", null);
           data.requests = data.requests.map((item) => item.id === row.id ? complete : item);

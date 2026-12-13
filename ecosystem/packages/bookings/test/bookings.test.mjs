@@ -169,3 +169,21 @@ test("shift reports narrow service and zone, omit personal fields, paginate and 
   assert.equal(store.shift(staff, { ...range, offset: page.next_offset, limit: 1 }).bookings.length, 1);
   assert.deepEqual({ ...page.totals }, { appointments: 2, booked_minutes: 2 * (Date.parse(first.ends_at) - Date.parse(first.starts_at)) / 60_000 - 1 });
 });
+
+test("retention reports whether another batch remains without applying its lookahead row", t => {
+  const { store, fields, advance } = fixture(t);
+  const manager = { id: 1, permissions: ["bookings.manage"] };
+  const { slots } = store.availability("visit", "mira", "2026-12-09");
+  for (let week = 0; week < 7; week += 1) {
+    const date = new Date(Date.parse("2026-12-09") + week * 7 * DAY).toISOString().slice(0, 10);
+    for (const { starts_at } of store.availability("visit", "mira", date).slots.slice(0, week === 6 ? 5 : slots.length)) {
+      store.reserve({ ...fields(), starts_at });
+    }
+  }
+  advance(140);
+  assert.deepEqual(store.retention(manager, { days: 90 }), { matched: 100, applied: false, more_available: true });
+  assert.deepEqual(store.retention(manager, { days: 90, apply: true }), { matched: 100, applied: true, more_available: true });
+  assert.deepEqual(store.retention(manager, { days: 90 }), { matched: 1, applied: false });
+  assert.deepEqual(store.retention(manager, { days: 90, apply: true }), { matched: 1, applied: true });
+  assert.deepEqual(store.retention(manager, { days: 90 }), { matched: 0, applied: false });
+});

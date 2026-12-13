@@ -30,7 +30,7 @@ Set `EVENTS_URL` if hosting somewhere other than loopback port 4329. Registratio
 | GET `/v1/events?from=...&until=...` | List published events overlapping a bounded window using ISO dates or timestamps with a time zone |
 | GET `/v1/events/:slug` | Read one event, venue, speakers, agenda and availability |
 | POST `/v1/events/:slug/registrations` | Reserve one place using the authenticated CMS identity |
-| GET `/v1/me/registrations` | Read the user's registrations |
+| GET `/v1/me/registrations` | Read the user's registrations with optional `limit` (1–100) and `offset` (0–50,000). Follow `next_offset` for more history. |
 | POST `/v1/registrations/:id/cancel` | Cancel the user's registration or perform a manager cancellation |
 | POST `/v1/registrations/:id/attendance` | Record or undo attendance as an events manager |
 | GET `/v1/admin/events/:entry_id/registrations?offset=0` | Read the protected roster |

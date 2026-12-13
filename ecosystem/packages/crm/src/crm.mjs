@@ -189,9 +189,13 @@ export function openCrm({ path, receiptSecret, now = Date.now }) {
       check(Number.isSafeInteger(days) && days >= 30 && days <= 730 && typeof apply === "boolean", 400, "Retention must be 30 to 730 days.");
       const cutoff = now() - days * DAY;
       return tx(() => {
-        const rows = db.prepare("SELECT id FROM contacts WHERE owner_id IS NULL AND updated_at<? ORDER BY id LIMIT 100").all(cutoff);
-        if (apply) for (const row of rows) db.prepare("DELETE FROM contacts WHERE id=?").run(row.id);
-        return { applied: apply, matched: rows.length };
+        const rows = db.prepare("SELECT id FROM contacts WHERE owner_id IS NULL AND updated_at<? ORDER BY id LIMIT 101").all(cutoff);
+        const batch = rows.slice(0, 100);
+        if (apply) {
+          const remove = db.prepare("DELETE FROM contacts WHERE id=?");
+          for (const { id } of batch) remove.run(id);
+        }
+        return { applied: apply, matched: batch.length, ...(rows.length > batch.length && { more_available: true }) };
       });
     },
     stats() {

@@ -149,11 +149,15 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
       check(typeof apply === "boolean" && Number.isSafeInteger(input.days) && input.days >= 30 && input.days <= 730,
         400, "Retention must be 30 to 730 days.");
       return tx(() => {
-        const rows = db.prepare("SELECT id FROM reservations WHERE ends_at<? AND redacted_at IS NULL ORDER BY ends_at LIMIT 100")
-          .all(now() - input.days * DAY);
-        if (apply) for (const row of rows) db.prepare("UPDATE reservations SET customer='',email='',redacted_at=? WHERE id=?")
-          .run(now(), row.id);
-        return { matched: rows.length, applied: apply };
+        const current = now();
+        const rows = db.prepare("SELECT id FROM reservations WHERE ends_at<? AND redacted_at IS NULL ORDER BY ends_at,id LIMIT 101")
+          .all(current - input.days * DAY);
+        const batch = rows.slice(0, 100);
+        if (apply) {
+          const redact = db.prepare("UPDATE reservations SET customer='',email='',redacted_at=? WHERE id=?");
+          for (const { id } of batch) redact.run(current, id);
+        }
+        return { matched: batch.length, applied: apply, ...(rows.length > batch.length && { more_available: true }) };
       });
     },
     stats() {

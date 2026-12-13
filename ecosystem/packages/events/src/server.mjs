@@ -231,7 +231,16 @@ export function createEventsServer({
         const result = store.register(actor, event);
         return send(response, result.reused ? 200 : 201, result);
       }
-      if (method === "GET" && pathname === "/v1/me/registrations") return send(response, 200, { registrations: store.mine(actor) });
+      if (method === "GET" && pathname === "/v1/me/registrations") {
+        const params = [...searchParams];
+        if (new Set(searchParams.keys()).size !== params.length ||
+            params.some(([key, value]) => !["limit", "offset"].includes(key) || !/^\d{1,5}$/u.test(value))) {
+          throw new EventsError(400, "Invalid registration history query.");
+        }
+        const page = store.registrationHistory(actor, Object.fromEntries(params.map(([key, value]) => [key, Number(value)])));
+        if (params.length === 0 && page.next_offset === null) return send(response, 200, { registrations: page.registrations });
+        return send(response, 200, page);
+      }
       const registration = /^\/v1\/registrations\/([a-f0-9-]{36})\/(cancel|attendance)$/u.exec(pathname);
       if (method === "POST" && registration?.[2] === "cancel") return send(response, 200, store.cancel(actor, registration[1]));
       if (method === "POST" && registration?.[2] === "attendance") {

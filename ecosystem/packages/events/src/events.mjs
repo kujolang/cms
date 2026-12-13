@@ -86,6 +86,7 @@ export function openEvents({ path, now = Date.now }) {
       attendance_by INTEGER, UNIQUE(event_id,user_id)
     ) STRICT;
     CREATE INDEX IF NOT EXISTS active_registrations ON registrations(event_id,state);
+    CREATE INDEX IF NOT EXISTS registration_history ON registrations(user_id,registered_at DESC,id);
     CREATE TABLE IF NOT EXISTS ticket_orders (
       id TEXT PRIMARY KEY, event_id INTEGER NOT NULL, event_slug TEXT NOT NULL, user_id INTEGER NOT NULL,
       amount_minor INTEGER NOT NULL, currency TEXT NOT NULL, state TEXT NOT NULL, expires_at INTEGER NOT NULL,
@@ -107,6 +108,7 @@ export function openEvents({ path, now = Date.now }) {
   const get = db.prepare("SELECT * FROM registrations WHERE id=?");
   const find = db.prepare("SELECT * FROM registrations WHERE event_id=? AND user_id=?");
   const count = db.prepare("SELECT count(*) AS n FROM registrations WHERE event_id=? AND state='registered'");
+  const history = db.prepare("SELECT * FROM registrations WHERE user_id=? ORDER BY registered_at DESC,id LIMIT ? OFFSET ?");
   const holds = db.prepare("SELECT count(*) AS n FROM ticket_orders WHERE event_id=? AND state='held' AND expires_at>?");
   const ticket = db.prepare("SELECT * FROM ticket_orders WHERE id=?");
   const refunds = db.prepare("SELECT COALESCE(SUM(amount_minor),0) AS total FROM ticket_refunds WHERE ticket_id=?");
@@ -233,7 +235,17 @@ export function openEvents({ path, now = Date.now }) {
       });
     },
     mine(actor) {
-      return db.prepare("SELECT * FROM registrations WHERE user_id=? ORDER BY registered_at DESC,id LIMIT 100").all(actor.id).map(view);
+      return history.all(actor.id, 100, 0).map(view);
+    },
+    registrationHistory(actor, { limit = 100, offset = 0 } = {}) {
+      check(Number.isSafeInteger(limit) && limit >= 1 && limit <= 100 &&
+        Number.isSafeInteger(offset) && offset >= 0 && offset <= 50_000, 400, "Invalid registration history page.");
+      const rows = history.all(actor.id, limit + 1, offset);
+      return {
+        registrations: rows.slice(0, limit).map(view),
+        next_offset: rows.length > limit && offset + limit <= 50_000 ? offset + limit : null,
+        ...(rows.length > limit && offset + limit > 50_000 && { truncated: true }),
+      };
     },
     cancel(actor, reservationId) {
       return tx(() => {

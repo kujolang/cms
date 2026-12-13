@@ -122,3 +122,53 @@ test("retention previews declare evidence beyond the signed 100-row batch",t=>{
   store.retention(manager,{expected_policy:1,apply:true,signature:report.signature});
   assert.equal(store.retention(manager,{expected_policy:1}).counts.requests,1);
 });
+
+test("export truncation reports omitted owned records, including at the exact caps", t => {
+  const { store, advance } = fixture(t);
+  const policy = store.updatePolicy(manager, { ...config, expected_version: 0 });
+  const consent = (expected_revision, grants = []) => store.recordConsent(subject,
+    { expected_policy: policy.version, expected_revision, grants }).revision;
+  let revision = 0;
+  for (let index = 0; index < 2000; index += 1) revision = consent(revision, index % 2 ? [] : ["usage"]);
+  const denyRequest = () => {
+    const { request } = store.request(subject, "deletion");
+    store.decide(manager, request.id, { expected_version: 1, decision: "deny", reason: "outside_scope" });
+  };
+  for (let index = 0; index < 999; index += 1) denyRequest();
+  advance(1);
+  const { request } = store.request(subject, "export");
+  store.decide(manager, request.id, { expected_version: 1, decision: "approve" });
+  const complete = store.export(subject, request.id);
+  assert.equal(complete.consents.length, 2000);
+  assert.equal(complete.requests.length, 1000);
+  assert.equal(complete.requests[0].state, "completed");
+  assert.equal(complete.truncated, false);
+  revision = consent(revision, ["usage"]);
+  const consentOverflow = store.export(subject, request.id);
+  assert.equal(consentOverflow.consents.length, 2000);
+  assert.equal(consentOverflow.consents[0].revision, revision);
+  assert.equal(consentOverflow.truncated, true);
+});
+
+test("export reports requests beyond the request cap even without consent rows", t => {
+  const { store } = fixture(t);
+  for (let index = 0; index < 1000; index += 1) {
+    const { request } = store.request(subject, "deletion");
+    store.decide(manager, request.id, { expected_version: 1, decision: "deny", reason: "outside_scope" });
+  }
+  const { request } = store.request(subject, "export");
+  store.decide(manager, request.id, { expected_version: 1, decision: "approve" });
+  const data = store.export(subject, request.id);
+  assert.equal(data.requests.length, 1000);
+  assert.equal(data.consents.length, 0);
+  assert.equal(data.truncated, true);
+});
+
+
+test("missing consent grants cannot be persisted as null purposes", t => {
+  const { store } = fixture(t);
+  const policy = store.updatePolicy(manager, { ...config, expected_version: 0 });
+  assert.throws(() => store.recordConsent(subject,
+    { expected_policy: policy.version, expected_revision: 0, grants: Array(1) }), { status: 400 });
+  assert.deepEqual(store.currentConsent(subject), { policy: policy.version, revision: 0, effective: [] });
+});

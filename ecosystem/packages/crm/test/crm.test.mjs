@@ -85,3 +85,17 @@ test("ownership-scoped contacts support name, triage, multiple tags, cursor and 
   assert.deepEqual(store.contactsPage(sales, { name: "E\u0301LODIE", summary: true }).contacts.map(row => row.id), [accented.id]);
   assert.equal(store.contactsPage(colleague, { name: "e\u0301lodie", summary: true }).total, 0);
 });
+
+test("retention signals a remaining batch without deleting owned or recent contacts", t => {
+  const { store, age } = fixture(t);
+  const owned = store.create(sales, { email: "owned@example.test", name: "Owned contact" });
+  for (let index = 0; index < 101; index += 1) store.capture(intake({ email: `old-${index}@example.test` }));
+  age(100);
+  const recent = store.capture(intake({ email: "recent@example.test" }));
+  assert.deepEqual(store.retention(admin, { days: 90 }), { applied: false, matched: 100, more_available: true });
+  assert.deepEqual(store.retention(admin, { days: 90, apply: true }), { applied: true, matched: 100, more_available: true });
+  assert.deepEqual(store.retention(admin, { days: 90 }), { applied: false, matched: 1 });
+  assert.deepEqual(store.retention(admin, { days: 90, apply: true }), { applied: true, matched: 1 });
+  assert.equal(store.get(admin, owned.id).contact.id, owned.id);
+  assert.equal(store.get(admin, recent.contact_id).contact.id, recent.contact_id);
+});
