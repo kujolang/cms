@@ -12,8 +12,7 @@ const plugins = missions.filter(item => item.kind === "plugin");
 execFileSync(process.execPath, [join(ecosystem, "scripts/certify.mjs"), "--artifact-check", "--summary"], { stdio: "inherit" });
 const scratch = await mkdtemp(join(tmpdir(), "kp-"));
 try {
-  const packages = new Map();
-  for (const { release } of plugins) {
+  async function extract(release) {
     const directory = join(ecosystem, release.directory);
     const { artifact } = JSON.parse(await readFile(join(ecosystem, release.receipt), "utf8"));
     const target = join(scratch, release.key);
@@ -26,14 +25,19 @@ try {
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
-    packages.set(release.key, target);
+    return target;
   }
 
+  // Campaign's suite uses the exact Analytics package. Keep that one companion resident.
+  const analytics = plugins.find(({ release }) => release.key === "analytics").release;
+  const companion = await extract(analytics);
   const env = { ...process.env, CMS_REPO: resolve(ecosystem, ".."),
-    TMPDIR: scratch, CAMPAIGN_ANALYTICS_PACKAGE: packages.get("analytics") };
+    TMPDIR: scratch, CAMPAIGN_ANALYTICS_PACKAGE: companion };
   let passed = 0;
   const failures = [];
-  for (const [key, target] of packages) {
+  for (const { release } of plugins) {
+    const { key } = release;
+    const target = key === analytics.key ? companion : await extract(release);
     let output;
     try {
       output = execFileSync("npm", ["test"], { cwd: target, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -43,6 +47,8 @@ try {
       failures.push(key);
       console.error(`Exact archive tests failed for ${key}.`);
       continue;
+    } finally {
+      if (target !== companion) await rm(target, { force: true, recursive: true });
     }
     const count = /^ℹ pass (\d+)$/mu.exec(output);
     if (!count || Number(count[1]) === 0) {
@@ -53,7 +59,7 @@ try {
     passed += Number(count[1]);
     if (process.argv.includes("--details")) console.log(`${key} ${count[1]}`);
   }
-  console.log(`${packages.size - failures.length} exact plugin ZIP suites passed (${passed} tests).`);
+  console.log(`${plugins.length - failures.length} exact plugin ZIP suites passed (${passed} tests).`);
   if (failures.length) throw new Error("Failed exact plugin ZIP suites: " + failures.join(", "));
 } finally {
   await rm(scratch, { force: true, recursive: true });
