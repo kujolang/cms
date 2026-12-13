@@ -88,7 +88,7 @@ for (const item of ledger.missions) {
 try {
   const themePins = new Map(candidateArtifacts.filter(artifact => missions.get(artifact.id).kind === "theme")
     .map(artifact => [missions.get(artifact.id).release.key, artifact.sha256]));
-  const matrix = JSON.parse(await readFile(inside("evidence/theme-deployment-2026-12-09.json"), "utf8"));
+  const matrix = JSON.parse(await readFile(inside("evidence/theme-deployment-current.json"), "utf8"));
   if (!verifyThemeDeployment(matrix, themePins)) throw new Error("Invalid deployment receipt");
 } catch {
   localRequirements.get("F04").push("No complete theme deployment receipt matches the current verified ZIPs");

@@ -136,6 +136,6 @@ isolation and network connectivity require that host verification.
 
 The [Linux qualification workflow](../../.github/workflows/cms-theme-deployment.yml)
 partitions all 29 candidates across six groups against the pinned Journal
-baseline. The [qualification receipt](../evidence/theme-deployment-2026-12-09.json)
+baseline. The [qualification receipt](../evidence/theme-deployment-current.json)
 records exact archive digests, local builder image identities, published CMS
 preview, explicit promotion, draft exclusion and rollback to unchanged content.

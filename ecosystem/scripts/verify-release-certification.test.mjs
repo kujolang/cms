@@ -40,7 +40,7 @@ test("certification binds detached receipts to packed identities and distinguish
     "scripts/read-extension-package.mjs",
     "ecosystem/blueprints/manifest.mjs",
     "ecosystem/deployment/qualification.mjs",
-    "ecosystem/evidence/theme-deployment-2026-12-09.json",
+    "ecosystem/evidence/theme-deployment-current.json",
     "ecosystem/mission.json",
     "ecosystem/scripts/certify.mjs",
   ]) await copyFixture(scratch, path);

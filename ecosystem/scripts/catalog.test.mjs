@@ -80,7 +80,7 @@ test("blueprint certification depends on every required package in the versioned
 
 test("live theme deployment evidence binds all 30 current exact pins and required outcomes", () => {
   const { missions } = JSON.parse(readFileSync(new URL("../mission.json", import.meta.url)));
-  const evidence = JSON.parse(readFileSync(new URL("../evidence/theme-deployment-2026-12-09.json", import.meta.url)));
+  const evidence = JSON.parse(readFileSync(new URL("../evidence/theme-deployment-current.json", import.meta.url)));
   const pins = new Map(missions.filter(item => item.kind === "theme").map(item => [
     item.release.key, JSON.parse(readFileSync(new URL("../" + item.release.receipt, import.meta.url))).sha256,
   ]));

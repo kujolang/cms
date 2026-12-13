@@ -151,7 +151,7 @@
         "deployment/verify-linux.mjs",
         "../.github/workflows/cms-theme-deployment.yml",
         "deployment/workcell.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "checks": [
         "Eight adapter fixtures passed.",
@@ -398,7 +398,7 @@
         "evidence/verification-2026-12-09.md",
         "scripts/verify-native-packages.mjs",
         "scripts/catalog.test.mjs",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "evidence/theme-browser-2026-12-09.json"
       ],
       "checks": [
@@ -452,7 +452,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -496,7 +496,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -539,7 +539,7 @@
         "2026-12-09-codex-cms-expansion-release-checkpoint-001",
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -582,7 +582,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -625,7 +625,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -668,7 +668,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -711,7 +711,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -754,7 +754,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -797,7 +797,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -840,7 +840,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -883,7 +883,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -926,7 +926,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -969,7 +969,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1012,7 +1012,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1055,7 +1055,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1097,7 +1097,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1140,7 +1140,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1183,7 +1183,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1226,7 +1226,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1270,7 +1270,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1314,7 +1314,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1358,7 +1358,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1400,7 +1400,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1443,7 +1443,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1487,7 +1487,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1531,7 +1531,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1575,7 +1575,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1619,7 +1619,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json",
+        "evidence/theme-deployment-current.json",
         "https://github.com/kujolang/cms/actions/runs/48383935037"
       ],
       "blockers": [],
@@ -1663,7 +1663,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",
@@ -1706,7 +1706,7 @@
       "receipts": [
         "evidence/verification-2026-12-09.md",
         "evidence/theme-browser-2026-12-09.json",
-        "evidence/theme-deployment-2026-12-09.json"
+        "evidence/theme-deployment-current.json"
       ],
       "blockers": [],
       "specification": "specs/expansion-theme.spec.json",

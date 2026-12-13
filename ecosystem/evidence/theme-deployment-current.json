@@ -1,0 +1,447 @@
+{
+  "schema": "kujo.cms.theme-deployment-matrix/v1",
+  "source_commit": "c33dbaf53699440c43682dda585897d78039de6e",
+  "run": "https://github.com/kujolang/cms/actions/runs/49121079099",
+  "baseline": {
+    "key": "journal",
+    "archive_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0"
+  },
+  "workcell_receipt": "wc-99a2831bed4743599336a20014447641",
+  "candidates": [
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "academy",
+      "archive_sha256": "1925bcbe43b790048682790d538214b000d18f647e2bc2b85476389542f39b58",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "agency",
+      "archive_sha256": "41a2145c87c68a7d0f07dee2e21bf16edf221e5ab0e2333b40cee6f43e168734",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "archive",
+      "archive_sha256": "a3cafcff783175a55eab0954db49e5f417412bd8e0219cf3692c767283b834e7",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "athletic",
+      "archive_sha256": "15abc080c4703177cea272aad140eed7261976a5e0aa37a88bac1926b369281a",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "backstage",
+      "archive_sha256": "228debb800d49c74498012c1f5306fc4dc12c10b4140c15475976101df45223c",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "blueprint",
+      "archive_sha256": "8c8f7347a43ad260368015410d77d224af64663519ae4f38bf65ddc90e6a47d9",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "byline",
+      "archive_sha256": "c9474e445548e00f16d57f08b0511985981c68cc693212ae99372fdd3d74b21e",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "cause",
+      "archive_sha256": "278660e46dff17b32cc39049c01abc0a1529b32cce5aa2225448c8c6d383d376",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "collective",
+      "archive_sha256": "bbaa6985094651270dd7203455c2142a1aa6346b3c1df8dd1832a7c09aac3fd2",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "counsel",
+      "archive_sha256": "07967b46a8d4ae9f13bca0df131de5fab3254f9283a793bfb4218679f9c1f5f3",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "digital-goods",
+      "archive_sha256": "3eb1ff4797f1b6c9cc243138d51d998a687358d6fa4a31072ce8e4d58fb70a61",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "dispatch",
+      "archive_sha256": "2345d3b64acbc103a3808ee223dca9b2d398222a3c07193b74fb5a416a3d6014",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "editorial",
+      "archive_sha256": "1be20cac0c352a8fe6aa3d778ae98678e3a247b7cd4b5099f0e57ed1869d5993",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "estate",
+      "archive_sha256": "2984f9fc91e51ec0bd2e57912a77bc9a702008e5386074ead29d2cc865a58dab",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "foundation",
+      "archive_sha256": "319a65ac3d7ac730f82770bee65673545c3ba9b293ad4fd9afabc6368f218154",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "frequency",
+      "archive_sha256": "409f38ad9dd876c07ffde26edf7ad57c7b41d9990ece822ae108cfa0dd3a6d97",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "index",
+      "archive_sha256": "3e78ac2139be325cc7b0502b359d32adda7c936c6c587660a37057fb2e2e13dd",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "launchpad",
+      "archive_sha256": "a22a8a57871ba1dae25b1dd9f27e7e60c25980020c6c41fabe255ea9d0b90d53",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "ledger",
+      "archive_sha256": "e3cc6ec49fcd4575d4edb9e6c81f38fb899e427fb389378e9be5587adb8b4865",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "market",
+      "archive_sha256": "ad8abf9c99b668b95c057f8b54e7a09a7a6bdd39e824da35663f2652e6bd0add",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "merchant",
+      "archive_sha256": "ccd5c21a3883100e16d9da29e6dea600ba777ca7d9ac08145bde7dfda9f9c492",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "practice",
+      "archive_sha256": "3d109cb961fb3c83a9cad091f271138e8da2dfeb0523f2b25bf237d71ae35538",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "signal",
+      "archive_sha256": "226defb290e9b82a70ff36bf29d693041d67f2bb44c3db39a103625f52ef891b",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "studio",
+      "archive_sha256": "d2f5bac52d90b63137d8802278e33e85fd0b1143b8398ffbeafca39c2147d9dc",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "supply",
+      "archive_sha256": "8a844fe4ebca23c3ef3f8d0c2c03a11805027f7104b18513eec5a18f5f4cb18a",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "table",
+      "archive_sha256": "2dba821bbe57e995b7d0a9c69218c1c8edc535f1bd986283a792f02bfc217002",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "thread",
+      "archive_sha256": "e33b0aa613b888605699e6704d9d84dd557eb354ab9f2cc8d1e6c2cf966f6c27",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "tradesman",
+      "archive_sha256": "6d7704a4c7817adf75558959bb2f5dc6a3ed5d8c0845bc64a5fb3afdb8ace4eb",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    },
+    {
+      "schema": "kujo.cms.theme-deployment-qualification/v1",
+      "key": "venue",
+      "archive_sha256": "5a02881c1c4c01c35953843c2e5cc08af4d238bb3c35017d6675d663ed719241",
+      "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
+      "baseline_sha256": "653202cbce8e7d03aa349b20253c697d017f41a1b4853bb77e10ff25a188d3a0",
+      "verified": [
+        "isolated_build",
+        "published_preview",
+        "pinned_promotion",
+        "anonymous_draft_exclusion",
+        "rollback",
+        "unchanged_content"
+      ]
+    }
+  ]
+}
