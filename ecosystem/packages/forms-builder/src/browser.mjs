@@ -369,9 +369,25 @@ function buildInbox(call, studio) {
   const section = element("section");
   const status = chooser([["", "All statuses"], ...statusValues.map((value) => [value, value])]);
   const list = element("div");
+  let generation = 0;
   let offset = 0;
-  async function refresh() {
-    const { items } = await call("inbox?" + new URLSearchParams({ status: status.value, offset: String(offset) }));
+  status.addEventListener("change", () => {
+    generation += 1;
+    offset = 0;
+    list.replaceChildren();
+  });
+  async function refresh(page = 0) {
+    const requested = ++generation;
+    const query = new URLSearchParams({ status: status.value, offset: String(page) });
+    let result;
+    try { result = await call("inbox?" + query); }
+    catch (error) {
+      if (requested === generation) throw error;
+      return;
+    }
+    if (requested !== generation) return;
+    offset = page;
+    const { items, next_offset, truncated } = result;
     list.replaceChildren();
     if (!items.length) list.append(element("p", "No submissions found."));
     for (const item of items) {
@@ -398,7 +414,7 @@ function buildInbox(call, studio) {
         button("Save status", async () => {
           await call("inbox/" + item.id, { status: move.value });
           notice.textContent = "Moderation status saved.";
-          await refresh();
+          await refresh(offset);
         }),
       );
       if (["failed", "pending"].includes(item.notification)) row.append(button("Retry notification", async () => {
@@ -407,13 +423,11 @@ function buildInbox(call, studio) {
       }, true));
       list.append(row);
     }
-    if (offset > 0) list.append(button("Previous page", async () => { offset -= 25; await refresh(); }, true));
-    if (items.length === 25) list.append(button("Next page", async () => { offset += 25; await refresh(); }, true));
+    if (offset > 0) list.append(button("Previous page", () => refresh(Math.max(0, offset - 25)), true));
+    if (next_offset !== null) list.append(button("Next page", () => refresh(next_offset), true));
+    if (truncated) list.append(element("p", "Refine the filters to see more submissions."));
   }
-  section.append(element("h2", "Submission inbox"), fieldLabel("Status", status), button("Load inbox", async () => {
-    offset = 0;
-    await refresh();
-  }, true), list);
+  section.append(element("h2", "Submission inbox"), fieldLabel("Status", status), button("Load inbox", () => refresh(), true), list);
   studio.append(section);
 }
 

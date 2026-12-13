@@ -251,3 +251,14 @@ test("CLI bounds streamed responses and preserves valid CSV bytes", async t => {
   payload = Buffer.from("source,target,status\r\n/old,/new,301\r\n");
   assert.equal((await invoke("export")).stdout, payload.toString());
 });
+
+test("operator reads reject duplicate or unknown selectors before selecting a result", async t => {
+  const app = await fixture(t);
+  for (const path of ["/v1/rules?status=301&status=308", "/v1/rules?stats=301", "/v1/misses?offset=0&offset=1",
+    "/v1/rules/trace?source=%2Ffirst&source=%2Fsecond"]) {
+    const response = await app.request(path);
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, "invalid_filter");
+  }
+  assert.equal((await app.request("/v1/rules?limit=1&status=301")).status, 200);
+});

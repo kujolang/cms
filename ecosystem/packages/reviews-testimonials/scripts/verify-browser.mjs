@@ -139,6 +139,19 @@ try {
   await waitText("Moderation saved.");
   const { items: featured } = await (await fetch(origin + "/v1/testimonials/roofing")).json();
   assert.equal(featured[0]?.title, "Helpful fixture service");
+  await evaluate(`
+    globalThis.normalInboxFetch = globalThis.fetch;
+    globalThis.fetch = (path, options) => path.startsWith("/v1/admin/inbox?")
+      ? Promise.resolve(Response.json({ items: Array.from({ length: 25 }, () => ({ id: "sample", title: "A final review page", body: "Fixture", author: "Fixture", rating: 5, status: "pending" })),
+          next_offset: null, truncated: true }))
+      : globalThis.normalInboxFetch(path, options);
+  `);
+  await click("Load reviews");
+  await waitText("A final review page");
+  assert.equal(await evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "Next page")'), false);
+  await waitText("Refine the filters to see more reviews.");
+  await evaluate('globalThis.fetch = globalThis.normalInboxFetch;');
+
   await send("Page.navigate", { url: origin + "/testimonials/roofing" });
   await waitText("Helpful fixture service");
   assert.equal(await evaluate(`document.body.innerText.includes("Verified customer")`), false);

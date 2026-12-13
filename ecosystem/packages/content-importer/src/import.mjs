@@ -42,11 +42,36 @@ export function workflow(cms) {
     return { operation: reused ? "reused" : "conflict", entry, source, id: current.id,
       edited: reused && ["title", "excerpt", "body"].some(field => current[field] !== entry[field]) };
   }
+  async function confirmTypes(entries) {
+    const pending = new Set(entries.map(entry => entry.content_type_key));
+    const limit = 200;
+    const maximum = 10_000;
+    const seen = new Set();
+    for (let offset = 0; offset < maximum;) {
+      const list = await cms("/v1/content-types?" + new URLSearchParams({ limit, offset }));
+      if (!Array.isArray(list?.items) || list.items.length > limit ||
+          (list.offset !== undefined && list.offset !== offset) ||
+          (list.total !== undefined && (!Number.isSafeInteger(list.total) || list.total < offset + list.items.length))) {
+        throw new ImportError(503, "CMS content type inventory is unavailable");
+      }
+      for (const item of list.items) {
+        const key = item?.type_key;
+        if (typeof key !== "string" || seen.has(key)) throw new ImportError(503, "CMS content type inventory changed while paging");
+        seen.add(key);
+        pending.delete(key);
+      }
+      if (!pending.size) return;
+      offset += list.items.length;
+      if ((list.total === undefined && list.items.length < limit) || offset === list.total) {
+        throw new ImportError(409, "Register the target CMS content types first");
+      }
+      if (!list.items.length) throw new ImportError(503, "CMS content type inventory did not advance");
+    }
+    throw new ImportError(503, "CMS content type inventory exceeds the import review limit");
+  }
   async function plan(input) {
     const entries = parseImport(input);
-    const types = await cms("/v1/content-types?limit=200");
-    const keys = new Set(types.items?.map(item => item.type_key));
-    if (entries.some(entry => !keys.has(entry.content_type_key))) throw new ImportError(409, "Register the target CMS content types first");
+    await confirmTypes(entries);
     const operations = [];
     for (let offset = 0; offset < entries.length; offset += 5) {
       const batch = await Promise.allSettled(entries.slice(offset, offset + 5).map(inspect));

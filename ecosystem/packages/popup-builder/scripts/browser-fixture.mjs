@@ -18,6 +18,9 @@ const config = [base, {
   ...base, id: "delayed", title: "Delayed preview",
   routes: [{ path: "/events", match: "exact" }], trigger: { type: "delay", milliseconds: 1500 },
 }];
+const starts = new Date(Date.now() + 60_000).toISOString().replace(/\.\d{3}Z$/u, "Z");
+config.push({ ...base, id: "upcoming", title: "Scheduled preview", starts_at: starts,
+  routes: [{ path: "/upcoming", match: "exact" }], trigger: { type: "delay", milliseconds: 1500 } });
 const cmsOrigin = process.env.POPUP_CMS_ORIGIN;
 const fixtureCatalog = () => Response.json({ ok: true, data: { plugins: [{ status: "active", manifest: { key: "popup-builder" } }] } });
 const service = await createPopupServer({ cmsOrigin: cmsOrigin || "https://cms.example", config, fetcher: cmsOrigin ? fetch : fixtureCatalog });
@@ -42,6 +45,7 @@ const site = createServer(async (request, response) => {
 site.listen(0, "127.0.0.1");
 await once(site, "listening");
 console.log("http://127.0.0.1:" + site.address().port);
+console.log(starts);
 process.on("SIGTERM", () => {
   site.close();
   service.close();

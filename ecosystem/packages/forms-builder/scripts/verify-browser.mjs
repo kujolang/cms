@@ -159,6 +159,19 @@ try {
   await evaluate(`const status = document.querySelector("fieldset select"); status.value = "reviewed";`);
   await click("Save status");
   await waitText("Moderation status saved.");
+  await evaluate(`
+    globalThis.normalInboxFetch = globalThis.fetch;
+    globalThis.fetch = (path, options) => path.startsWith("/v1/admin/inbox?")
+      ? Promise.resolve(Response.json({ items: Array.from({ length: 25 }, () => ({ id: "sample", key: "fixture-form", created_at: "2026-01-01", values: { result: "25 final submissions" }, status: "new" })),
+          next_offset: null, truncated: true }))
+      : globalThis.normalInboxFetch(path, options);
+  `);
+  await click("Load inbox");
+  await waitText("25 final submissions");
+  assert.equal(await evaluate('[...document.querySelectorAll("button")].some(button => button.textContent === "Next page")'), false);
+  await waitText("Refine the filters to see more submissions.");
+  await evaluate('globalThis.fetch = globalThis.normalInboxFetch;');
+
   console.log("Chromium verified draft preview, template editing, conditional submission and revision-backed inbox moderation.");
 } finally {
   socket?.close();

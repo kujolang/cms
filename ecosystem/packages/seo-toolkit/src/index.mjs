@@ -39,7 +39,8 @@ function auditRow(raw, site, localizedPaths, preserveLinkPaths) {
   const seoDescription = plain(metadata?.seo?.description);
   const { links, bounded } = internalLinks(plain(raw.body), site, url, preserveLinkPaths);
   return {
-    path: url.pathname, title, seoTitle, seoDescription, body: plain(raw.body), excerpt: plain(raw.excerpt), links,
+    path: url.pathname, canonicalPath: normalPath(url.pathname), title, seoTitle, seoDescription, body: plain(raw.body),
+    excerpt: plain(raw.excerpt), links, linkedPaths: new Set(links.map(normalPath)),
     linkSourceTruncated: bounded || (typeof raw.body === "string" && raw.body.trim().length > 16000),
   };
 }
@@ -73,11 +74,11 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
   if (!Array.isArray(entries) || entries.length > 200) throw new TypeError("Audit accepts up to 200 entries");
   const site = parseOrigin(publicOrigin);
   const records = entries.map(item => auditRow(item, site, localizedPaths, preserveLinkPaths)).filter(Boolean);
-  const byPath = new Map(records.map(record => [normalPath(record.path), record]));
+  const byPath = new Map(records.map(record => [record.canonicalPath, record]));
   if (byPath.size !== records.length) throw new Error("CMS pages changed during collection; run the audit again");
   const inbound = new Set(navPaths.map(normalPath));
   for (const record of records) {
-    for (const link of record.links.map(normalPath)) if (link !== normalPath(record.path)) inbound.add(link);
+    for (const link of record.linkedPaths) if (link !== record.canonicalPath) inbound.add(link);
   }
   const titles = new Map();
   const descriptions = new Map();
@@ -102,17 +103,20 @@ export function auditEntries(entries, publicOrigin, { truncated = false, localiz
       if (titles.get(searchKey(record.seoTitle || record.title)) > 1) issues.push("duplicate_title");
       if (record.body.trim().split(/\s+/u).filter(Boolean).length < 40) issues.push("thin_copy");
       if ((descriptions.get(searchKey(record.seoDescription).replace(/\s+/gu, " ")) ?? 0) > 1) issues.push("duplicate_description");
-      if (!inbound.has(normalPath(record.path)) && !truncated && !linkSourcesTruncated) issues.push("orphan");
+      if (!inbound.has(record.canonicalPath) && !truncated && !linkSourcesTruncated) issues.push("orphan");
       const ownWords = words.get(record.path);
-      const suggested = records.filter(item => item.path !== record.path && !record.links.some(path => normalPath(path) === normalPath(item.path)))
-        .map(item => ({ path: item.path, title: item.title, shared_terms: [...words.get(item.path)].filter(term => ownWords.has(term)).sort() }))
-        .filter(item => item.shared_terms.length >= 2)
-        .sort((a, b) => b.shared_terms.length - a.shared_terms.length || a.path.localeCompare(b.path))
-        .slice(0, 5);
+      const suggested = [];
+      for (const item of records) {
+        if (item === record || record.linkedPaths.has(item.canonicalPath)) continue;
+        const shared = [];
+        for (const term of words.get(item.path)) if (ownWords.has(term)) shared.push(term);
+        if (shared.length >= 2) suggested.push({ path: item.path, title: item.title, shared_terms: shared.sort() });
+      }
+      suggested.sort((a, b) => b.shared_terms.length - a.shared_terms.length || a.path.localeCompare(b.path));
       return {
         path: record.path,
         recommendations: issues.map(code => ({ code, advice: issueText[code] })),
-        suggestions: suggested,
+        suggestions: suggested.slice(0, 5),
         unchecked_links: record.links.filter(path => !byPath.has(normalPath(path))),
       };
     }),

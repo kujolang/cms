@@ -67,7 +67,7 @@ function send(response, status, data, { type = "application/json; charset=utf-8"
 }
 
 async function requestBody(request) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") {
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
     throw new FormError("Send application/json.", 415);
   }
   if (Number(request.headers["content-length"]) > BODY_LIMIT) throw new FormError("Request is too large.", 413);

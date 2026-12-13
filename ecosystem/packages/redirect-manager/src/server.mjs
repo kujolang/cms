@@ -46,6 +46,16 @@ async function readJson(request, supportedFields) {
   return data;
 }
 
+function reportFilters(query, fields) {
+  const seen = new Set();
+  for (const key of query.keys()) {
+    if (!fields.includes(key) || seen.has(key)) {
+      throw new RuleError("invalid_filter", "Use each supported report filter at most once.", 400);
+    }
+    seen.add(key);
+  }
+}
+
 export function createRedirectServer({
   adminBearer,
   frontendBearer,
@@ -90,6 +100,7 @@ export function createRedirectServer({
         return send(response, 200, { redirect });
       }
       if (method === "GET" && pathname === "/v1/rules") {
+        reportFilters(url.searchParams, ["limit", "offset", "status"]);
         const limit = page(url.searchParams.get("limit"), 25, 100, "limit");
         const offset = page(url.searchParams.get("offset"), 0, 5_000, "offset");
         if (limit === 0) throw new RuleError("invalid_pagination", "limit must be positive.");
@@ -103,6 +114,7 @@ export function createRedirectServer({
         return send(response, 200, store.exportCsv(), "text/csv; charset=utf-8");
       }
       if (method === "GET" && pathname === "/v1/rules/trace") {
+        reportFilters(url.searchParams, ["source"]);
         return send(response, 200, store.trace(url.searchParams.get("source")));
       }
       if (method === "POST" && pathname === "/v1/rules/review") {
@@ -116,6 +128,7 @@ export function createRedirectServer({
         return send(response, 200, store.remove(source, expected));
       }
       if (method === "GET" && pathname === "/v1/misses") {
+        reportFilters(url.searchParams, ["limit", "offset"]);
         const limit = page(url.searchParams.get("limit"), 25, 100, "limit");
         const offset = page(url.searchParams.get("offset"), 0, 5_000, "offset");
         if (limit === 0) throw new RuleError("invalid_pagination", "limit must be positive.");

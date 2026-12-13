@@ -51,7 +51,7 @@ export function previewInput(body) {
   const { synthetic, expected_top_id, within, required_ids, blocked_ids, min_results, max_results, require_complete, ...query } = body;
   const id = /^[a-z0-9_-]{1,128}:[a-z0-9_-]{1,128}$/u;
   const validIds = values => values === undefined || (Array.isArray(values) && values.length > 0 && values.length <= 10 &&
-    values.every(value => typeof value === "string" && id.test(value)) && new Set(values).size === values.length);
+    Array.from(values).every(value => typeof value === "string" && id.test(value)) && new Set(values).size === values.length);
   if (!validIds(required_ids) || !validIds(blocked_ids) || required_ids?.some(value => blocked_ids?.includes(value)) ||
       (require_complete !== undefined && typeof require_complete !== "boolean")) {
     throw new InvalidSearch("Supply disjoint, unique preview ID lists and a boolean completeness setting.");
@@ -121,7 +121,8 @@ function project(record, siteOrigin) {
 export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = defaultWeights, maxDocuments = 2_000 }) {
   const cms = origin(cmsOrigin);
   const site = origin(siteOrigin);
-  if (weights.length !== 4 || weights.some((weight) => !Number.isFinite(weight) || weight < 0.1 || weight > 20)) {
+  if (!Array.isArray(weights) || weights.length !== 4 ||
+      Array.from(weights).some(weight => !Number.isFinite(weight) || weight < 0.1 || weight > 20)) {
     throw new Error("Configure four search weights between 0.1 and 20.");
   }
   if (!Number.isInteger(maxDocuments) || maxDocuments < 1 || maxDocuments > 2_000) {

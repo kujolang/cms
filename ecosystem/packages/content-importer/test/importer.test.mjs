@@ -153,3 +153,18 @@ test("preview overlaps a bounded number of reads and preserves the authored orde
   assert.equal(peak, 5);
   assert.deepEqual(result.operations.map(row => row.slug), entries.map(row => row.slug));
 });
+
+test("the target content type may be registered beyond the first CMS page", async () => {
+  const pages = [];
+  const first = Array.from({ length: 200 }, (_, index) => ({ type_key: "model-" + index }));
+  const importer = workflow(async path => {
+    if (path.startsWith("/v1/content-types?")) {
+      const offset = Number(new URL(path, "http://127.0.0.1").searchParams.get("offset"));
+      pages.push(offset);
+      return { items: offset === 0 ? first : [{ type_key: "article" }], offset, total: 201 };
+    }
+    return null;
+  });
+  assert.equal((await importer.preview(document)).operations[0].operation, "create");
+  assert.deepEqual(pages, [0, 200]);
+});

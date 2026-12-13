@@ -1,4 +1,4 @@
-import { delayFitsWindow, targets, validatePromotions } from "./config.mjs";
+import { delayFitsWindow, promotionStatus, targets, validatePromotions } from "./config.mjs";
 
 const consentEvent = "kujo:promotional-consent";
 const shown = new Set();
@@ -8,7 +8,10 @@ const maxPayload = 64 * 1024;
 
 async function promotions(signal) {
   const response = await fetch("/popup/v1/promotions", { signal, credentials: "omit", redirect: "error", cache: "no-store" });
-  if (!response.ok || !response.body) return [];
+  if (!response.ok || !response.body) {
+    void response.body?.cancel().catch(() => {});
+    return [];
+  }
   const chunks = [];
   let bytes = 0;
   try {
@@ -154,14 +157,26 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
     closeAtExpiry();
   }
   function schedule() {
+    const now = Date.now();
     for (const promotion of configured) {
-      if (promotion.trigger.type !== "delay" || timers.has(promotion.id) || shown.has(promotion.id) ||
-          document.visibilityState !== "visible" || !targets(promotion, window.location.pathname) ||
-          !delayFitsWindow(promotion, Date.now()) || !allowed(promotion)) continue;
+      if (promotion.trigger.type !== "delay") continue;
+      const status = promotionStatus(promotion, window.location.pathname, now);
+      const waitingForStart = status === "not_started";
+      const start = waitingForStart ? Date.parse(promotion.starts_at) : now;
+      const eligible = (waitingForStart || status === "eligible") && delayFitsWindow(promotion, start) &&
+        !shown.has(promotion.id) && document.visibilityState === "visible" && allowed(promotion);
+      if (!eligible) {
+        clearTimeout(timers.get(promotion.id));
+        timers.delete(promotion.id);
+        continue;
+      }
+      if (timers.has(promotion.id)) continue;
+      const delay = waitingForStart ? Math.min(start - now, 2147483647) : promotion.trigger.milliseconds;
       const timer = setTimeout(() => {
         timers.delete(promotion.id);
-        open(promotion);
-      }, promotion.trigger.milliseconds);
+        if (waitingForStart) schedule();
+        else open(promotion);
+      }, delay);
       timers.set(promotion.id, timer);
     }
   }

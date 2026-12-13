@@ -8,7 +8,7 @@ function send(response, status, value) {
     "X-Content-Type-Options": "nosniff", ...(status === 413 && { Connection: "close" }) }).end(JSON.stringify(value));
 }
 async function payload(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new ImportError(415, "Expected application/json");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new ImportError(415, "Expected application/json");
   if (Number(request.headers["content-length"]) > 1024 * 1024) throw new ImportError(413, "Draft import payload is too large");
   const chunks = [];
   let size = 0;

@@ -1,5 +1,6 @@
 """Test native browser behavior in a local fixture using optional Playwright."""
 import os
+from datetime import datetime, timedelta
 from pathlib import Path
 import subprocess
 from urllib.request import Request, urlopen
@@ -16,6 +17,7 @@ fixture = subprocess.Popen(
 try:
     origin = fixture.stdout.readline().strip()
     assert origin.startswith("http://127.0.0.1:"), origin
+    starts = datetime.fromisoformat(fixture.stdout.readline().strip().replace("Z", "+00:00"))
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("POPUP_CHROMIUM"), env=fixture_env, timeout=120_000)
         page = browser.new_page(viewport={"width": 390, "height": 844})
@@ -72,6 +74,19 @@ try:
         dismiss.click()
         expect(dialog).to_have_count(0)
         assert page.evaluate("[storageReads, storageWrites]") == [0, 0]
+        scheduled = browser.new_page()
+        scheduled.clock.install(time=starts - timedelta(seconds=10))
+        scheduled.clock.pause_at(starts - timedelta(seconds=9))
+        scheduled.goto(origin + "/upcoming", wait_until="domcontentloaded")
+        expect(scheduled.locator("body")).to_have_attribute("data-ready", "true")
+        upcoming = scheduled.get_by_role("dialog")
+        expect(upcoming).to_have_count(0)
+        scheduled.clock.run_for(9000)
+        expect(upcoming).to_have_count(0)
+        scheduled.clock.run_for(1500)
+        expect(upcoming).to_have_accessible_name("Scheduled preview")
+        scheduled.close()
+
         if test_plugin and test_token and os.environ.get("POPUP_CMS_ORIGIN"):
             navigate("/shop/item")
             request = Request(os.environ["POPUP_CMS_ORIGIN"] + test_plugin, b'{"status":"inactive"}',

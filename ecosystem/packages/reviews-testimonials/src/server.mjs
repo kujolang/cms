@@ -36,7 +36,7 @@ function text(value, min, max, field) {
 }
 
 async function parse(request) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") throw new InputError("Send application/json.", 415);
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new InputError("Send application/json.", 415);
   const limit = 8192;
   if (Number(request.headers["content-length"]) > limit) throw new InputError("Request too large.", 413);
   let length = 0;

@@ -1,3 +1,4 @@
+import { openIndex, previewInput } from "../src/index.mjs";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -321,4 +322,13 @@ test("FTS preserves meaningful marks in Hindi while retaining Latin accent toler
   assert.deepEqual((await query("किरण")).results.map(item => item.id), ["article:hindi-one"]);
   assert.deepEqual((await query("कुरण")).results.map(item => item.id), ["article:hindi-two"]);
   assert.ok((await query("cafe")).results.some(item => item.id === "article:hindi-one"));
+});
+
+test("search configuration and preview expectations reject missing array entries", () => {
+  for (const weights of [Array(4), [1, 1, 1, NaN], "1111"]) {
+    assert.throws(() => openIndex({ cmsOrigin: "https://cms.example", weights }), /four search weights/u);
+  }
+  for (const field of ["required_ids", "blocked_ids"]) {
+    assert.throws(() => previewInput({ synthetic: true, q: "example", [field]: Array(1) }), /unique preview ID lists/u);
+  }
 });

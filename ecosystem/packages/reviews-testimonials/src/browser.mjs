@@ -133,9 +133,25 @@ function buildInbox(operator, workspace) {
   const filter = choose(["", ...statuses], "pending");
   filter.options[0].textContent = "All";
   const results = element("div");
+  let generation = 0;
   let offset = 0;
-  async function load() {
-    const { items } = await operator("inbox?" + new URLSearchParams({ status: filter.value, offset: String(offset) }));
+  filter.addEventListener("change", () => {
+    generation += 1;
+    offset = 0;
+    results.replaceChildren();
+  });
+  async function load(page = 0) {
+    const requested = ++generation;
+    const query = new URLSearchParams({ status: filter.value, offset: String(page) });
+    let result;
+    try { result = await operator("inbox?" + query); }
+    catch (error) {
+      if (requested === generation) throw error;
+      return;
+    }
+    if (requested !== generation) return;
+    offset = page;
+    const { items, next_offset, truncated } = result;
     results.replaceChildren();
     if (!items.length) results.append(element("p", "No reviews match."));
     for (const item of items) {
@@ -148,16 +164,14 @@ function buildInbox(operator, workspace) {
         button("Save moderation", async () => {
           await operator("inbox/" + item.id, { status: status.value, testimonial: testimonial.checked, expected_revision: item.revision });
           notice.textContent = "Moderation saved.";
-          await load();
+          await load(offset);
         }));
       results.append(article);
     }
-    if (offset > 0) results.append(button("Previous page", async () => { offset -= 25; await load(); }));
-    if (items.length === 25) results.append(button("Next page", async () => { offset += 25; await load(); }));
+    if (offset > 0) results.append(button("Previous page", () => load(Math.max(0, offset - 25))));
+    if (next_offset !== null) results.append(button("Next page", () => load(next_offset)));
+    if (truncated) results.append(element("p", "Refine the filters to see more reviews."));
   }
-  panel.append(element("h2", "Review inbox"), label("Status", filter), button("Load reviews", async () => {
-    offset = 0;
-    await load();
-  }), results);
+  panel.append(element("h2", "Review inbox"), label("Status", filter), button("Load reviews", () => load()), results);
   workspace.append(panel);
 }
