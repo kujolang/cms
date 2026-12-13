@@ -17,7 +17,7 @@ async function connectBrowser(t, scratch) {
   const profile = await mkdtemp(join(scratch, "chromium-"));
   const chrome = spawn(chromium, [
     "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
-    "--disable-default-apps", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
+    "--disable-default-apps", "--site-per-process", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   t.after(async () => {
     try {
@@ -60,6 +60,7 @@ async function connectBrowser(t, scratch) {
   const callbacks = new Map();
   const logs = [];
   const received = new Map();
+  const frameSessions = new Set();
   socket.addEventListener("message", event => {
     const message = JSON.parse(event.data);
     if (message.id && callbacks.has(message.id)) {
@@ -68,13 +69,17 @@ async function connectBrowser(t, scratch) {
       if (message.error) reject(new Error(message.error.message));
       else resolve(message.result);
     }
+    if (message.method === "Target.attachedToTarget" && message.params.targetInfo.type === "iframe") {
+      frameSessions.add(message.params.sessionId);
+    }
+    if (message.method === "Target.detachedFromTarget") frameSessions.delete(message.params.sessionId);
     if (message.method === "Log.entryAdded") logs.push(message.params.entry.text);
     if (message.method === "Network.responseReceived") {
       const { url, status } = message.params.response;
       received.set(url, status);
     }
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
     const id = ++nextId;
     const deadline = setTimeout(() => {
       callbacks.delete(id);
@@ -84,7 +89,7 @@ async function connectBrowser(t, scratch) {
       resolve: value => { clearTimeout(deadline); resolve(value); },
       reject: error => { clearTimeout(deadline); reject(error); },
     });
-    socket.send(JSON.stringify({ id, method, params }));
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
   const evaluate = async expression => {
     const result = await send("Runtime.evaluate", { expression, returnByValue: true });
@@ -94,7 +99,33 @@ async function connectBrowser(t, scratch) {
   await send("Log.enable");
   await send("Network.enable");
   await send("Page.enable");
-  return { send, evaluate, logs, received };
+  await send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+
+  async function evaluatePreview(expression) {
+    const { frameTree } = await send("Page.getFrameTree");
+    const embedded = frameTree.childFrames?.find(({ frame }) => frame.url === "about:srcdoc")?.frame;
+
+    async function evaluateFrame(frameId, sessionId) {
+      const { executionContextId } = await send("Page.createIsolatedWorld", { frameId }, sessionId);
+      const result = await send("Runtime.evaluate", {
+        contextId: executionContextId, returnByValue: true, expression,
+      }, sessionId);
+      assert.equal(result.exceptionDetails, undefined, result.exceptionDetails?.exception?.description);
+      return result.result.value;
+    }
+
+    if (embedded) return evaluateFrame(embedded.id);
+    // A sandboxed srcdoc may have its own debugger session under site isolation.
+    for (const sessionId of frameSessions) {
+      try {
+        const { frameTree: isolated } = await send("Page.getFrameTree", {}, sessionId);
+        if (isolated.frame.url === "about:srcdoc") return await evaluateFrame(isolated.frame.id, sessionId);
+      } catch (error) {
+        if (frameSessions.has(sessionId)) throw error;
+      }
+    }
+  }
+  return { send, evaluate, logs, received, evaluatePreview };
 }
 
 async function waitFor(check, description) {
@@ -158,7 +189,7 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   } });
   assert.equal(draft.body, "");
 
-  const { send, evaluate, logs, received } = await connectBrowser(t, scratch);
+  const { send, evaluate, logs, received, evaluatePreview } = await connectBrowser(t, scratch);
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
   const navigation = await send("Page.navigate", { url: editorOrigin + "/" });
   assert.equal(navigation.errorText, undefined);
@@ -192,14 +223,9 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
       throw new Error(error.message + "\nImage requests: " + JSON.stringify([...images]) +
         "\nBrowser logs: " + JSON.stringify(logs), { cause: error });
     });
-  const { frameTree } = await send("Page.getFrameTree");
-  const frame = frameTree.childFrames.find(({ frame }) => frame.url === "about:srcdoc").frame;
-  const { executionContextId } = await send("Page.createIsolatedWorld", { frameId: frame.id });
-  const imageFit = await send("Runtime.evaluate", {
-    contextId: executionContextId, returnByValue: true,
-    expression: "document.querySelector('img').getBoundingClientRect().right <= document.documentElement.clientWidth",
-  });
-  assert.equal(imageFit.result.value, true, "Native-size CMS images must fit the phone preview");
+  await waitFor(() => evaluatePreview(
+    "document.querySelector('img')?.getBoundingClientRect().right <= document.documentElement.clientWidth"
+  ), "Native-size CMS images must fit the phone preview");
   const preview = await evaluate("document.getElementById('preview').srcdoc");
   assert.match(preview, /Image preview unavailable/u);
   assert.ok(!preview.includes(externalImage.src));
@@ -319,13 +345,10 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(await evaluate("document.querySelectorAll('.library-block').length"), 12);
   assert.equal(await evaluate("document.querySelector('#page-design [data-design=palette]').value"), "forest");
   await waitFor(async () => {
-    const { frameTree } = await send("Page.getFrameTree");
-    const styled = frameTree.childFrames?.find(({ frame }) => frame.url === "about:srcdoc");
-    if (!styled) return false;
-    const { executionContextId } = await send("Page.createIsolatedWorld", { frameId: styled.frame.id });
-    const colors = await send("Runtime.evaluate", { contextId: executionContextId, returnByValue: true, expression:
-      'Array.from(document.querySelectorAll(".kujo-page-palette-forest, .kujo-page-palette-forest p")).slice(0, 2).map(node => getComputedStyle(node).color)' });
-    return colors.result.value?.length === 2 && colors.result.value.every(value => value === "rgb(243, 249, 239)");
+    const colors = await evaluatePreview(
+      'Array.from(document.querySelectorAll(".kujo-page-palette-forest, .kujo-page-palette-forest p")).slice(0, 2).map(node => getComputedStyle(node).color)'
+    );
+    return colors?.length === 2 && colors.every(value => value === "rgb(243, 249, 239)");
   }, "Dark palette paragraph text did not inherit the contrasted foreground");
   await evaluate("document.getElementById('expand-preview').click()");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.composer')).display"), "none");

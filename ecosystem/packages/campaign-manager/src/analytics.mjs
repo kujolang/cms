@@ -8,7 +8,7 @@ async function breakdown(origin, bearer, range, filters) {
   const url = new URL("/v1/report/breakdown", origin);
   url.search = new URLSearchParams({ ...range, ...filters, group: "day", limit: String(windowDays) });
   const { status, data } = await fetchJson(url, {
-    headers: { Authorization: "Bearer " + bearer }, maxBytes: 32768,
+    headers: { Authorization: "Bearer " + bearer, Connection: "close" }, maxBytes: 32768,
   });
   if (status !== 200) throw new Error(`Analytics returned HTTP ${status}`);
 

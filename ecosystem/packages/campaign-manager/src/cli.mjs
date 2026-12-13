@@ -24,7 +24,7 @@ async function read(path, maximum) {
 
 async function cms(origin, path, options = {}) {
   const { body, token, missing = false } = options;
-  const headers = { Accept: "application/json" };
+  const headers = { Accept: "application/json", Connection: "close" };
   if (token) headers.Authorization = "Bearer " + token;
   if (body) {
     headers["Content-Type"] = "application/json";

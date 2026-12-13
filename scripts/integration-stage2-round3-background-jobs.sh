@@ -197,12 +197,17 @@ fi
 
 (
 	cd "${ROOT_DIR}"
-	env CMS_DB_PATH="${DB_PATH}" CMS_BACKGROUND_JOB_PROCESS_LIMIT="10" CMS_BACKGROUND_JOB_RETRY_BASE_SEC="1" CMS_WEBHOOK_CONNECT_TIMEOUT_SEC="1" CMS_WEBHOOK_MAX_TIME_SEC="1" CMS_API_TOKEN="${TOKEN}" CMS_SITE_URL="${BASE_URL}" bash scripts/process-background-jobs.sh >"${RESULTS_DIR}/background_worker_one.log" 2>&1 &
+	env CMS_DB_PATH="${DB_PATH}" CMS_BACKGROUND_JOB_PROCESS_LIMIT="10" CMS_BACKGROUND_JOB_RETRY_BASE_SEC="1" CMS_WEBHOOK_CONNECT_TIMEOUT_SEC="1" CMS_WEBHOOK_MAX_TIME_SEC="1" CMS_API_TOKEN="${TOKEN}" CMS_SITE_URL="${BASE_URL}" bash scripts/process-background-jobs.sh >"${RESULTS_DIR}/background_worker_one_${PORT}.log" 2>&1 &
 	worker_one=$!
-	env CMS_DB_PATH="${DB_PATH}" CMS_BACKGROUND_JOB_PROCESS_LIMIT="10" CMS_BACKGROUND_JOB_RETRY_BASE_SEC="1" CMS_WEBHOOK_CONNECT_TIMEOUT_SEC="1" CMS_WEBHOOK_MAX_TIME_SEC="1" CMS_API_TOKEN="${TOKEN}" CMS_SITE_URL="${BASE_URL}" bash scripts/process-background-jobs.sh >"${RESULTS_DIR}/background_worker_two.log" 2>&1 &
+	env CMS_DB_PATH="${DB_PATH}" CMS_BACKGROUND_JOB_PROCESS_LIMIT="10" CMS_BACKGROUND_JOB_RETRY_BASE_SEC="1" CMS_WEBHOOK_CONNECT_TIMEOUT_SEC="1" CMS_WEBHOOK_MAX_TIME_SEC="1" CMS_API_TOKEN="${TOKEN}" CMS_SITE_URL="${BASE_URL}" bash scripts/process-background-jobs.sh >"${RESULTS_DIR}/background_worker_two_${PORT}.log" 2>&1 &
 	worker_two=$!
-	wait "${worker_one}"
-	wait "${worker_two}"
+	worker_status=0
+	wait "${worker_one}" || worker_status=$?
+	wait "${worker_two}" || worker_status=$?
+	if [[ "${worker_status}" -ne 0 ]]; then
+		cat "${RESULTS_DIR}/background_worker_one_${PORT}.log" "${RESULTS_DIR}/background_worker_two_${PORT}.log" >&2
+		exit "${worker_status}"
+	fi
 )
 
 assert_sql_equals "SELECT status FROM entries WHERE slug = 'withdrawn-draft';" "draft" "scheduler preserves withdrawn draft"
