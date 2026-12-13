@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { fixtureCms, install, patch, repository } from "../blueprints/fixture.mjs";
 
@@ -31,6 +32,12 @@ test("every prerelease plugin has a bounded installed-state inspection report", 
     assert.ok(state.issues.includes("inactive"), key);
     assert.equal(state.issues.includes("runtime_url_missing"), Object.hasOwn(manifest.settings_schema?.properties ?? {}, "service_url"), key);
     assert.match(state.links.settings, /^\/v1\/extensions\/settings\/plugin\/\d+$/u);
+    await patch(base, env, "/v1/plugins/" + state.id, { config: { package_manifest: manifest, settings: [] } });
+    const damaged = await request("/v1/extensions/plugins/" + key);
+    assert.equal(damaged.config_schema_valid, false, key);
+    assert.ok(damaged.issues.includes("invalid_settings"), key);
+    assert.equal(damaged.service_url_configured, false, key);
+    assert.ok(damaged.settings_fields.every(field => !Object.hasOwn(field, "value")), key);
   }
   assert.equal((await fetch(base + "/v1/extensions/plugins/page_builder")).status, 401);
   assert.equal((await fetch(base + "/v1/extensions/plugins/missing_plugin", {
@@ -59,4 +66,25 @@ test("installed-state inspection redacts configuration values and reports manage
     cwd: repository, env: { ...process.env, ...env },
   });
   assert.deepEqual(JSON.parse(cli.stdout).data, state);
+});
+
+test("legacy plugin configuration diagnostics preserve unreadable data", { timeout: 45_000 }, async t => {
+  const { base, env, request, scratch } = await fixtureCms(t);
+  const result = await request("/v1/plugins", { payload: {
+    plugin_key: "legacy_fixture", name: "Legacy fixture", version: "1.0.0", config: "{incomplete",
+  } });
+  const id = result.id ?? result.plugin?.id;
+  assert.ok(id);
+  const state = await request("/v1/extensions/plugins/legacy_fixture");
+  assert.equal(state.config_schema_valid, false);
+  assert.ok(state.issues.includes("invalid_settings"));
+  const path = base + "/v1/extensions/settings/plugin/" + id;
+  const headers = { Authorization: "Bearer " + env.CMS_API_TOKEN, "Content-Type": "application/json" };
+  assert.equal((await fetch(path, { headers })).status, 409);
+  assert.equal((await fetch(path, { method: "PATCH", headers,
+    body: JSON.stringify({ expected_revision: "legacy", settings: { title: "Unsafe overwrite" } }),
+  })).status, 409);
+  const resultRow = await exec("sqlite3", [join(scratch, "cms.db"),
+    "SELECT config_json FROM plugins WHERE plugin_key = 'legacy_fixture'"]);
+  assert.equal(resultRow.stdout.trimEnd(), "{incomplete");
 });

@@ -333,14 +333,15 @@ func extension_settings(req, ctx, update_settings) {
 	if len(row_result["rows"]) != 1 { return fail(cfg, 404, "extension_not_found", "Extension not found", {}) }
 	row := row_result["rows"][0]
 	raw_config := to_string(row["config_json"])
-	config := parse_json_object(raw_config, {})
+	config := parse_json_object(raw_config, null)
+	if type(config) != "dict" { return fail(cfg, 409, "invalid_extension_settings", "Extension settings are unavailable", {}) }
 	manifest := dict_get_or(config, "package_manifest", {})
 	schema := dict_get_or(manifest, "settings_schema", {})
 	defaults := dict_get_or(manifest, "defaults", {})
 	settings := dict_get_or(config, "settings", defaults)
 	properties := dict_get_or(schema, "properties", {})
 	if type(settings) != "dict" || type(properties) != "dict" { return fail(cfg, 409, "invalid_extension_settings", "Extension settings are unavailable", {}) }
-	projected := settings_projection(raw_config, dict_get_or(config, "settings", {}), properties)
+	projected := settings_projection(raw_config, settings, properties)
 	if update_settings == false { return ok(cfg, projected) }
 	parsed := parse_json_body(req, cfg); if parsed["ok"] == false { return fail(cfg, 400, "invalid_body", parsed["error"], {}) }
 	input := parsed["data"]
@@ -431,9 +432,12 @@ func inspect_plugin(req, ctx) {
 	row := result["rows"][0]
 	manifest := plugin_manifest_from_row(row)
 	raw_config := to_string(row["config_json"])
-	config := parse_json_object(raw_config, {})
-	settings := dict_get_or(config, "settings", dict_get_or(manifest, "defaults", {}))
-	if type(settings) != "dict" { settings = {} }
+	stored_config := parse_json_object(raw_config, null)
+	config := {}
+	if type(stored_config) == "dict" { config = stored_config }
+	stored_settings := dict_get_or(config, "settings", dict_get_or(manifest, "defaults", {}))
+	settings := {}
+	if type(stored_settings) == "dict" { settings = stored_settings }
 	settings_schema := dict_get_or(manifest, "settings_schema", {})
 	properties := dict_get_or(settings_schema, "properties", {})
 	if type(properties) != "dict" { properties = {} }
@@ -456,7 +460,7 @@ func inspect_plugin(req, ctx) {
 	service_configured := false
 	service := dict_get_or(settings, "service_url", "")
 	if type(service) == "string" { service_configured = trim(service) != "" }
-	configuration_valid := valid_replacement_settings(settings, settings_schema)
+	configuration_valid := type(stored_config) == "dict" && valid_replacement_settings(stored_settings, settings_schema)
 	issues := []
 	if row["status"] != "active" { issues = push(issues, "inactive") }
 	if configuration_valid == false { issues = push(issues, "invalid_settings") }

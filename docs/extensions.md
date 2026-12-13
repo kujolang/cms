@@ -97,7 +97,11 @@ descriptors, declared connector and Ability names, and actionable configuration 
 Managed ZIP installs include their recorded package digest. The response gives a configuration
 indicator for external runtimes. Run the existing connector health action to
 check whether the configured service is reachable. The settings endpoint also
-rejects patches that would invalidate a previously valid combination of settings.
+rejects patches that would invalidate a previously valid combination of settings. Malformed
+stored configuration is reported as `invalid_settings`, even when its manifest
+allows empty settings. The settings endpoint returns a conflict for an unreadable
+configuration object so an operator can repair the stored configuration without
+losing unrelated values.
 
 
 ## Compatibility policy
