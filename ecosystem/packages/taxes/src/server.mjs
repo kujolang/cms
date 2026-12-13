@@ -16,7 +16,7 @@ function send(response, status, data) {
 }
 
 async function body(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new TaxError(415, "Expected JSON");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new TaxError(415, "Expected JSON");
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {

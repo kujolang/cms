@@ -24,7 +24,7 @@ function send(response, status, value, contentType = safeType) {
 }
 
 async function body(request) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") throw new ControlError(415, "Send application/json.");
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new ControlError(415, "Send application/json.");
   if (Number(request.headers["content-length"]) > 2048) throw new ControlError(413, "Request exceeds its byte limit.");
   return json(await readBytes(request.iterator({ destroyOnReturn: false }), 2048));
 }

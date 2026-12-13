@@ -18,7 +18,7 @@ function reply(response, status, body) {
   }).end(bytes);
 }
 async function payload(request) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") throw new SocialError(415, "Send application/json.");
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new SocialError(415, "Send application/json.");
   if (Number(request.headers["content-length"]) > 8192) throw new SocialError(413, "Request exceeds its byte limit.");
   return json(await readBytes(request.iterator({ destroyOnReturn: false }), 8192));
 }

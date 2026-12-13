@@ -7,7 +7,7 @@ const entryRoute = /^\/v1\/comments\/([a-z][a-z0-9_-]{1,63})\/([a-z0-9][a-z0-9_-
 const states = ["pending", "approved", "hidden"];
 
 async function payload(request, fields) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new CommentError(415, "Expected application/json");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new CommentError(415, "Expected application/json");
   let size = 0;
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {

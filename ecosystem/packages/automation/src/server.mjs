@@ -18,7 +18,7 @@ function send(res, status, value) {
   }).end(bytes);
 }
 async function body(req, limit) {
-  if (req.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") throw new AutomationError(415, "Send application/json.");
+  if (req.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new AutomationError(415, "Send application/json.");
   if (Number(req.headers["content-length"]) > limit) throw new AutomationError(413, "Body exceeds its byte limit.");
   return readBytes(req.iterator({ destroyOnReturn: false }), limit);
 }

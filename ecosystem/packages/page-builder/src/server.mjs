@@ -27,7 +27,7 @@ function send(response, status, value, mime = "application/json; charset=utf-8")
 }
 
 async function read(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new PageError(415, "Expected JSON");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new PageError(415, "Expected JSON");
   if (Number(request.headers["content-length"]) > maxCompositionBytes) throw new PageError(413, "Draft composition is too large");
   const chunks = [];
   let size = 0;

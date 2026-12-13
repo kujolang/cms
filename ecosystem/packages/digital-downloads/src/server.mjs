@@ -81,7 +81,7 @@ async function verifiedFile(root, file) {
 }
 
 async function claimRequest(request) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") {
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
     throw new ClaimError(415, "Expected JSON");
   }
   if (Number(request.headers["content-length"]) > 4096) throw new ClaimError(413, "Request is too large");

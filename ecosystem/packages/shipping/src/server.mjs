@@ -12,7 +12,7 @@ function send(response, status, value) {
 }
 
 async function read(request, allowed) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new ShippingError(415, "Expected JSON");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new ShippingError(415, "Expected JSON");
   let size = 0;
   const chunks = [];
   for await (const part of request.iterator({ destroyOnReturn: false })) {

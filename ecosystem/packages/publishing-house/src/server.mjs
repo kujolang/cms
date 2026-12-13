@@ -8,7 +8,7 @@ const send = (res, status, data) => res.writeHead(status, { "Content-Type": "app
   "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).end(JSON.stringify(data));
 
 async function payload(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new FactoryError(415, "Expected JSON");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new FactoryError(415, "Expected JSON");
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {

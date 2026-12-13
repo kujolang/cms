@@ -22,7 +22,7 @@ function reply(response, status, value, html = false) {
 }
 
 async function body(request, limit) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") {
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
     throw new PaymentError("Send application/json.", 415);
   }
   if (Number(request.headers["content-length"]) > limit) throw new PaymentError("Request too large.", 413);

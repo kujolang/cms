@@ -14,7 +14,7 @@ function send(response, status, value, extra={}) {
     "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", ...extra }).end(JSON.stringify(value));
 }
 async function body(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new AffiliateError(415, "Expected JSON");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new AffiliateError(415, "Expected JSON");
   let size = 0;
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {

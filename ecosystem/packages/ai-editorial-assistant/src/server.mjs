@@ -8,7 +8,7 @@ const response = (res, status, data) => res.writeHead(status, {
 }).end(JSON.stringify(data));
 
 async function payload(request) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new EditorialError(415, "Expected application/json");
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") throw new EditorialError(415, "Expected application/json");
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {

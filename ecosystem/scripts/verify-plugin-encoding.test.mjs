@@ -40,7 +40,7 @@ test("Affiliate Manager rejects malformed JSON and ambiguous report filters", as
     commerceBearer: "d".repeat(32), integrationBearer, signingKey: "c".repeat(32), databasePath: ":memory:", programs });
   const url = await bind(t, app);
   const response = await fetch(url + "/v1/conversions", { method: "POST", body: malformedJson('{"note":"'),
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + integrationBearer } });
+    headers: { "Content-Type": "Application/JSON ; Charset=UTF-8", Authorization: "Bearer " + integrationBearer } });
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "Invalid referral request");
   for (const query of ["offset=0&offset=25", "curreny=USD"]) {
@@ -58,7 +58,7 @@ test("Publishing House rejects malformed UTF-8 before reading Factory drafts", a
     factoryCommit: "0".repeat(40), databasePath: join(directory, "handoffs.sqlite") });
   const url = await bind(t, app);
   const response = await fetch(url + "/v1/preview", { method: "POST", body: malformedJson('{"run":"'),
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session } });
+    headers: { "Content-Type": "Application/JSON ; Charset=UTF-8", Authorization: "Bearer " + session } });
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "Invalid Factory JSON");
 });

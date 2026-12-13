@@ -36,7 +36,7 @@ async function readJson(body, limit) {
 }
 
 async function input(request, keys) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") throw new DonationError("Send application/json.", 415);
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new DonationError("Send application/json.", 415);
   if (Number(request.headers["content-length"]) > 8192) throw new DonationError("Request exceeds its byte limit.", 413);
   const parsed = await readJson(request.iterator({ destroyOnReturn: false }), 8192);
   fields(parsed, keys);

@@ -51,7 +51,7 @@ async function bytes(stream, maximum, status) {
   return Buffer.concat(chunks);
 }
 async function submission(request, updates) {
-  if (request.headers["content-type"]?.split(";")[0] !== "application/x-www-form-urlencoded") {
+  if (request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
     throw new WorkspaceError(415, "Use the portal form to submit a response.");
   }
   const body = await bytes(request, maxForm, 413);

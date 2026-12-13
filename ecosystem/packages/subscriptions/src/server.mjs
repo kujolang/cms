@@ -22,7 +22,7 @@ function send(response, status, body, html = false) {
   }).end(bytes);
 }
 async function payload(request, limit) {
-  if (request.headers["content-type"]?.split(";", 1)[0].trim() !== "application/json") {
+  if (request.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
     throw new SubscriptionError("Send application/json.", 415);
   }
   if (Number(request.headers["content-length"]) > limit) throw new SubscriptionError("Request exceeds its byte limit.", 413);
