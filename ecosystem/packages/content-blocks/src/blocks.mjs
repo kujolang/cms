@@ -1,4 +1,5 @@
 export const schema = "kujo.cms.blocks/v1";
+export const maxDocumentCharacters = 256_000;
 
 export const pageDesign = Object.freeze({
   palette: Object.freeze(["paper", "sand", "forest", "ink"]),
@@ -50,7 +51,8 @@ function fail(path, message) {
 }
 
 function record(value, keys, path) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) {
+  const prototype = value && typeof value === "object" ? Object.getPrototypeOf(value) : undefined;
+  if ((prototype !== Object.prototype && prototype !== null) || Object.keys(value).some(key => !keys.includes(key))) {
     fail(path, "invalid object or unsupported fields");
   }
 }
@@ -189,7 +191,7 @@ export function validateDocument(document) {
     }
   }
   visit(document.blocks, "document.blocks", 1);
-  if (JSON.stringify(document).length > 256_000) fail("document", "document exceeds 256,000 characters");
+  if (JSON.stringify(document).length > maxDocumentCharacters) fail("document", "document exceeds 256,000 characters");
   return document;
 }
 

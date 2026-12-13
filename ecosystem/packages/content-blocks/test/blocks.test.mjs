@@ -93,3 +93,13 @@ test("page and block design use bounded style classes and retain nested semantic
   assert.throws(() => renderDocument(doc({ ...text, style: { css: "color:red" } })), /unsupported fields/u);
   assert.equal(renderDocument(doc({ type: "text", text: "Existing" })), "<p>Existing</p>");
 });
+
+test("design records retain their shape after serializing", () => {
+  const style = Object.assign(Object.create(null), { surface: "accent" });
+  const draft = doc({ type: "text", text: "An ordinary block", style });
+  assert.equal(renderDocument(draft), renderDocument(JSON.parse(JSON.stringify(draft))));
+  for (const value of [new Date(0), new Map()]) {
+    assert.throws(() => validateDocument({ ...draft, appearance: value }), /document.appearance/u);
+    assert.throws(() => validateDocument(doc({ ...draft.blocks[0], style: value })), /style/u);
+  }
+});

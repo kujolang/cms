@@ -58,4 +58,10 @@ test("P02 uses the real Content Blocks draft compose and revision route", { time
   const composed = await call({ document: blocks, layout: "standard", revision: empty.revision }, 200, blocksOnly.id);
   assert.ok(composed.revision_id);
   assert.equal((await request("/v1/entries/" + blocksOnly.id)).body, "");
+
+  const large = { ...blocks, blocks: Array.from({ length: 9 }, () => ({ type: "text", text: "界".repeat(8000) })) };
+  assert.ok(Buffer.byteLength(JSON.stringify(large)) > 128 * 1024);
+  const largeSave = await call({ document: large, layout: "wide", revision: composed.revision }, 200, blocksOnly.id);
+  assert.deepEqual(largeSave.document, large);
+  await call({ document: large, layout: "wide", revision: "x".repeat(768 * 1024) }, 413, blocksOnly.id);
 });

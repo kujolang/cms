@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { fetchJson, origin } from "./http.mjs";
+import { maxDocumentCharacters } from "../public/blocks.mjs";
 import { pageEditor, PageError } from "./pages.mjs";
 
 const files = new Map([
@@ -14,6 +15,8 @@ const files = new Map([
 ]);
 const imageTypes = new Map([["png", "image/png"], ["jpg", "image/jpeg"], ["jpeg", "image/jpeg"],
   ["gif", "image/gif"], ["webp", "image/webp"]]);
+// JSON may use three UTF-8 bytes per UTF-16 code unit. Leave room for the save envelope.
+const maxCompositionBytes = maxDocumentCharacters * 3 + 1024;
 const maxPreviewImageBytes = 4 * 1024 * 1024;
 
 function send(response, status, value, mime = "application/json; charset=utf-8") {
@@ -25,11 +28,12 @@ function send(response, status, value, mime = "application/json; charset=utf-8")
 
 async function read(request) {
   if (request.headers["content-type"]?.split(";")[0] !== "application/json") throw new PageError(415, "Expected JSON");
+  if (Number(request.headers["content-length"]) > maxCompositionBytes) throw new PageError(413, "Draft composition is too large");
   const chunks = [];
   let size = 0;
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 128 * 1024) throw new PageError(413, "Draft composition is too large");
+    if (size > maxCompositionBytes) throw new PageError(413, "Draft composition is too large");
     chunks.push(chunk);
   }
   try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); }
@@ -61,7 +65,7 @@ export function createPageBuilder({ cmsOrigin, editorOrigin }) {
   const assets = new Map([...files].map(([url, [file, mime]]) => [url, {
     bytes: readFileSync(new URL("../public/" + file, import.meta.url)), mime,
   }]));
-  let writing = false;
+  const writing = new Set();
   return createServer({ requestTimeout: 12000, headersTimeout: 5000, maxHeaderSize: 8192 }, async (request, response) => {
     try {
       const { method, url, headers } = request;
@@ -103,10 +107,10 @@ export function createPageBuilder({ cmsOrigin, editorOrigin }) {
       const draft = pageEditor(api);
       if (method === "GET") return send(response, 200, await draft.get(id));
       const result = await read(request);
-      if (writing) throw new PageError(409, "Another composition is being saved");
-      writing = true;
+      if (writing.has(id)) throw new PageError(409, "Another composition is being saved");
+      writing.add(id);
       try { return send(response, 200, await draft.save(id, result)); }
-      finally { writing = false; }
+      finally { writing.delete(id); }
     } catch (error) {
       if (!response.destroyed) return send(response, error instanceof PageError ? error.status : 503,
         { error: error instanceof PageError ? error.message : "Page Builder is unavailable" });

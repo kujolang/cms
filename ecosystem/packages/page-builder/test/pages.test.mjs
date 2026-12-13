@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { createServer as reservePort } from "node:net";
+import { createPageBuilder } from "../src/server.mjs";
 import { test } from "node:test";
 import { pageEditor } from "../src/pages.mjs";
 
@@ -103,4 +106,53 @@ test("malformed root metadata yields a repair conflict without overwriting it", 
     await assert.rejects(f.editor.save(9, { revision: "wrong", document, layout: "wide" }), { status: 409 });
     assert.equal(f.writes.length, 0);
   }
+});
+
+test("two authors can save different drafts without bypassing the same-draft guard", { timeout: 8000 }, async t => {
+  const waiting = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const listen = async (server, port = 0) => {
+    await new Promise(resolve => server.listen(port, "127.0.0.1", resolve));
+    t.after(() => {
+      release.resolve();
+      server.closeAllConnections();
+      return new Promise(resolve => server.close(resolve));
+    });
+    return "http://127.0.0.1:" + server.address().port;
+  };
+  const upstream = await listen(createServer(async (request, response) => {
+    const entry = { id: Number(request.url.split("/")[3]), title: "Draft", status: "draft", updated_at: "fixed" };
+    let data = entry;
+    if (request.url === "/v1/auth/me") data = { authenticated: true, user: { status: "active", permissions: ["entries.write"] } };
+    if (request.url === "/v1/extensions/catalog") data = { plugins: [{ status: "active", manifest: { key: "page_builder" } }] };
+    if (request.method === "PATCH") {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const update = JSON.parse(Buffer.concat(chunks));
+      if (entry.id === 1) {
+        waiting.resolve();
+        await release.promise;
+      }
+      data = { entry: { ...entry, meta_json: JSON.stringify(update.entry.meta) }, revision: { id: entry.id } };
+    }
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: true, data }));
+  }));
+
+  const socket = reservePort();
+  await new Promise(resolve => socket.listen(0, "127.0.0.1", resolve));
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const editor = await listen(createPageBuilder({ cmsOrigin: upstream, editorOrigin: "http://127.0.0.1:" + port }), port);
+  const headers = { Authorization: "Bearer cms_session_" + "a".repeat(64), "Content-Type": "application/json" };
+  const getRevision = async (id) => (await (await fetch(editor + "/v1/drafts/" + id, { headers })).json()).revision;
+  const save = (id, revision) => fetch(editor + "/v1/drafts/" + id, { method: "POST", headers,
+    body: JSON.stringify({ revision, document, layout: "wide" }) });
+  const [firstRevision, secondRevision] = await Promise.all([getRevision(1), getRevision(2)]);
+  const first = save(1, firstRevision);
+  try {
+    await waiting.promise;
+    assert.equal((await save(1, firstRevision)).status, 409);
+    assert.equal((await save(2, secondRevision)).status, 200);
+  } finally { release.resolve(); }
+  assert.equal((await first).status, 200);
 });
