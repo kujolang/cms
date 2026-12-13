@@ -17,7 +17,7 @@ try {
     const { artifact } = JSON.parse(await readFile(join(ecosystem, release.receipt), "utf8"));
     const target = join(scratch, release.key);
     await mkdir(target);
-    execFileSync("unzip", ["-q", join(directory, artifact), "-d", target]);
+    execFileSync("unzip", ["-q", join(directory, artifact), "-d", target], { stdio: ["ignore", "ignore", "pipe"] });
     const dependencies = join(dirname(directory), "node_modules");
     try {
       await access(dependencies);

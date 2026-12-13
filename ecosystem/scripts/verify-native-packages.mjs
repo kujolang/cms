@@ -25,7 +25,10 @@ async function extractExact(mission, target) {
   assert.equal(bytes.length, receipt.size_bytes);
   assert.equal(createHash("sha256").update(bytes).digest("hex"), receipt.sha256);
   await mkdir(target, { mode: 0o700 });
-  await exec("unzip", ["-q", archive, "-d", target]);
+  const extraction = exec("unzip", ["-q", archive, "-d", target]);
+  // Unzip can ask whether to continue after a disk write error. This runner has no operator.
+  extraction.child.stdin.end();
+  await extraction;
   const dist = join(target, "dist");
   await mkdir(dist);
   await symlink(archive, join(dist, receipt.artifact));
