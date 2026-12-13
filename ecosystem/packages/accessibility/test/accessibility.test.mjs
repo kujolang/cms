@@ -140,3 +140,13 @@ test("a control name excludes hidden descendants and honors a directly reference
   const labelled = element("BUTTON", { "aria-labelledby": "label" }, [hiddenText]);
   assert.deepEqual(auditDocument(doc).groups[0].findings.map(({ key }) => key), ["control-name-button-1"]);
 });
+
+test("review status changes require a unique page and finding key", () => {
+  const question = { key: "image-alt-img-1", code: "image-alt" };
+  const group = { path: "/sample", findings: [question] };
+  const report = { schema: "kujo.cms.accessibility/v1", origin: "https://example.test", groups: [group] };
+  assert.throws(() => updateReview({ ...report, groups: [group, group] }, "/sample", question.key, "reviewed"), /one review group/u);
+  assert.throws(() => updateReview({ ...report, groups: [{ ...group, findings: [question, { ...question }] }] },
+    "/sample", question.key, "reviewed"), /unique finding key/u);
+  assert.equal(updateReview(report, "/sample", question.key, "reviewed").groups[0].findings[0].status, "reviewed");
+});

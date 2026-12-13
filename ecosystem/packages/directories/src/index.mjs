@@ -7,6 +7,13 @@ const text = (value, max, min = 1) => typeof value === "string" && value.length 
   value.length <= max && value.trim() === value && !value.includes("\0");
 const fail = message => { throw new TypeError(message); };
 
+function excerpt(value, maximum) {
+  const end = value.charCodeAt(maximum - 1);
+  const next = value.charCodeAt(maximum);
+  const splitsPair = end >= 0xd800 && end <= 0xdbff && next >= 0xdc00 && next <= 0xdfff;
+  return value.slice(0, splitsPair ? maximum - 1 : maximum);
+}
+
 export function directoryModel(configuration) {
   if (!record(configuration) || Object.keys(configuration).some(key => !["type", "label", "singular_label", "fields"].includes(key)) ||
       typeof configuration.type !== "string" || !id.test(configuration.type) || forbidden.has(configuration.type) ||
@@ -64,7 +71,7 @@ export function draftListing(configuration, entry) {
   const values = entryFields(entry.fields, model);
   return {
     content_type_key: model.type_key, title: entry.title, slug: entry.slug,
-    body: entry.description, excerpt: entry.description.slice(0, 220), status: "draft",
+    body: entry.description, excerpt: excerpt(entry.description, 220), status: "draft",
     term_ids: termIds, meta: { custom_fields: values },
   };
 }
@@ -76,7 +83,7 @@ function listingRow(row, model) {
   try { fields = entryFields(JSON.parse(row.meta_json).custom_fields, model); }
   catch { return null; }
   const terms = Array.isArray(row.terms) ? row.terms.filter(item => Number.isSafeInteger(item?.id)).map(item => ({ id: item.id, name: String(item.name).slice(0, 200) })) : [];
-  return { slug: row.slug, title: row.title, excerpt: typeof row.excerpt === "string" ? row.excerpt.slice(0, 500) : "", fields, terms };
+  return { slug: row.slug, title: row.title, excerpt: typeof row.excerpt === "string" ? excerpt(row.excerpt, 500) : "", fields, terms };
 }
 
 const searchText = value => value.normalize("NFKD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFKC").toLowerCase();

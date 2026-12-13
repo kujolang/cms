@@ -168,3 +168,15 @@ test("the target content type may be registered beyond the first CMS page", asyn
   assert.equal((await importer.preview(document)).operations[0].operation, "create");
   assert.deepEqual(pages, [0, 200]);
 });
+
+test("a changing type inventory cannot be used to report a missing model or approve a preview", async () => {
+  const first = Array.from({ length: 200 }, (_, index) => ({ type_key: "model-" + index }));
+  for (const later of [{ total: 201, items: [{ type_key: "article" }] }, { total: 200, items: [] }]) {
+    const importer = workflow(async path => {
+      assert.ok(path.startsWith("/v1/content-types?"), "Do not inspect drafts against a moving type inventory");
+      const offset = Number(new URL(path, "http://127.0.0.1").searchParams.get("offset"));
+      return offset === 0 ? { items: first, offset, total: 202 } : { ...later, offset };
+    });
+    await assert.rejects(importer.preview(document), { status: 503, message: /changed while paging/u });
+  }
+});

@@ -80,3 +80,10 @@ test("literal search preserves non-Latin marks without losing Latin accent toler
   assert.deepEqual(searchListings(rows, configuration, { query: "cafe" }).items.map(item => item.slug), ["one", "two"]);
   assert.throws(() => draftListing(configuration, { ...input, term_ids: Array(1) }), /terms/u);
 });
+
+test("derived excerpts keep their code-unit bounds without splitting Unicode characters", () => {
+  const draft = draftListing(configuration, { ...input, description: "a".repeat(219) + "🧭 trail" });
+  assert.equal(draft.excerpt, "a".repeat(219));
+  const raw = { ...draft, status: "published", excerpt: "b".repeat(499) + "🧭 trail", meta_json: JSON.stringify(draft.meta) };
+  assert.equal(searchListings([raw], configuration).items[0].excerpt, "b".repeat(499));
+});

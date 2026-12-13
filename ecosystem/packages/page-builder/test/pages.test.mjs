@@ -156,3 +156,13 @@ test("two authors can save different drafts without bypassing the same-draft gua
   } finally { release.resolve(); }
   assert.equal((await first).status, 200);
 });
+
+test("an explicitly null block document requires repair even when the replacement canvas is empty", async () => {
+  const fixture = draftFixture({ meta_json: '{"blocks":null,"retained":true}' });
+  const opened = await fixture.editor.get(9);
+  assert.equal(opened.repair_required, true);
+  const saved = await fixture.editor.save(9, { document: opened.document, layout: opened.layout, revision: opened.revision });
+  assert.equal(saved.saved, true);
+  assert.deepEqual(fixture.writes[0].entry.meta.blocks, { schema: document.schema, blocks: [] });
+  assert.equal(fixture.writes[0].entry.meta.retained, true);
+});

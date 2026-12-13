@@ -47,11 +47,8 @@ async function sample(site, route, request, clock) {
     }
   } finally {
     if (reader) {
-      try {
-        if (capped) await reader.cancel().catch(() => {});
-      } finally {
-        reader.releaseLock();
-      }
+      if (capped) void reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
   }
   return {

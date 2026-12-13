@@ -21,7 +21,7 @@ function page(entry) {
   try { meta = JSON.parse(entry.meta_json ?? "{}"); }
   catch { throw new PageError(409, "Repair the entry metadata in CMS before composing this page"); }
   if (!object(meta)) throw new PageError(409, "Entry metadata must be a JSON object");
-  let document = meta.blocks ?? { schema, blocks: [] };
+  let document = Object.hasOwn(meta, "blocks") ? meta.blocks : { schema, blocks: [] };
   let repairRequired = false;
   try { validateDocument(document); }
   catch {

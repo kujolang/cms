@@ -144,3 +144,27 @@ test("a failed stream cancellation preserves a measured size violation and relea
   assert.equal(result.routes[0].observed_samples, 2);
   assert.ok(bodies.every(body => !body.locked));
 });
+
+test("a slow response cancellation cannot delay or erase the hard byte-cap measurement", { timeout: 1500 }, async () => {
+  const profile = { samples: 2, routes: [{ path: "/", ttfb_ms: 1000, body_ms: 1000, decoded_bytes: 1024 }] };
+  const chunk = new Uint8Array(8 * 1024 * 1024 + 1);
+  const cleanup = Promise.withResolvers();
+  const bodies = [];
+  let canceled = 0;
+  try {
+    const report = await measure({ site: "https://site.example", profile, request: async () => {
+      const body = new ReadableStream({
+        start(controller) { controller.enqueue(chunk); },
+        cancel() { canceled += 1; return cleanup.promise; },
+      });
+      bodies.push(body);
+      return new Response(body);
+    } });
+    assert.equal(canceled, 2);
+    assert.deepEqual(report.routes[0].violations, ["decoded_bytes", "sampling_size_limit"]);
+    assert.equal(report.routes[0].observed_samples, 2);
+    assert.ok(bodies.every(body => !body.locked));
+  } finally {
+    cleanup.resolve();
+  }
+});

@@ -194,9 +194,13 @@ export function reconcileReviews(previous, current) {
 export function updateReview(report, path, key, next) {
   if (report?.schema !== schema || !Array.isArray(report.groups) || typeof path !== "string" ||
       typeof key !== "string" || !safe.test(key) || !status.has(next)) throw new TypeError("Invalid remediation update");
-  const group = report.groups.find(item => item.path === path);
-  const finding = group?.findings?.find(item => item.key === key && codes.has(item.code));
-  if (!finding) throw new Error("Finding is not in the report");
+  const groups = report.groups.filter(item => item.path === path);
+  if (groups.length > 1) throw new TypeError("Use one review group per page path");
+  const [group] = groups;
+  const findings = group?.findings?.filter(item => item.key === key) ?? [];
+  if (findings.length > 1) throw new TypeError("Use a unique finding key within the page");
+  const [finding] = findings;
+  if (!finding || !codes.has(finding.code)) throw new Error("Finding is not in the report");
   return { ...report, groups: report.groups.map(item => item === group
     ? { ...item, findings: item.findings.map(issue => issue === finding ? { ...issue, status: next } : issue) }
     : item) };

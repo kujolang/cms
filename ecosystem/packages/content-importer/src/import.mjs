@@ -47,6 +47,7 @@ export function workflow(cms) {
     const limit = 200;
     const maximum = 10_000;
     const seen = new Set();
+    let expectedTotal;
     for (let offset = 0; offset < maximum;) {
       const list = await cms("/v1/content-types?" + new URLSearchParams({ limit, offset }));
       if (!Array.isArray(list?.items) || list.items.length > limit ||
@@ -54,6 +55,10 @@ export function workflow(cms) {
           (list.total !== undefined && (!Number.isSafeInteger(list.total) || list.total < offset + list.items.length))) {
         throw new ImportError(503, "CMS content type inventory is unavailable");
       }
+      if (expectedTotal !== undefined && list.total !== expectedTotal) {
+        throw new ImportError(503, "CMS content type inventory changed while paging");
+      }
+      expectedTotal = list.total;
       for (const item of list.items) {
         const key = item?.type_key;
         if (typeof key !== "string" || seen.has(key)) throw new ImportError(503, "CMS content type inventory changed while paging");

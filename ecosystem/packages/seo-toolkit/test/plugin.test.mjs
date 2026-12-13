@@ -1,3 +1,4 @@
+import { menuLinks } from "../src/discovery.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { auditEntries, auditSite, renderMetadata } from "../src/index.mjs";
@@ -136,4 +137,12 @@ test("duplicate checks and link suggestions handle canonical equivalence and mar
   const [first] = auditEntries(entries, origin).pages;
   assert.ok(first.recommendations.some(item => item.code === "duplicate_title"));
   assert.deepEqual(first.suggestions.map(item => item.path), ["/article/second"]);
+});
+
+test("an inconsistent navigation total cannot support complete discovery conclusions", async () => {
+  for (const total of [-1, 0]) {
+    const response = await menuLinks(cms, origin, undefined, async () =>
+      Response.json({ ok: true, data: { items: [{ id: 1, location: "header" }], total } }));
+    assert.deepEqual(response, { available: false, paths: [], truncated: true });
+  }
 });

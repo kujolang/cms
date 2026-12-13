@@ -48,7 +48,8 @@ export async function menuLinks(cms, site, signal, fetcher) {
     }
     const envelope = JSON.parse(await readText(response, 512 * 1024));
     if (envelope.ok !== true || !Array.isArray(envelope.data?.items) ||
-        envelope.data.items.length > limit || !Number.isSafeInteger(envelope.data.total)) {
+        envelope.data.items.length > limit || !Number.isSafeInteger(envelope.data.total) ||
+        envelope.data.total < envelope.data.items.length) {
       throw new Error("Unexpected navigation collection");
     }
     return envelope.data;
