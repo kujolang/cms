@@ -108,3 +108,12 @@ test("sparse promotions, inclusion routes, and exclusion routes fail configurati
   assert.throws(() => validatePromotions([{ ...starting, routes: Array(1) }]), /Invalid promotion at index 0/u);
   assert.throws(() => validatePromotions([{ ...starting, exclude: Array(1) }]), /Invalid promotion at index 0/u);
 });
+
+
+test("presentation presets are validated and remain visible in the operator preview", () => {
+  const appearance = { palette: "ink", placement: "bottom", width: "wide" };
+  assert.deepEqual(validatePromotions([{ ...starting, appearance }])[0].appearance, appearance);
+  assert.deepEqual(previewPromotions([{ ...starting, appearance }], "/shop", starting.starts_at, { explain: true })[0].appearance, appearance);
+  assert.throws(() => validatePromotions([{ ...starting, appearance: { palette: 'light" style="color:red' } }]), /Invalid promotion/u);
+  assert.throws(() => validatePromotions([{ ...starting, appearance: { background: "#000000" } }]), /Invalid promotion/u);
+});

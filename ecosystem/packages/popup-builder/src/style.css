@@ -25,3 +25,24 @@ dialog[data-kujo-popup] button, dialog[data-kujo-popup] a {
 dialog[data-kujo-popup] button { color: #fff; background: #213e3a; border: 1px solid #213e3a; font: inherit; cursor: pointer; }
 dialog[data-kujo-popup] a { color: #213e3a; }
 dialog[data-kujo-popup] :focus-visible { outline: 3px solid #855301; outline-offset: 3px; }
+
+dialog[data-kujo-popup][data-placement="bottom"] {
+  margin-block: auto 1rem;
+}
+dialog[data-kujo-popup][data-width="compact"] { width: min(24rem, calc(100% - 2rem)); }
+dialog[data-kujo-popup][data-width="wide"] { width: min(42rem, calc(100% - 2rem)); }
+dialog[data-kujo-popup][data-palette="sand"] {
+  color: #352619;
+  background: #fff0dc;
+  border-color: #754124;
+}
+dialog[data-kujo-popup][data-palette="sand"] button { background: #754124; border-color: #754124; }
+dialog[data-kujo-popup][data-palette="sand"] a { color: #754124; }
+dialog[data-kujo-popup][data-palette="ink"] {
+  color: #f1f4ff;
+  background: #172037;
+  border-color: #abbdda;
+}
+dialog[data-kujo-popup][data-palette="ink"] button { color: #172037; background: #d3e3ff; border-color: #d3e3ff; }
+dialog[data-kujo-popup][data-palette="ink"] a { color: #d3e3ff; }
+dialog[data-kujo-popup][data-palette="ink"] :focus-visible { outline-color: #f6c879; }

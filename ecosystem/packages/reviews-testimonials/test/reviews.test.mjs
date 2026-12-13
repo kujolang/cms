@@ -197,3 +197,20 @@ test("public review navigation requires confirmed continuation", async t => {
   assert.doesNotMatch(publicPage(collection, [], false, 0, false), />Next<\/a>/u);
   assert.match(publicPage(collection, [], false, 0, true), /offset=12">Next<\/a>/u);
 });
+
+test("collection styling is versioned and drives both public views", async t => {
+  const { api, operator } = await boot(t);
+  const path = "collections/roofing/appearance";
+  const first = await operator(path, { expected_revision: 0, palette: "ink", layout: "stacked" });
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).appearance_revision, 1);
+  assert.equal((await operator(path, { expected_revision: 0, palette: "sand", layout: "grid" })).status, 409);
+  assert.equal((await operator(path, { expected_revision: 1, palette: 'ink" style="color:red', layout: "grid" })).status, 400);
+  for (const view of ["reviews", "testimonials"]) {
+    const response = await api("/" + view + "/roofing");
+    assert.match(await response.text(), /<body class="review-palette-ink review-layout-stacked">/u);
+  }
+  const detail = await (await api("/v1/reviews/roofing")).json();
+  assert.deepEqual(detail.collection.appearance, { palette: "ink", layout: "stacked" });
+  assert.equal(detail.collection.appearance_revision, undefined);
+});

@@ -32,10 +32,11 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
   const controller = new AbortController();
   const { signal } = controller;
   const timers = new Map();
-  let overlay, selected, target;
+  let overlay, selected, target, expiryTimer;
 
   function close(restore = true) {
     if (!overlay) return;
+    clearTimeout(expiryTimer);
     const previous = target;
     overlay.close();
     overlay.remove();
@@ -116,6 +117,9 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
     dismiss.addEventListener("click", () => close());
     dialog.dataset.kujoPopup = promotion.id;
     dialog.dataset.campaign = promotion.campaign;
+    for (const [key, value] of Object.entries(promotion.appearance ?? {})) {
+      dialog.dataset[key] = value;
+    }
     dialog.setAttribute("aria-labelledby", title.id);
     dialog.setAttribute("aria-describedby", description.id);
     dialog.append(title, description);
@@ -142,6 +146,12 @@ export async function mountPromotions({ hasConsent = () => false } = {}) {
     selected = promotion;
     shown.add(promotion.id);
     dismiss.focus();
+    function closeAtExpiry() {
+      const remaining = Date.parse(promotion.ends_at) - Date.now();
+      if (remaining <= 0) close();
+      else expiryTimer = setTimeout(closeAtExpiry, Math.min(remaining, 2147483647));
+    }
+    closeAtExpiry();
   }
   function schedule() {
     for (const promotion of configured) {

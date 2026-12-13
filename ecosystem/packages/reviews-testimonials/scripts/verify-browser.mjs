@@ -83,8 +83,15 @@ try {
   await evaluate(`const collection = document.querySelector("#workspace section"); const inputs = collection.querySelectorAll("input"); inputs[0].value = "roofing"; inputs[1].value = "Roofing";`);
   await click("Create collection");
   await waitText("Collection created.");
+  await evaluate(`
+    document.querySelector("#workspace details").open = true;
+    document.querySelector("#workspace details select").value = "ink";
+  `);
+  await click("Save collection styles");
+  await waitText("Collection styles saved.");
   await send("Page.navigate", { url: origin + "/reviews/roofing" });
   await waitText("Share your experience");
+  await eventually(() => evaluate('document.body.classList.contains("review-palette-ink") && !document.querySelector("button[type=submit]").disabled'));
   await evaluate(`document.querySelector("[name=author]").value = "Fictional fixture author"; document.querySelector("[name=title]").value = "Helpful fixture service"; document.querySelector("[name=body]").value = "The fixture illustrates a locally tested moderation workflow."; document.querySelector("[name=rating]").value = "5"; document.querySelector("[name=publishConsent]").click(); document.querySelector("[name=testimonialConsent]").click(); document.querySelector("button[type=submit]").click();`);
   await waitText("Review received for moderation.");
   assert.equal(await evaluate(`document.body.innerText.includes("Helpful fixture service")`), false);

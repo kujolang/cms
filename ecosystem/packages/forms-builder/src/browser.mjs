@@ -1,4 +1,4 @@
-import { fieldTypes, formDefinition, isVisible, statusValues } from "/assets/form.mjs";
+import { fieldTypes, formDefinition, formDesign, isVisible, statusValues } from "/assets/form.mjs";
 
 const workspace = document.getElementById("workspace");
 const notice = document.getElementById("notice");
@@ -70,19 +70,28 @@ function renderFields(fields, container) {
   return selectedValues;
 }
 
+function presentationClass(presentation = {}) {
+  const classes = ["form-presentation"];
+  for (const [key, options] of Object.entries(formDesign)) {
+    if (options.includes(presentation[key])) classes.push(key + "-" + presentation[key].replaceAll("_", "-"));
+  }
+  return classes.join(" ");
+}
+
 async function visitorForm(key) {
   const route = "/v1/forms/" + encodeURIComponent(key);
   const definition = await api(route);
   title.textContent = definition.label;
   document.title = definition.label;
   const box = element("section");
-  const form = element("form");
+  const form = element("form", "", { className: presentationClass(definition.presentation) });
   const selectedValues = renderFields(definition.fields, form);
   const honeypot = element("input", "", { type: "text", tabIndex: -1, autocomplete: "off", maxLength: 200 });
   const honeyLabel = fieldLabel("Leave this empty", honeypot);
   honeyLabel.className = "honeypot";
   honeyLabel.setAttribute("aria-hidden", "true");
-  const submit = element("button", "Submit", { type: "submit" });
+  const submit = element("button", definition.presentation?.submit_label ?? "Submit", { type: "submit" });
+  submit.className = "form-submit";
   form.append(honeyLabel, submit);
   box.append(form);
   workspace.append(box);
@@ -96,7 +105,7 @@ async function visitorForm(key) {
       });
       form.reset();
       selectedValues();
-      notice.textContent = "Your response was received.";
+      notice.textContent = definition.presentation?.success_message ?? "Your response was received.";
     } catch (error) { notice.textContent = error.message; }
     finally { submit.disabled = false; }
   });
@@ -133,10 +142,30 @@ function buildEditor(initialForms, templates, call, studio) {
   const canvas = element("div");
   const publishedLink = element("p");
   const preview = element("div");
+  const design = element("details");
+  const designFields = element("div", "", { className: "grid" });
+  const designLabels = { palette: "Color palette", density: "Field spacing", layout: "Field layout" };
+  const appearance = new Map(Object.entries(formDesign).map(([setting, values]) => {
+    const input = chooser([["", "Default"], ...values.map(value => [value, value.replaceAll("_", " ")])]);
+    designFields.append(fieldLabel(designLabels[setting], input));
+    return [setting, input];
+  }));
+  for (const [setting, label, maxLength] of [["submit_label", "Submit button label", 60], ["success_message", "Success message", 240]]) {
+    const input = element("input", "", { maxLength });
+    appearance.set(setting, input);
+    designFields.append(fieldLabel(label, input));
+  }
+  design.append(element("summary", "Form styles and messages"), designFields);
+
+  function currentDefinition(isPublished = published.checked) {
+    const presentation = Object.fromEntries([...appearance].flatMap(([setting, input]) =>
+      input.value.trim() ? [[setting, input.value.trim()]] : []));
+    return { label: name.value, published: isPublished, fields, ...(Object.keys(presentation).length ? { presentation } : {}) };
+  }
   const copyKey = element("input", "", { type: "text", maxLength: 48 });
   const copy = button("Duplicate as draft", async () => {
     const stored = await call("forms", {
-      key: copyKey.value, revision: 0, definition: { label: name.value, published: false, fields },
+      key: copyKey.value, revision: 0, definition: currentDefinition(false),
     });
     selectStored(stored);
     notice.textContent = "Draft duplicated.";
@@ -145,17 +174,76 @@ function buildEditor(initialForms, templates, call, studio) {
   duplication.append(fieldLabel("New draft key", copyKey), copy);
   let fields = [];
   let revision = 0;
+  let draggedField;
 
-  function redraw() {
+  function orderFields(from, to, move = false) {
+    if (from < 0 || to < 0 || to >= fields.length || from === to) return false;
+    const reordered = fields.slice();
+    reordered.splice(to, 0, ...reordered.splice(from, 1));
+    const known = new Set();
+    for (const field of reordered) {
+      if (field.when && !known.has(field.when.field)) {
+        if (move) notice.textContent = "Keep a conditional field after the field it depends on.";
+        return false;
+      }
+      known.add(field.key);
+    }
+    if (move) { fields = reordered; redraw(to); notice.textContent = "Field moved."; }
+    return true;
+  }
+
+  function redraw(focus) {
     canvas.replaceChildren();
     fields.forEach((field, index) => {
       const row = element("fieldset");
       row.append(element("legend", field.label || `Field ${index + 1}`));
+      row.className = "editor-field";
+      const handle = button("Drag to move", () => {}, true);
+      handle.classList.add("field-handle");
+      handle.draggable = true;
+      handle.tabIndex = -1;
+      handle.addEventListener("dragstart", event => {
+        draggedField = field;
+        event.dataTransfer.setData("text/plain", "Form field");
+        event.dataTransfer.effectAllowed = "move";
+      });
+      handle.addEventListener("dragend", () => { draggedField = undefined; });
+      row.addEventListener("dragover", event => {
+        if (draggedField && draggedField !== field) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+        }
+      });
+      row.addEventListener("drop", event => {
+        if (!draggedField) return;
+        event.preventDefault();
+        orderFields(fields.indexOf(draggedField), index, true);
+        draggedField = undefined;
+      });
+      const actions = element("div", "", { className: "field-actions" });
+      const up = button("Move up", () => orderFields(index, index - 1, true), true);
+      const down = button("Move down", () => orderFields(index, index + 1, true), true);
+      up.disabled = !orderFields(index, index - 1);
+      down.disabled = !orderFields(index, index + 1);
+      actions.append(handle, up, down);
+      row.append(actions);
       const layout = element("div", "", { className: "grid" });
       const label = element("input", "", { value: field.label, maxLength: 120 });
       label.addEventListener("input", () => { field.label = label.value; });
       const fieldKey = element("input", "", { value: field.key, maxLength: 48 });
-      fieldKey.addEventListener("change", () => { field.key = fieldKey.value; redraw(); });
+      fieldKey.addEventListener("change", () => {
+        const next = fieldKey.value;
+        if (next === field.key) return;
+        if (fields.some(candidate => candidate.key === next)) {
+          fieldKey.value = field.key;
+          notice.textContent = "Field keys must be distinct.";
+          return;
+        }
+        const previous = field.key;
+        field.key = next;
+        for (const candidate of fields) if (candidate.when?.field === previous) candidate.when.field = next;
+        redraw(index);
+      });
       const type = chooser(fieldTypes.map((value) => [value, value]), field.type);
       type.addEventListener("change", () => {
         field.type = type.value;
@@ -178,14 +266,21 @@ function buildEditor(initialForms, templates, call, studio) {
           return [encoded, `${prior.label} = ${equals}`];
         });
       });
-      const visibility = chooser([["", "Always"], ...conditions], field.when ? JSON.stringify(field.when) : "");
+      const when = field.when ? JSON.stringify(field.when) : "";
+      if (when && !conditions.some(([value]) => value === when)) conditions.unshift([when, "Unavailable condition — choose a replacement"]);
+      const visibility = chooser([["", "Always"], ...conditions], when);
       visibility.addEventListener("change", () => {
         if (visibility.value) field.when = JSON.parse(visibility.value);
         else delete field.when;
       });
       layout.append(fieldLabel("Show this field when", visibility));
-      row.append(layout, button("Remove field", () => { fields.splice(index, 1); redraw(); }, true));
+      const remove = button("Remove field", () => { fields.splice(index, 1); redraw(); }, true);
+      remove.disabled = fields.some(candidate => candidate.when?.field === field.key);
+      if (remove.disabled) remove.title = "Change dependent field conditions before removing this field.";
+      row.append(layout, remove);
       canvas.append(row);
+      if (index === focus) handle.focus();
+
     });
   }
 
@@ -196,6 +291,7 @@ function buildEditor(initialForms, templates, call, studio) {
     name.value = form?.label ?? "";
     published.checked = form?.published ?? false;
     fields = structuredClone(form?.fields ?? []);
+    for (const [setting, input] of appearance) input.value = form?.presentation?.[setting] ?? "";
     copyKey.value = "";
     duplication.hidden = revision === 0;
     preview.replaceChildren();
@@ -225,6 +321,7 @@ function buildEditor(initialForms, templates, call, studio) {
     fieldLabel("Public title", name),
     fieldLabel("Form key", key),
     fieldLabel("Published", published),
+    design,
     canvas,
     button("Add field", () => {
       if (fields.length >= 24) throw new Error("A form can have at most 24 fields.");
@@ -235,17 +332,19 @@ function buildEditor(initialForms, templates, call, studio) {
     }, true),
     button("Save form", async () => {
       const stored = await call("forms", {
-        key: key.value, revision, definition: { label: name.value, published: published.checked, fields },
+        key: key.value, revision, definition: currentDefinition(),
       });
       selectStored(stored);
       notice.textContent = "Form saved.";
     }),
     button("Preview current form", () => {
       preview.replaceChildren();
-      const definition = formDefinition({ label: name.value, published: published.checked, fields });
-      const samples = element("fieldset");
+      const definition = formDefinition(currentDefinition());
+      const samples = element("fieldset", "", { className: presentationClass(definition.presentation) });
       samples.append(element("legend", definition.label + " preview"));
       renderFields(definition.fields, samples);
+      const submit = element("button", definition.presentation?.submit_label ?? "Submit", { disabled: true, className: "form-submit" });
+      samples.append(submit);
       preview.append(samples, button("Close preview", () => { preview.replaceChildren(); }, true));
     }, true),
     publishedLink,

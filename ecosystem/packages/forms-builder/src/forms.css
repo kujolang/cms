@@ -22,3 +22,20 @@ dl { margin: .4rem 0; }
 dt { font-weight: 650; }
 dd { margin: 0 0 .4rem; white-space: pre-wrap; }
 [hidden] { display: none !important; }
+details { margin-block: .7rem 1rem; }
+summary { font-weight: 700; cursor: pointer; margin-block-end: .55rem; }
+.field-actions { display: flex; flex-wrap: wrap; gap: .35rem; margin-block-end: .4rem; }
+.field-handle { cursor: grab; }
+.form-presentation.palette-forest { --form-button: #284d37; background: #ebf3e9; color: #1b3022; }
+.form-presentation.palette-ink { --form-button: #283e70; background: #edf1fa; color: #18233d; }
+.form-presentation.palette-sand { --form-button: #754124; background: #fff0dc; color: #38271e; }
+.form-presentation[class*="palette-"] { border-radius: .45rem; padding: 1rem; }
+.form-presentation .form-submit { background: var(--form-button, #284d37); }
+.form-presentation.density-compact label { margin-block-end: .4rem; }
+.form-presentation.density-comfortable label { margin-block-end: 1.15rem; }
+.form-presentation.layout-two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
+.form-presentation.layout-two-columns :is(label:has(textarea), .form-submit) { grid-column: 1 / -1; }
+.form-presentation.layout-two-columns .form-submit { justify-self: start; }
+@media (max-width: 34rem) {
+  .form-presentation.layout-two-columns { grid-template-columns: minmax(0, 1fr); }
+}

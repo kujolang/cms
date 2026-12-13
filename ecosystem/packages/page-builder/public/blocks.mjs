@@ -1,5 +1,32 @@
 export const schema = "kujo.cms.blocks/v1";
 
+export const pageDesign = Object.freeze({
+  palette: Object.freeze(["paper", "sand", "forest", "ink"]),
+  typeface: Object.freeze(["system", "serif"]),
+  rhythm: Object.freeze(["compact", "comfortable", "spacious"]),
+});
+
+export const blockDesign = Object.freeze({
+  surface: Object.freeze(["muted", "accent", "outlined"]),
+  padding: Object.freeze(["compact", "comfortable", "spacious"]),
+  alignment: Object.freeze(["start", "center", "end"]),
+  corners: Object.freeze(["square", "soft", "round"]),
+  width: Object.freeze(["narrow", "standard", "full"]),
+  text_size: Object.freeze(["small", "large"]),
+});
+
+function design(value, choices, path) {
+  if (value === undefined) return;
+  record(value, Object.keys(choices), path);
+  for (const [key, selection] of Object.entries(value)) {
+    if (!choices[key].includes(selection)) fail(path + "." + key, "choose a supported design value");
+  }
+}
+
+function classes(namespace, value = {}) {
+  return Object.entries(value).map(([key, choice]) => namespace + "-" + key.replaceAll("_", "-") + "-" + choice).join(" ");
+}
+
 const allowedFields = {
   text: ["text"],
   heading: ["level", "text"],
@@ -80,7 +107,8 @@ function button(value, path) {
 }
 
 export function validateDocument(document) {
-  record(document, ["schema", "blocks"], "document");
+  record(document, ["schema", "blocks", "appearance"], "document");
+  design(document.appearance, pageDesign, "document.appearance");
   if (document.schema !== schema) fail("document.schema", "unsupported block schema");
   let blockCount = 0;
   function visit(blocks, path, depth) {
@@ -90,8 +118,9 @@ export function validateDocument(document) {
       const at = `${path}[${index}]`;
       if (++blockCount > 150) fail(at, "document exceeds 150 blocks");
       if (typeof block?.type !== "string" || !Object.hasOwn(allowedFields, block.type)) fail(at, "unsupported block type");
-      record(block, ["type", ...allowedFields[block.type]], at);
-      const { type, ...fields } = block;
+      record(block, ["type", "style", ...allowedFields[block.type]], at);
+      const { type, style, ...fields } = block;
+      design(style, blockDesign, at + ".style");
       switch (type) {
         case "text":
         case "quotation":
@@ -174,35 +203,45 @@ const buttonHtml = (block, preview) => preview
   : `<a class="kujo-block-action" href="${escape(block.href)}">${escape(block.label)}</a>`;
 const paragraph = value => `<p>${escape(value)}</p>`;
 
+function renderBlock(block, preview) {
+  switch (block.type) {
+    case "text": return paragraph(block.text);
+    case "heading": return `<h${block.level}>${escape(block.text)}</h${block.level}>`;
+    case "image": return imageHtml(block, preview);
+    case "gallery": return `<div class="kujo-block-gallery">${block.images.map(image => imageHtml(image, preview)).join("")}</div>`;
+    case "video":
+      if (preview) return paragraph("Video preview unavailable · " + block.label);
+      return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="${escape(block.caption_language ?? "en")}" label="${escape(block.caption_label ?? "English")}" src="${escape(block.captions)}" default></video>`;
+    case "button": return buttonHtml(block, preview);
+    case "quotation":
+      return `<figure><blockquote${block.cite ? ` cite="${escape(block.cite)}"` : ""}>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
+    case "list": {
+      const tag = block.ordered ? "ol" : "ul";
+      return `<${tag}>${block.items.map(item => `<li>${escape(item)}</li>`).join("")}</${tag}>`;
+    }
+    case "columns":
+      return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column, preview)}</div>`).join("")}</div>`;
+    case "table":
+      return `<div class="kujo-block-table"><table><caption>${escape(block.caption)}</caption><thead><tr>${block.headers.map(value => `<th scope="col">${escape(value)}</th>`).join("")}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map((value, column) => block.row_headers && column === 0 ? `<th scope="row">${escape(value)}</th>` : `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    case "accordion":
+      return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
+    case "feature":
+      return `<section><h${block.heading_level ?? 2}>${escape(block.title)}</h${block.heading_level ?? 2}>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action, preview) : ""}</section>`;
+  }
+}
+
 function render(blocks, preview) {
   return blocks.map(block => {
-    switch (block.type) {
-      case "text": return paragraph(block.text);
-      case "heading": return `<h${block.level}>${escape(block.text)}</h${block.level}>`;
-      case "image": return imageHtml(block, preview);
-      case "gallery": return `<div class="kujo-block-gallery">${block.images.map(image => imageHtml(image, preview)).join("")}</div>`;
-      case "video":
-        if (preview) return paragraph("Video preview unavailable · " + block.label);
-        return `<video controls crossorigin="anonymous" preload="none" aria-label="${escape(block.label)}" src="${escape(block.src)}"><track kind="captions" srclang="${escape(block.caption_language ?? "en")}" label="${escape(block.caption_label ?? "English")}" src="${escape(block.captions)}" default></video>`;
-      case "button": return buttonHtml(block, preview);
-      case "quotation":
-        return `<figure><blockquote${block.cite ? ` cite="${escape(block.cite)}"` : ""}>${paragraph(block.text)}</blockquote>${block.attribution ? `<figcaption>${escape(block.attribution)}</figcaption>` : ""}</figure>`;
-      case "list": {
-        const tag = block.ordered ? "ol" : "ul";
-        return `<${tag}>${block.items.map(item => `<li>${escape(item)}</li>`).join("")}</${tag}>`;
-      }
-      case "columns":
-        return `<div class="kujo-block-columns">${block.columns.map(column => `<div>${render(column, preview)}</div>`).join("")}</div>`;
-      case "table":
-        return `<div class="kujo-block-table"><table><caption>${escape(block.caption)}</caption><thead><tr>${block.headers.map(value => `<th scope="col">${escape(value)}</th>`).join("")}</tr></thead><tbody>${block.rows.map(row => `<tr>${row.map((value, column) => block.row_headers && column === 0 ? `<th scope="row">${escape(value)}</th>` : `<td>${escape(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-      case "accordion":
-        return block.items.map(item => `<details><summary>${escape(item.label)}</summary>${render(item.blocks, preview)}</details>`).join("");
-      case "feature":
-        return `<section><h${block.heading_level ?? 2}>${escape(block.title)}</h${block.heading_level ?? 2}>${paragraph(block.text)}${block.image ? imageHtml(block.image, preview) : ""}${block.action ? buttonHtml(block.action, preview) : ""}</section>`;
-    }
+    const html = renderBlock(block, preview);
+    const names = classes("kujo-block", block.style);
+    return names ? `<div class="kujo-styled-block ${names}">${html}</div>` : html;
   }).join("\n");
 }
 
-export function renderDocument(document, { preview = false } = {}) {
-  return render(validateDocument(document).blocks, preview);
+export function renderDocument(document, { preview = false, title } = {}) {
+  validateDocument(document);
+  const heading = title === undefined ? "" : `<h1>${escape(title)}</h1>`;
+  const content = heading + render(document.blocks, preview);
+  const names = classes("kujo-page", document.appearance);
+  return names ? `<div class="kujo-designed-page ${names}">${content}</div>` : content;
 }

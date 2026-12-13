@@ -47,6 +47,15 @@ The template keys are `contact`, `service-inquiry`, and `demo-request`.
 In local fixtures use a separate Forms Builder service and database per site.
 Do not use the generic service to collect credentials or sensitive patient data.
 
+## Form appearance
+
+In the editor, open **Form styles and messages** to choose a palette, spacing,
+and field layout. Set the submit label and success message in the same panel.
+Preview uses the visitor controls and styles. Drag fields to reorder them or use
+the move buttons. Authors can move conditional fields only after their source
+fields and must clear dependent conditions before removing a source field.
+Styles and messages travel with each form revision and duplicated draft.
+
 ## Register with CMS
 
 Run `npm test` and `npm run package`. The versioned ZIP and detached SHA-256

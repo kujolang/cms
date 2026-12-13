@@ -110,3 +110,16 @@ iframe { display: block; flex: 0 0 auto; border: 1px solid var(--border); border
   .app-header { flex-wrap: wrap; gap: .4rem; }
   #status { flex-basis: 100%; text-align: left; }
 }
+
+.design-panel { margin-bottom: .85rem; }
+.design-panel[open] { max-width: none; }
+.design-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); align-items: end; gap: .55rem; }
+.design-controls button { justify-self: start; }
+.design-panel .design-controls { margin-top: .7rem; }
+.block-style { margin: 0 .7rem .7rem; padding: .6rem; border: 1px solid var(--border); border-radius: .5rem; }
+.block-style summary { font-weight: 650; cursor: pointer; }
+.block-style[open] .design-controls { margin-top: .55rem; }
+.preview-page article:has(> .kujo-designed-page) { padding: 0; }
+.preview-page .kujo-designed-page { min-block-size: 100vh; }
+
+.style-actions { margin-top: .55rem; }

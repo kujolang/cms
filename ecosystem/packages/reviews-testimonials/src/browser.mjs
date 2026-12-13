@@ -45,9 +45,9 @@ async function request(path, { bearer = "", body } = {}) {
 }
 
 if (form) {
+  const submit = form.querySelector("[type=submit]");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const submit = form.querySelector("[type=submit]");
     submit.disabled = true;
     try {
       const value = Object.fromEntries(new FormData(form));
@@ -59,6 +59,7 @@ if (form) {
     } catch (error) { notice.textContent = error.message; }
     finally { submit.disabled = false; }
   });
+  submit.disabled = false;
 }
 
 if (document.getElementById("unlock")) {
@@ -91,7 +92,19 @@ function buildCollections(operator, initial, workspace) {
   const list = element("ul");
   function addLink(item) {
     const row = element("li");
-    row.append(element("a", item.label, { href: "/reviews/" + encodeURIComponent(item.key) }));
+    const picker = element("details");
+    const palette = choose(["paper", "ink", "sand"], item.appearance?.palette ?? "paper");
+    const layout = choose(["grid", "stacked"], item.appearance?.layout ?? "grid");
+    let styleRevision = item.appearance_revision ?? 0;
+    picker.append(element("summary", "Collection styles"), label("Palette", palette), label("Layout", layout),
+      button("Save collection styles", async () => {
+        const updated = await operator("collections/" + encodeURIComponent(item.key) + "/appearance", {
+          expected_revision: styleRevision, palette: palette.value, layout: layout.value,
+        });
+        styleRevision = updated.appearance_revision;
+        notice.textContent = "Collection styles saved.";
+      }));
+    row.append(element("a", item.label, { href: "/reviews/" + encodeURIComponent(item.key) }), picker);
     list.append(row);
   }
   for (const item of initial) addLink(item);

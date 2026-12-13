@@ -31,9 +31,14 @@
         <div class="toolbar-actions">
           <label class="check-field"><input id="autosave" type="checkbox"> Autosave</label>
           <button id="undo" type="button" disabled>Undo</button>
+          <button id="redo" type="button" disabled>Redo</button>
           <button id="save" class="primary" type="button">Save draft</button>
         </div>
       </div>
+      <details id="design-panel" class="connection design-panel">
+        <summary>Page styles</summary>
+        <div id="page-design"></div>
+      </details>
       <p id="notice" class="notice" role="alert" hidden></p>
       <div class="workbench">
         <aside class="panel inserter" aria-labelledby="library-title">

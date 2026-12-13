@@ -77,6 +77,10 @@ function openDatabase(path) {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS collections (key TEXT PRIMARY KEY, label TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS collection_appearance (
+      key TEXT PRIMARY KEY REFERENCES collections(key), revision INTEGER NOT NULL,
+      palette TEXT NOT NULL, layout TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS reviews (
       id TEXT PRIMARY KEY, collection TEXT NOT NULL REFERENCES collections(key), author TEXT NOT NULL,
       title TEXT NOT NULL, body TEXT NOT NULL, rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
@@ -92,6 +96,13 @@ function openDatabase(path) {
     PRAGMA user_version = 1;
   `);
   return database;
+}
+
+function collectionView(row, operator = false) {
+  return { key: row.key, label: row.label,
+    ...(row.revision !== null && row.revision !== undefined && { appearance: { palette: row.palette, layout: row.layout } }),
+    ...(operator && { appearance_revision: row.revision ?? 0 }),
+  };
 }
 
 function origin(value) {
@@ -122,8 +133,11 @@ export function createReviewsServer({
   const database = openDatabase(resolve(databasePath));
   const sql = Object.fromEntries(Object.entries({
     insertCollection: "INSERT INTO collections(key,label) VALUES(?,?) ON CONFLICT(key) DO NOTHING",
-    collection: "SELECT * FROM collections WHERE key=?",
-    collections: "SELECT * FROM collections ORDER BY key LIMIT 100",
+    collection: "SELECT c.key, c.label, a.revision, a.palette, a.layout FROM collections c LEFT JOIN collection_appearance a ON a.key=c.key WHERE c.key=?",
+    collections: "SELECT c.key, c.label, a.revision, a.palette, a.layout FROM collections c LEFT JOIN collection_appearance a ON a.key=c.key ORDER BY c.key LIMIT 100",
+    startAppearance: "INSERT INTO collection_appearance(key,revision,palette,layout) VALUES(?,1,?,?) ON CONFLICT(key) DO NOTHING",
+    updateAppearance: "UPDATE collection_appearance SET revision=revision+1,palette=?,layout=? WHERE key=? AND revision=?",
+
     write: "INSERT INTO reviews(id,collection,author,title,body,rating,consent,evidence,issuer,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
     public: "SELECT * FROM reviews WHERE collection=? AND status='approved' AND (?=0 OR testimonial=1) ORDER BY created_at DESC,id DESC LIMIT 13 OFFSET ?",
     inbox: `SELECT r.*, COALESCE((SELECT MAX(sequence) FROM moderation WHERE review_id=r.id), 0) AS revision
@@ -230,11 +244,11 @@ export function createReviewsServer({
       const curated = kind === "testimonials";
       const rows = sql.public.all(key, curated ? 1 : 0, offset);
       const reviews = rows.slice(0, 12).map(projection);
-      if (version) return send(response, 200, { collection, items: reviews, offset,
+      if (version) return send(response, 200, { collection: collectionView(collection), items: reviews, offset,
         next_offset: rows.length > 12 && offset < 12_000 ? offset + 12 : null,
         ...(rows.length > 12 && offset === 12_000 && { truncated: true }),
       });
-      return send(response, 200, publicPage(collection, reviews, curated, offset, rows.length > 12), "text/html; charset=utf-8");
+      return send(response, 200, publicPage(collectionView(collection), reviews, curated, offset, rows.length > 12), "text/html; charset=utf-8");
     }
     if (request.headers.origin && request.headers.origin !== sameOrigin) throw new InputError("Origin is not allowed.", 403);
     if (visitor && visitor[1] && visitor[2] === "reviews" && method === "POST") {
@@ -269,7 +283,7 @@ export function createReviewsServer({
       return send(response, 401, { error: "Administration credentials required." }, undefined, { "www-authenticate": "Bearer" });
     }
     if (method === "GET" && pathname === "/v1/admin/summary") return send(response, 200, sql.stats.get());
-    if (method === "GET" && pathname === "/v1/admin/collections") return send(response, 200, { items: sql.collections.all() });
+    if (method === "GET" && pathname === "/v1/admin/collections") return send(response, 200, { items: sql.collections.all().map(row => collectionView(row, true)) });
     if (method === "POST" && pathname === "/v1/admin/collections") {
       const input = await parse(request);
       shape(input, ["key", "label"]);
@@ -278,6 +292,22 @@ export function createReviewsServer({
       const label = text(input.label, 1, 120, "Collection label");
       if (!sql.insertCollection.run(input.key, label).changes) throw new InputError("Collection already exists.", 409);
       return send(response, 201, { key: input.key, label });
+    }
+    const appearancePath = /^\/v1\/admin\/collections\/([a-z][a-z0-9_-]{1,47})\/appearance$/u.exec(pathname);
+    if (method === "POST" && appearancePath) {
+      const input = await parse(request);
+      shape(input, ["expected_revision", "palette", "layout"]);
+      if (!Number.isSafeInteger(input.expected_revision) || input.expected_revision < 0 ||
+          !["paper", "ink", "sand"].includes(input.palette) || !["grid", "stacked"].includes(input.layout)) {
+        throw new InputError("Choose a supported collection palette and layout with a valid revision.");
+      }
+      const key = appearancePath[1];
+      if (!sql.collection.get(key)) throw new InputError("Collection not found.", 404);
+      const written = input.expected_revision === 0
+        ? sql.startAppearance.run(key, input.palette, input.layout)
+        : sql.updateAppearance.run(input.palette, input.layout, key, input.expected_revision);
+      if (!written.changes) throw new InputError("Collection styles changed. Reopen the workspace before editing.", 409);
+      return send(response, 200, collectionView(sql.collection.get(key), true));
     }
     if (method === "GET" && pathname === "/v1/admin/inbox") {
       const status = searchParams.get("status") ?? "";

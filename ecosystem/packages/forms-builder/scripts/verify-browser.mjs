@@ -86,6 +86,15 @@ try {
   assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), false);
   assert.equal((await fetch(origin + "/forms/service-inquiry")).status, 404);
   await click("Close preview");
+  await evaluate(`
+    document.querySelector("details").open = true;
+    const byLabel = label => [...document.querySelectorAll("details label")].find(item => item.firstChild.textContent === label);
+    byLabel("Color palette").querySelector("select").value = "ink";
+    byLabel("Field layout").querySelector("select").value = "two_columns";
+    byLabel("Submit button label").querySelector("input").value = "Request quote";
+    byLabel("Success message").querySelector("input").value = "Thank you for your request.";
+    document.querySelector(".editor-field").querySelectorAll(".field-actions button")[2].click();
+  `);
   await evaluate(`document.querySelector('label:has(> input[type=checkbox]) input').click()`);
   await click("Save form");
   await waitText("Open published form");
@@ -97,19 +106,24 @@ try {
   const draft = items.find((item) => item.key === "inquiry-copy");
   assert.equal(draft.revision, 1);
   assert.equal(draft.published, false);
-  assert.deepEqual(draft.fields, items.find((item) => item.key === "service-inquiry").fields);
+  const original = items.find((item) => item.key === "service-inquiry");
+  assert.deepEqual(draft.fields, original.fields);
+  assert.equal(original.fields[0].key, "topic");
+  assert.deepEqual(draft.presentation, original.presentation);
+  assert.equal(original.presentation.submit_label, "Request quote");
   await send("Page.navigate", { url: origin + "/forms/service-inquiry" });
   await waitText("Request a service");
+  assert.equal(await evaluate("document.querySelector('form.palette-ink.layout-two-columns button[type=submit]').textContent"), "Request quote");
   assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), true);
   await evaluate(`const topic = document.querySelector("[name=topic]"); topic.value = "Quote"; topic.dispatchEvent(new Event("change", { bubbles: true }));`);
   assert.equal(await evaluate("document.querySelector('[name=postcode]').disabled"), false);
   await evaluate(`document.querySelector("[name=email]").value = "reader@example.test"; document.querySelector("[name=postcode]").value = "12345"; document.querySelector("[name=message]").value = "Please send a quote."; document.querySelector("button[type=submit]").click();`);
-  await waitText("Your response was received.");
+  await waitText("Thank you for your request.");
   const saved = items.find((item) => item.key === "service-inquiry");
   const edit = await fetch(origin + "/v1/admin/forms", { method: "POST",
     headers: { "content-type": "application/json", authorization: "Bearer " + bearer },
     body: JSON.stringify({ key: saved.key, revision: saved.revision, definition: {
-      label: saved.label, published: saved.published,
+      label: saved.label, published: saved.published, presentation: saved.presentation,
       fields: saved.fields.map(field => field.key === "postcode" ? { ...field, label: "Updated postcode label" } : field),
     } }),
   });

@@ -4,8 +4,8 @@
   "key": "forms_builder",
   "version": "1.0.0",
   "artifact": "forms-builder-1.0.0.zip",
-  "sha256": "6fc22fe5aa5e06ca81450861d3085fe807fbf90282083ee51a53a7303385cb1b",
-  "size_bytes": 34141,
+  "sha256": "e17595f763f0e92c212f10d885da412e0e7b52d59de559c39f735c2e7e490af5",
+  "size_bytes": 36704,
   "file_count": 17,
-  "expanded_bytes": 98516
+  "expanded_bytes": 107717
 }

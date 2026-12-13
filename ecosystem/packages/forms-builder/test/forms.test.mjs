@@ -270,3 +270,16 @@ test("a late failure from a second notification attempt cannot overwrite deliver
   assert.equal(receipt.notification, "sent");
   assert.equal(attempts, 2);
 });
+
+test("form presentation is bounded and optional", () => {
+  const definition = {
+    label: "Workshop",
+    published: false,
+    fields: [{ key: "name", label: "Name", type: "text", required: true }],
+  };
+  assert.deepEqual(formDefinition(definition), definition);
+  const presentation = { palette: "ink", layout: "two_columns", density: "compact", submit_label: "Reserve", success_message: "See you Saturday." };
+  assert.deepEqual(formDefinition({ ...definition, presentation }).presentation, presentation);
+  assert.throws(() => formDefinition({ ...definition, presentation: { palette: 'ink" style="color:red' } }), /supported form style/u);
+  assert.throws(() => formDefinition({ ...definition, presentation: { submit_label: "" } }), /submit_label/u);
+});

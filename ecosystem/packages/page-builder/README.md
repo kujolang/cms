@@ -10,9 +10,17 @@ All twelve Content Blocks have editors: headings, text, images, galleries,
 video, buttons, lists, quotes, columns, tables, accordions, and features.
 Choose a layout and switch between phone, tablet, and desktop preview
 widths. Expand the preview for more room. Duplicate or remove blocks,
-undo local changes, and save explicitly or enable autosave for CMS
+undo or redo local changes, and save explicitly or enable autosave for CMS
 revisions. Incomplete required fields keep the last valid preview visible
 until corrected.
+
+Open **Page styles** to set the palette, typeface, and block spacing.
+Use **Block styles** on any block for its surface, alignment, padding,
+corners, width, and text size. Copy and paste a block’s styles to carry the
+same treatment across a draft. Reset either level to the theme defaults.
+Styles are saved and restored with the same draft revisions as content.
+The style choices also render on published pages that load the current
+Content Blocks renderer and stylesheet.
 
 Register the pinned ZIP, activate Content Blocks and Page Builder, and
 run `npm start` with `CMS_ORIGIN` and optional

@@ -1,4 +1,9 @@
 export const fieldTypes = ["text", "email", "textarea", "select", "checkbox"];
+export const formDesign = Object.freeze({
+  palette: Object.freeze(["forest", "ink", "sand"]),
+  density: Object.freeze(["compact", "comfortable"]),
+  layout: Object.freeze(["stacked", "two_columns"]),
+});
 export const statusValues = ["new", "reviewed", "spam", "archived"];
 export const keyPattern = /^[a-z][a-z0-9_-]{1,47}$/;
 
@@ -28,7 +33,7 @@ function text(value, max, field) {
 }
 
 export function formDefinition(input) {
-  assertShape(input, ["label", "published", "fields"]);
+  assertShape(input, ["label", "published", "fields", "presentation"]);
   if (!Array.isArray(input.fields) || input.fields.length < 1 || input.fields.length > 24 ||
       typeof input.published !== "boolean") throw new FormError("Define 1–24 fields and a publication state.");
   const prior = new Map();
@@ -58,7 +63,21 @@ export function formDefinition(input) {
     prior.set(field.key, normalized);
     return normalized;
   });
-  return { label: text(input.label, 120, "label"), published: input.published, fields };
+  const definition = { label: text(input.label, 120, "label"), published: input.published, fields };
+  if (input.presentation !== undefined) {
+    assertShape(input.presentation, [...Object.keys(formDesign), "submit_label", "success_message"]);
+    const presentation = {};
+    for (const [key, value] of Object.entries(input.presentation)) {
+      if (Object.hasOwn(formDesign, key)) {
+        if (!formDesign[key].includes(value)) throw new FormError("Choose a supported form style.", 400, key);
+        presentation[key] = value;
+      } else {
+        presentation[key] = text(value, key === "submit_label" ? 60 : 240, key);
+      }
+    }
+    if (Object.keys(presentation).length) definition.presentation = presentation;
+  }
+  return definition;
 }
 
 export function isVisible(field, values) {

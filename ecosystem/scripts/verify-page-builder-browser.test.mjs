@@ -255,6 +255,33 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(await evaluate("document.querySelector('[data-block-type=columns] [data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
   await evaluate("document.getElementById('undo').click()");
   assert.equal(await evaluate("document.querySelector('#sections > .group > [data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
+  await evaluate(`
+    document.getElementById("design-panel").open = true;
+    {
+      const palette = document.querySelector('#page-design [data-design="palette"]');
+      palette.value = "forest";
+      palette.dispatchEvent(new Event("change"));
+    }
+    {
+      const block = document.querySelector('#sections > .group > [data-block-type="heading"]');
+      block.querySelector(".block-style").open = true;
+      const surface = block.querySelector('[data-design="surface"]');
+      surface.value = "accent";
+      surface.dispatchEvent(new Event("change"));
+    }
+  `);
+  assert.match(await evaluate("document.getElementById('preview').srcdoc"), /kujo-page-palette-forest[\s\S]*kujo-block-surface-accent/u);
+  await evaluate("document.getElementById('undo').click()");
+  assert.doesNotMatch(await evaluate("document.getElementById('preview').srcdoc"), /kujo-block-surface-accent/u);
+  await evaluate("document.getElementById('redo').click()");
+  assert.match(await evaluate("document.getElementById('preview').srcdoc"), /kujo-block-surface-accent/u);
+  await evaluate(`
+    const headingStyle = document.querySelector('[data-block-type="heading"] > .block-style');
+    [...headingStyle.querySelectorAll("button")].find(button => button.textContent === "Copy styles").click();
+    document.querySelector('[data-block-type="text"] > .block-style [data-paste-style]').click();
+  `);
+  assert.equal((await evaluate("document.getElementById('preview').srcdoc")).match(/kujo-block-surface-accent/gu).length, 2);
+  await evaluate("document.getElementById('undo').click()");
   await evaluate("document.getElementById('save').click()");
   await waitFor(() => evaluate("document.getElementById('status')?.textContent.startsWith('Saved revision ')"),
     "Saving a draft in Chromium did not create a revision");
@@ -263,10 +290,10 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   assert.equal(saved.status, "draft");
   assert.deepEqual(JSON.parse(saved.meta_json), {
     fixture: true,
-    blocks: { ...blocks, blocks: [
+    blocks: { ...blocks, appearance: { palette: "forest" }, blocks: [
       { type: "columns", columns: [[{ type: "text", text: "Bring a notebook." }], []] },
       ...blocks.blocks,
-      { type: "heading", level: 2, text: "Plan a spring workshop" },
+      { type: "heading", level: 2, text: "Plan a spring workshop", style: { surface: "accent" } },
     ] },
     page_builder: { layout: "narrow" },
   });
@@ -290,6 +317,16 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
     "Reopening with the current editor session failed");
   assert.equal(await evaluate("document.querySelector('[data-block-type=heading] [data-field=text]').value"), "Plan a spring workshop");
   assert.equal(await evaluate("document.querySelectorAll('.library-block').length"), 12);
+  assert.equal(await evaluate("document.querySelector('#page-design [data-design=palette]').value"), "forest");
+  await waitFor(async () => {
+    const { frameTree } = await send("Page.getFrameTree");
+    const styled = frameTree.childFrames?.find(({ frame }) => frame.url === "about:srcdoc");
+    if (!styled) return false;
+    const { executionContextId } = await send("Page.createIsolatedWorld", { frameId: styled.frame.id });
+    const colors = await send("Runtime.evaluate", { contextId: executionContextId, returnByValue: true, expression:
+      'Array.from(document.querySelectorAll(".kujo-page-palette-forest, .kujo-page-palette-forest p")).slice(0, 2).map(node => getComputedStyle(node).color)' });
+    return colors.result.value?.length === 2 && colors.result.value.every(value => value === "rgb(243, 249, 239)");
+  }, "Dark palette paragraph text did not inherit the contrasted foreground");
   await evaluate("document.getElementById('expand-preview').click()");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.composer')).display"), "none");
   await evaluate("document.getElementById('expand-preview').click()");

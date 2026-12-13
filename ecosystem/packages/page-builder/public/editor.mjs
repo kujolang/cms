@@ -1,4 +1,4 @@
-import { renderDocument } from "/blocks.mjs";
+import { blockDesign, pageDesign, renderDocument } from "/blocks.mjs";
 import { blockFields, blockTypes, button, element, field } from "/block-fields.mjs";
 
 const byId = id => document.getElementById(id);
@@ -10,14 +10,16 @@ const viewport = byId("viewport");
 const autosave = byId("autosave");
 const library = byId("library");
 const undo = byId("undo");
+const redo = byId("redo");
 const saveButton = byId("save");
 const maxGroupSize = 60;
 const maxDepth = 4;
 const status = message => { byId("status").textContent = message; };
 
-let entry, documentState, savedDocument, layout, activeSession, drag, inputGroup, timer, previewTimer;
-let history = [], saving = false, opening = false, previewValid = false;
+let entry, documentState, savedDocument, layout, activeSession, drag, inputGroup, timer, previewTimer, copiedStyle;
+let history = [], forwardHistory = [], saving = false, opening = false, previewValid = false;
 let rows = new WeakMap();
+let styleOpen = new WeakSet();
 
 async function api(id, value, session = activeSession) {
   const request = await fetch("/v1/drafts/" + id, {
@@ -32,10 +34,6 @@ async function api(id, value, session = activeSession) {
 
 function dirty() {
   return entry && (layout !== entry.layout || JSON.stringify(documentState) !== savedDocument);
-}
-
-function escaped(value) {
-  return element("span", "", value).innerHTML;
 }
 
 function showNotice(message) {
@@ -56,7 +54,7 @@ function blockError(error) {
 function picture() {
   clearTimeout(previewTimer);
   try {
-    const content = renderDocument(documentState, { preview: true });
+    const content = renderDocument(documentState, { preview: true, title: entry.title });
     previewValid = true;
     showNotice(entry.repair_required
       ? "This draft has invalid stored blocks. Add replacements and save manually to create a repair revision."
@@ -64,7 +62,7 @@ function picture() {
     const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
       '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;self&apos;; img-src &apos;self&apos;; form-action &apos;none&apos;">' +
       '<link rel="stylesheet" href="/blocks.css"><link rel="stylesheet" href="/page-builder.css"><body class="preview-page"><article class="layout-' +
-      layout + '"><h1>' + escaped(entry.title) + "</h1>" + content + "</article></body></html>";
+      layout + '">' + content + "</article></body></html>";
     if (preview.srcdoc !== html) preview.srcdoc = html;
   } catch (error) {
     previewValid = false;
@@ -78,8 +76,14 @@ function picture() {
   return previewValid;
 }
 
+function snapshot() {
+  return { document: structuredClone(documentState), layout };
+}
+
 function remember() {
-  history.push({ document: structuredClone(documentState), layout });
+  history.push(snapshot());
+  forwardHistory = [];
+  redo.disabled = true;
   if (history.length > 30) history.shift();
   undo.disabled = false;
 }
@@ -101,12 +105,15 @@ function edit(control, operation) {
   previewTimer = setTimeout(() => { picture(); schedule(); }, 140);
 }
 
-function structure(operation, focusBlock) {
+function structure(operation, focusBlock, focusDesign) {
   inputGroup = undefined;
   remember();
   operation();
   draw();
-  if (focusBlock) rows.get(focusBlock)?.focus();
+  if (focusDesign) {
+    const parent = focusBlock ? rows.get(focusBlock)?.closest(".block-card") : byId("page-design");
+    parent?.querySelector(`${focusBlock ? ":scope > .block-style " : ""}[data-design="${focusDesign}"]`)?.focus({ preventScroll: true });
+  } else if (focusBlock) rows.get(focusBlock)?.focus();
   picture();
   schedule();
 }
@@ -217,7 +224,7 @@ function renderGroup(group, ancestors = []) {
     head.append(title, actions);
     card.append(head, blockFields(block, {
       edit, structure, nested: child => renderGroup(child, [...ancestors, block]),
-    }));
+    }), blockStylePanel(block));
     rows.set(block, handle);
     panel.append(dropTarget(element("div", "drop-slot"), group, index, ancestors), card);
   });
@@ -234,9 +241,68 @@ function renderGroup(group, ancestors = []) {
   return panel;
 }
 
+const designLabels = {
+  palette: "Color palette", typeface: "Typeface", rhythm: "Block spacing",
+  surface: "Background", padding: "Inner spacing", alignment: "Text alignment",
+  corners: "Corners", width: "Block width", text_size: "Text size",
+};
+
+function designControls(target, property, options) {
+  const controls = element("div", "design-controls");
+  const settings = target[property] ?? {};
+  for (const [key, values] of Object.entries(options)) {
+    const control = element("select");
+    control.dataset.design = key;
+    control.add(new Option("Default", ""));
+    for (const value of values) {
+      control.add(new Option(value[0].toUpperCase() + value.slice(1), value));
+    }
+    control.value = settings[key] ?? "";
+    control.addEventListener("change", () => structure(() => {
+      const current = { ...target[property] };
+      if (control.value) current[key] = control.value;
+      else delete current[key];
+      if (Object.keys(current).length) target[property] = current;
+      else delete target[property];
+    }, target.type ? target : undefined, key));
+    controls.append(field(designLabels[key], control));
+  }
+  const reset = button("Reset styles", () => structure(() => { delete target[property]; }, target.type ? target : undefined));
+  reset.disabled = !Object.keys(settings).length;
+  controls.append(reset);
+  return controls;
+}
+
+function blockStylePanel(block) {
+  const panel = element("details", "block-style");
+  panel.open = Boolean(block.style) || styleOpen.has(block);
+  panel.addEventListener("toggle", () => {
+    if (panel.open) styleOpen.add(block);
+    else styleOpen.delete(block);
+  });
+  const actions = element("div", "block-actions style-actions");
+  const copyStyle = button("Copy styles", () => {
+    copiedStyle = { ...block.style };
+    for (const control of sections.querySelectorAll("[data-paste-style]")) control.disabled = false;
+    status("Block styles copied.");
+  });
+  copyStyle.disabled = !block.style;
+  const pasteStyle = button("Paste styles", () => {
+    styleOpen.add(block);
+    structure(() => { block.style = { ...copiedStyle }; }, block);
+    status("Block styles applied.");
+  });
+  pasteStyle.dataset.pasteStyle = "";
+  pasteStyle.disabled = !copiedStyle;
+  actions.append(copyStyle, pasteStyle);
+  panel.append(element("summary", "", "Block styles"), designControls(block, "style", blockDesign), actions);
+  return panel;
+}
+
 function draw() {
   rows = new WeakMap();
   sections.replaceChildren(renderGroup(documentState.blocks));
+  byId("page-design").replaceChildren(designControls(documentState, "appearance", pageDesign));
   const count = documentState.blocks.length;
   byId("block-count").textContent = count + (count === 1 ? " block" : " blocks");
 }
@@ -284,6 +350,9 @@ byId("open").addEventListener("submit", async event => {
     byId("session").required = false;
     byId("draft-help").textContent = "Enter a draft ID. Leave the session blank to reuse the current session.";
     history = [];
+    forwardHistory = [];
+    copiedStyle = undefined;
+    styleOpen = new WeakSet();
     inputGroup = undefined;
     documentState = structuredClone(entry.document);
     savedDocument = JSON.stringify(documentState);
@@ -319,17 +388,21 @@ byId("block-search").addEventListener("input", event => {
   for (const tile of library.children) tile.hidden = !tile.dataset.name.includes(query);
   byId("library-empty").hidden = [...library.children].some(tile => !tile.hidden);
 });
-undo.addEventListener("click", () => {
-  const prior = history.pop();
+function restore(from, to) {
+  const prior = from.pop();
   if (!prior) return;
+  to.push(snapshot());
   inputGroup = undefined;
   documentState = prior.document;
   layoutControl.value = layout = prior.layout;
   undo.disabled = !history.length;
+  redo.disabled = !forwardHistory.length;
   draw();
   picture();
   schedule();
-});
+}
+undo.addEventListener("click", () => restore(history, forwardHistory));
+redo.addEventListener("click", () => restore(forwardHistory, history));
 layoutControl.addEventListener("change", () => structure(() => { layout = layoutControl.value; }));
 viewport.addEventListener("change", picture);
 byId("expand-preview").addEventListener("click", event => {

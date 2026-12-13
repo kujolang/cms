@@ -1,5 +1,10 @@
 const keyPattern = /^[a-z0-9][a-z0-9-]{1,63}$/u;
 const pathPattern = /^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*)?$/u;
+const appearanceOptions = {
+  palette: ["light", "sand", "ink"],
+  placement: ["center", "bottom"],
+  width: ["compact", "standard", "wide"],
+};
 const timePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 
 function record(value, allowed) {
@@ -47,7 +52,7 @@ export function validatePromotions(input) {
   const seen = new Set();
   return Array.from(input, (item, index) => {
     const fail = () => { throw new Error("Invalid promotion at index " + index); };
-    if (!record(item, ["id", "campaign", "title", "description", "routes", "trigger", "cap", "starts_at", "ends_at", "requires_consent", "link", "exclude", "priority"])) fail();
+    if (!record(item, ["id", "campaign", "title", "description", "routes", "trigger", "cap", "starts_at", "ends_at", "requires_consent", "link", "exclude", "priority", "appearance"])) fail();
     if (typeof item.id !== "string" || !keyPattern.test(item.id) || seen.has(item.id) ||
         typeof item.campaign !== "string" || !keyPattern.test(item.campaign) ||
         !text(item.title, 100) || !text(item.description, 600) || typeof item.requires_consent !== "boolean") fail();
@@ -69,6 +74,13 @@ export function validatePromotions(input) {
     if (Object.hasOwn(item, "link")) {
       if (!record(item.link, ["label", "href"]) || !text(item.link.label, 80) || !safeLink(item.link.href)) fail();
       result.link = { label: item.link.label.trim(), href: safeLink(item.link.href) };
+    }
+    if (Object.hasOwn(item, "appearance")) {
+      if (!record(item.appearance, Object.keys(appearanceOptions))) fail();
+      for (const [key, value] of Object.entries(item.appearance)) {
+        if (!appearanceOptions[key].includes(value)) fail();
+      }
+      if (Object.keys(item.appearance).length) result.appearance = { ...item.appearance };
     }
     seen.add(item.id);
     return result;
@@ -108,7 +120,7 @@ export function previewPromotions(input, pathname, at, { explain = false } = {})
     const status = promotionStatus(promotion, pathname, now);
     if (!explain && status !== "eligible") return [];
     return [{ id, campaign, trigger, cap, requires_consent: requires_consent || cap.mode === "rolling",
-      ...(explain && { status, priority: promotion.priority ?? 0,
+      ...(explain && { status, priority: promotion.priority ?? 0, ...(promotion.appearance && { appearance: promotion.appearance }),
         ...(trigger.type === "delay" && { delay_fits_window: status === "eligible" && delayFitsWindow(promotion, now) }) }),
     }];
   });

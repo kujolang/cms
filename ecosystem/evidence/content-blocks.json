@@ -4,8 +4,8 @@
   "key": "content_blocks",
   "version": "1.0.0",
   "artifact": "content-blocks-1.0.0.zip",
-  "sha256": "1f2096f1be1b2f82813e3ffb3664079011f1db5eecbd35d39d7795419c0c8451",
-  "size_bytes": 12399,
+  "sha256": "48d845a510e6e3d179e6bf4dc77165ed2e9140367f04f9ba1cc0fb8819ba53e2",
+  "size_bytes": 14551,
   "file_count": 12,
-  "expanded_bytes": 27714
+  "expanded_bytes": 34969
 }

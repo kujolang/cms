@@ -31,3 +31,8 @@ A promotion can declare exclusion rules in `exclude`. Optional integer
 `priority` (0–100) breaks scheduling ties. Delay rules whose timers would
 finish outside the schedule are skipped. Add `--explain` to the offline
 preview to list route and schedule decisions and whether each delay fits.
+
+An optional `appearance` object selects `palette` (light, sand, or ink),
+`placement` (center or bottom), and `width` (compact, standard, or wide).
+The dialog still moves focus to the close control when it opens and returns
+focus when dismissed. A visible promotion closes at the scheduled end.

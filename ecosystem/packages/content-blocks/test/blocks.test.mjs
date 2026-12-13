@@ -81,3 +81,15 @@ test("sparse list items cannot serialize as null or vanish from rendering", () =
   assert.throws(() => renderDocument(doc({ type: "list", ordered: false, items: Array(1) })),
     /items\[0\]: array item is missing/u);
 });
+
+test("page and block design use bounded style classes and retain nested semantics", () => {
+  const text = { type: "text", text: "Open <Studio>", style: { surface: "accent", alignment: "center", padding: "spacious" } };
+  const input = { ...doc({ type: "columns", columns: [[text], []] }), appearance: { palette: "forest", rhythm: "compact" } };
+  const html = renderDocument(input);
+  assert.match(html, /^<div class="kujo-designed-page kujo-page-palette-forest kujo-page-rhythm-compact">/u);
+  assert.match(html, /kujo-block-surface-accent kujo-block-alignment-center kujo-block-padding-spacious"><p>Open &lt;Studio&gt;/u);
+  assert.throws(() => renderDocument({ ...input, appearance: { palette: 'ink" style="color:red' } }), /appearance\.palette/u);
+  assert.throws(() => renderDocument(doc({ ...text, style: { padding: "100px" } })), /style\.padding/u);
+  assert.throws(() => renderDocument(doc({ ...text, style: { css: "color:red" } })), /unsupported fields/u);
+  assert.equal(renderDocument(doc({ type: "text", text: "Existing" })), "<p>Existing</p>");
+});

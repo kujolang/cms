@@ -111,3 +111,13 @@ Moderators can narrow the inbox by exact `collection`, boolean
 response returns `next_offset` when there are more matching reviews.
 
 The public review and testimonial APIs return `next_offset` for the current collection and view. A null continuation with `truncated: true` indicates the API reached its supported offset ceiling.
+
+### Collection styles
+
+Choose **Collection styles** in the operator workspace to set a palette and
+a grid or stacked layout for each collection. The public reviews and
+testimonials pages share the saved appearance. The admin API accepts
+`POST /v1/admin/collections/<key>/appearance` with an `expected_revision`,
+`palette`, and `layout`. Reload the workspace if the server reports a revision
+conflict. Author text, moderation, consent, and customer verification are
+independent of appearance.

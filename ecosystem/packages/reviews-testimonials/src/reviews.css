@@ -21,3 +21,15 @@ button:disabled { opacity: .55; cursor: wait; }
 :focus-visible { outline: .19rem solid #77340a; outline-offset: .12rem; }
 #notice { min-height: 1.2rem; }
 .honeypot { position: absolute; left: -10000px; }
+
+.review-layout-stacked .list { grid-template-columns: minmax(0, 1fr); }
+.review-palette-sand { color: #392a1c; background: #fff0dc; }
+.review-palette-sand :is(article, section:not(.list)) { background: #fffbf4; border-color: #b7966d; }
+.review-palette-ink { color: #f1f4ff; background: #172037; color-scheme: dark; }
+.review-palette-ink :is(article, section:not(.list)) { background: #222f47; border-color: #7488a8; }
+.review-palette-ink a { color: #d3e3ff; }
+.review-palette-ink button { color: #172037; background: #d3e3ff; border-color: #d3e3ff; }
+.review-palette-ink label :is(input:not([type=checkbox]), select, textarea) { color: #172037; }
+.review-palette-ink :focus-visible { outline-color: #f6c879; }
+details { margin-block: .55rem; }
+summary { cursor: pointer; font-weight: 650; margin-block-end: .4rem; }
