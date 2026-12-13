@@ -1787,7 +1787,7 @@
       "release": {
         "receipt": "evidence/page-builder.json",
         "directory": "packages/page-builder/dist",
-        "version": "1.1.0",
+        "version": "1.0.0",
         "key": "page_builder"
       }
     },
