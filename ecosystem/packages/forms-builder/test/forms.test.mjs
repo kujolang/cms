@@ -283,3 +283,11 @@ test("form presentation is bounded and optional", () => {
   assert.throws(() => formDefinition({ ...definition, presentation: { palette: 'ink" style="color:red' } }), /supported form style/u);
   assert.throws(() => formDefinition({ ...definition, presentation: { submit_label: "" } }), /submit_label/u);
 });
+
+test("form definitions reject presentation values that are not JSON records", () => {
+  for (const presentation of [new Date(0), new Map()]) {
+    assert.throws(() => formDefinition({ ...definition, presentation }), /unsupported fields/u);
+  }
+  const presentation = Object.assign(Object.create(null), { palette: "sand" });
+  assert.deepEqual(formDefinition({ ...definition, presentation }).presentation, { palette: "sand" });
+});

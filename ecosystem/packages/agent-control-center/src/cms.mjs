@@ -13,7 +13,7 @@ export function gateway({ cmsOrigin, fetchImpl = fetch }) {
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new ControlError(viewStatus.includes(response.status) ? response.status : 503, "CMS did not allow or complete the operation.");
       }
       const result = json(await readBytes(response.body, 1024 * 1024));

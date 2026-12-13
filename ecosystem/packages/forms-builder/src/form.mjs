@@ -16,7 +16,9 @@ export class FormError extends Error {
 }
 
 function isObject(value) {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  if (!value || typeof value !== "object") return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 export function assertShape(value, fields) {

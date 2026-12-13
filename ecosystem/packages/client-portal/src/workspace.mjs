@@ -55,7 +55,15 @@ async function submission(request, updates) {
     throw new WorkspaceError(415, "Use the portal form to submit a response.");
   }
   const body = await bytes(request, maxForm, 413);
-  const fields = new URLSearchParams(body.toString("utf8"));
+  let encoded;
+  try {
+    encoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(body);
+    // URLSearchParams replaces malformed escapes and UTF-8. Validate before it decodes the fields.
+    decodeURIComponent(encoded);
+  } catch {
+    throw new WorkspaceError(400, "Use valid UTF-8 text in the portal form.");
+  }
+  const fields = new URLSearchParams(encoded);
   const names = updates ? ["request_id", "title", "body"] : ["request_id", "body"];
   if ([...fields].length !== names.length || names.some(name => fields.getAll(name).length !== 1) ||
       !uuidPattern.test(fields.get("request_id") ?? "") || !cleanText(fields.get("body"), 2000) ||
@@ -128,7 +136,7 @@ export function createPortalWorkspace({ siteOrigin, portalOrigin, resolveSession
       ...(payload && { body: JSON.stringify(payload) }),
     });
     if (response.ok) return response;
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     const messages = {
       400: "Check the submitted fields.", 401: "Sign in through this site to access Client Portal.",
       403: "Your project role cannot make this change.", 404: "This portal resource is unavailable.",
@@ -169,16 +177,16 @@ export function createPortalWorkspace({ siteOrigin, portalOrigin, resolveSession
       if (posting) {
         const payload = await submission(request, section === "updates");
         const result = await upstream(project + "/" + section, token, { payload });
-        await result.body?.cancel();
+        void result.body?.cancel().catch(() => {});
         send(response, 303, "", { Location: "/portal/projects/" + id + "#" + section });
       } else if (file) {
         const attachment = await upstream(project + "/files/" + file, token, { method: request.method });
         const name = attachment.headers.get("content-disposition");
         if (!/^attachment; filename="[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.[a-z0-9]{2,4}"$/u.test(name ?? "")) {
-          await attachment.body?.cancel();
+          void attachment.body?.cancel().catch(() => {});
           throw new WorkspaceError(503, "This file could not be verified.");
         }
-        if (request.method === "HEAD") await attachment.body?.cancel();
+        if (request.method === "HEAD") void attachment.body?.cancel().catch(() => {});
         const content = request.method === "HEAD" ? undefined : await bytes(attachment.body, maxAttachment, 503);
         send(response, 200, content, { "Content-Type": "application/octet-stream", "Content-Disposition": name });
       } else if (!id) {

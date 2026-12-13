@@ -84,7 +84,7 @@ test("P40 exact archive uses active CMS account sessions and isolates all projec
     return fetch(host + path, { method: form ? "POST" : "GET", redirect: "manual",
       headers: { ...(account && { Cookie: "fixture_session=" + account }),
         ...(form && { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" }) },
-      ...(form && { body: new URLSearchParams(form) }),
+      ...(form && { body: typeof form === "string" || Buffer.isBuffer(form) ? form : new URLSearchParams(form) }),
     });
   }
   assert.equal((await browserRequest("/portal", null)).status, 401);
@@ -98,6 +98,12 @@ test("P40 exact archive uses active CMS account sessions and isolates all projec
   assert.equal((await browserRequest(projectPath, outsiderId)).status, 404);
   assert.equal((await browserRequest(projectPath + "/files/outline", outsiderId)).status, 404);
   assert.equal((await browserRequest(projectPath + "/updates", clientId, update)).status, 403);
+  const malformed = "request_id=" + randomUUID() + "&body=";
+  for (const form of [malformed + "%C3", Buffer.concat([Buffer.from(malformed), Buffer.from([0xc3])])]) {
+    const response = await browserRequest(projectPath + "/messages", clientId, form);
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /valid UTF-8/u);
+  }
   const message = { request_id: randomUUID(), body: "<img src=x onerror=alert(1)> browser message" };
   assert.equal((await browserRequest(projectPath + "/messages", clientId, message, "https://outside.example")).status, 403);
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -108,6 +114,7 @@ test("P40 exact archive uses active CMS account sessions and isolates all projec
   const projectPage = await (await browserRequest(projectPath, staffId)).text();
   assert.equal(projectPage.match(/&lt;img src=x onerror=alert\(1\)&gt; browser message/gu)?.length, 1);
   assert.match(projectPage, /Post update/u);
+  assert.doesNotMatch(projectPage, /�/u);
   const received = await browserRequest(projectPath + "/files/outline", clientId);
   assert.equal(received.headers.get("content-disposition"), 'attachment; filename="outline.txt"');
   assert.deepEqual(Buffer.from(await received.arrayBuffer()), contents);

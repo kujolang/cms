@@ -19,14 +19,16 @@ function section(label) {
   return element;
 }
 async function api(path, body) {
-  const credential = session;
+  const current = session;
+  if (!current) return null;
   const response = await fetch("/v1/admin/" + path, {
     method: body ? "POST" : "GET",
-    headers: { authorization: "Bearer " + credential, ...(body && { "content-type": "application/json" }) },
+    headers: { authorization: "Bearer " + current.bearer, ...(body && { "content-type": "application/json" }) },
     body: body ? JSON.stringify(body) : undefined,
+    signal: current.controller.signal,
   });
   const data = await response.json();
-  if (session !== credential) return null;
+  if (session !== current) return null;
   if (!response.ok) throw new Error(data.error || "Request failed.");
   return data;
 }
@@ -117,7 +119,9 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = form.querySelector("button");
   button.disabled = true;
-  session = form.elements.session.value.trim();
+  session?.controller.abort();
+  const current = { bearer: form.elements.session.value.trim(), controller: new AbortController() };
+  session = current;
   form.reset();
   status.textContent = "Loading assignments…";
   try {
@@ -137,12 +141,15 @@ form.addEventListener("submit", async (event) => {
     }
     if (result.assignments.length) void show(result.assignments[0].key, result.agents);
   } catch (error) {
-    session = undefined;
-    status.textContent = error.message;
+    if (session === current) {
+      session = undefined;
+      status.textContent = error.message;
+    }
   } finally { button.disabled = false; }
 });
 
 close.addEventListener("click", () => {
+  session?.controller.abort();
   session = undefined;
   selection = undefined;
   panel.replaceChildren();

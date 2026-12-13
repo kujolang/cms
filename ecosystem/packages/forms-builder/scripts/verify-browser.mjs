@@ -75,6 +75,27 @@ try {
     await waitText("Design a form");
   }
 
+  await waitText("Administration bearer");
+  await evaluate(`
+    globalThis.originalFetch = globalThis.fetch;
+    globalThis.fetch = async (path, options) => {
+      const response = await globalThis.originalFetch(path, options);
+      if (path === "/v1/admin/forms") {
+        await new Promise(resolve => { globalThis.releaseWorkspace = resolve; });
+      }
+      return response;
+    };
+    document.querySelector("input[type=password]").value = ${JSON.stringify(bearer)};
+  `);
+  await click("Open workspace");
+  await eventually(() => evaluate('typeof globalThis.releaseWorkspace === "function"'));
+  await click("Lock");
+  await evaluate('globalThis.releaseWorkspace(); globalThis.fetch = globalThis.originalFetch; true;');
+  await eventually(() => evaluate('![...document.querySelectorAll("button")].find(button => button.textContent === "Open workspace").disabled'));
+  assert.equal(await evaluate('document.querySelector("#notice").textContent'), "Workspace locked.");
+  assert.equal(await evaluate('document.body.innerText.includes("Design a form")'), false);
+  assert.equal(await evaluate('document.querySelector("input[type=password]").value'), "");
+
   await unlock();
   await evaluate(`const template = [...document.querySelectorAll("select")].find((list) => [...list.options].some((option) => option.value === "service-inquiry")); template.value = "service-inquiry";`);
   await click("Start with template");

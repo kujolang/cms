@@ -29,19 +29,21 @@ function button(text, action) {
   target.addEventListener("click", async () => {
     target.disabled = true;
     try { await action(); }
-    catch (error) { notice.textContent = error.message; }
+    catch (error) { if (error.name !== "AbortError") notice.textContent = error.message; }
     finally { target.disabled = false; }
   });
   return target;
 }
 
-async function request(path, { bearer = "", body } = {}) {
+async function request(path, { bearer = "", body, signal } = {}) {
   const headers = bearer ? { authorization: "Bearer " + bearer } : {};
   if (body) headers["content-type"] = "application/json";
-  const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Request failed.");
-  return result;
+  try {
+    const response = await fetch(path, { method: body ? "POST" : "GET", headers, signal, body: body ? JSON.stringify(body) : undefined });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Request failed.");
+    return result;
+  } finally { signal?.throwIfAborted(); }
 }
 
 if (form) {
@@ -56,7 +58,7 @@ if (form) {
       });
       form.reset();
       notice.textContent = "Review received for moderation.";
-    } catch (error) { notice.textContent = error.message; }
+    } catch (error) { if (error.name !== "AbortError") notice.textContent = error.message; }
     finally { submit.disabled = false; }
   });
   submit.disabled = false;
@@ -65,22 +67,30 @@ if (form) {
 if (document.getElementById("unlock")) {
   const credential = document.getElementById("credential");
   const workspace = document.getElementById("workspace");
-  const operator = (path, body) => request("/v1/admin/" + path, { bearer: credential.value, body });
+  let session;
   const unlock = document.getElementById("unlock");
   document.getElementById("lock").addEventListener("click", () => {
+    session?.abort();
+    session = undefined;
     credential.value = "";
     workspace.replaceChildren();
     notice.textContent = "Workspace locked.";
   });
   unlock.addEventListener("click", async () => {
     unlock.disabled = true;
+    session?.abort();
+    workspace.replaceChildren();
+    const controller = new AbortController();
+    session = controller;
+    const bearer = credential.value.trim();
+    credential.value = "";
+    const operator = (path, body) => request("/v1/admin/" + path, { bearer, body, signal: controller.signal });
     try {
       const initial = await operator("collections");
-      workspace.replaceChildren();
       buildCollections(operator, initial.items, workspace);
       buildInbox(operator, workspace);
       notice.textContent = "Workspace open.";
-    } catch (error) { notice.textContent = error.message; }
+    } catch (error) { if (error.name !== "AbortError") notice.textContent = error.message; }
     finally { unlock.disabled = false; }
   });
 }

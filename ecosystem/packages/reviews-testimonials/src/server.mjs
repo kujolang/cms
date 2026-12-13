@@ -175,11 +175,11 @@ export function createReviewsServer({
         body: JSON.stringify({ collection, token }),
       });
       if (response.status === 404) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new InputError("The customer verification code could not be confirmed.", 422);
       }
       if (!response.ok || !response.body) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new Error("Evidence provider returned an unusable response.");
       }
       const chunks = [];

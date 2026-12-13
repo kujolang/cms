@@ -8,8 +8,10 @@ const appearanceOptions = {
 const timePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u;
 
 function record(value, allowed) {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value) &&
-    Object.keys(value).every((key) => allowed.includes(key)));
+  if (!value || typeof value !== "object") return false;
+  const prototype = Object.getPrototypeOf(value);
+  return (prototype === Object.prototype || prototype === null) &&
+    Object.keys(value).every((key) => allowed.includes(key));
 }
 function text(value, count) {
   return typeof value === "string" && value.trim() && value.length <= count &&

@@ -117,3 +117,11 @@ test("presentation presets are validated and remain visible in the operator prev
   assert.throws(() => validatePromotions([{ ...starting, appearance: { palette: 'light" style="color:red' } }]), /Invalid promotion/u);
   assert.throws(() => validatePromotions([{ ...starting, appearance: { background: "#000000" } }]), /Invalid promotion/u);
 });
+
+test("promotion appearance requires a JSON record", () => {
+  for (const appearance of [new Date(0), new Map()]) {
+    assert.throws(() => validatePromotions([{ ...starting, appearance }]), /Invalid promotion/u);
+  }
+  const appearance = Object.assign(Object.create(null), { palette: "ink" });
+  assert.deepEqual(validatePromotions([{ ...starting, appearance }])[0].appearance, { palette: "ink" });
+});

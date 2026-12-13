@@ -73,7 +73,7 @@ export async function createPopupServer({ cmsOrigin, config = [], fetcher = fetc
         redirect: "error", credentials: "omit", signal: AbortSignal.timeout(3500), headers: { Accept: "application/json" },
       });
       if (!result.ok || !result.body) {
-        await result.body?.cancel();
+        void result.body?.cancel().catch(() => {});
         throw new Error("CMS catalog unavailable");
       }
       const { ok, data } = await readBounded(result);

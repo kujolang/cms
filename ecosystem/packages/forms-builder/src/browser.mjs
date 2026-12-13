@@ -28,19 +28,21 @@ function button(label, action, secondary = false) {
   const control = element("button", label, { type: "button", className: secondary ? "secondary" : "" });
   control.addEventListener("click", async () => {
     control.disabled = true;
-    try { await action(); } catch (error) { notice.textContent = error.message; }
+    try { await action(); } catch (error) { if (error.name !== "AbortError") notice.textContent = error.message; }
     finally { control.disabled = false; }
   });
   return control;
 }
 
-async function api(path, { bearer = "", body } = {}) {
+async function api(path, { bearer = "", body, signal } = {}) {
   const headers = bearer ? { authorization: "Bearer " + bearer } : {};
   if (body) headers["content-type"] = "application/json";
-  const response = await fetch(path, { method: body ? "POST" : "GET", headers, body: body ? JSON.stringify(body) : undefined });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? "Request failed.");
-  return result;
+  try {
+    const response = await fetch(path, { method: body ? "POST" : "GET", headers, signal, body: body ? JSON.stringify(body) : undefined });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error ?? "Request failed.");
+    return result;
+  } finally { signal?.throwIfAborted(); }
 }
 
 function renderFields(fields, container) {
@@ -106,7 +108,7 @@ async function visitorForm(key) {
       form.reset();
       selectedValues();
       notice.textContent = definition.presentation?.success_message ?? "Your response was received.";
-    } catch (error) { notice.textContent = error.message; }
+    } catch (error) { if (error.name !== "AbortError") notice.textContent = error.message; }
     finally { submit.disabled = false; }
   });
 }
@@ -115,15 +117,23 @@ function admin() {
   const access = element("section");
   const credential = element("input", "", { type: "password", autocomplete: "off" });
   const studio = element("div");
-  const call = (path, body) => api("/v1/admin/" + path, { bearer: credential.value, body });
+  let session;
   const connect = button("Open workspace", async () => {
+    session?.abort();
+    studio.replaceChildren();
+    const controller = new AbortController();
+    session = controller;
+    const bearer = credential.value.trim();
+    credential.value = "";
+    const call = (path, body) => api("/v1/admin/" + path, { bearer, body, signal: controller.signal });
     const [forms, templates] = await Promise.all([call("forms"), call("templates")]);
     notice.textContent = "Workspace open.";
-    studio.replaceChildren();
     buildEditor(forms.items, templates.items, call, studio);
     buildInbox(call, studio);
   });
   access.append(fieldLabel("Administration bearer", credential), connect, button("Lock", () => {
+    session?.abort();
+    session = undefined;
     credential.value = "";
     studio.replaceChildren();
     notice.textContent = "Workspace locked.";
