@@ -131,6 +131,10 @@ export function createJournal({
           await upstream.body?.cancel();
           throw new Error(`CMS discovery returned HTTP ${upstream.status}`);
         }
+        if (!upstream.ok && type === "text/javascript") {
+          await upstream.body?.cancel();
+          return write(req, res, upstream.status, "text/plain", "");
+        }
         return write(req, res, upstream.status, type,
           req.method === "HEAD" ? (await upstream.body?.cancel(), "") : await readBounded(upstream, 4 * 1024 * 1024));
       }

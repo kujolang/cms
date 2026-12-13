@@ -4,8 +4,8 @@
   "key": "blueprint",
   "version": "1.0.0",
   "artifact": "cms-blueprint-theme-1.0.0.zip",
-  "sha256": "280c1868e1b48664d3d586b6e0fe50ccaf9c98a2139fa6d1ece0c278179f7a7d",
-  "size_bytes": 129381,
+  "sha256": "8c8f7347a43ad260368015410d77d224af64663519ae4f38bf65ddc90e6a47d9",
+  "size_bytes": 129580,
   "file_count": 26,
-  "expanded_bytes": 162639
+  "expanded_bytes": 163302
 }

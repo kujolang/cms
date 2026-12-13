@@ -1,8 +1,8 @@
 """Create a reproducible source ZIP for Journal."""
 import hashlib
 import json
-import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 root = Path(__file__).resolve().parent.parent
@@ -26,21 +26,24 @@ for name in package_directories:
     )
 
 for path in paths:
-    assert path.resolve().is_relative_to(root) and not path.is_symlink(), path
-assert len(paths) <= 2000, "Too many files for CMS archive ingestion"
-temporary = archive.with_suffix(".tmp")
-try:
+    if not path.resolve().is_relative_to(root) or path.is_symlink() or not path.is_file():
+        raise SystemExit(f"Invalid Journal package file: {path.relative_to(root)}")
+if len(paths) > 2000:
+    raise SystemExit("Too many files for CMS archive ingestion")
+with TemporaryDirectory(dir=output) as scratch:
+    temporary = Path(scratch) / archive.name
     with ZipFile(temporary, mode="w", compression=ZIP_STORED) as package:
         for path in sorted(paths):
             entry = ZipInfo(path.relative_to(root).as_posix(), (1980, 1, 1, 0, 0, 0))
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             package.writestr(entry, path.read_bytes())
-    contents = temporary.read_bytes()
-    assert len(contents) <= 16 * 1024 * 1024, "Package exceeds compressed size limit"
-    os.replace(temporary, archive)
-finally:
-    temporary.unlink(missing_ok=True)
-digest = hashlib.sha256(contents).hexdigest()
-archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n")
+    if temporary.stat().st_size > 16 * 1024 * 1024:
+        raise SystemExit("Package exceeds compressed size limit")
+    digest = hashlib.sha256(temporary.read_bytes()).hexdigest()
+    sidecar = archive.with_suffix(".zip.sha256")
+    staged_sidecar = Path(scratch) / sidecar.name
+    staged_sidecar.write_text(f"{digest}  {archive.name}\n")
+    temporary.replace(archive)
+    staged_sidecar.replace(sidecar)
 print(f"{archive.relative_to(root)} {digest}")

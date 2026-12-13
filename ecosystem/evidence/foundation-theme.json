@@ -4,8 +4,8 @@
   "key": "foundation",
   "version": "1.0.0",
   "artifact": "cms-foundation-theme-1.0.0.zip",
-  "sha256": "18269413ea450d9475179ad6c3f125afa3b757c7c154aa5fc226c39af9a5d64e",
-  "size_bytes": 243255,
+  "sha256": "319a65ac3d7ac730f82770bee65673545c3ba9b293ad4fd9afabc6368f218154",
+  "size_bytes": 243454,
   "file_count": 25,
-  "expanded_bytes": 276181
+  "expanded_bytes": 276844
 }

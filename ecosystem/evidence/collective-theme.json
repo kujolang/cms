@@ -4,8 +4,8 @@
   "key": "collective",
   "version": "1.0.0",
   "artifact": "cms-collective-theme-1.0.0.zip",
-  "sha256": "7d02cb53d747fe8c54b056602ef42e2b0b3f8293af9d4c042ba88334f0c93c49",
-  "size_bytes": 239307,
+  "sha256": "bbaa6985094651270dd7203455c2142a1aa6346b3c1df8dd1832a7c09aac3fd2",
+  "size_bytes": 239506,
   "file_count": 25,
-  "expanded_bytes": 273257
+  "expanded_bytes": 273920
 }

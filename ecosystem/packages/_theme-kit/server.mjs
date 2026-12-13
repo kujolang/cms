@@ -81,7 +81,10 @@ export function createThemeServer({ root, theme, cmsOrigin, siteOrigin, webmcp =
       if (type) {
         const upstream = await context.cms.fetchPublic(pathname === "/rss.xml" ? `/rss/content-type/${feedType}` : pathname,
           webmcp && discovery.has(pathname) ? searchParams : {});
-        if (upstream.status >= 500) throw new Error("CMS discovery is temporarily unavailable");
+        if (upstream.status >= 500) {
+          await upstream.body?.cancel();
+          throw new Error("CMS discovery is temporarily unavailable");
+        }
         if (!upstream.ok && type === mime.js) {
           await upstream.body?.cancel();
           return response(request, reply, upstream.status, "", "text/plain");

@@ -67,9 +67,11 @@ export function cmsClient(origin) {
       await response.body?.cancel();
       return null;
     }
-    const body = await readBounded(response, 4 * 1024 * 1024);
-    if (!response.ok) throw new Error(`CMS returned HTTP ${response.status}`);
-    const envelope = JSON.parse(body);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`CMS returned HTTP ${response.status}`);
+    }
+    const envelope = JSON.parse(await readBounded(response, 4 * 1024 * 1024));
     if (envelope.ok !== true || !envelope.data) throw new Error("Invalid CMS response");
     return envelope.data;
   }
@@ -89,10 +91,13 @@ export function cmsClient(origin) {
 
   async function entry(type, slug) {
     const result = await get(`/v1/entries/by-slug/${type}/${encodeURIComponent(slug)}`);
-    if (result?.status !== "published") return null;
+    if (result?.status !== "published" || result.content_type_key !== type || result.slug !== slug) return null;
     if (type === "page") return result;
-    const withTerms = await get(`/v1/entries/${Number(result.id)}`);
-    return withTerms?.status === "published" ? withTerms : null;
+    const id = Number(result.id);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    const withTerms = await get(`/v1/entries/${id}`);
+    return withTerms?.status === "published" && Number(withTerms.id) === id &&
+      withTerms.content_type_key === type && withTerms.slug === slug ? withTerms : null;
   }
 
   async function settings() {

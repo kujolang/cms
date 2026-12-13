@@ -73,10 +73,13 @@ export function delivery(cmsOrigin, signal) {
   async function entry(type, slug, terms = false) {
     if (!slugPattern.test(type) || !slugPattern.test(slug)) return null;
     const row = await get(`/v1/entries/by-slug/${type}/${slug}`, {}, true);
-    if (row?.status !== "published") return null;
+    if (row?.status !== "published" || row.content_type_key !== type || row.slug !== slug) return null;
     if (!terms) return row;
-    const expanded = await get(`/v1/entries/${Number(row.id)}`, {}, true);
-    return expanded?.status === "published" ? expanded : null;
+    const id = Number(row.id);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    const expanded = await get(`/v1/entries/${id}`, {}, true);
+    return expanded?.status === "published" && Number(expanded.id) === id &&
+      expanded.content_type_key === type && expanded.slug === slug ? expanded : null;
   }
 
   async function settingData(manifest) {

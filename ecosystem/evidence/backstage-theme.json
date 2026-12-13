@@ -4,8 +4,8 @@
   "key": "backstage",
   "version": "1.0.0",
   "artifact": "cms-backstage-theme-1.0.0.zip",
-  "sha256": "9ae0c279684c2eab4a44cda790bef5f6a99cd80ff5d7fbc835054b082b904686",
-  "size_bytes": 221888,
+  "sha256": "228debb800d49c74498012c1f5306fc4dc12c10b4140c15475976101df45223c",
+  "size_bytes": 222087,
   "file_count": 26,
-  "expanded_bytes": 258826
+  "expanded_bytes": 259489
 }
