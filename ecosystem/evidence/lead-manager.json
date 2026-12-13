@@ -4,8 +4,8 @@
   "key": "lead_manager",
   "version": "1.0.0",
   "artifact": "lead-manager-1.0.0.zip",
-  "sha256": "79e7c7319b7b3b13a3890b78805d6d59b34b9972d13bd55f62f9d19d473b7cbf",
-  "size_bytes": 21870,
+  "sha256": "48c250da1d5fa776114104ee4702274f901c6684d25879fb786c4a1f6a730420",
+  "size_bytes": 22035,
   "file_count": 14,
-  "expanded_bytes": 54701
+  "expanded_bytes": 55217
 }

@@ -91,6 +91,12 @@ Run `npm run build`, `npm test`, and `npm run package` there to validate source,
 exercise the example, and write the archive and `dist/release.json`.
 Keep the package file list explicit as source and assets are added. Use the
 extension CLI above to upgrade locally with a pinned archive.
+Plugin builders enforce the CMS archive size limits of 64 MiB expanded and
+16 MiB compressed before replacing a previous ZIP or release receipt. Theme
+builders enforce release checks even when Python optimization is enabled.
+Each package build stages its ZIP and receipt under the destination directory
+before publishing the files. Continue to verify the receipt digest before
+installing an artifact.
 
 The commerce starter renders products using the published content contract.
 Checkout is a separate integration. The webhook starter includes a signed

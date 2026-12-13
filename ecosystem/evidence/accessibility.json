@@ -4,8 +4,8 @@
   "key": "accessibility",
   "version": "1.0.0",
   "artifact": "accessibility-1.0.0.zip",
-  "sha256": "23a98f85a55e7968dc3de62360aae03fe598c5139ee0e0a12d29437d20474307",
-  "size_bytes": 12621,
+  "sha256": "0f785570b8130b71fee3f8ee217c058864ced5eab9f1f46c9582125c973ef4e2",
+  "size_bytes": 12802,
   "file_count": 12,
-  "expanded_bytes": 27990
+  "expanded_bytes": 28584
 }

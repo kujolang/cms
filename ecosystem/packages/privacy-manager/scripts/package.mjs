@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -16,15 +15,20 @@ const files = [
   "scripts/package.mjs", "scripts/verify-cms.mjs", "src/cli.mjs", "src/http.mjs",
   "src/server.mjs", "src/privacy.mjs", "test/privacy.test.mjs", "examples/policy.json",
 ];
-const staging = await mkdtemp(join(tmpdir(), "kujo-privacy-package-"));
+await mkdir(dist, { recursive: true });
+const staging = await mkdtemp(join(dist, ".package-"));
 try {
-  await mkdir(dist, { recursive: true });
   let expandedBytes = 0;
   for (const file of files) {
     const destination = join(staging, file);
     await mkdir(dirname(destination), { recursive: true });
-    await copyFile(join(root, file), destination);
-    expandedBytes += (await stat(destination)).size;
+    const source = join(root, file);
+    const info = await stat(source);
+    if (!info.isFile()) throw new Error(`Invalid package file: ${file}`);
+    expandedBytes += info.size;
+    if (expandedBytes > 64 * 1024 * 1024) throw new Error("Package exceeds CMS expanded size limit.");
+    await copyFile(source, destination);
+    if ((await stat(destination)).size !== info.size) throw new Error(`Package file changed during build: ${file}`);
     const fixedTime = new Date("2026-01-01T00:00:00Z");
     await utimes(destination, fixedTime, fixedTime);
   }
@@ -34,9 +38,10 @@ try {
     env: { ...process.env, TZ: "UTC" },
     stdio: "inherit",
   });
+  if ((await stat(stagedArchive)).size > 16 * 1024 * 1024) throw new Error("Package exceeds CMS compressed size limit.");
   const bytes = await readFile(stagedArchive);
-  await writeFile(archive, bytes);
-  await writeFile(join(dist, "release.json"), JSON.stringify({
+  const stagedReceipt = join(staging, "release.json");
+  await writeFile(stagedReceipt, JSON.stringify({
     schema: "kujo.cms.extension-release/v1",
     kind: "plugin",
     key: manifest.key,
@@ -47,6 +52,8 @@ try {
     file_count: files.length,
     expanded_bytes: expandedBytes,
   }, null, 2) + "\n");
+  await rename(stagedArchive, archive);
+  await rename(stagedReceipt, join(dist, "release.json"));
   process.stdout.write(archive + "\n");
 } finally {
   await rm(staging, { recursive: true, force: true });

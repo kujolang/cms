@@ -4,8 +4,8 @@
   "key": "redirect_manager",
   "version": "1.0.0",
   "artifact": "redirect-manager-1.0.0.zip",
-  "sha256": "6be455ef728db300491b7f5e8e7ef080fd8e766053e7a76c0a62133f9925612b",
-  "size_bytes": 25647,
+  "sha256": "2964a2a96376945e85e26b53605b7a030946bcccfc02d81dad61b666a0caf3d6",
+  "size_bytes": 25814,
   "file_count": 15,
-  "expanded_bytes": 68750
+  "expanded_bytes": 69270
 }

@@ -4,8 +4,8 @@
   "key": "client-portal",
   "version": "1.0.0",
   "artifact": "client-portal-1.0.0.zip",
-  "sha256": "3736c30a237f6b1ad1b49869af9b9d5cc51c577d00699715a954b46866ed93b3",
-  "size_bytes": 25439,
+  "sha256": "11a574090487b66b5be45acc290b9cf744f2436bf2fc650fa1d9c9bf8c289b80",
+  "size_bytes": 25624,
   "file_count": 16,
-  "expanded_bytes": 65030
+  "expanded_bytes": 65624
 }

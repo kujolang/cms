@@ -4,8 +4,8 @@
   "key": "custom_fields",
   "version": "1.0.0",
   "artifact": "custom-fields-1.0.0.zip",
-  "sha256": "be44d4d92ebfac1eb0ef6534ebe2238efb36559107f3200c85e580fa101e708c",
-  "size_bytes": 21092,
+  "sha256": "a85dfb6beeb97c7ae64e36d1ceafceadc5f912a20afaf06c498b2f4399364130",
+  "size_bytes": 21256,
   "file_count": 16,
-  "expanded_bytes": 52443
+  "expanded_bytes": 52958
 }

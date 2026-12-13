@@ -4,8 +4,8 @@
   "key": "media_manager",
   "version": "1.0.0",
   "artifact": "media-manager-1.0.0.zip",
-  "sha256": "63853652f0840b23fc6fd1c4fb2ff1aecd6321758b80b912aaf77f5f74cf31bf",
-  "size_bytes": 23296,
+  "sha256": "39d76d8386d22ac3cc14fa033083a555078b9f2770fdc2d8ea0bc99c48e5e20f",
+  "size_bytes": 23460,
   "file_count": 14,
-  "expanded_bytes": 61507
+  "expanded_bytes": 62030
 }

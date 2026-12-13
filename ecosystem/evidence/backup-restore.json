@@ -4,8 +4,8 @@
   "key": "backup_restore",
   "version": "1.0.0",
   "artifact": "backup-restore-1.0.0.zip",
-  "sha256": "9360b8f04390b39ea30d9d078750f3f876abe21ce7aa499460e167c5346066f4",
-  "size_bytes": 9320,
+  "sha256": "9439e5bf9a8f5549bf05ce16d007d7277189a134c9c31eac7b3c7c9c7b080bd2",
+  "size_bytes": 9507,
   "file_count": 8,
-  "expanded_bytes": 21551
+  "expanded_bytes": 22145
 }
