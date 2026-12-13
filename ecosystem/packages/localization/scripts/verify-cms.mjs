@@ -18,7 +18,6 @@ const adminBearer = secret();
 const probe = createServer().listen(0, "127.0.0.1");
 await once(probe, "listening");
 const port = probe.address().port;
-await new Promise((done) => probe.close(done));
 const origin = "http://127.0.0.1:" + port;
 const configuration = JSON.parse(await readFile(join(packageRoot, "examples/locales.json"), "utf8"));
 const routeProbe = createServer().listen(0, "127.0.0.1");
@@ -30,6 +29,7 @@ const connector = createLocalizationServer({ cmsOrigin: origin, statusBearer: ad
   siteOrigin: connectorOrigin, configuration });
 connector.listen(connectorPort, "127.0.0.1");
 await once(connector, "listening");
+await new Promise((done) => probe.close(done));
 const cms = spawn(process.env.KUJO_BIN ?? "kujo", ["run", "--interpreter", "backend/runtime/main.kujo"], {
   cwd: root,
   env: {
@@ -66,10 +66,11 @@ async function call(path, { method = "GET", body, token = bootstrapBearer, heade
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(5_000),
   }).catch(error => { throw new Error(method + " " + path + " did not return", { cause: error }); });
-  return { status: response.status, body: await response.json() };
+  return { path, status: response.status, body: await response.json() };
 }
 function check(response, status) {
-  assert.equal(response.status, status, response.body?.error?.code);
+  assert.equal(response.status, status, () => response.path + " returned HTTP " + response.status +
+    (typeof response.body?.error?.code === "string" ? " (" + response.body.error.code + ")" : ""));
   return response.body.data;
 }
 try {
@@ -78,7 +79,11 @@ try {
     if (spawnError) throw spawnError;
     if (cms.exitCode !== null) break;
     try {
-      ready = (await fetch(origin + "/health", { signal: AbortSignal.timeout(500) })).ok;
+      const response = await fetch(origin + "/v1/plugins", {
+        headers: { authorization: "Bearer " + bootstrapBearer }, signal: AbortSignal.timeout(500),
+      });
+      const payload = await response.json();
+      ready = response.ok && payload.ok === true && Array.isArray(payload.data?.items);
     } catch {}
     if (ready) break;
     await setTimeout(250);
