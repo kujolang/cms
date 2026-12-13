@@ -392,7 +392,8 @@ export function createFormsServer({
     if (method === "POST" && item) {
       if (item[2]) {
         assertShape(await requestBody(request), []);
-        return send(response, notify(item[1]) ? 202 : 409, { accepted: pending.has(item[1]) });
+        const accepted = pending.has(item[1]) || notify(item[1]);
+        return send(response, accepted ? 202 : 409, { accepted });
       }
       const body = await requestBody(request);
       assertShape(body, ["status"]);

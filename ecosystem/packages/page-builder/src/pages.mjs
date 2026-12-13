@@ -15,7 +15,8 @@ function composeHash(entry) {
 }
 function object(value) { return value && typeof value === "object" && !Array.isArray(value); }
 
-function page(entry) {
+function page(entry, id) {
+  if (entry && String(entry.id) !== String(id)) throw new PageError(503, "CMS returned a different draft");
   if (entry?.status !== "draft") throw new PageError(409, "Open a CMS draft to compose a page");
   let meta;
   try { meta = JSON.parse(entry.meta_json ?? "{}"); }
@@ -38,12 +39,12 @@ function preview(current) {
 }
 export function pageEditor(cms) {
   return {
-    async get(id) { return preview(page(await cms("/v1/entries/" + id))); },
+    async get(id) { return preview(page(await cms("/v1/entries/" + id), id)); },
     async save(id, input) {
       if (!input || Array.isArray(input) || Object.keys(input).length !== 3 ||
           !layoutNames.includes(input.layout) || typeof input.revision !== "string") throw new PageError(400, "Invalid draft composition");
       try { validateDocument(input.document); } catch (error) { throw new PageError(400, error.message); }
-      const current = page(await cms("/v1/entries/" + id));
+      const current = page(await cms("/v1/entries/" + id), id);
       if (current.revision !== input.revision) throw new PageError(409, "The CMS draft changed; reload before saving");
       if (!current.repairRequired && isDeepStrictEqual(input.document, current.document) && input.layout === current.layout) {
         return { ...preview(current), saved: false };
@@ -55,7 +56,7 @@ export function pageEditor(cms) {
       const written = await cms("/v1/entries/" + id + "/compose", "PATCH", {
         expected_updated_at: current.row.updated_at, expected_entry_sha256: current.contentHash, entry: { meta: next }, revision_note: "page_builder.compose",
       });
-      return { ...preview(page(written.entry)), saved: true, revision_id: written.revision.id };
+      return { ...preview(page(written.entry, id)), saved: true, revision_id: written.revision.id };
     },
   };
 }

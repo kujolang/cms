@@ -166,3 +166,24 @@ test("an explicitly null block document requires repair even when the replacemen
   assert.deepEqual(fixture.writes[0].entry.meta.blocks, { schema: document.schema, blocks: [] });
   assert.equal(fixture.writes[0].entry.meta.retained, true);
 });
+
+test("draft reads and compose receipts must identify the requested entry", async () => {
+  const draft = { id: 4, title: "Fixture draft", status: "draft", updated_at: "fixed", meta_json: "{}" };
+  let entry = { ...draft, id: 5 };
+  let writes = 0;
+  const editor = pageEditor(async (_path, method) => {
+    if (!method) return entry;
+    writes += 1;
+    return { entry: { ...draft, id: 5 }, revision: { id: 1 } };
+  });
+  await assert.rejects(editor.get("4"), { status: 503 });
+  entry = draft;
+  const { revision } = await editor.get("4");
+  const change = { revision, document, layout: "narrow" };
+  entry = { ...draft, id: 5 };
+  await assert.rejects(editor.save("4", change), { status: 503 });
+  assert.equal(writes, 0);
+  entry = draft;
+  await assert.rejects(editor.save("4", change), { status: 503 });
+  assert.equal(writes, 1);
+});

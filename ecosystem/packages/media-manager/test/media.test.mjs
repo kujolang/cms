@@ -75,3 +75,28 @@ test("collection detail, rename, no-op, filtering and versioned removal preserve
     assert.deepEqual(store.get(owner, "b").media_ids, [9]);
   } finally { store.close(); }
 });
+
+test("reports linked block assets including captions nested inside a layout", () => {
+  const matcher = buildUsageMatcher(row, "https://cms.example.test", "https://api.example.test");
+  const captions = "/assets/captions-en.vtt";
+  const captionMatch = buildUsageMatcher({ id: 8, storage_path: captions }, "https://cms.example.test", "https://api.example.test");
+  const blocks = [
+    { type: "button", href: url },
+    { type: "feature", action: { href: url } },
+    { type: "quotation", cite: url },
+    { type: "columns", columns: [[{ type: "video", captions }]] },
+    { type: "text", href: url, cite: url, captions: url, action: { href: url } },
+  ];
+  const entry = { meta_json: JSON.stringify({ blocks: { schema: "kujo.cms.blocks/v1", blocks } }) };
+  assert.deepEqual(entryUsage(entry, {}, matcher), {
+    matches: [
+      "meta.blocks.blocks[0].href",
+      "meta.blocks.blocks[1].action.href",
+      "meta.blocks.blocks[2].cite",
+    ],
+    truncated: false,
+  });
+  assert.deepEqual(entryUsage(entry, {}, captionMatch), {
+    matches: ["meta.blocks.blocks[3].columns[0][0].captions"], truncated: false,
+  });
+});

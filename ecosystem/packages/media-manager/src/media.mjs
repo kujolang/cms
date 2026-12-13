@@ -122,10 +122,15 @@ export function entryUsage(entry, model, match) {
           return;
         }
         if (!record(value)) return;
+        if (value.type === "feature" && record(value.action) && match.url(value.action.href)) emit(path + ".action.href");
         for (const [key, item] of Object.entries(value)) {
           if (!/^[a-z][a-z0-9_]{0,63}$/u.test(key)) continue;
           const next = path + "." + key;
-          if (["src", "url", "poster"].includes(key) && match.url(item)) emit(next);
+          const urlField = ["src", "url", "poster"].includes(key) ||
+            (value.type === "button" && key === "href") ||
+            (value.type === "quotation" && key === "cite") ||
+            (value.type === "video" && key === "captions");
+          if (urlField && match.url(item)) emit(next);
           else if (key === "media_id" && match.mediaId(item)) emit(next);
           else if (Array.isArray(item) || record(item)) visit(item, next, depth + 1);
         }

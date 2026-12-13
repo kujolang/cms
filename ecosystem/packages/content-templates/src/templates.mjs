@@ -140,7 +140,7 @@ export function prepareTemplate(raw, variables, entrySlug) {
   const title = renderText(raw.title, "template.title", 220, 2);
   const excerpt = renderText(raw.excerpt ?? "", "template.excerpt", 500, 0);
   if (!Array.isArray(raw.sections) || !raw.sections.length || raw.sections.length > 20) fail("template.sections", "expected 1 to 20 sections");
-  const sections = raw.sections.flatMap((section, index) => {
+  const sections = Array.from(raw.sections).flatMap((section, index) => {
     const path = "template.sections[" + index + "]";
     record(section, path, sectionFields);
     const level = Object.hasOwn(section, "heading_level") ? section.heading_level : 2;

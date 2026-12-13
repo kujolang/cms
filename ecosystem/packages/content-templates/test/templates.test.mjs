@@ -167,3 +167,9 @@ test("template reuse identifies changed drafts without writing them again", asyn
   assert.equal(current.body, "An editor's revision.");
   assert.equal(writes, 1);
 });
+
+test("template preparation rejects an omitted section instead of silently losing it", () => {
+  const sections = [...definition.sections];
+  sections.length += 1;
+  assert.throws(() => prepare({ sections }), /template\.sections\[\d+\]: expected an object/u);
+});

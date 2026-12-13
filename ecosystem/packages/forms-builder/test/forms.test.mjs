@@ -291,3 +291,34 @@ test("form definitions reject presentation values that are not JSON records", ()
   const presentation = Object.assign(Object.create(null), { palette: "sand" });
   assert.deepEqual(formDefinition({ ...definition, presentation }).presentation, { palette: "sand" });
 });
+
+test("a repeated operator notification request acknowledges the in-flight delivery", async t => {
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  let requests = 0;
+  const { boot } = await fixture(t, {
+    notificationUrl: "https://operator.example.test/notifications",
+    notificationKey: "fixture-notification-key-0123456789",
+    fetchImpl: async () => {
+      requests += 1;
+      started.resolve();
+      await finish.promise;
+      return new Response(null, { status: 204 });
+    },
+  });
+  const { operator, save, submit } = await boot();
+  try {
+    await save(0);
+    assert.equal((await submit({ email: "private@example.test", topic: "General" })).status, 202);
+    await started.promise;
+    const { items: [{ id }] } = await (await operator("inbox")).json();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await operator(`inbox/${id}/notify`, {});
+      assert.equal(response.status, 202);
+      assert.deepEqual(await response.json(), { accepted: true });
+    }
+    assert.equal(requests, 1);
+  } finally {
+    finish.resolve();
+  }
+});
