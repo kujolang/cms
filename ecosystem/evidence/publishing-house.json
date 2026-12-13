@@ -4,8 +4,8 @@
   "key": "publishing_house",
   "version": "1.0.0",
   "artifact": "publishing-house-1.0.0.zip",
-  "sha256": "c9a011a651a81a745f115595407469aede63518a00c30cb41de79023fd59def2",
-  "size_bytes": 15759,
+  "sha256": "93b79c9780d89b610efacb89c9f398f5da906e6ebcc938e7ad39d89bbf060631",
+  "size_bytes": 15995,
   "file_count": 11,
-  "expanded_bytes": 37415
+  "expanded_bytes": 38018
 }

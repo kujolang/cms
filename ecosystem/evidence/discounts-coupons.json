@@ -4,8 +4,8 @@
   "key": "discounts_coupons",
   "version": "1.0.0",
   "artifact": "discounts-coupons-1.0.0.zip",
-  "sha256": "8633d5bda4ec684f71f3a25b8546dadf6b5dbf67884e7e5935486c3487f95519",
-  "size_bytes": 21177,
+  "sha256": "ab09a9b821c5fbe3a1d365d1f84ca395f4b28020d1792f980bb3d8c420569ae2",
+  "size_bytes": 21413,
   "file_count": 15,
-  "expanded_bytes": 53395
+  "expanded_bytes": 53998
 }

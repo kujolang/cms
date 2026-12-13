@@ -38,7 +38,7 @@ export function editorialProvider({ providerOrigin, apiKey, model, fetcher = fet
       headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!reply.ok) { await reply.body?.cancel(); throw new EditorialError(503, "The configured editorial provider is unavailable"); }
+    if (!reply.ok) { void reply.body?.cancel().catch(() => {}); throw new EditorialError(503, "The configured editorial provider is unavailable"); }
     if (!reply.body) throw new EditorialError(422, "Editorial provider did not return a valid proposal");
     let size = 0;
     const chunks = [];

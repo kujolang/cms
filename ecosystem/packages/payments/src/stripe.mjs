@@ -37,7 +37,7 @@ export function stripeTestProvider({ key, webhookSecret, siteUrl, fetchImpl = fe
       throw new PaymentError("Stripe operation needs retry or reconciliation.", 503);
     }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new PaymentError("Stripe operation needs retry or reconciliation.", 503);
     }
     return readJson(response);

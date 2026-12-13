@@ -58,7 +58,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         credentials: "omit", redirect: "error", signal: AbortSignal.timeout(5000),
       });
       if (!response.ok) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         if ([401, 403, 404].includes(response.status)) throw new CheckoutError(response.status, "CMS record is unavailable");
         throw new Error("CMS request failed");
       }

@@ -52,7 +52,7 @@ function checkoutClient(base, bearer, fetchImpl) {
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok || !response.body) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new Error("Checkout request was not accepted.");
       }
       return await readJson(response.body, 32 * 1024);

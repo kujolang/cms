@@ -37,7 +37,7 @@ export function stripeBilling({ stripeKey, webhookSecret, siteUrl, fetchImpl = f
         body: parameters ? new URLSearchParams(parameters) : undefined,
       });
       if (!response.ok) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new Error("Stripe did not accept the request.");
       }
       return parse(await readBytes(response.body, 128 * 1024));

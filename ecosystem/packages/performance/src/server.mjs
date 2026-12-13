@@ -86,7 +86,7 @@ export function createPerformanceServer({ cmsOrigin, publicOrigin, profile, cach
             headers: { authorization: "Bearer " + cacheToken, "content-type": "application/json" },
             body: JSON.stringify({ paths }),
           });
-          await result.body?.cancel();
+          void result.body?.cancel().catch(() => {});
           if (result.status !== 204) return send(response, 502, { error: "Cache adapter did not confirm invalidation" });
           snapshot = undefined;
           previous = undefined;

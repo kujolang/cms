@@ -14,7 +14,7 @@ async function service(base, path, payload, bearer) {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     if ([400,404,409,422].includes(response.status)) throw new CheckoutError(409, "A checkout quote changed or is unavailable");
     throw new CheckoutError(503, "A checkout service is temporarily unavailable");
   }

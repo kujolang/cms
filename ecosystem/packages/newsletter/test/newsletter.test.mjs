@@ -286,3 +286,15 @@ test("a local write failure leaves the accepted provider attempt recoverable", a
     assert.equal(ids[0], ids[1]);
   } finally { db.close(); store.close(); }
 });
+
+test("provider body cleanup cannot erase a terminal email rejection", async () => {
+  let canceled = false;
+  const send = resendSender({ apiKey: "fixture-key", from: "news@example.test", postalAddress: "1 Fixture Road",
+    fetcher: async () => new Response(new ReadableStream({ cancel() {
+      canceled = true;
+      throw new Error("Body interrupted");
+    } }), { status: 422 }),
+  });
+  await assert.rejects(send({ id: "job-1" }), { message: "Email provider HTTP 422.", retryable: false });
+  assert.equal(canceled, true);
+});

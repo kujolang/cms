@@ -42,7 +42,7 @@ async function upstream(base, path, headers) {
     headers,
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     if ([401, 403, 404].includes(response.status)) return null;
     throw new Error("Upstream is unavailable");
   }

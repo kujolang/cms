@@ -4,8 +4,8 @@
   "key": "automation",
   "version": "1.0.0",
   "artifact": "automation-1.0.0.zip",
-  "sha256": "1e258a552e8b749d33d47297cf32fc04b5530bad8fffd36179f21442bb3f5a93",
-  "size_bytes": 30081,
+  "sha256": "d2d59db40250dac009e65aed18765f8fb8a8736ce37941e851cead2579f2183e",
+  "size_bytes": 30088,
   "file_count": 18,
-  "expanded_bytes": 77610
+  "expanded_bytes": 77625
 }

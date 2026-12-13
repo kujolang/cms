@@ -13,7 +13,7 @@ function rejected() {
 
 async function boundedJson(response) {
   if (!response.ok || !response.body) {
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     if ([400, 422].includes(response.status)) throw new TaxError(422, "Stripe Tax could not calculate this destination");
     throw new TaxError(503, "Stripe Tax sandbox is unavailable");
   }

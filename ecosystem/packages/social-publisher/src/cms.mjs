@@ -12,7 +12,7 @@ export function cmsDeliveryGate(address, fetchImpl = fetch) {
         redirect: "error", signal: AbortSignal.timeout(4500),
       });
       if (!response.ok) {
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         throw new Error("CMS catalog unavailable.");
       }
       catalog = json(await readBytes(response.body, 4 * 1024 * 1024));
@@ -43,7 +43,7 @@ export function cmsAuth(address, fetchImpl = fetch) {
       });
     } catch { throw new SocialError(503, "CMS identity service unavailable."); }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new SocialError([401, 403].includes(response.status) ? 401 : 503, "CMS identity service refused the request.");
     }
     let envelope;

@@ -15,7 +15,7 @@ export function commerceBridge({ baseUrl, bearer, fetchImpl = fetch }) {
     try { response = await fetchImpl(base + path, request); }
     catch { throw new PaymentError("Commerce is temporarily unavailable.", 503); }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       if (response.status === 404) throw new PaymentError("Commerce order not found.", 404);
       throw new PaymentError("Commerce could not accept the operation.", 502);
     }

@@ -38,8 +38,9 @@ async function readCsv(path) {
 
 async function readOutput(response, limit) {
   if (!response.body) return "";
-  if (Number(response.headers.get("content-length")) > limit) {
-    await response.body.cancel();
+  const encoding = response.headers.get("content-encoding")?.trim().toLowerCase();
+  if ((!encoding || encoding === "identity") && Number(response.headers.get("content-length")) > limit) {
+    void response.body.cancel().catch(() => {});
     throw new Error("Redirect Manager response exceeds its size limit.");
   }
   const decoder = new TextDecoder("utf-8", { fatal: true });

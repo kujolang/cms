@@ -13,7 +13,7 @@ export function membershipsBridge({ site, key, fetchImpl = fetch }) {
         active_until: record.active_until === null ? null : new Date(record.active_until).toISOString() }),
     });
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new Error("Memberships declined the entitlement revision.");
     }
     const confirmation = parse(await readBytes(response.body, 8192));

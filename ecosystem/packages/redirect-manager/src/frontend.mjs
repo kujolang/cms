@@ -5,7 +5,7 @@ const CONNECTOR_LIMIT = 2_048;
 
 async function readBoundedJson(response, maxBytes) {
   if (!response.ok || !response.body) {
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => {});
     return null;
   }
   let total = 0;

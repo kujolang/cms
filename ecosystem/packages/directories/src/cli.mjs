@@ -31,7 +31,7 @@ async function api(base, path, body) {
   const result = await fetch(base + path, { method: body ? "POST" : "GET", headers,
     ...(body && { body: JSON.stringify(body) }), redirect: "error", signal: AbortSignal.timeout(10000) });
   if (!result.ok) {
-    await result.body?.cancel();
+    void result.body?.cancel().catch(() => {});
     throw new Error(`CMS returned HTTP ${result.status}`);
   }
   const reader = result.body.getReader();
@@ -43,7 +43,7 @@ async function api(base, path, body) {
       if (done) break;
       size += value.length;
       if (size > 4 * 1024 * 1024) {
-        await reader.cancel();
+        void reader.cancel().catch(() => {});
         throw new Error("CMS directory response exceeds 4 MiB");
       }
       bytes.push(Buffer.from(value));

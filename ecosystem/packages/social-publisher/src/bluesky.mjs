@@ -46,7 +46,7 @@ export function blueskyProvider({ baseUrl, appPassword, accountId, account, fixt
       });
     } catch { throw uncertain(); }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
+      void response.body?.cancel().catch(() => {});
       if (response.status === 429) throw new DeliveryError("retry", "provider_rate_limited");
       if ([401, 403].includes(response.status)) throw new DeliveryError("failed", "provider_account_unauthorized");
       if (writing || response.status >= 500) throw uncertain();

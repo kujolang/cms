@@ -16,8 +16,18 @@ export async function fetchJson(url, { maxBytes = 32768, signal = AbortSignal.ti
     headers,
   });
   if (!response.ok || !response.body) {
-    await response.body?.cancel();
+    // Discarding an unread body must not replace the HTTP status.
+    void response.body?.cancel().catch(() => {});
     return { status: response.status, data: null };
+  }
+  const encoding = response.headers.get("content-encoding");
+  const length = response.headers.get("content-length");
+  // Compressed Content-Length describes transfer bytes. Keep enforcing the
+  // decoded limit in the loop even when an identity length is available.
+  if ((!encoding || encoding.toLowerCase() === "identity") && /^\d+$/u.test(length ?? "") &&
+      Number(length) > maxBytes) {
+    void response.body.cancel().catch(() => {});
+    throw new Error("Response exceeds the configured response limit.");
   }
   let bytes = 0;
   const decoder = new TextDecoder("utf-8", { fatal: true });

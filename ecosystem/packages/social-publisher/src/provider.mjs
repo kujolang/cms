@@ -23,7 +23,7 @@ export function mastodonProvider({ baseUrl, token, accountId, account, fixture =
       });
     } catch { throw new DeliveryError(body ? "needs_review" : "retry", body ? "provider_outcome_unknown" : "provider_check_unavailable"); }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       if (response.status === 429) throw new DeliveryError("retry", "provider_rate_limited");
       if ([401, 403].includes(response.status)) throw new DeliveryError("failed", "provider_account_unauthorized");
       if (body && response.status >= 500) throw new DeliveryError("needs_review", "provider_outcome_unknown");

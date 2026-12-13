@@ -38,7 +38,7 @@ export function resendSender({ apiKey, from, postalAddress, fetcher = fetch }) {
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       const error = new Error("Email provider HTTP " + response.status + ".");
       error.retryable = response.status >= 500 || [409, 429].includes(response.status);
       throw error;

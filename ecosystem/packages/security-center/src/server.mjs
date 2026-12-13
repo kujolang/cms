@@ -36,7 +36,7 @@ export function createSecurityCenter({ cmsOrigin, activityOrigin, configuration,
   async function anonymous(path) {
     try {
       const response = await fetch(base + path, { signal: AbortSignal.timeout(3500), redirect: "manual", credentials: "omit" });
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       return response.status;
     } catch {
       return null;

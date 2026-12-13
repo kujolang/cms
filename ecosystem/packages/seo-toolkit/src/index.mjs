@@ -131,13 +131,12 @@ async function readResponse(response) {
       if (done) break;
       bytes += value.length;
       if (bytes > 4 * 1024 * 1024) {
-        await reader.cancel();
         throw new Error("SEO audit response exceeds 4 MiB");
       }
       text += decoder.decode(value, { stream: true });
     }
   } catch (error) {
-    await reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {});
     throw error;
   } finally { reader.releaseLock(); }
   return JSON.parse(text + decoder.decode());
@@ -146,7 +145,7 @@ async function readResponse(response) {
 async function seoPaths(base, site, signal, fetcher) {
   const projection = await fetcher(base + "/v1/seo/variants", { credentials: "omit", redirect: "error", signal });
   if (!projection.ok) {
-    await projection.body?.cancel();
+    void projection.body?.cancel().catch(() => {});
     throw new Error(`Localization SEO projection returned HTTP ${projection.status}`);
   }
   const { schema, variants } = await readResponse(projection);
@@ -179,7 +178,7 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
     const query = new URLSearchParams({ status: "published", sort_by: "id", sort_dir: "asc", limit: String(limit), offset: String(offset) });
     const response = await fetcher(cms + "/v1/entries?" + query, { credentials: "omit", redirect: "error", signal });
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new Error(`CMS content listing returned HTTP ${response.status}`);
     }
     const { ok, data } = await readResponse(response);
@@ -224,7 +223,7 @@ export async function auditSite({ cmsOrigin, siteOrigin, localizationOrigin, pro
     await Promise.all(batch.map(async path => {
       try {
         const response = await fetcher(site + path, { method: "HEAD", credentials: "omit", redirect: "manual", signal });
-        await response.body?.cancel();
+        void response.body?.cancel().catch(() => {});
         results.set(path, response.status);
       } catch { results.set(path, null); }
     }));

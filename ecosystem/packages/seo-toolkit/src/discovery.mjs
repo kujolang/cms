@@ -29,13 +29,12 @@ async function readText(response, maximum) {
       if (done) return text + decoder.decode();
       total += value.length;
       if (total > maximum) {
-        await reader.cancel();
         throw new Error("Discovery document exceeds its configured limit");
       }
       text += decoder.decode(value, { stream: true });
     }
   } catch (error) {
-    await reader.cancel().catch(() => {});
+    void reader.cancel().catch(() => {});
     throw error;
   } finally { reader.releaseLock(); }
 }
@@ -44,7 +43,7 @@ export async function menuLinks(cms, site, signal, fetcher) {
   async function collection(path, limit) {
     const response = await fetcher(cms + path + "?limit=" + limit, options(signal));
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new Error("Public navigation is unavailable");
     }
     const envelope = JSON.parse(await readText(response, 512 * 1024));
@@ -93,7 +92,7 @@ export async function sitemapLinks(site, signal, fetcher) {
   async function document(path) {
     const response = await fetcher(site + path, options(signal));
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       throw new Error("Sitemap document unavailable");
     }
     return locations(await readText(response, 512 * 1024));

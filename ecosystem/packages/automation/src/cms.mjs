@@ -31,7 +31,7 @@ export function cmsClient({ origin, token, fetchImpl = fetch }) {
       });
     } catch { throw new AutomationError(503, "CMS connection unavailable."); }
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => {});
       if (response.status === 409 && body) throw new AutomationError(409, "The approved CMS draft changed or was locked.");
       if (response.status === 404 || response.status === 401 || response.status === 403) {
         throw new AutomationError(response.status, "CMS did not allow the operation.");

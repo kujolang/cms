@@ -4,8 +4,8 @@
   "key": "directories",
   "version": "1.0.0",
   "artifact": "directories-1.0.0.zip",
-  "sha256": "305d985ea0d64038d40cd241a39fc598498aaa7fabe7085cea0f1ccdf5c7d822",
-  "size_bytes": 10911,
+  "sha256": "18c3c86bef1542cb8f4e059a7e58b345ab9be531e15eb5f4dec0aa5a820a1984",
+  "size_bytes": 10928,
   "file_count": 10,
-  "expanded_bytes": 25672
+  "expanded_bytes": 25702
 }
