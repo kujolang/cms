@@ -65,7 +65,7 @@ For rows using the package-local JSON client, the new shared regression checks t
 
 ## Verification
 
-Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` and `e804d92`.
+Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` and `e804d92`. The companion commit guards worker temporary output against inherited cleanup.
 
 | Check | Result |
 |---|---|
@@ -76,6 +76,6 @@ Changes are in `d9348aa`, `e3d16ce`, `b5008ce`, `dc94edc` and `e804d92`.
 | `node ecosystem/scripts/certify.mjs --summary` and the local catalog build | 99 mission records certified, all 90 artifact pins matched, and the plugin and blueprint catalog built. |
 | `CMS_GATE_RUN_PERF=false bash scripts/run-release-gate.sh` | Core release gate passed, including operational load, migration and recovery. The separate performance baseline and threshold stage was disabled for this local run. The instrumented worker integration also passed independently. |
 
-The prior hosted run at `cd8cb18` exposed drift in the Campaign Manager HTTP helper and a Page Builder test that assumed the preview shared the parent debugger session. Campaign Manager still requests connection closure at its two call sites and its packaged helper matches the other 30. The browser proof now handles sandboxed previews with their own debugger session. The earlier hosted core run stopped at a worker exit without printing its output. The worker fixture now waits for both workers and prints both logs if either exits unsuccessfully. [Hosted baseline](https://github.com/kujolang/cms/actions/runs/49136773086)
+The prior hosted run at `cd8cb18` exposed drift in the Campaign Manager HTTP helper and a Page Builder test that assumed the preview shared the parent debugger session. Campaign Manager still requests connection closure at its two call sites and its packaged helper matches the other 30. The browser proof now handles sandboxed previews with their own debugger session. The earlier hosted core run stopped at a worker exit without printing its output. After the fixture was changed to wait for both workers and print both logs on failure, Linux exposed the missing output file. An early-exiting helper could execute the parent cleanup before setting its own trap. Cleanup now verifies that it is running at the worker's shell depth. The new regression reproduces deletion before the guard and passes after it. [Hosted baseline](https://github.com/kujolang/cms/actions/runs/49136773086) · [Hosted diagnostic run](https://github.com/kujolang/cms/actions/runs/49138705829)
 
 The 50 pinned ZIPs total 1,088,889 bytes, up 11,316 bytes from 1,077,573. Runtime and browser tests use local fixtures. External provider accounts and production deployments are outside this verification.

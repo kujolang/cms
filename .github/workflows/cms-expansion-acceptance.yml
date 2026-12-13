@@ -11,7 +11,10 @@ on:
       - 'scripts/cms-extensions.sh'
       - 'scripts/read-extension-package.mjs'
       - 'scripts/process-background-jobs.sh'
+      - 'scripts/integration-stage2-round3-background-jobs.sh'
       - 'scripts/test-worker-claims.py'
+      - 'scripts/test-worker-lifecycle.py'
+      - 'scripts/worker-lifecycle.sh'
   workflow_dispatch:
 
 permissions:

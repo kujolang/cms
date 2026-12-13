@@ -40,6 +40,18 @@ rm -f "$2"
 ''', '--', str(helper), str(inherited_output)], check=True, capture_output=True, timeout=5)
     print('PASS inherited EXIT trap does not remove owner output')
 
+    early_cleanup = temp / 'early-helper-output'
+    subprocess.run(['bash', '-c', '''set -euo pipefail
+source "$1"
+worker_output_file="$2"
+printf fixture > "$worker_output_file"
+# Model a helper exiting before its own trap replaces the inherited one.
+(trap cleanup_worker EXIT; exit 0)
+test -f "$worker_output_file"
+''', '--', str(helper), str(early_cleanup)], check=True, capture_output=True, timeout=5)
+    assert not early_cleanup.exists(), 'owner EXIT retained job output file'
+    print('PASS only the worker shell can remove its output')
+
     output = temp / 'job-output'
     pidfile = temp / 'job-pid'
     result = subprocess.run(['bash', '-c', '''set -euo pipefail

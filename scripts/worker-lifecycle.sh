@@ -3,6 +3,7 @@
 heartbeat_pid=""
 worker_job_pid=""
 worker_output_file=""
+worker_shell_level="${BASH_SUBSHELL}"
 
 start_worker_heartbeat() {
 	local table="$1" row_id="$2" parent_pid="$3"
@@ -36,6 +37,8 @@ stop_worker_heartbeat() {
 }
 
 cleanup_worker() {
+	# A newly forked helper can reach the inherited EXIT trap before setting its own.
+	if [[ "${BASH_SUBSHELL}" != "${worker_shell_level}" ]]; then return 0; fi
 	stop_worker_heartbeat
 	if [[ -n "${worker_job_pid}" ]] && kill -0 "${worker_job_pid}" 2>/dev/null; then
 		# Only terminate descendants of the job this worker started.
