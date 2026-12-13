@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
@@ -12,6 +12,21 @@ const domain = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/u;
 const hash = value => createHash("sha256").update(value).digest();
 const reportGroups = ["day", "event", "path", "campaign", "referrer"];
 const calendarDay = value => new Date(value * stamp).toISOString().slice(0, 10);
+
+const dashboard = new Map([
+  ["/admin", ["dashboard.html", "text/html"]],
+  ["/assets/analytics-dashboard.mjs", ["dashboard.mjs", "text/javascript"]],
+  ["/assets/analytics-dashboard.css", ["dashboard.css", "text/css"]],
+].map(([path, [file, mime]]) => [path, { body: readFileSync(new URL(file, import.meta.url)), mime }]));
+
+function dashboardResponse(reply, asset) {
+  reply.writeHead(200, {
+    "content-type": asset.mime + "; charset=utf-8", "content-length": asset.body.byteLength,
+    "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
+    "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  }).end(asset.body);
+}
+
 
 class InputError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -154,6 +169,7 @@ export function analyticsServer({
   const server = createServer({ requestTimeout: 6000, headersTimeout: 4000, maxHeaderSize: 8192 }, async (request, reply) => {
     try {
       const path = request.url ?? "";
+      if (request.method === "GET" && dashboard.has(path)) return dashboardResponse(reply, dashboard.get(path));
       if (request.method === "GET" && path === "/health") return response(reply, 200, { ready: true });
       if (request.method === "POST" && path === "/v1/events") {
         if (request.headers.origin !== site.origin || request.headers["sec-gpc"] === "1" || request.headers.dnt === "1") {

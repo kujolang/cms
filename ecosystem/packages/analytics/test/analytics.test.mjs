@@ -70,6 +70,14 @@ test("records only allowlisted aggregate dimensions and protects reports", async
   assert.equal((await send(page, { "Sec-GPC": "1" })).status, 403);
   assert.equal((await send(page, { Origin: "https://other.example" })).status, 403);
   assert.equal((await fetch(base + "/v1/report")).status, 401);
+  const dashboard = await fetch(base + "/admin");
+  assert.equal(dashboard.status, 200);
+  assert.match(dashboard.headers.get("content-security-policy"), /frame-ancestors 'none'/u);
+  assert.match(await dashboard.text(), /Event reports/u);
+  assert.equal((await fetch(base + "/assets/analytics-dashboard.mjs")).status, 200);
+  assert.equal((await fetch(base + "/v1/report/breakdown", {
+    headers: { Origin: "https://unrelated.example", Authorization: `Bearer ${bearer}` },
+  })).status, 401);
   const rows = (await report()).rows;
   assert.equal(rows[0].count, 2);
   assert.equal(rows[0].campaign, "spring");

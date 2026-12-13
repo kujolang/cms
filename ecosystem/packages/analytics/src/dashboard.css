@@ -1,0 +1,33 @@
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; background: #f3f6f2; color: #1c3023; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+header { background: #173628; color: white; padding: 1rem max(1rem, calc((100vw - 70rem) / 2)); font-weight: 750; }
+header span { padding-left: 1rem; color: #d4ead9; font-weight: 550; }
+main { max-width: 72rem; padding: 1.5rem 1rem; margin: auto; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); }
+h2 { font-size: 1.15rem; }
+#notice { min-height: 1.5rem; margin: .45rem 0; }
+#unlock, #workspace, #report { border: 1px solid #c5d2c6; border-radius: .7rem; padding: 1rem; background: white; }
+#unlock { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; max-width: 34rem; }
+#unlock label { flex: 1 1 13rem; }
+#report { margin-top: 1rem; }
+#filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: .65rem; }
+label { display: grid; min-width: 0; gap: .25rem; font-size: .85rem; font-weight: 650; }
+label.toggle { display: flex; align-items: center; min-height: 2.55rem; }
+input, select, button { font: inherit; min-width: 0; border-radius: .35rem; }
+input:not([type=checkbox]), select { border: 1px solid #859487; width: 100%; background: white; padding: .48rem; min-height: 2.5rem; }
+button { cursor: pointer; background: #22533c; padding: .48rem .75rem; color: white; border: 1px solid #22533c; }
+button.secondary { background: white; color: #1c4732; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid #23634a; outline-offset: 2px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .65rem; margin-bottom: .65rem; }
+.metrics { background: #e6f0e6; padding: .65rem .8rem; border-radius: .4rem; margin: .65rem 0; }
+.metrics strong { font-size: 1.55rem; margin-right: .4rem; }
+.table-scroll { overflow: auto; }
+table { width: 100%; min-width: 25rem; border-collapse: collapse; }
+th, td { padding: .55rem .4rem; border-bottom: 1px solid #dce4dc; text-align: left; overflow-wrap: anywhere; }
+meter { width: 100%; min-width: 5rem; }
+.pagination { margin: .8rem 0 0; }
+.pagination button + button { margin-left: .35rem; }

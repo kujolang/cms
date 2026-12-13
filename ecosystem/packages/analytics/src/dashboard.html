@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics · Kujo CMS</title>
+  <link rel="stylesheet" href="/assets/analytics-dashboard.css">
+  <script type="module" src="/assets/analytics-dashboard.mjs"></script>
+</head>
+<body>
+  <header>Kujo CMS <span>Analytics</span></header>
+  <main>
+    <h1>Event reports</h1>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <form id="unlock">
+      <label>Reporting bearer <input id="bearer" type="password" autocomplete="off" spellcheck="false" required></label>
+      <button>Open reports</button>
+    </form>
+    <section id="workspace" hidden aria-label="Analytics reports">
+      <div class="toolbar"><h2>Report filters</h2><button id="lock" type="button" class="secondary">Lock reports</button></div>
+      <form id="filters">
+        <label>From (UTC) <input name="from" type="date"></label>
+        <label>To (UTC) <input name="to" type="date"></label>
+        <label>Group by <select name="group"><option value="day">Day</option><option value="event">Event</option><option value="path">Page path</option><option value="campaign">Campaign</option><option value="referrer">Referrer</option></select></label>
+        <label>Event <input name="event" maxlength="40"></label>
+        <label>Page path <input name="path" maxlength="200"></label>
+        <label>Campaign <input name="campaign" maxlength="40"></label>
+        <label>Referrer <input name="referrer" maxlength="100"></label>
+        <label class="toggle"><input name="fill_days" value="true" type="checkbox"> Include days with zero events</label>
+        <button>Apply filters</button>
+      </form>
+      <section id="report" hidden aria-labelledby="report-title">
+        <div class="toolbar">
+          <div><h2 id="report-title">Event totals</h2><p id="date-range"></p></div>
+          <button id="export" type="button" class="secondary">Download page as CSV</button>
+        </div>
+        <div class="metrics"><strong id="total"></strong> <span>events across the selected dates</span></div>
+        <div class="table-scroll">
+          <table><thead><tr><th id="group-label" scope="col">Day</th><th scope="col">Events</th><th scope="col">Relative count</th></tr></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="toolbar pagination">
+          <p id="page-range"></p>
+          <div><button id="previous" type="button" class="secondary">Previous page</button><button id="next" type="button" class="secondary">Next page</button></div>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

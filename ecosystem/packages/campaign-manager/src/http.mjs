@@ -10,6 +10,7 @@ export function origin(value) {
 export async function fetchJson(url, { maxBytes = 32768, signal = AbortSignal.timeout(4000), ...options } = {}) {
   const headers = new Headers(options.headers);
   headers.set("accept", "application/json");
+  if (!headers.has("connection")) headers.set("connection", "close");
   const response = await fetch(url, {
     ...options, signal, redirect: "error", credentials: "omit",
     headers,

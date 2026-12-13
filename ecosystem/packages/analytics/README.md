@@ -36,6 +36,13 @@ For sites that verify consent through an asynchronous first-party lookup, pass `
 
 ## Reports
 
+Open `/admin` on the Analytics connector and enter the reporting bearer to
+view aggregates. Filter by UTC dates, event, page path, campaign, or referrer.
+Group reports by day or by a retained dimension. Results support pagination
+and a CSV download of the current page. **Lock reports** clears the active
+bearer and displayed results. The dashboard calls the same read-only breakdown
+endpoint as the CLI and registered Analytics Ability.
+
 - The existing `GET /v1/report` and `analytics-report` Ability return the most
   recent 200 aggregate dimension rows and indicate truncation.
 - `GET /v1/report/breakdown` accepts inclusive UTC dates `from` and `to`,

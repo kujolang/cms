@@ -35,7 +35,7 @@ test("the live CLI requests only two scoped aggregates and discloses incomplete 
     const url = new URL(request.url, site);
     const { event, path, campaign } = Object.fromEntries(url.searchParams);
     received.push({ path: url.pathname, method: request.method, query: Object.fromEntries(url.searchParams),
-      authorization: request.headers.authorization, origin: request.headers.origin });
+      authorization: request.headers.authorization, origin: request.headers.origin, connection: request.headers.connection });
     const rows = event === "page_view" ? [{ value: "2026-02-03", count: 3 }] : [{ value: "2026-02-02", count: 7 }];
     reply.writeHead(200, { "content-type": "application/json" });
     reply.end(JSON.stringify({ from, to, available_from: "2026-02-02", group: "day",
@@ -47,7 +47,7 @@ test("the live CLI requests only two scoped aggregates and discloses incomplete 
     truncated: true, days: [{ day: "2026-02-02", landings: 0, conversions: 7 }, { day: "2026-02-03", landings: 3, conversions: 0 }],
   });
   const required = { from, to, group: "day", limit: "90", campaign: sample.key };
-  const request = query => ({ path: "/v1/report/breakdown", method: "GET", query, authorization: "Bearer " + bearer, origin: undefined });
+  const request = query => ({ path: "/v1/report/breakdown", method: "GET", query, authorization: "Bearer " + bearer, origin: undefined, connection: "close" });
   assert.deepEqual(received.sort((a, b) => a.query.event.localeCompare(b.query.event)), [
     request({ ...required, event: "page_view", path: sample.landing }),
     request({ ...required, event: sample.conversion_event }),
