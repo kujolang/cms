@@ -128,10 +128,15 @@ async function snapshot(root, repository, source) {
   return verify(root, basename(record.slice("Backup completed: ".length)));
 }
 
+async function restoreVerified(root, name, staged, digest) {
+  await native("bash", [join(operatorPath(process.env.CMS_REPO), "scripts/restore-db.sh"), join(root, name), staged]);
+  if ((await snapshotDigest(staged)).sha256 !== digest) throw new Error("Recovered snapshot does not match the confirmed SHA-256");
+}
+
 const [command, folder, first, second, ...remaining] = process.argv.slice(2);
 try {
   process.umask(0o077);
-  if (!folder || remaining.length > 1) throw new Error("Usage: npm run cli -- list|inventory|check|verify|preview|backup|watch|recover BACKUP_DIRECTORY [arguments]");
+  if (!folder || remaining.length > 1) throw new Error("Usage: npm run cli -- list|inventory|check|verify|preview|drill|backup|watch|recover BACKUP_DIRECTORY [arguments]");
   const root = await rootDirectory(folder);
   let result;
   if (command === "list" && !first) {
@@ -153,7 +158,7 @@ try {
       return recorded <= time && time - recorded <= maxAgeHours * 3600000;
     }).length;
     const passed = recent >= minimum;
-    result = { passed, minimum, max_age_hours: maxAgeHours, verified: verified.length, recent, ...evidence };
+    result = { scope: "cms_database", excluded: ["media_files", "connector_stores", "external_services"], passed, minimum, max_age_hours: maxAgeHours, verified: verified.length, recent, ...evidence };
     if (!passed) process.exitCode = 2;
   } else if (command === "backup" && first && !second) {
     result = await snapshot(root, process.env.CMS_REPO, first);
@@ -164,6 +169,23 @@ try {
     const tables = await native("sqlite3", ["-readonly", join(root, first),
       "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('entries','themes','plugins','users') ORDER BY name;"]);
     result = { ...verified, cms_tables: tables.trim().split("\n").filter(Boolean) };
+  } else if (command === "drill" && first && !second) {
+    const verified = await verify(root, first);
+    const scratch = await mkdtemp(join(root, ".drill-"));
+    try {
+      const staged = join(scratch, "verification.sqlite");
+      await restoreVerified(root, first, staged, verified.sha256);
+      const check = await native("sqlite3", ["-readonly", staged, "PRAGMA integrity_check;"]);
+      if (check.trim() !== "ok") throw new Error("Restored database failed integrity verification");
+      const names = await native("sqlite3", ["-readonly", staged,
+        "SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('entries','users','plugins','themes','media') ORDER BY name;"]);
+      const tables = names.trim().split("\n").filter(Boolean);
+      if (!tables.includes("entries")) throw new Error("Restored database has no CMS entries table");
+      result = { scope:"cms_database", excluded:["media_files","connector_stores","external_services"],
+        restored:true, sha256:verified.sha256, cms_tables:tables, checked_at:new Date().toISOString() };
+    } finally {
+      await rm(scratch, {recursive:true, force:true});
+    }
   } else if (command === "recover" && first && second && remaining[0]) {
     const verified = await verify(root, first);
     if (verified.sha256 !== remaining[0]) throw new Error("Confirm recovery with the exact verified SHA-256");
@@ -180,10 +202,7 @@ try {
     const recovery = await mkdtemp(join(parent, ".recover-"));
     try {
       const staged = join(recovery, "verified.sqlite");
-      await native("bash", [join(operatorPath(process.env.CMS_REPO), "scripts/restore-db.sh"), join(root, first), staged]);
-      if ((await snapshotDigest(staged)).sha256 !== verified.sha256) {
-        throw new Error("Recovered snapshot does not match the confirmed SHA-256");
-      }
+      await restoreVerified(root, first, staged, verified.sha256);
       await link(staged, destination);
     } finally {
       await rm(recovery, { recursive: true, force: true });

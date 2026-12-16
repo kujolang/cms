@@ -21,6 +21,12 @@ test("uses native CMS snapshots, checks evidence and restores only an explicit n
   await exec("sqlite3", [db, "CREATE TABLE entries(id INTEGER); INSERT INTO entries VALUES(7);"]);
   const invoke = async (...args) => JSON.parse((await exec(process.execPath, [cli, ...args], { env: { ...process.env, CMS_REPO: repo } })).stdout);
   const receipt = await invoke("backup", backups, db);
+  const drill = await invoke("drill", backups, receipt.name);
+  assert.equal(drill.restored,true);
+  assert.equal(drill.sha256,receipt.sha256);
+  assert.equal(drill.scope,"cms_database");
+  assert.ok(drill.excluded.includes("connector_stores"));
+  assert.deepEqual(drill.cms_tables,["entries"]);
   const inventory = await invoke("inventory", backups);
   assert.deepEqual(inventory, { total: 1, inspected: 1, truncated: false, snapshots: [{state:"verified", ...receipt}] });
   assert.equal((await invoke("check",backups,"1","24")).recent,1);
