@@ -101,13 +101,14 @@ export function createSocialPublisher({
           ...(next !== null && next > 100_000 && { truncated: true }) });
       }
     }
-    const post = /^\/v1\/admin\/posts\/([a-f0-9-]{36})(?:\/(approve|cancel|reconcile))?$/.exec(pathname);
+    const post = /^\/v1\/admin\/posts\/([a-f0-9-]{36})(?:\/(approve|cancel|verify|reconcile))?$/.exec(pathname);
     if (post && uuid.test(post[1])) {
       const [, id, action] = post;
       if (!action && method === "GET") return reply(response, 200, social.get(id, actor));
       if (!action && method === "PATCH") return reply(response, 200, social.edit(id, await payload(request), actor));
       if (action === "approve" && method === "POST") return reply(response, 200, social.approve(id, await payload(request), actor));
       if (action === "cancel" && method === "POST") return reply(response, 200, social.cancel(id, await payload(request), actor));
+      if (action === "verify" && method === "POST") return reply(response, 200, await social.verify(id, await payload(request), actor));
       if (action === "reconcile" && method === "POST") return reply(response, 200, await social.reconcile(id, await payload(request), actor));
     }
     throw new SocialError(404, "Unknown operation.");

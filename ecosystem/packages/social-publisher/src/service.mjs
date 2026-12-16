@@ -92,6 +92,20 @@ export function socialService({ store, provider, now, enabled, assertActive }) {
       shape(value, ["expected_revision"]);
       return view(store.cancel(id, revision(value.expected_revision), actor));
     },
+    async verify(id, value, actor) {
+      assertApprover(actor);
+      shape(value, ["expected_revision"]);
+      const row = read(id, actor);
+      if (row.state !== "delivered" || row.revision !== revision(value.expected_revision) ||
+          row.destination !== provider.digest || !row.provider_id) {
+        throw new SocialError(409, "Select a delivered revision at the configured destination.");
+      }
+      const receipt = await provider.reconcile(row, row.provider_id);
+      if (receipt.id !== row.provider_id || receipt.created !== row.provider_at) {
+        throw new SocialError(409, "Delivery evidence changed at the provider.");
+      }
+      return { id, revision: row.revision, verified: true, checked_at: new Date(now()).toISOString() };
+    },
     async reconcile(id, value, actor) {
       assertApprover(actor);
       shape(value, ["expected_revision", "status_id"]);

@@ -51,3 +51,5 @@ exclusive `before` delivery timestamps. Use `order=scheduled` to see the
 earliest delivery first. `next_offset` continues with the same filters.
 
 Local receipt persistence failures leave the post in its reviewed delivery lease for existing interrupted-delivery recovery. Operators can reconcile it against the provider receipt.
+
+After delivery a reviewer can POST expected_revision to /v1/admin/posts/ID/verify. The connector checks the saved provider reference against the current destination and approved copy. Verification never posts again or rewrites the original receipt. An unavailable provider is not proof of deletion.

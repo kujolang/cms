@@ -160,6 +160,13 @@ test("private draft preview requires separate approval, binds reviewed version a
   const delivered = (await process(f)).processed;
   assert.equal(delivered.state, "delivered");
   assert.equal(delivered.receipt.id, "1000");
+  const verify = route + "/" + input.request_id + "/verify";
+  const body = { expected_revision: 2 };
+  await f.call(verify, { actor: other, body, expected: 403 });
+  await f.call(verify, { actor: reviewer, body: { expected_revision: 1 }, expected: 409 });
+  assert.equal((await f.call(verify, { actor: reviewer, body })).verified, true);
+  f.receipts.get("1000").body = { ...f.receipts.get("1000").body, status: "Changed remotely." };
+  await f.call(verify, { actor: reviewer, body, expected: 409 });
   assert.deepEqual(f.posted[0].body, { status: "Reviewed sandbox copy.", spoiler_text: "Fixture", visibility: "private" });
   assert.equal((await process(f)).processed, null);
   assert.equal(f.posted.length, 1);
