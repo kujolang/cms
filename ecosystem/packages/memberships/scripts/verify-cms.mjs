@@ -166,6 +166,12 @@ try {
   await membership("/v1/resources/fixture-reading", { token: member.token, status: 404 });
   await membership("/v1/resources/fixture-reading", { token: manager.token, status: 404 });
   membershipTime += 1000;
+  const simulation = "/v1/admin/resources/fixture-reading/access?subject=" + member.id;
+  await membership(simulation,{token:member.token,status:403});
+  const explanation = (await membership(simulation,{token:manager.token})).data;
+  assert.equal(explanation.allowed,true);
+  assert.equal(explanation.current_grants_until,grant.expires_at);
+  assert.ok(!Object.hasOwn(explanation,"body"));
   const result = await membership("/v1/resources/fixture-reading", { token: member.token });
   assert.equal(result.data.body, confidential.body);
   assert.equal(result.headers.get("cache-control"), "no-store");

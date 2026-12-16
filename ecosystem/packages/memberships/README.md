@@ -62,3 +62,7 @@ Run `npm run package` and `CMS_REPO=/path/to/cms npm run test:cms` to verify a p
 Membership managers can filter the body-free resource inventory by
 `active`, rule `mode`, an exact `tier`, `maximum_rank` for minimum-rank
 rules, or a ASCII case-insensitive title substring `q`.
+
+## Explain a membership decision
+
+Call GET /v1/admin/resources/{key}/access?subject={CMS user ID} with a manager session and CMS directory access. The read-only result reports whether the account qualifies now, the reason, matched tiers and the latest expiry among current qualifying grants. No private text is returned. Revocation or a rule change can end access sooner. Always use the protected resource endpoint at delivery time.

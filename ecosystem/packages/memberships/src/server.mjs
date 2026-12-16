@@ -149,6 +149,18 @@ export function createMembershipServer({
           ...(maximum_rank !== undefined && { maximum_rank: Number(maximum_rank) }),
         }));
       }
+      const access = /^\/v1\/admin\/resources\/([a-z][a-z0-9_-]{0,63})\/access$/u.exec(pathname);
+      if (method === "GET" && access) {
+        if (!permits(actor,"memberships.manage")) throw new MembershipError(403,"Membership manager permission is required.");
+        const value = searchParams.get("subject");
+        if (searchParams.size !== 1 || !/^[1-9][0-9]{0,15}$/u.test(value ?? "") || !positive(Number(value))) {
+          throw new MembershipError(400,"Select one CMS account.");
+        }
+        await active();
+        const profile = await cms("/v1/users/" + value,token);
+        if (profile.status !== "active") return send(response,200,{allowed:false,reason:"inactive_account",resource:access[1]});
+        return send(response,200,store.explainAccess(actor,Number(value),access[1]));
+      }
       const adminResource = /^\/v1\/admin\/resources\/([a-z][a-z0-9_-]{0,63})$/u.exec(pathname);
       if (method === "GET" && adminResource) return send(response, 200, store.inspectResource(actor, adminResource[1]));
       if (method === "GET" && pathname === "/v1/admin/audit") return send(response, 200,

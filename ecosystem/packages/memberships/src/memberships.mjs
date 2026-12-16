@@ -82,12 +82,13 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
   const getResource = db.prepare("SELECT * FROM resources WHERE key=?");
   const audit = db.prepare("INSERT INTO audit(actor,action,resource,at) VALUES(?,?,?,?)");
   const addAudit = (actor, action, resource) => audit.run(actor.id, action, resource, now());
-  const validTiers = db.prepare(`SELECT t.key,t.rank FROM grants g JOIN tiers t ON t.key=g.tier
+  const validTiers = db.prepare(`SELECT key,rank,max(until_ms) AS until_ms FROM (SELECT t.key,t.rank,g.expires_at AS until_ms FROM grants g JOIN tiers t ON t.key=g.tier
     WHERE g.subject=? AND g.starts_at<=? AND g.expires_at>? AND g.revoked_at IS NULL AND t.active=1
-    UNION SELECT t.key,t.rank FROM subscription_grants s JOIN tiers t ON t.key=s.tier
+    UNION ALL SELECT t.key,t.rank,s.active_until AS until_ms FROM subscription_grants s JOIN tiers t ON t.key=s.tier
     WHERE s.subject=? AND s.active_until>? AND t.active=1 AND t.key IN (SELECT value FROM json_each(?))
-    ORDER BY rank,key`);
-  const effective = (subject, current) => validTiers.all(subject, current, current, subject, current, sourceTierJson);
+    ) GROUP BY key,rank ORDER BY rank,key`);
+  const entitled = (subject, current) => validTiers.all(subject, current, current, subject, current, sourceTierJson);
+  const effective = (subject, current) => entitled(subject,current).map(({key,rank})=>({key,rank}));
   const tierView = (row) => ({ ...row, active: row.active === 1 });
 
   function tx(operation, write = true) {
@@ -253,6 +254,22 @@ export function openMemberships({ path, now = Date.now, subscriptionTiers = [] }
         return db.prepare("SELECT key,title,summary,rule,active,updated_at FROM resources WHERE active=1 ORDER BY key")
           .all().filter((row) => ruleView(row, memberTiers)).slice(0, 100).map(portable);
       }, false);
+    },
+    explainAccess(actor, subject, key) {
+      manage(actor);
+      check(positive(subject) && validKey(key), 400, "Select a CMS account and resource.");
+      return tx(() => {
+        const row = getResource.get(key);
+        check(row, 404, "Membership resource was not found.");
+        const current = now();
+        const tiers = entitled(subject, current);
+        const matches = tiers.filter(tier => ruleView(row,[tier]));
+        return { resource:key, subject, checked_at:new Date(current).toISOString(), allowed:matches.length > 0,
+          reason: !row.active ? "resource_disabled" : !tiers.length ? "no_current_grant" :
+            matches.length ? "qualifying_grant" : "tier_mismatch",
+          qualifying_tiers:matches.map(tier=>tier.key),
+          current_grants_until:matches.length ? new Date(Math.max(...matches.map(tier=>tier.until_ms))).toISOString() : null };
+      },false);
     },
     inspectResource(actor, key) {
       manage(actor);

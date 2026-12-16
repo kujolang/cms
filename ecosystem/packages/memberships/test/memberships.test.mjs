@@ -140,3 +140,19 @@ test("resource inventory supports a legacy database above the current write ceil
   assert.equal(last.next_offset, null);
   assert.equal(last.truncated, true);
 });
+
+test("a support access check follows overlapping grants, rules and expiry without returning member content",t=>{
+  const {store,grant,travel}=fixture(t);
+  const check=()=>store.explainAccess(manager,user.id,"gold-reading");
+  assert.throws(()=>store.explainAccess(user,user.id,"gold-reading"),{status:403});
+  assert.equal(check().reason,"no_current_grant");
+  store.grant(manager,grant({tier:"bronze"}));
+  assert.equal(check().reason,"tier_mismatch");
+  store.grant(manager,grant());
+  store.grant(manager,grant({expires_at:iso(start+5000)}));
+  assert.deepEqual(check().qualifying_tiers,["gold"]);
+  assert.equal(check().current_grants_until,iso(start+5000));
+  assert.doesNotMatch(JSON.stringify(check()),/Private member text|Private reading/);
+  travel(start+5000);
+  assert.equal(check().allowed,false);
+});
