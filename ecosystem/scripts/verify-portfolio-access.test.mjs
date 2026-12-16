@@ -68,3 +68,28 @@ test("native activity separates review from export and excludes private audit da
   const older=(await (await read("?before="+data.records[0].id,token)).json()).data;
   assert.ok(older.records.every(row=>row.id<data.records[0].id));
 });
+
+test("published slug history is opt-in, direct, and never overrides a current entry",async t=>{
+  const {request,base,env}=await fixtureCms(t);
+  const entry={content_type_key:"page",title:"Original page",slug:"initial",body:"Public page",status:"published"};
+  const created=await request("/v1/entries",{payload:entry});
+  async function save(slug,status,enabled){
+    const response=await fetch(base+"/v1/entries/"+created.id+"/compose",{
+      method:"PATCH",headers:{Authorization:"Bearer "+env.CMS_API_TOKEN,"Content-Type":"application/json"},
+      body:JSON.stringify({entry:{slug,status,meta:{redirect_previous_slugs:enabled}},term_ids:[]})});
+    assert.equal(response.status,200,await response.text());
+  }
+  const old=base+"/v1/entries/by-slug/page/initial";
+  const alias=old+"?resolve_previous=1";
+  await save("second","published",false);
+  assert.equal((await fetch(alias)).status,404);
+  await save("third","published",true);
+  assert.equal((await fetch(old)).status,404);
+  assert.equal((await (await fetch(alias)).json()).data?.slug,"third");
+  await save("private","draft",true);
+  assert.equal((await fetch(alias)).status,404);
+  await save("final","published",true);
+  assert.equal((await fetch(alias.replace("initial","private"))).status,404);
+  await request("/v1/entries",{payload:{...entry,status:"draft"}});
+  assert.equal((await fetch(alias)).status,404);
+});

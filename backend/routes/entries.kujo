@@ -1843,6 +1843,9 @@ export register_entry_routes := func(server, ctx) {
 		query_err := null
 		try {
 			rows = db_query(db, "SELECT * FROM entries WHERE content_type_key = ? AND slug = ? LIMIT 1", [content_type_key, slug])
+			if len(rows) == 0 && (content_type_key == "article" || content_type_key == "page") && dict_get_or(dict_get_or(req, "query", {}), "resolve_previous", "") == "1" {
+				rows = db_query(db, "SELECT e.* FROM entries e WHERE e.id = (SELECT r.entry_id FROM entry_revisions r JOIN entries owner ON owner.id = r.entry_id WHERE r.slug = ? AND r.status = 'published' AND owner.content_type_key = ? ORDER BY r.id DESC LIMIT 1) AND e.status = 'published' AND json_type(CASE WHEN json_valid(e.meta_json) THEN e.meta_json ELSE '{}' END, '$.redirect_previous_slugs') = 'true' AND NOT EXISTS (SELECT 1 FROM entries WHERE content_type_key = ? AND slug = ?)", [slug, content_type_key, content_type_key, slug])
+			}
 		} except e {
 			query_err = e
 		}
