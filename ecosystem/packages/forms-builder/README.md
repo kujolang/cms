@@ -192,3 +192,12 @@ an inclusive `from` and exclusive `before` canonical UTC timestamp.
 The protected response includes `next_offset` for the next 25 matches.
 
 The recorded delivery outcome stays sent if a slower concurrent notification attempt later fails. All attempts retain the same idempotency key.
+
+### Embed a published form
+
+Set FORMS_EMBED_ORIGIN to one exact parent origin such as https://www.example.org
+without a path or trailing slash. Restart the service, select a published form
+and copy the embed code into your trusted site template. Allow the form service
+in the site's frame policy. The visitor submits directly to the forms service.
+Framing stays disabled by default, on unpublished forms and on the admin UI.
+Keep a direct form link for visitors whose browser blocks embedded pages.

@@ -322,3 +322,21 @@ test("a repeated operator notification request acknowledges the in-flight delive
     finish.resolve();
   }
 });
+
+test("only published forms allow an explicitly configured HTTPS parent", async t => {
+  const policy = async (request,path) => (await request(path)).headers.get("content-security-policy");
+  const publicPath = "/forms/" + key;
+  for (const embedOrigin of [undefined,"https://site.example"]) {
+    const {boot} = await fixture(t,{embedOrigin});
+    const {save,request} = await boot();
+    assert.match(await policy(request,publicPath),/frame-ancestors 'none'/);
+    assert.equal((await save(0)).status,200);
+    assert.ok((await policy(request,publicPath)).endsWith("frame-ancestors " + (embedOrigin ?? "'none'")));
+    assert.match(await policy(request,"/admin"),/frame-ancestors 'none'/);
+    assert.match(await policy(request,"/v1/forms/"+key),/frame-ancestors 'none'/);
+  }
+  for (const embedOrigin of ["https://*.example","http://site.example","https://site.example/path"]) {
+    const {boot} = await fixture(t,{embedOrigin});
+    await assert.rejects(boot);
+  }
+});

@@ -56,12 +56,12 @@ function newsletterProjection(mapping) {
   return result;
 }
 
-function send(response, status, data, { type = "application/json; charset=utf-8", ...headers } = {}) {
+function send(response, status, data, { type = "application/json; charset=utf-8", ancestors = "'none'", ...headers } = {}) {
   const bytes = Buffer.isBuffer(data) ? data : Buffer.from(JSON.stringify(data));
   response.writeHead(status, {
     "content-type": type, "content-length": bytes.length, "cache-control": "no-store",
     "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
-    "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors " + ancestors,
     ...headers,
   }).end(bytes);
 }
@@ -119,10 +119,14 @@ function validOrigin(value) {
 }
 
 export function createFormsServer({
-  origin, adminBearer, databasePath, notificationUrl, notificationKey, retentionDays = 90, fetchImpl = fetch, now = () => Date.now(),
+  origin, embedOrigin, adminBearer, databasePath, notificationUrl, notificationKey, retentionDays = 90, fetchImpl = fetch, now = () => Date.now(),
   integrationBearer, integrationProjection = {}, newsletterBearer, newsletterMapping = {}, reportingBearer,
 }) {
   const allowedOrigin = validOrigin(origin);
+  const parent = embedOrigin ? validOrigin(embedOrigin) : undefined;
+  if (parent && (!parent.startsWith("https://") || parent.includes("*") || parent !== embedOrigin)) {
+    throw new Error("Use one exact HTTPS embed origin without a trailing slash");
+  }
   if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) throw new Error("Retention must be 1–365 days.");
   if (!/^[A-Za-z0-9._~-]{32,200}$/.test(adminBearer ?? "")) throw new Error("Set a private Forms Builder administration bearer (32+ characters).");
   if (notificationUrl) {
@@ -246,7 +250,8 @@ export function createFormsServer({
     const publicMatch = /^\/forms\/([a-z][a-z0-9_-]{1,47})$/.exec(pathname);
     if (method === "GET" && (publicMatch || pathname === "/admin")) {
       if (publicMatch) definitionAt(publicMatch[1]);
-      return send(response, 200, page, { type: "text/html; charset=utf-8" });
+      return send(response, 200, page, { type: "text/html; charset=utf-8",
+        ...(publicMatch && parent ? { ancestors: parent } : {}) });
     }
     const publicApi = /^\/v1\/forms\/([a-z][a-z0-9_-]{1,47})(\/submissions)?$/.exec(pathname);
     if (publicApi && method === "GET" && !publicApi[2]) return send(response, 200, definitionAt(publicApi[1]));
@@ -452,6 +457,7 @@ async function loadConfiguration(path) {
 
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const app = createFormsServer({
+    embedOrigin: process.env.FORMS_EMBED_ORIGIN,
     origin: process.env.FORMS_ORIGIN ?? "http://127.0.0.1:4332",
     adminBearer: process.env.FORMS_ADMIN_BEARER,
     reportingBearer: process.env.FORMS_REPORTING_BEARER,

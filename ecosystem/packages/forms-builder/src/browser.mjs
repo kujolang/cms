@@ -307,7 +307,13 @@ function buildEditor(initialForms, templates, call, studio) {
     preview.replaceChildren();
     publishedLink.replaceChildren();
     if (published.checked && revision) {
-      publishedLink.append(element("a", "Open published form", { href: "/forms/" + encodeURIComponent(key.value) }));
+      const path = "/forms/" + encodeURIComponent(key.value);
+      publishedLink.append(element("a", "Open published form", { href: path }));
+      const frame = element("iframe", "", { src: new URL(path, location.origin).href,
+        title: form.label, loading: "lazy", width: "100%", height: "640", referrerPolicy: "no-referrer" });
+      const snippet = element("textarea", "", { readOnly: true, rows: 4, value: frame.outerHTML });
+      snippet.addEventListener("focus", () => snippet.select());
+      publishedLink.append(fieldLabel("Embed code · configure FORMS_EMBED_ORIGIN for your site first", snippet));
     }
     redraw();
   }
