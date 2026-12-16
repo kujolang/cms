@@ -2,7 +2,6 @@
 import json
 from pathlib import Path
 import sys
-from time import sleep
 from playwright.sync_api import sync_playwright
 
 DESTINATIONS = json.loads(Path(__file__).with_name("theme-journeys.json").read_text())
@@ -25,18 +24,8 @@ def journey(browser, origin, destination, width):
                if route.request.url.startswith(origin + "/") else route.abort())
     page.set_default_timeout(5000)
     session = page.context.new_cdp_session(page)
-    # The isolated CMS may still be settling immediately after seeding.
-    # Retry only transient unavailability and preserve the status trace.
-    statuses = []
-    for pause in (0, 0.15, 0.5):
-        if pause:
-            sleep(pause)
-        statuses.append(page.goto(origin + "/").status)
-        if statuses[-1] != 503:
-            break
-    assert statuses[-1] == 200, (origin, width, statuses)
-    if len(statuses) > 1:
-        print("Home readiness", width, statuses)
+    response = page.goto(origin + "/")
+    assert response.status == 200, (origin, width, response.status)
     check_document(page, session)
     for _ in range(100):
         page.keyboard.press("Tab")

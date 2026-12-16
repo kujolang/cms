@@ -58,3 +58,29 @@ test("Academy finds lessons beyond the first legacy page and requests scoped res
   assert.match(page.body,/Lesson 200/);
   assert.doesNotMatch(page.body,/Lesson 199/);
 });
+
+test("a page bounds parallel CMS reads and does not dispatch expired queued work", async t => {
+  const gate = Promise.withResolvers();
+  let active = 0, peak = 0, calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    peak = Math.max(peak, ++active);
+    await gate.promise;
+    active--;
+    return Response.json({ok:true, data:{items:[], total:0}});
+  });
+  const controller = new AbortController();
+  const cms = delivery("http://127.0.0.1", controller.signal);
+  const expired = Promise.allSettled(Array.from({length:12}, () => cms.list("page")));
+  assert.equal(calls, 2);
+  controller.abort();
+  gate.resolve();
+  const results = await expired;
+  assert.equal(calls, 2);
+  assert.ok(results.slice(2).every(item => item.status === "rejected" && item.reason.name === "AbortError"));
+  const fresh = delivery("http://127.0.0.1");
+  const pages = await Promise.all(Array.from({length:12}, () => fresh.list("page")));
+  assert.equal(peak, 2);
+  assert.equal(pages.length, 12);
+  assert.equal(calls, 14);
+});

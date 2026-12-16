@@ -4,8 +4,8 @@
   "key": "signal",
   "version": "1.0.0",
   "artifact": "cms-signal-theme-1.0.0.zip",
-  "sha256": "690ca412e3bd5efd9d36090777ce233bf2826a9ce133ab73435f5cd1117a91f1",
-  "size_bytes": 98631,
+  "sha256": "ec59187cf731a941d39865279b9d3df232c09a9366a6fdde37816ea021565032",
+  "size_bytes": 98834,
   "file_count": 27,
-  "expanded_bytes": 142360
+  "expanded_bytes": 142892
 }

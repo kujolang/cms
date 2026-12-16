@@ -4,8 +4,8 @@
   "key": "merchant",
   "version": "1.0.0",
   "artifact": "cms-merchant-theme-1.0.0.zip",
-  "sha256": "176e11262f935c8e095928e672541681323a60e6c485da915671f214fb715f41",
-  "size_bytes": 105331,
+  "sha256": "15a56e36a4013b909ce4ed89646248415958fc9b499c1968bee1521172fa7b4e",
+  "size_bytes": 105534,
   "file_count": 29,
-  "expanded_bytes": 156558
+  "expanded_bytes": 157090
 }

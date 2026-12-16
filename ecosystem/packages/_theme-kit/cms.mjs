@@ -49,7 +49,24 @@ export function delivery(cmsOrigin, signal) {
     });
   }
 
+  // A single page can request several collections and many related entries.
+  // Hold each slot through body consumption, under the original page deadline.
+  const waiting = [];
+  let active = 0;
   async function get(path, query, missing = false) {
+    if (active < 2) active++;
+    else await new Promise(resolve => waiting.push(resolve));
+    try {
+      signal?.throwIfAborted();
+      return await read(path, query, missing);
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else active--;
+    }
+  }
+
+  async function read(path, query, missing) {
     const response = await fetchPublic(path, query);
     if (missing && response.status === 404) { await response.body?.cancel(); return null; }
     if (!response.ok) {

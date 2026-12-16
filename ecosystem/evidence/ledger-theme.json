@@ -4,8 +4,8 @@
   "key": "ledger",
   "version": "1.0.0",
   "artifact": "cms-ledger-theme-1.0.0.zip",
-  "sha256": "debf2160cd7725f939793be176017eebb6bea746bea6508434fe88c967154276",
-  "size_bytes": 122771,
+  "sha256": "6d926ad2f4f45c11f35bec5b4ab722c5462dce7ed92779b07b7b3f4dae604c52",
+  "size_bytes": 122974,
   "file_count": 28,
-  "expanded_bytes": 170452
+  "expanded_bytes": 170984
 }

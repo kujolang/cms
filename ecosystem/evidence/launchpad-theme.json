@@ -4,8 +4,8 @@
   "key": "launchpad",
   "version": "1.0.0",
   "artifact": "cms-launchpad-theme-1.0.0.zip",
-  "sha256": "3a089e3a28ddc1d46cf4d3ddbf19082828a3315b13659d338f9dedc5bdf18abb",
-  "size_bytes": 192453,
+  "sha256": "ee0426183f4b658bd4fd8040bb3c81bdaf44af697c93853051035efe91174b8d",
+  "size_bytes": 192656,
   "file_count": 28,
-  "expanded_bytes": 243206
+  "expanded_bytes": 243738
 }

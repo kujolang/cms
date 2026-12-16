@@ -4,8 +4,8 @@
   "key": "supply",
   "version": "1.0.0",
   "artifact": "cms-supply-theme-1.0.0.zip",
-  "sha256": "cfac6bf3ec545d5cd6bce9403ea007e3a1fe6152e2d2c7080f4690b60114dda3",
-  "size_bytes": 97813,
+  "sha256": "a8ce9d9290606fdacad9bcd78dd46f829ea3f1636fbe50c41a20b24466696f52",
+  "size_bytes": 98016,
   "file_count": 29,
-  "expanded_bytes": 148017
+  "expanded_bytes": 148549
 }
