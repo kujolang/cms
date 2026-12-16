@@ -34,3 +34,17 @@ test("saved campaign reports reject invalid calendar dates", () => {
     event: "page_view", path: sample.landing }] };
   assert.throws(() => campaignReport(sample, report), /Invalid Analytics count/u);
 });
+
+test("Studio routes keep their public path and approved parameters while resolving singular CMS models",async()=>{
+  const {cmsLanding}=await import("../src/index.mjs");
+  for(const kind of ["article","page"]){
+    const campaign={...sample,landing:"/"+kind+"s/spring",parameters:{lang:"fr-CA",plan:"annual"}};
+    const url=new URL(campaignLink(campaign,"https://studio.example"));
+    assert.equal(cmsLanding(campaign),"/"+kind+"/spring");
+    assert.equal(url.pathname,campaign.landing);
+    assert.equal(url.searchParams.get("lang"),"fr-CA");
+    assert.equal(url.searchParams.get("plan"),"annual");
+    assert.deepEqual(url.searchParams.getAll("utm_campaign"),[sample.key]);
+    for(const key of ["utm_medium","UTM_SOURCE","token","redirect"])assert.throws(()=>campaignLink({...campaign,parameters:{[key]:"other"}},"https://studio.example"));
+  }
+});

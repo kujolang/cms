@@ -1,6 +1,6 @@
 const label = /^[a-z0-9][a-z0-9_-]{0,39}$/u;
-const landing = /^\/(?:article|page)\/[a-z0-9][a-z0-9_-]{1,127}$/u;
-const fields = new Set(["key", "name", "landing", "source", "medium", "content", "conversion_event"]);
+const landing = /^\/(?:articles?|pages?)\/[a-z0-9][a-z0-9_-]{1,127}$/u;
+const fields = new Set(["key", "name", "landing", "source", "medium", "content", "conversion_event", "parameters"]);
 
 export function validateCampaign(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || Object.keys(raw).some(key => !fields.has(key))) {
@@ -13,6 +13,14 @@ export function validateCampaign(raw) {
   if (typeof raw.name !== "string" || raw.name.trim() !== raw.name || raw.name.length < 2 ||
       raw.name.length > 100 || /[\u0000-\u001f\u007f]/u.test(raw.name)) throw new TypeError("Invalid campaign name");
   if (typeof raw.landing !== "string" || !landing.test(raw.landing)) throw new TypeError("Select a published CMS article or page path");
+  if (raw.parameters !== undefined) {
+    const params = raw.parameters;
+    if (!params || typeof params !== "object" || Array.isArray(params) || Object.keys(params).length > 8 ||
+        Object.entries(params).some(([key,value]) => !/^(?:lang|locale|category|variant|ref|page|plan|tab)$/u.test(key) ||
+          typeof value !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/u.test(value))) {
+      throw new TypeError("Use public landing parameters only. Tracking tags belong to the campaign.");
+    }
+  }
   if (raw.conversion_event === "page_view") throw new TypeError("Conversion event must differ from page_view");
   return raw;
 }
@@ -28,11 +36,16 @@ export function serviceOrigin(value) {
 export function campaignLink(raw, site) {
   const campaign = validateCampaign(raw);
   const url = new URL(campaign.landing, serviceOrigin(site));
+  for (const [key,value] of Object.entries(campaign.parameters ?? {})) url.searchParams.set(key,value);
   url.searchParams.set("utm_source", campaign.source);
   url.searchParams.set("utm_medium", campaign.medium);
   url.searchParams.set("utm_campaign", campaign.key);
   if (campaign.content) url.searchParams.set("utm_content", campaign.content);
   return url.href;
+}
+
+export function cmsLanding(raw) {
+  return validateCampaign(raw).landing.replace(/^\/(article|page)s\//u, "/$1/");
 }
 
 export function utcDay(value) {

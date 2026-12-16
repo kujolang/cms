@@ -67,3 +67,5 @@ Use `compare-live CAMPAIGN.json --from DAY --to DAY --compare-from DAY
 nonoverlapping comparison window. The report presents each period and
 absolute changes in landings and conversions. A change is withheld
 if either period extends beyond retention.
+
+Studio sites can use /articles/slug or /pages/slug. The save command verifies the singular CMS model, while generated links and Analytics keep the public path. Set optional parameters such as `{"lang":"fr-CA","plan":"annual"}` in the campaign's `parameters` object. Supported keys are lang, locale, category, variant, ref, page, plan and tab. Use public identifiers only. Tracking keys and arbitrary query strings are rejected.

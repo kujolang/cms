@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
-import { campaignLink, campaignReport, serviceOrigin, validateCampaign } from "./index.mjs";
+import { cmsLanding, campaignLink, campaignReport, serviceOrigin, validateCampaign } from "./index.mjs";
 import { compareCampaignReports, liveCampaignReport } from "./analytics.mjs";
 import { fetchJson } from "./http.mjs";
 
@@ -87,7 +87,7 @@ try {
     const origin = serviceOrigin(argument);
     const token = process.env.CMS_API_TOKEN;
     if (!token) throw new Error("CMS_API_TOKEN is required");
-    const target = await cms(origin, "/v1/entries/by-slug" + campaign.landing, { missing: true });
+    const target = await cms(origin, "/v1/entries/by-slug" + cmsLanding(campaign), { missing: true });
     if (!target || target.status !== "published") throw new Error("Campaign landing entry must be published");
     const candidate = await cms(origin, "/v1/entries/by-slug/campaign/" + campaign.key, { token, missing: true });
     if (candidate) {
