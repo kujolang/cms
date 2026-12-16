@@ -30,7 +30,7 @@ async function bind(t, server) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-async function fixture(t) {
+async function fixture(t, fulfillment, requireDestination = false) {
   let clock = Date.now();
   let active = true;
   const cmsOrigin = await bind(t, createServer((req, res) => {
@@ -46,7 +46,7 @@ async function fixture(t) {
     if (req.url === "/v1/auth/me" && id) data = { authenticated: true, user: { id, status: "active", permissions: id === 1 ? ["admin.settings"] : [] } };
     res.writeHead(data ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify({ ok: !!data, data }));
   }));
-  const base = await bind(t, createCommerceServer({ cmsOrigin, databasePath: ":memory:", paymentsBearer: bearer, now: () => clock }));
+  const base = await bind(t, createCommerceServer({ cmsOrigin, fulfillment, requireDestination, databasePath: ":memory:", paymentsBearer: bearer, now: () => clock }));
   async function call(path, credential, payload, expected = 200) {
     const headers = credential ? { Authorization: "Bearer " + credential } : {};
     if (payload) headers["Content-Type"] = "application/json";
@@ -246,4 +246,29 @@ test("buyer continuation exposes older orders with stable ordering and separate 
   assert.equal(last.next_offset, null);
   assert.ok(first.orders.every(order => order.id !== last.orders[0].id));
   assert.equal((await call("/v1/orders", other)).orders.length, 1);
+});
+
+test("physical checkout checks a buyer-bound destination before reservation without repeating it on replay",async t=>{
+  const token="F".repeat(42);
+  let checks=0, owner=3;
+  const order=cart("moss-m");
+  const destination=await bind(t,createServer((req,res)=>{
+    checks++;
+    assert.equal(req.headers.authorization,"Bearer "+token);
+    assert.equal(req.url,"/v1/destinations/"+order.request_id);
+    res.end(JSON.stringify({buyer_id:owner,order_id:order.request_id,verified:true,expires_at:Date.now()+90000}));
+  }));
+  const {call}=await fixture(t,{origin:destination,bearer:token});
+  await call("/v1/admin/stock",admin,stock("moss-m",1));
+  await call("/v1/orders",buyer,order,409);
+  owner=2;
+  await call("/v1/orders",buyer,order,201);
+  assert.equal((await call("/v1/orders",buyer,order)).reused,true);
+  assert.equal(checks,2);
+});
+
+test("mandatory destination mode blocks physical reservations without a service",async t=>{
+  const {call}=await fixture(t,undefined,true);
+  await call("/v1/admin/stock",admin,stock("moss-m",1));
+  await call("/v1/orders",buyer,cart("moss-m"),503);
 });

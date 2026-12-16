@@ -74,3 +74,16 @@ Large expiry backlogs return a retryable error after releasing one batch,
 so a stale stock total does not appear authoritative.
 
 Product and buyer order lists include `next_offset` when another supported page exists. The catalog offset follows CMS rows before product validation, so follow it even when the page contains no qualified products. A null continuation with `truncated: true` indicates the supported offset ceiling.
+
+### Verify the fulfillment handoff
+
+Physical order creation in NODE_ENV=production requires a destination service.
+Configure COMMERCE_FULFILLMENT_ORIGIN as its exact HTTPS origin and
+COMMERCE_FULFILLMENT_BEARER as a dedicated credential. Configuring the service
+also enables the check during development. Digital-only orders are unaffected.
+Before reserving stock, Commerce requests GET /v1/destinations/ORDER_UUID.
+The service must bind an immutable delivery address to that request ID and
+reply with verified=true, matching order_id and numeric buyer_id, expires_at
+in Unix milliseconds, and the quoted country and region for advanced pricing.
+Keep addresses in the fulfillment system. Replayed orders use the stored order.
+This check requires an operator-provided adapter and does not enable live payment.

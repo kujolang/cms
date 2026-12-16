@@ -38,7 +38,7 @@ function reply(response, status, value) {
 
 const digest = value => createHash("sha256").update(value).digest();
 
-export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, affiliateBearer, pricing: pricingConfiguration, now }) {
+export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, shippingBearer, affiliateBearer, fulfillment, requireDestination = process.env.NODE_ENV === "production", pricing: pricingConfiguration, now }) {
   const cmsBase = origin(cmsOrigin);
   if (!/^[A-Za-z0-9_-]{32,128}$/u.test(paymentsBearer ?? "")) throw new Error("Configure a separate payments bearer");
   const paymentCredential = digest("Bearer " + paymentsBearer);
@@ -49,6 +49,12 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
   if (affiliateBearer !== undefined && (!/^[A-Za-z0-9_-]{32,128}$/u.test(affiliateBearer) ||
       [paymentsBearer, shippingBearer].includes(affiliateBearer))) throw new Error("Configure an independent affiliate lookup bearer");
   const affiliateCredential = affiliateBearer && digest("Bearer " + affiliateBearer);
+  const addressOrigin = fulfillment && origin(fulfillment.origin);
+  if (fulfillment && (!/^[A-Za-z0-9_-]{32,128}$/u.test(fulfillment.bearer ?? "") ||
+      [paymentsBearer, shippingBearer, affiliateBearer, pricingConfiguration?.taxesBearer,
+        pricingConfiguration?.discountsBearer].includes(fulfillment.bearer))) {
+    throw new Error("Use an independent fulfillment credential");
+  }
   const store = ordersStore(databasePath, now);
   const pricing = pricingConfiguration && createPricing(pricingConfiguration);
   const cms = async (path, session) => {
@@ -84,10 +90,34 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
     return { order_id: order.id, status: order.state, total_minor: order.total_minor, currency: order.currency };
   }
 
+  async function verifyDestination(cart, actor, items) {
+    if (!items.some(item => item.kind === "physical")) return;
+    if (!addressOrigin) {
+      if (requireDestination) throw new CheckoutError(503, "Physical checkout requires a fulfillment service");
+      return;
+    }
+    let receipt;
+    try {
+      const result = await fetch(addressOrigin + "/v1/destinations/" + cart.request_id, {
+        headers: { Authorization:"Bearer " + fulfillment.bearer }, credentials:"omit",
+        redirect:"error", signal:AbortSignal.timeout(4000),
+      });
+      if (result.status !== 200) {
+        await result.body?.cancel();
+        if (result.status !== 404) throw new Error("Destination unavailable");
+      } else receipt = await readJson(result.body,2048);
+    } catch { throw new CheckoutError(503, "Unable to verify fulfillment destination"); }
+    if (receipt?.verified !== true || receipt.order_id !== cart.request_id || receipt.buyer_id !== actor.id ||
+        !Number.isSafeInteger(receipt.expires_at) || receipt.expires_at <= (now ?? Date.now)() ||
+        (cart.checkout && (receipt.country !== cart.checkout.country || (receipt.region ?? "") !== (cart.checkout.region ?? "")))) {
+      throw new CheckoutError(409, "Confirm the delivery address before checkout");
+    }
+  }
   async function selections(cart) {
     const products = new Map();
-    for (const item of cart.items) {
-      if (!products.has(item.product)) products.set(item.product, await product(item.product));
+    const slugs = [...new Set(cart.items.map(item => item.product))];
+    for (let index = 0; index < slugs.length; index += 4) {
+      await Promise.all(slugs.slice(index,index+4).map(async slug => products.set(slug,await product(slug))));
     }
     return cart.items.map(item => {
       const current = products.get(item.product);
@@ -258,6 +288,7 @@ export function createCommerceServer({ cmsOrigin, databasePath, paymentsBearer, 
         const plan = pricing && await pricing.plan(cart, items);
         if ((plan && publicQuote(plan).quote !== cart.checkout.quote) ||
             (!plan && cart.quote && simpleQuote(items).quote !== cart.quote)) throw new CheckoutError(409, "Review the current order quote");
+        await verifyDestination(cart,actor,items);
         store.reconcileStock({ skus: items.map(item => item.sku) });
         const result = store.create(cart, actor.id, items, plan);
         return reply(response, result.reused ? 200 : 201, { ...await confirm(result), reused: result.reused });
@@ -296,6 +327,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     databasePath: process.env.COMMERCE_DB ?? "./private/commerce.sqlite",
     paymentsBearer: process.env.COMMERCE_PAYMENTS_BEARER, shippingBearer: process.env.COMMERCE_SHIPPING_BEARER,
     affiliateBearer: process.env.COMMERCE_AFFILIATES_BEARER,
+    fulfillment: process.env.COMMERCE_FULFILLMENT_ORIGIN || process.env.COMMERCE_FULFILLMENT_BEARER
+      ? { origin:process.env.COMMERCE_FULFILLMENT_ORIGIN,bearer:process.env.COMMERCE_FULFILLMENT_BEARER } : undefined,
     pricing: process.env.COMMERCE_ADVANCED_PRICING === "true" ? {
       shippingOrigin: process.env.SHIPPING_ORIGIN, taxesOrigin: process.env.TAX_ORIGIN,
       discountsOrigin: process.env.DISCOUNTS_ORIGIN, taxesBearer: process.env.TAX_BEARER,
