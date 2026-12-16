@@ -326,11 +326,15 @@ export register_entry_routes := func(server, ctx) {
 		base_where_sql := " WHERE 1=1"
 		base_params := []
 		if relationship != "" {
-			base_where_sql = base_where_sql + " AND CASE WHEN json_valid(meta_json) THEN json_extract(meta_json, ?) END = ?"
-			base_params = push(base_params, "$." + relationship)
+			// Keep the fixed expressions identical to the two partial indexes.
+			if relationship == "course_slug" {
+				base_where_sql = base_where_sql + " AND content_type_key = 'lesson' AND CASE WHEN json_valid(meta_json) THEN json_extract(meta_json, '$.course_slug') END = ?"
+			} else {
+				base_where_sql = base_where_sql + " AND content_type_key = 'course' AND CASE WHEN json_valid(meta_json) THEN json_extract(meta_json, '$.instructor_slug') END = ?"
+			}
 			base_params = push(base_params, parent_slug)
 		}
-		if content_type_filter != "" {
+		if relationship == "" && content_type_filter != "" {
 			base_where_sql = base_where_sql + " AND content_type_key = ?"
 			base_params = push(base_params, content_type_filter)
 		}
