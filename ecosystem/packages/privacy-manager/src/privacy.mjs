@@ -48,11 +48,14 @@ function policyInput(purposes, retention) {
   return { purposes: entries, retention: limits };
 }
 
-export function openPrivacy({ path, retentionSecret, now = Date.now }) {
+export function openPrivacy({ path, retentionSecret, now = Date.now, stores = [] }) {
+  check(Array.isArray(stores) && stores.length <= 64 && new Set(stores).size === stores.length &&
+    Array.from(stores).every(key => typeof key === "string" && slug.test(key)), 400, "Choose unique external store keys.");
+  const requiredStores = [...stores].sort();
   check(typeof retentionSecret === "string" && retentionSecret.length >= 32, 400, "Set a private retention signing secret.");
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;
+  db.exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS policies (
       version INTEGER PRIMARY KEY AUTOINCREMENT, purposes TEXT NOT NULL, retention TEXT NOT NULL, created_at INTEGER NOT NULL
     ) STRICT;
@@ -65,6 +68,10 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
       id TEXT PRIMARY KEY, subject INTEGER NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL,
       version INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
       reason TEXT, consumed INTEGER
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS request_stores (
+      request_id TEXT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+      store TEXT NOT NULL, digest TEXT, recorded_at INTEGER, PRIMARY KEY(request_id,store)
     ) STRICT;
     CREATE UNIQUE INDEX IF NOT EXISTS one_open_request ON requests(subject,kind) WHERE state IN ('requested','approved');
     CREATE TABLE IF NOT EXISTS audit (
@@ -144,6 +151,8 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         if (existing) return { request: existing, reused: true };
         const row = db.prepare("INSERT INTO requests VALUES(?,?,?,'requested',1,?,?,NULL,NULL) RETURNING *")
           .get(randomUUID(), actor.id, kind, now(), now());
+        const insert = db.prepare("INSERT INTO request_stores(request_id,store) VALUES(?,?)");
+        for (const key of requiredStores) insert.run(row.id,key);
         addAudit(actor, "request.opened", row.id);
         return { request: row, reused: false };
       });
@@ -184,6 +193,33 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         if (!own && row.kind === "deletion" && permitted(actor,"privacy.manage")) actions.push("erase");
       }
       return { version:row.version, actions };
+    },
+    coverage(actor, requestId) {
+      check(staff(actor), 403, "Privacy operator permission is required.");
+      const row = owned(actor, requestId, true);
+      const items = db.prepare("SELECT store,digest,recorded_at FROM request_stores WHERE request_id=? ORDER BY store").all(row.id);
+      const complete = items.length > 0 && items.every(item => item.digest !== null);
+      return { request_id:row.id, local_state:row.state, stores:items,
+        external_state: !items.length ? "not_evaluated" : complete ? "receipts_recorded" : "pending" };
+    },
+    recordReceipt(actor, requestId, {store, digest, expected_version}) {
+      manager(actor);
+      check(typeof store === "string" && slug.test(store) && typeof digest === "string" &&
+        /^[0-9a-f]{64}$/u.test(digest), 400, "Provide a store key and a SHA-256 receipt digest.");
+      return tx(() => {
+        const row = owned(actor, requestId, true);
+        check(row.subject !== actor.id, 403, "A reviewer cannot attest their own request.");
+        check(row.state === "completed" && expected_version === row.version, 409, "Review the current completed local action.");
+        const item = db.prepare("SELECT digest FROM request_stores WHERE request_id=? AND store=?").get(row.id,store);
+        check(item, 404, "This store was not declared for the request.");
+        check(!item.digest || item.digest === digest, 409, "A different receipt has already been recorded.");
+        if (!item.digest) {
+          db.prepare("UPDATE request_stores SET digest=?, recorded_at=? WHERE request_id=? AND store=?")
+            .run(digest,now(),row.id,store);
+          addAudit(actor,"request.receipt",row.id + ":" + store);
+        }
+        return { request_id:row.id,store,reused:Boolean(item.digest) };
+      });
     },
     detail(actor, requestId) { return owned(actor, requestId, true); },
     decide(actor, requestId, { expected_version, decision, reason }) {
@@ -254,7 +290,7 @@ export function openPrivacy({ path, retentionSecret, now = Date.now }) {
         const clock = now();
         const sampled = [
           db.prepare("SELECT id FROM consents WHERE recorded_at<? ORDER BY id LIMIT 101").all(clock - current.retention.consent_days * day),
-          db.prepare("SELECT id FROM requests WHERE state IN ('completed','denied') AND updated_at<? ORDER BY updated_at,id LIMIT 101")
+          db.prepare("SELECT id, (SELECT COUNT(*) FROM request_stores WHERE request_id=requests.id AND digest IS NOT NULL) AS receipts FROM requests WHERE state IN ('completed','denied') AND updated_at<? ORDER BY updated_at,id LIMIT 101")
             .all(clock - current.retention.requests_days * day),
           db.prepare("SELECT id FROM audit WHERE recorded_at<? ORDER BY id LIMIT 101").all(clock - current.retention.audit_days * day),
         ];

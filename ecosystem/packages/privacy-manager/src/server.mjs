@@ -46,14 +46,14 @@ async function read(request, fields) {
 }
 
 export function createPrivacyServer({
-  cmsOrigin, statusBearer, retentionSecret, databasePath = ".data/privacy.sqlite", now,
+  cmsOrigin, statusBearer, retentionSecret, stores, databasePath = ".data/privacy.sqlite", now,
 } = {}) {
   const base = origin(cmsOrigin);
   if (typeof statusBearer !== "string" || statusBearer.length < 32 || statusBearer === retentionSecret) {
     throw new Error("Configure distinct status and retention secrets.");
   }
   const service = digest("Bearer " + statusBearer);
-  const store = openPrivacy({ path: databasePath, retentionSecret, now });
+  const store = openPrivacy({ path: databasePath, retentionSecret, now, stores });
 
   async function cms(path, session) {
     const reply = await fetchJson(base + path, { maxBytes: 2 * 1024 * 1024,
@@ -134,7 +134,12 @@ export function createPrivacyServer({
         const result = store.request(actor, input.kind);
         return send(response, result.reused ? 200 : 201, result);
       }
-      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase|actions))?$/u.exec(pathname);
+      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase|actions|coverage|receipts))?$/u.exec(pathname);
+      if (method === "GET" && detail?.[2] === "coverage") return send(response,200,store.coverage(actor, detail[1]));
+      if (method === "POST" && detail?.[2] === "receipts") {
+        await active();
+        return send(response,200,store.recordReceipt(actor, detail[1], await read(request, ["store","digest","expected_version"])));
+      }
       if (method === "GET" && detail && !detail[2]) return send(response, 200, store.detail(actor, detail[1]));
       if (method === "GET" && detail?.[2] === "actions") return send(response,200,store.actions(actor,detail[1]));
       if (method === "POST" && detail?.[2] === "decision") return send(response, 200,
@@ -172,6 +177,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     cmsOrigin: process.env.PRIVACY_CMS_ORIGIN ?? "http://127.0.0.1:4200",
     statusBearer: process.env.PRIVACY_STATUS_BEARER, retentionSecret: process.env.PRIVACY_RETENTION_SECRET,
     databasePath: process.env.PRIVACY_DATABASE_PATH,
+    stores: process.env.PRIVACY_EXTERNAL_STORES?.split(",").map(value => value.trim()),
   });
   const host = process.env.PRIVACY_HOST ?? "127.0.0.1";
   server.listen(Number(process.env.PRIVACY_PORT ?? 4330), host, () => console.log("Privacy Manager listening on " + host + ":" + server.address().port));

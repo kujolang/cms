@@ -60,3 +60,19 @@ Use `GET /v1/requests?state=approved&kind=export` to focus the requests already 
 Request lists support a 1–100 item page size and stable continuation through `next_before` (used as `before`). `/v1/requests/overview` returns authorized state counts and an open-request age measure, with optional `overdue_days` and staff-only `all=true`. Use `/v1/requests/:id/actions` to inspect the permitted next steps and current version. Retention previews show whether more candidates exist beyond each signed batch.
 
 Use decimal integers for offsets, limits, and age thresholds, and use the literal values `true` or `false` for `all`. Duplicate pagination controls are rejected.
+
+### Track work outside Privacy Manager
+
+Configure PRIVACY_EXTERNAL_STORES as comma-separated identifiers such as
+`crm,forms,backups`. New requests retain this list. Prior requests without a
+list remain not_evaluated. After completing the local action, a different
+authorized manager may POST to /v1/requests/ID/receipts with store, digest
+(lowercase SHA-256 of the external action receipt) and expected_version.
+Keep the original evidence in your protected system. A repeat of the same
+digest is safe. A different receipt for that store is rejected.
+
+Operators can read GET /v1/requests/ID/coverage via the API or the existing
+CLI. receipts_recorded means every declared store has an operator attestation.
+It does not independently verify or perform an external deletion or export.
+Receipt records expire with the request. Adding evidence invalidates a pending
+retention preview of that request.

@@ -172,3 +172,29 @@ test("missing consent grants cannot be persisted as null purposes", t => {
     { expected_policy: policy.version, expected_revision: 0, grants: Array(1) }), { status: 400 });
   assert.deepEqual(store.currentConsent(subject), { policy: policy.version, revision: 0, effective: [] });
 });
+
+test("operator receipts remain distinct from local erasure and expire with the request", t => {
+  let time = Date.UTC(2026, 11, 9);
+  const store = openPrivacy({path:":memory:", retentionSecret:randomBytes(32).toString("hex"),stores:["crm","media"],now:()=>time});
+  t.after(()=>store.close());
+  store.updatePolicy(manager,{...config,expected_version:0});
+  const {id} = store.request(subject,"deletion").request;
+  const receipt = {store:"crm",digest:"a".repeat(64),expected_version:3};
+  assert.throws(()=>store.recordReceipt(manager,id,receipt),{status:409});
+  store.decide(manager,id,{expected_version:1,decision:"approve"});
+  store.erase(manager,id,{expected_version:2,apply:true});
+  assert.throws(()=>store.coverage(another,id),{status:403});
+  assert.throws(()=>store.recordReceipt(auditor,id,receipt),{status:403});
+  assert.equal(store.recordReceipt(manager,id,receipt).reused,false);
+  assert.equal(store.recordReceipt(manager,id,receipt).reused,true);
+  assert.throws(()=>store.recordReceipt(manager,id,{...receipt,digest:"b".repeat(64)}),{status:409});
+  assert.equal(store.coverage(auditor,id).external_state,"pending");
+  time += 31*DAY;
+  const old=store.retention(manager,{expected_policy:1,apply:false});
+  store.recordReceipt(manager,id,{...receipt,store:"media"});
+  assert.equal(store.coverage(manager,id).external_state,"receipts_recorded");
+  assert.throws(()=>store.retention(manager,{expected_policy:1,apply:true,signature:old.signature}),{status:409});
+  const plan=store.retention(manager,{expected_policy:1,apply:false});
+  store.retention(manager,{expected_policy:1,apply:true,signature:plan.signature});
+  assert.throws(()=>store.coverage(manager,id),{status:404});
+});
