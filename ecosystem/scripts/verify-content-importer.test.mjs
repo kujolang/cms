@@ -43,7 +43,13 @@ test("P10 previews a portable file, safely creates real CMS drafts and replays i
   assert.equal(await request(path, { missing: true }), null);
   await call("/v1/apply", { document, reviewed_plan: "0".repeat(64) }, 409);
   const input = { document, reviewed_plan: plan.plan };
+  await call("/v1/progress", input, 401, null);
+  assert.equal((await call("/v1/progress",input,200)).resumable,true);
   const receipt = await call("/v1/apply", input, 200);
+  const progress = await call("/v1/progress",input,200);
+  assert.equal(progress.complete,true);
+  assert.equal(progress.records[0].id,receipt.receipts[0].id);
+  assert.doesNotMatch(JSON.stringify(progress),/Source content/);
   assert.equal(receipt.receipts[0].operation, "create");
   assert.equal((await call("/v1/apply", input, 200)).receipts[0].operation, "reused");
   const draft = await request(path);

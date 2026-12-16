@@ -43,3 +43,9 @@ nested markup so a review cannot miss text silently discarded by XML parsing.
 When an existing draft has a matching import receipt but its title, excerpt or body changed, preview and apply mark that reused entry with `edited: true`. This retains the current editorial revision.
 
 Preview checks up to five existing drafts concurrently and returns operations in source order. Apply still verifies each destination before writing it.
+
+## Recover an interrupted batch
+
+Keep the original document and reviewed_plan. POST the same JSON used for /v1/apply to /v1/progress after a restart or timeout. This read-only operation reconciles the source positions and hashes with current draft receipts and returns CMS IDs, pending entries, conflicts and edits. It does not retain another copy of source content. Changed input requires another preview. Resolve conflicts before resuming. If resumable is true, submit the same reviewed input to /v1/apply. Existing matching drafts and manual edits are preserved.
+
+A write interrupted after processing begins returns HTTP 503 with confirmed receipts and the first unconfirmed source position. Check progress before retrying because the last write might have committed. Progress reflects current CMS records, not an immutable historical log.

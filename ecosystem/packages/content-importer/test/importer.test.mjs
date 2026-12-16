@@ -180,3 +180,31 @@ test("a changing type inventory cannot be used to report a missing model or appr
     await assert.rejects(importer.preview(document), { status: 503, message: /changed while paging/u });
   }
 });
+
+test("lost create responses reconcile from stored receipts after restart without rewriting edits",async()=>{
+  const rows=new Map();
+  const batch={...document,entries:[article,{...article,slug:"second-row"},{...article,slug:"third-row"}]};
+  let creates=0;
+  const cms=async(path,body)=>{
+    if(path.startsWith("/v1/content-types"))return {items:[{type_key:"article"}]};
+    if(!body)return rows.get(path.split("/").at(-1));
+    const row={...body,id:++creates,meta_json:JSON.stringify(body.meta)};
+    rows.set(body.slug,row);
+    if(creates===2)throw new Error("connection interrupted after commit");
+    return row;
+  };
+  const {plan}=await workflow(cms).preview(batch);
+  const partial=await workflow(cms).apply(batch,plan);
+  assert.equal(partial.interrupted,true);
+  assert.equal(partial.receipts.length,1);
+  assert.equal(partial.unconfirmed.position,2);
+  rows.get("second-row").body="Editor changes";
+  const status=await workflow(cms).progress(batch,plan);
+  assert.deepEqual(status.totals,{imported:2,pending:1,conflicts:0,edited:1});
+  assert.equal(status.resumable,true);
+  assert.doesNotMatch(JSON.stringify(status),/Editor changes|Imported content/);
+  await assert.rejects(workflow(cms).progress(document,plan),{status:409});
+  assert.equal((await workflow(cms).apply(batch,plan)).applied,true);
+  assert.equal(creates,3);
+  assert.equal(rows.get("second-row").body,"Editor changes");
+});

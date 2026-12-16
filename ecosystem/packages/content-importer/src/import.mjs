@@ -94,6 +94,20 @@ export function workflow(cms) {
       const overview = await plan(input);
       return { plan: overview.digest, operations: overview.operations.map(brief) };
     },
+    async progress(input, token) {
+      const overview = await plan(input);
+      if (overview.digest !== token) throw new ImportError(409, "Import source has changed. Preview it again.");
+      const totals = { imported: 0, pending: 0, conflicts: 0, edited: 0 };
+      const records = overview.operations.map(({operation, entry, source, id, edited}, index) => {
+        const state = operation === "reused" ? "imported" : operation === "create" ? "pending" : "conflicts";
+        totals[state]++;
+        if (edited) totals.edited++;
+        return { position: index + 1, type: entry.content_type_key, slug: entry.slug, sha256: source,
+          state: state === "conflicts" ? "conflict" : state, ...(id && {id}), ...(edited && {edited:true}) };
+      });
+      return { plan: overview.digest, totals, records, complete: totals.imported === records.length,
+        resumable: totals.pending > 0 && totals.conflicts === 0 };
+    },
     async apply(input, token) {
       const overview = await plan(input);
       if (overview.digest !== token || overview.operations.some(item => item.operation === "conflict")) {
@@ -101,22 +115,28 @@ export function workflow(cms) {
       }
       const receipts = [];
       for (const original of overview.operations) {
-        const item = await inspect(original.entry);
-        if (item.operation === "conflict") {
-          return { applied: false, plan: overview.digest, receipts, blocker: brief(item) };
-        }
-        if (item.operation === "reused") { receipts.push(brief(item)); continue; }
         try {
-          const entry = await cms("/v1/entries", {
-            ...item.entry, meta: { draft_import: { schema: "kujo.cms.draft-import-receipt/v1", sha256: item.source, plan: overview.digest } },
-          }, { replay: item.source });
-          receipts.push(brief({ ...item, id: entry.id }));
+          const item = await inspect(original.entry);
+          if (item.operation === "conflict") {
+            return { applied: false, plan: overview.digest, receipts, blocker: brief(item) };
+          }
+          if (item.operation === "reused") { receipts.push(brief(item)); continue; }
+          try {
+            const entry = await cms("/v1/entries", {
+              ...item.entry, meta: { draft_import: { schema: "kujo.cms.draft-import-receipt/v1", sha256: item.source, plan: overview.digest } },
+            }, { replay: item.source });
+            receipts.push(brief({ ...item, id: entry.id }));
+          } catch (error) {
+            if (error.status !== 409) throw error;
+            const winner = await inspect(item.entry);
+            if (winner.operation === "create") throw error;
+            if (winner.operation === "conflict") return { applied: false, plan: overview.digest, receipts, blocker: brief(winner) };
+            receipts.push(brief(winner));
+          }
         } catch (error) {
-          if (error.status !== 409) throw error;
-          const winner = await inspect(item.entry);
-          if (winner.operation === "create") throw error;
-          if (winner.operation === "conflict") return { applied: false, plan: overview.digest, receipts, blocker: brief(winner) };
-          receipts.push(brief(winner));
+          if (error instanceof ImportError && error.status < 500 && error.status !== 429) throw error;
+          return {applied:false, interrupted:true, plan:overview.digest, receipts,
+            unconfirmed: {position:receipts.length + 1, slug:original.entry.slug, sha256:original.source}};
         }
       }
       return { applied: true, plan: overview.digest, receipts };

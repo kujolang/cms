@@ -28,7 +28,7 @@ export function createContentImporter({ cmsOrigin }) {
     try {
       const { method, url, headers } = request;
       if (method === "GET" && url === "/health") return send(response, 200, { ready: true });
-      if (method !== "POST" || !["/v1/preview", "/v1/apply"].includes(url)) return send(response, 404, { error: "Unknown import operation" });
+      if (method !== "POST" || !["/v1/preview", "/v1/apply", "/v1/progress"].includes(url)) return send(response, 404, { error: "Unknown import operation" });
       const token = /^Bearer (cms_session_[a-f0-9]{64})$/u.exec(headers.authorization ?? "")?.[1];
       if (headers.origin || !token) throw new ImportError(401, "A trusted CMS import session is required");
       const signal = AbortSignal.timeout(25000);
@@ -55,11 +55,12 @@ export function createContentImporter({ cmsOrigin }) {
       const input = await payload(request);
       const importer = workflow(cms);
       if (url === "/v1/preview") return send(response, 200, await importer.preview(input));
+      if (url === "/v1/progress") return send(response, 200, await importer.progress(input?.document, input?.reviewed_plan));
       if (applying) throw new ImportError(409, "Another import is applying");
       applying = true;
       try {
         const result = await importer.apply(input?.document, input?.reviewed_plan);
-        return send(response, result.applied ? 200 : 409, result);
+        return send(response, result.applied ? 200 : result.interrupted ? 503 : 409, result);
       } finally { applying = false; }
     } catch (error) {
       if (!response.destroyed) return send(response, error instanceof ImportError ? error.status : 503,
