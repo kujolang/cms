@@ -4,11 +4,13 @@ import { test } from "node:test";
 import { fixtureCms, install, listen, patch } from "../blueprints/fixture.mjs";
 import { createEditorialAssistant, editorialProvider } from "../packages/ai-editorial-assistant/src/server.mjs";
 
-test("P48 preserves authorized source citations and never writes a CMS entry", { timeout: 45000 }, async t => {
-  const { base, env, request } = await fixtureCms(t);
+const local = process.env.KUJO_CMS_LOCAL_QWEN === "1";
+
+test("P48 preserves authorized source citations and never writes a CMS entry", { timeout: local ? 180000 : 45000 }, async t => {
+  const { base, env, request, scratch } = await fixtureCms(t);
   const evidence = "Fictional public transport observation during the evening shift.";
   let calls = 0;
-  const provider = editorialProvider({ providerOrigin: "https://provider.example", apiKey: "fixture-only",
+  const provider = local ? await (await import("./local-editorial-provider.mjs")).localEditorial(t, scratch, () => { calls++; }) : editorialProvider({ providerOrigin: "https://provider.example", apiKey: "fixture-only",
     model: "fixture-model", fetcher: async (_, options) => {
       calls++;
       const prompt = JSON.parse(JSON.parse(options.body).messages[1].content);
@@ -43,9 +45,9 @@ test("P48 preserves authorized source citations and never writes a CMS entry", {
     password_hash: randomBytes(32).toString("hex"), password_salt: randomBytes(32).toString("hex"),
   } });
   const scopedToken = (await request("/v1/auth/sessions", { payload: { user_id: other.id } })).session.token;
-  const data = { mode: "outline", sources: [source.id], brief: "Prepare an evidence-based article outline.", allow_provider: true };
-  async function call(auth, input, status) {
-    const response = await fetch(service + "/v1/proposals", {
+  const data = { mode: "outline", sources: [source.id], brief: local ? "Prepare a concise article outline and cite the entire supplied sentence verbatim once, using its numeric source ID. Return a plain string for proposal." : "Prepare an evidence-based article outline.", allow_provider: true };
+  async function call(auth, input, status, suffix = "") {
+    const response = await fetch(service + "/v1/proposals" + suffix, {
       method: "POST", body: JSON.stringify(input),
       headers: { "Content-Type": "application/json", ...(auth && { Authorization: "Bearer " + auth }) },
     });
@@ -57,7 +59,11 @@ test("P48 preserves authorized source citations and never writes a CMS entry", {
   await call(token, { ...data, allow_provider: false }, 400);
   await call(scopedToken, data, 404);
   assert.equal(calls, 0);
-  const proposal = await call(token, data, 200);
+  const reviewed = await call(token, { ...data, allow_provider: false }, 200, "/preflight");
+  assert.match(reviewed.prompt_sha256, /^[a-f0-9]{64}$/);
+  assert.equal(calls, 0);
+  const proposal = await call(token, { ...data, expected_prompt_sha256: reviewed.prompt_sha256 }, 200);
+  assert.ok(proposal.proposal.trim().length >= 10);
   assert.equal(proposal.citations[0].quote, evidence);
   assert.equal(proposal.review_required, true);
   assert.equal(calls, 1);
