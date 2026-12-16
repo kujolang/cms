@@ -316,8 +316,20 @@ export register_entry_routes := func(server, ctx) {
 			offset = 0
 		}
 
+		relationship := trim(to_string(dict_get_or(query, "relationship", "")))
+		parent_slug := trim(to_string(dict_get_or(query, "parent_slug", "")))
+		if relationship != "" || parent_slug != "" {
+			if parent_slug == "" || len(parent_slug) > 64 || !((relationship == "course_slug" && content_type_filter == "lesson") || (relationship == "instructor_slug" && content_type_filter == "course")) {
+				return fail(cfg, 400, "invalid_relationship", "Choose a supported relationship and parent slug", {})
+			}
+		}
 		base_where_sql := " WHERE 1=1"
 		base_params := []
+		if relationship != "" {
+			base_where_sql = base_where_sql + " AND CASE WHEN json_valid(meta_json) THEN json_extract(meta_json, ?) END = ?"
+			base_params = push(base_params, "$." + relationship)
+			base_params = push(base_params, parent_slug)
+		}
 		if content_type_filter != "" {
 			base_where_sql = base_where_sql + " AND content_type_key = ?"
 			base_params = push(base_params, content_type_filter)
