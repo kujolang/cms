@@ -278,7 +278,7 @@ func valid_scalar_setting(value, definition) {
 	return type(report) == "dict" && dict_get_or(report, "valid", false) == true
 }
 
-func settings_projection(raw_config, settings, properties) {
+func settings_projection(raw_config, settings, properties, defaults) {
 	values := {}
 	fields := []
 	for field in keys(properties) {
@@ -303,7 +303,11 @@ func settings_projection(raw_config, settings, properties) {
 				if len(choices) > 0 { descriptor["choices"] := choices }
 			}
 			fields = push(fields, descriptor)
-			if has_key(settings, field) == 1 && valid_scalar_setting(settings[field], definition) { values[field] := settings[field] }
+			if has_key(settings, field) == 1 {
+				if valid_scalar_setting(settings[field], definition) { values[field] := settings[field] }
+			} else if type(defaults) == "dict" && has_key(defaults, field) == 1 && valid_scalar_setting(defaults[field], definition) {
+				values[field] := defaults[field]
+			}
 		}
 	}
 	return {"revision": sha256(raw_config), "fields": fields, "values": values}
@@ -341,7 +345,9 @@ func extension_settings(req, ctx, update_settings) {
 	settings := dict_get_or(config, "settings", defaults)
 	properties := dict_get_or(schema, "properties", {})
 	if type(settings) != "dict" || type(properties) != "dict" { return fail(cfg, 409, "invalid_extension_settings", "Extension settings are unavailable", {}) }
-	projected := settings_projection(raw_config, settings, properties)
+	projection_defaults := {}
+	if kind == "plugin" { projection_defaults = defaults }
+	projected := settings_projection(raw_config, settings, properties, projection_defaults)
 	if update_settings == false { return ok(cfg, projected) }
 	parsed := parse_json_body(req, cfg); if parsed["ok"] == false { return fail(cfg, 400, "invalid_body", parsed["error"], {}) }
 	input := parsed["data"]
@@ -370,7 +376,7 @@ func extension_settings(req, ctx, update_settings) {
 	if result["ok"] == false { return fail(cfg, 500, "extension_settings_write_failed", "Could not update extension settings", {}) }
 	if len(result["rows"]) != 1 { return fail(cfg, 409, "extension_settings_changed", "Reload settings before editing", {}) }
 	_ = write_audit(ctx, req, kind + ".settings.update", 200, kind, extension_id, {"field_count": len(keys(changes))})
-	return ok(cfg, settings_projection(next_config, settings, properties))
+	return ok(cfg, settings_projection(next_config, settings, properties, projection_defaults))
 }
 
 export extension_contracts := func() {
@@ -441,7 +447,7 @@ func inspect_plugin(req, ctx) {
 	settings_schema := dict_get_or(manifest, "settings_schema", {})
 	properties := dict_get_or(settings_schema, "properties", {})
 	if type(properties) != "dict" { properties = {} }
-	projected := settings_projection(raw_config, settings, properties)
+	projected := settings_projection(raw_config, settings, properties, dict_get_or(manifest, "defaults", {}))
 	package_info := dict_get_or(config, "package", {})
 	storage := dict_get_or(config, "storage", {})
 	digest := dict_get_or(package_info, "sha256", "")
