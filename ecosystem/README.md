@@ -229,3 +229,17 @@ Use a disposable checkout with built plugin ZIPs, locked dependencies installed,
 Run `node ecosystem/scripts/verify-plugin-workflows.mjs` from the CMS root for each package in mission order and then the cross-package integrations. To isolate a failure, append plugin IDs such as `P14 P22 P48`. A filtered run omits cross-package suites. The runner connects the local package fixtures and treats skipped tests as failures.
 
 These checks exercise disposable CMS users, stored state, browser actions and local service contracts. Payment, mail and editorial adapters use controlled fixtures. They cannot certify a hosted checkout, a remote inbox or a model account. Do not inject production credentials into the suite.
+
+### Optional provider checks on macOS
+
+Open `ecosystem/scripts/Kujo-CMS-Setup.command` in Terminal to enter a Stripe sandbox secret, a dedicated Resend sending key and your own Resend account email. Inputs are hidden. Return skips an entry and keeps its previous value. The helper only writes to macOS Keychain under the account `kujo-cms-test`, with service names `kujo-cms-test-stripe`, `kujo-cms-test-resend` and `kujo-cms-test-inbox`. Delete those items in Keychain Access and revoke the dedicated test keys when finished. Never enter production payment keys.
+
+Run from the CMS repository with Node, Kujo, the connector dependencies and packaged ZIPs installed.
+
+- `node ecosystem/scripts/provider-check.mjs status` checks local credential presence and format without printing values. This does not verify provider access.
+- `node ecosystem/scripts/provider-check.mjs prepare` creates a disposable CMS, two test users, a $1 cart, inventory hold and local payment service. External checkout is disabled.
+- `node ecosystem/scripts/provider-check.mjs stripe` uses the Stripe CLI in test mode to obtain a temporary listener secret, forwards checkout completion to loopback and opens the hosted test page. Complete it with Stripe test data within eight minutes. The test checks the signed event and Commerce settlement, then requests a sandbox refund. Inspect the sandbox dashboard before retrying an interrupted run.
+- `node ecosystem/scripts/provider-check.mjs mail` sends one transactional test with the Newsletter adapter from onboarding@resend.dev to the stored account inbox. Check the matching subject in the inbox before recording delivery. No mailing list, campaign or domain setup is involved.
+- `KUJO_CMS_LOCAL_QWEN=1 node --test ecosystem/scripts/verify-ai-editorial.test.mjs` runs Qwen 3.5 4B against a synthetic CMS draft. Install the local model in Ollama first. The check uses the Mac Ollama app's llama-server or LLAMA_SERVER, a private temporary key, a loopback port, constrained JSON and a CPU-specific timeout. It verifies access control, preflight, source quotation and preservation of the draft. It does not change the production provider or send content to a hosted model.
+
+All external checks are opt-in. Do not put them in a general test job.
