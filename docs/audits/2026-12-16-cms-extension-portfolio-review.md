@@ -19,56 +19,56 @@ The last column proposes work and its rationale. Package links point to the impl
 
 | ID | Plugin | Placement | Settings | Abilities | What I would change and why |
 |---|---|---|---:|---:|---|
-| P01 | [Content Blocks](../../ecosystem/packages/content-blocks/) | B | 0 | 0 | u |
-| P02 | [Page Builder](../../ecosystem/packages/page-builder/) | O | 1 | 0 | p |
-| P03 | [Custom Fields](../../ecosystem/packages/custom-fields/) | S | 1 | 1 | t |
-| P04 | [Content Models](../../ecosystem/packages/content-models/) | C | 1 | 0 | o |
-| P05 | [Editorial Workflow](../../ecosystem/packages/editorial-workflow/) | O | 1 | 1 | p |
-| P06 | [Content Templates](../../ecosystem/packages/content-templates/) | S | 1 | 1 | t |
-| P07 | [Media Manager](../../ecosystem/packages/media-manager/) | S | 1 | 1 | t |
-| P08 | [Redirect Manager](../../ecosystem/packages/redirect-manager/) | S | 1 | 4 | p |
-| P09 | [Localization](../../ecosystem/packages/localization/) | O | 1 | 1 | p |
-| P10 | [Content Importer](../../ecosystem/packages/content-importer/) | O | 1 | 0 | p |
-| P11 | [SEO Toolkit](../../ecosystem/packages/seo-toolkit/) | S | 0 | 0 | E |
-| P12 | [Schema Builder](../../ecosystem/packages/schema-builder/) | S | 0 | 0 | h |
-| P13 | [Analytics](../../ecosystem/packages/analytics/) | O | 1 | 2 | p |
-| P14 | [Newsletter](../../ecosystem/packages/newsletter/) | O | 1 | 1 | p |
-| P15 | [Forms Builder](../../ecosystem/packages/forms-builder/) | O | 1 | 2 | p |
-| P16 | [Popup Builder](../../ecosystem/packages/popup-builder/) | C | 0 | 0 | a |
-| P17 | [Social Publisher](../../ecosystem/packages/social-publisher/) | O | 1 | 1 | p |
-| P18 | [Search](../../ecosystem/packages/search/) | O | 1 | 3 | p |
-| P19 | [Campaign Manager](../../ecosystem/packages/campaign-manager/) | C | 0 | 0 | a |
-| P20 | [Reviews & Testimonials](../../ecosystem/packages/reviews-testimonials/) | O | 1 | 1 | p |
-| P21 | [Commerce](../../ecosystem/packages/commerce/) | O | 1 | 0 | p |
-| P22 | [Payments](../../ecosystem/packages/payments/) | S | 1 | 1 | a |
-| P23 | [Memberships](../../ecosystem/packages/memberships/) | O | 1 | 1 | p |
-| P24 | [Subscriptions](../../ecosystem/packages/subscriptions/) | S | 1 | 1 | a |
-| P25 | [Digital Downloads](../../ecosystem/packages/digital-downloads/) | C | 1 | 0 | o |
-| P26 | [Discounts & Coupons](../../ecosystem/packages/discounts-coupons/) | C | 1 | 1 | o |
-| P27 | [Shipping](../../ecosystem/packages/shipping/) | C | 1 | 0 | o |
-| P28 | [Taxes](../../ecosystem/packages/taxes/) | C | 1 | 0 | o |
-| P29 | [Donations](../../ecosystem/packages/donations/) | S | 1 | 1 | a |
-| P30 | [Affiliate Manager](../../ecosystem/packages/affiliate-manager/) | C | 1 | 0 | o |
-| P31 | [Bookings](../../ecosystem/packages/bookings/) | O | 1 | 1 | p |
-| P32 | [Events](../../ecosystem/packages/events/) | O | 1 | 1 | p |
-| P33 | [Directories](../../ecosystem/packages/directories/) | O | 0 | 0 | p |
-| P34 | [CRM](../../ecosystem/packages/crm/) | O | 1 | 1 | p |
-| P35 | [Lead Manager](../../ecosystem/packages/lead-manager/) | C | 1 | 1 | o |
-| P36 | [Learning Management](../../ecosystem/packages/learning-management/) | O | 1 | 1 | p |
-| P37 | [Community](../../ecosystem/packages/community/) | O | 1 | 1 | p |
-| P38 | [Comments](../../ecosystem/packages/comments/) | O | 1 | 0 | p |
-| P39 | [Job Board](../../ecosystem/packages/job-board/) | O | 1 | 1 | p |
-| P40 | [Client Portal](../../ecosystem/packages/client-portal/) | O | 0 | 0 | p |
-| P41 | [Backup & Restore](../../ecosystem/packages/backup-restore/) | O | 0 | 0 | p |
-| P42 | [Security Center](../../ecosystem/packages/security-center/) | O | 1 | 0 | p |
-| P43 | [Performance](../../ecosystem/packages/performance/) | O | 1 | 0 | p |
-| P44 | [Accessibility](../../ecosystem/packages/accessibility/) | E | 0 | 0 | d |
-| P45 | [Privacy Manager](../../ecosystem/packages/privacy-manager/) | S | 1 | 1 | p |
-| P46 | [Activity Log](../../ecosystem/packages/activity-log/) | S | 1 | 0 | t |
-| P47 | [Automation](../../ecosystem/packages/automation/) | O | 1 | 1 | p |
-| P48 | [AI Editorial Assistant](../../ecosystem/packages/ai-editorial-assistant/) | O | 1 | 0 | p |
-| P49 | [Publishing House](../../ecosystem/packages/publishing-house/) | I | 1 | 0 | n |
-| P50 | [Agent Control Center](../../ecosystem/packages/agent-control-center/) | I | 1 | 1 | n |
+| P01 | [Content Blocks](../../ecosystem/packages/content-blocks/) | Bundle rendering | 0 | 0 | Keep the versioned block document portable. Load its renderer and styles in the default site and test prose fallback when a theme changes. |
+| P02 | [Page Builder](../../ecosystem/packages/page-builder/) | Optional editor | 1 | 0 | Open the selected draft directly from Studio with a scoped session. Compare a nested, styled page after publication and after rollback so preview differences surface before launch. |
+| P03 | [Custom Fields](../../ecosystem/packages/custom-fields/) | Studio model tools | 1 | 1 | Expose typed fields in the regular entry form. Show defaults and validation inline so editors do not need to edit metadata. |
+| P04 | [Content Models](../../ecosystem/packages/content-models/) | Combine with P03 | 1 | 0 | Give admins one model designer with an impact count, sample invalid entries and reversible migration plan. Keep schema enforcement native. |
+| P05 | [Editorial Workflow](../../ecosystem/packages/editorial-workflow/) | Optional | 1 | 1 | Keep assignments and independent review for teams. Explain blocked transitions and test a scheduled edit after the reviewer loses permission. |
+| P06 | [Content Templates](../../ecosystem/packages/content-templates/) | Studio basics | 1 | 1 | Include Save as template and insert as draft. Keep shared, versioned template libraries optional to avoid accidental propagation. |
+| P07 | [Media Manager](../../ecosystem/packages/media-manager/) | Studio basics | 1 | 1 | Keep upload, alt text and selection in Studio. Offer collections and reference scans separately, with an incomplete-scan warning before removal. |
+| P08 | [Redirect Manager](../../ecosystem/packages/redirect-manager/) | Split | 1 | 4 | Offer a redirect when a published slug changes. Keep bulk rules and reports optional and test chains against the actual frontend adapter. |
+| P09 | [Localization](../../ecosystem/packages/localization/) | Optional | 1 | 1 | Expose missing translations and fallback previews. Test language switches across canonical URLs, menus and translated slugs before promising multilingual delivery. |
+| P10 | [Content Importer](../../ecosystem/packages/content-importer/) | Operator tool | 1 | 0 | Preserve dry runs. Add a restartable batch history and source-to-entry map so interrupted migrations are safe to resume. |
+| P11 | [SEO Toolkit](../../ecosystem/packages/seo-toolkit/) | SEO workspace add-on | 0 | 0 | Put audit findings next to existing edits. Show the 200-entry and 30-probe limits, support resumable scans and link directly to each affected entry. |
+| P12 | [Schema Builder](../../ecosystem/packages/schema-builder/) | Shared renderer | 0 | 0 | Use one owner for each structured entity. Let specialists extend types and preview the final graph so themes and the plugin cannot emit competing identities. |
+| P13 | [Analytics](../../ecosystem/packages/analytics/) | Optional | 1 | 2 | Retain the Studio dashboard. Surface effective consent, retention and missing days, and distinguish collection disabled from zero traffic. |
+| P14 | [Newsletter](../../ecosystem/packages/newsletter/) | Optional | 1 | 1 | Show confirmation, suppression and delivery history. Recheck opt-outs at send time and rehearse provider timeouts without duplicating mail. |
+| P15 | [Forms Builder](../../ecosystem/packages/forms-builder/) | Optional, featured | 1 | 2 | Use the Studio inbox and editor. Add an inline theme embed with accessible errors, delivery diagnostics and field-specific retention so users can finish forms on-site. |
+| P16 | [Popup Builder](../../ecosystem/packages/popup-builder/) | Campaign module | 0 | 0 | Move operator file choices into a previewable schedule with frequency limits and a persistent dismissal. Test keyboard focus and conflicting promotions. |
+| P17 | [Social Publisher](../../ecosystem/packages/social-publisher/) | Optional | 1 | 1 | Keep Mastodon and Bluesky dispatch apart from share links. Show destination, approved copy and uncertain delivery before offering a retry. |
+| P18 | [Search](../../ecosystem/packages/search/) | Optional ranking | 1 | 3 | Keep default search. Batch public eligibility checks, expose index freshness and test unpublishing between indexing and query. |
+| P19 | [Campaign Manager](../../ecosystem/packages/campaign-manager/) | Campaign module | 0 | 0 | Join UTM planning and analytics in one view. Flag partial comparison periods and prevent overwriting existing tracking parameters. |
+| P20 | [Reviews & Testimonials](../../ecosystem/packages/reviews-testimonials/) | Optional | 1 | 1 | Surface permission to feature separately from moderation. Test that withdrawal removes cached testimonials and derivative markup. |
+| P21 | [Commerce](../../ecosystem/packages/commerce/) | Optional commerce base | 1 | 0 | Show an order timeline across holds, pricing and fulfillment. Block physical checkout without a configured address handoff. |
+| P22 | [Payments](../../ecosystem/packages/payments/) | Sandbox | 1 | 1 | Keep test-key rejection of live mode. Require settlement, refund, dispute and duplicate-event reconciliation evidence before live use. |
+| P23 | [Memberships](../../ecosystem/packages/memberships/) | Optional | 1 | 1 | Keep accounts native. Add a read-only access simulator with reason and expiry so support can answer why a resource is denied. |
+| P24 | [Subscriptions](../../ecosystem/packages/subscriptions/) | Sandbox | 1 | 1 | Show billing and entitlement separately. Test late payment events, grace periods and cancellation against already-granted access. |
+| P25 | [Digital Downloads](../../ecosystem/packages/digital-downloads/) | Commerce module | 1 | 0 | Offer a buyer library with clear expiry and reissue rules. Recheck ownership after refunds and verify interrupted downloads. |
+| P26 | [Discounts & Coupons](../../ecosystem/packages/discounts-coupons/) | Commerce module | 1 | 1 | Expose when usage is consumed. Cancelled and expired holds retain redemptions today, so give merchants an explicit release policy and audit trail. |
+| P27 | [Shipping](../../ecosystem/packages/shipping/) | Commerce module | 1 | 0 | Connect zone quotes to a verified destination and fulfillment receipt. Explain unavailable methods and test partial shipment recovery. |
+| P28 | [Taxes](../../ecosystem/packages/taxes/) | Commerce module | 1 | 0 | Show rate source, version, rounding and effective date on quotes. Require operator review on missing coverage instead of implying universal coverage. |
+| P29 | [Donations](../../ecosystem/packages/donations/) | Sandbox | 1 | 1 | Label amounts and receipts as simulations even on public campaign pages. Verify recurring cancellations and donor privacy before accepting real funds. |
+| P30 | [Affiliate Manager](../../ecosystem/packages/affiliate-manager/) | Commerce module | 1 | 0 | Explain attribution windows and consent. Reconcile reversed orders by currency before payout approval to avoid overpayment. |
+| P31 | [Bookings](../../ecosystem/packages/bookings/) | Optional | 1 | 1 | Offer a visitor timezone preview, cancellation and rescheduling. Race two reservations across a clock change and verify only the intended slot is held. |
+| P32 | [Events](../../ecosystem/packages/events/) | Optional | 1 | 1 | Tie event changes to attendee notifications. Verify waitlist ordering, duplicate registrations and capacity after cancellations. |
+| P33 | [Directories](../../ecosystem/packages/directories/) | Optional | 0 | 0 | Offer a listing template, owner claim review and stale listing reminders so public records remain current. |
+| P34 | [CRM](../../ecosystem/packages/crm/) | Optional | 1 | 1 | Keep the contact master private. Add duplicate resolution with history and distinguish contact ownership from permission to export. |
+| P35 | [Lead Manager](../../ecosystem/packages/lead-manager/) | Combine with P34 | 1 | 1 | Make lead intake an optional CRM workflow. Preserve the existing retry receipt and expose unresolved matches to avoid duplicate contacts. |
+| P36 | [Learning Management](../../ecosystem/packages/learning-management/) | Optional | 1 | 1 | Separate public lesson outlines from protected material. Reconcile account progress with course revisions and distinguish local progress. |
+| P37 | [Community](../../ecosystem/packages/community/) | Optional | 1 | 1 | Share reporting and moderation components with Comments. Recheck group access on replies, notifications and search. |
+| P38 | [Comments](../../ecosystem/packages/comments/) | Optional | 1 | 0 | Provide a simple per-content switch, moderation queue and abuse controls without requiring full community membership. |
+| P39 | [Job Board](../../ecosystem/packages/job-board/) | Optional | 1 | 1 | Show expiry and application status. Test employer isolation and removal of applicant data from exports after retention expires. |
+| P40 | [Client Portal](../../ecosystem/packages/client-portal/) | Optional | 0 | 0 | Keep private project files outside public media. Verify access withdrawal on existing file links and show the account boundary clearly. |
+| P41 | [Backup & Restore](../../ecosystem/packages/backup-restore/) | Operator tool | 0 | 0 | Expose last successful snapshot and restore drill. Include a coverage inventory for media and connector databases so a SQLite snapshot is never mistaken for a site backup. |
+| P42 | [Security Center](../../ecosystem/packages/security-center/) | Operator tool | 1 | 0 | Keep secure defaults in core. Consolidate review evidence with Activity Log and show stale or unavailable checks separately from passing checks. |
+| P43 | [Performance](../../ecosystem/packages/performance/) | Operator tool | 1 | 0 | Separate host-side route timing from browser experience. Compare cold and warm samples with a stable route set and deployment baseline. |
+| P44 | [Accessibility](../../ecosystem/packages/accessibility/) | Editor diagnostics | 0 | 0 | Offer document checks alongside preview. Link findings to editable fields and reserve keyboard and screen-reader review for real pages. |
+| P45 | [Privacy Manager](../../ecosystem/packages/privacy-manager/) | Split | 1 | 1 | Provide a shared consent interface. Keep request handling optional and track separate receipts for each data store so local erasure is labeled accurately. |
+| P46 | [Activity Log](../../ecosystem/packages/activity-log/) | Studio basics | 1 | 0 | Expose safe, scoped activity from the native audit source. Keep local SQLite inspection and extended reports optional so remote sites are supported. |
+| P47 | [Automation](../../ecosystem/packages/automation/) | Optional | 1 | 1 | Require preview of rule scope, loop prevention and a failed-delivery queue. Verify disabling rules stops pending actions safely. |
+| P48 | [AI Editorial Assistant](../../ecosystem/packages/ai-editorial-assistant/) | Optional | 1 | 0 | Show exactly what leaves the site, redact private fields and present a revision diff before acceptance. Preserve human publishing authority. |
+| P49 | [Publishing House](../../ecosystem/packages/publishing-house/) | Integration | 1 | 0 | Offer this only to sites importing Factory runs. Show evidence age and source lineage so an old handoff cannot be confused with fresh work. |
+| P50 | [Agent Control Center](../../ecosystem/packages/agent-control-center/) | Integration | 1 | 1 | Keep permissions native. Make registration, assignment expiry and evidence freshness visible to operators without implying external agents run inside CMS. |
 
 ## Theme decisions
 
@@ -76,36 +76,36 @@ Keep distinct content models and user journeys. Share rendering, accessibility a
 
 | ID | Theme | Use | Settings | First acceptance test or improvement |
 |---|---|---|---:|---|
-| T01 | [Dispatch](../../ecosystem/packages/dispatch-theme/) | N | 4 | e |
-| T02 | [Editorial](../../ecosystem/packages/editorial-theme/) | M | 5 | a |
-| T03 | [Journal](../../ecosystem/packages/journal-theme/) | D | 3 | e |
-| T04 | [Byline](../../ecosystem/packages/byline-theme/) | A | 4 | u |
-| T05 | [Signal](../../ecosystem/packages/signal-theme/) | N | 5 | e |
-| T06 | [Frequency](../../ecosystem/packages/frequency-theme/) | A | 3 | u |
-| T07 | [Archive](../../ecosystem/packages/archive-theme/) | P | 3 | h |
-| T08 | [Index](../../ecosystem/packages/index-theme/) | D | 4 | o |
-| T09 | [Foundation](../../ecosystem/packages/foundation-theme/) | B | 4 | u |
-| T10 | [Tradesman](../../ecosystem/packages/tradesman-theme/) | T | 6 | r |
-| T11 | [Counsel](../../ecosystem/packages/counsel-theme/) | L | 5 | e |
-| T12 | [Practice](../../ecosystem/packages/practice-theme/) | H | 4 | e |
-| T13 | [Ledger](../../ecosystem/packages/ledger-theme/) | A | 4 | d |
-| T14 | [Agency](../../ecosystem/packages/agency-theme/) | A | 4 | g |
-| T15 | [Blueprint](../../ecosystem/packages/blueprint-theme/) | A | 4 | r |
-| T16 | [Estate](../../ecosystem/packages/estate-theme/) | R | 6 | e |
-| T17 | [Supply](../../ecosystem/packages/supply-theme/) | S | 5 | t |
-| T18 | [Thread](../../ecosystem/packages/thread-theme/) | F | 6 | a |
-| T19 | [Merchant](../../ecosystem/packages/merchant-theme/) | M | 5 | a |
-| T20 | [Digital Goods](../../ecosystem/packages/digital-goods-theme/) | D | 6 | o |
-| T21 | [Table](../../ecosystem/packages/table-theme/) | R | 5 | e |
-| T22 | [Market](../../ecosystem/packages/market-theme/) | M | 4 | a |
-| T23 | [Backstage](../../ecosystem/packages/backstage-theme/) | M | 5 | u |
-| T24 | [Venue](../../ecosystem/packages/venue-theme/) | E | 4 | v |
-| T25 | [Collective](../../ecosystem/packages/collective-theme/) | M | 6 | e |
-| T26 | [Academy](../../ecosystem/packages/academy-theme/) | L | 5 | e |
-| T27 | [Cause](../../ecosystem/packages/cause-theme/) | N | 6 | o |
-| T28 | [Athletic](../../ecosystem/packages/athletic-theme/) | F | 5 | i |
-| T29 | [Launchpad](../../ecosystem/packages/launchpad-theme/) | S | 5 | o |
-| T30 | [Studio](../../ecosystem/packages/studio-theme/) | P | 4 | o |
+| T01 | [Dispatch](../../ecosystem/packages/dispatch-theme/) | News | 6 | Expire breaking labels and make older stories reachable by section beyond the recent window. |
+| T02 | [Editorial](../../ecosystem/packages/editorial-theme/) | Magazine | 7 | Make issue selection survive renaming and give visitors a complete back-issue archive. |
+| T03 | [Journal](../../ecosystem/packages/journal-theme/) | Default | 5 | Use as the editorial reference. Align articles_per_page with the shared setting through a backwards-compatible alias. |
+| T04 | [Byline](../../ecosystem/packages/byline-theme/) | Author | 6 | Keep books, reviews and appearances connected when a purchase link or event expires. |
+| T05 | [Signal](../../ecosystem/packages/signal-theme/) | Newsletter | 7 | Separate public issue archives from member destinations and explain unavailable signup. |
+| T06 | [Frequency](../../ecosystem/packages/frequency-theme/) | Audio | 5 | Provide transcript links and preserve playback position when browsing a long episode list. |
+| T07 | [Archive](../../ecosystem/packages/archive-theme/) | Photography | 5 | Budget image variants by viewport and test keyboard gallery navigation with missing captions. |
+| T08 | [Index](../../ecosystem/packages/index-theme/) | Documentation | 6 | Preserve the current page across version switches and flag missing equivalents. |
+| T09 | [Foundation](../../ecosystem/packages/foundation-theme/) | Business reference | 6 | Make location, hours and contact routes usable without demo content. Reuse this setup across service themes. |
+| T10 | [Tradesman](../../ecosystem/packages/tradesman-theme/) | Trades | 8 | Route quote and booking actions by service area. Test tap-to-call and out-of-area requests. |
+| T11 | [Counsel](../../ecosystem/packages/counsel-theme/) | Legal | 7 | Keep disclaimers attached to practice and consultation pages across narrow screens. |
+| T12 | [Practice](../../ecosystem/packages/practice-theme/) | Healthcare | 6 | Match provider, location and appointment links. Keep sensitive intake out of generic contact forms. |
+| T13 | [Ledger](../../ecosystem/packages/ledger-theme/) | Advisory | 6 | Show advisor ownership and last review date on guidance so dated material is identifiable. |
+| T14 | [Agency](../../ecosystem/packages/agency-theme/) | Agency | 6 | Connect case-study outcomes to relevant services and a preselected inquiry. |
+| T15 | [Blueprint](../../ecosystem/packages/blueprint-theme/) | Architecture | 6 | Preserve project order, image credits and accessible gallery controls across collections. |
+| T16 | [Estate](../../ecosystem/packages/estate-theme/) | Real estate | 8 | Filter the full inventory on the server. Distinguish sold listings from temporary feed outages. |
+| T17 | [Supply](../../ecosystem/packages/supply-theme/) | Store reference | 7 | Test SKU, stock and currency through checkout and disable checkout visibly when no service is ready. |
+| T18 | [Thread](../../ecosystem/packages/thread-theme/) | Fashion | 8 | Carry size and variant selection from lookbook to cart and explain unavailable combinations. |
+| T19 | [Merchant](../../ecosystem/packages/merchant-theme/) | Maker store | 7 | Keep maker attribution and collection links intact when a product is retired. |
+| T20 | [Digital Goods](../../ecosystem/packages/digital-goods-theme/) | Downloads | 8 | Separate release notes and license information from protected files. Test the buyer library after entitlement expiry. |
+| T21 | [Table](../../ecosystem/packages/table-theme/) | Restaurant | 7 | Make hours, menu availability, dietary labels and reservation links location-specific. |
+| T22 | [Market](../../ecosystem/packages/market-theme/) | Marketplace | 6 | Keep vendor identity on every inquiry and remove stale availability across filtered views. |
+| T23 | [Backstage](../../ecosystem/packages/backstage-theme/) | Music | 7 | Expose audio alternatives and distinguish past tour dates from upcoming tickets. |
+| T24 | [Venue](../../ecosystem/packages/venue-theme/) | Events | 6 | Show venue-local time, cancelled events and sold-out status consistently in listings and detail views. |
+| T25 | [Collective](../../ecosystem/packages/collective-theme/) | Membership | 8 | Show a public tier preview without exposing private discussions. Verify links after membership revocation. |
+| T26 | [Academy](../../ecosystem/packages/academy-theme/) | Learning | 7 | Fix the reproduced lesson omission. Distinguish device-only completion from verified course progress. |
+| T27 | [Cause](../../ecosystem/packages/cause-theme/) | Nonprofit | 8 | Identify simulated donations and reconcile campaign totals before showing progress to donors. |
+| T28 | [Athletic](../../ecosystem/packages/athletic-theme/) | Fitness | 7 | Resolve class times in the gym timezone and display capacity before handing off to Bookings. |
+| T29 | [Launchpad](../../ecosystem/packages/launchpad-theme/) | Software | 7 | Make plan intervals and currencies explicit and ensure deep links preserve selected plans. |
+| T30 | [Studio](../../ecosystem/packages/studio-theme/) | Portfolio | 6 | Offer a short project-to-inquiry path and suppress empty experience or testimonial sections. |
 
 ## Evidence and limits
 
