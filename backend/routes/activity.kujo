@@ -1,0 +1,61 @@
+from backend.core.utils import dict_get_or
+from backend.core.http import fail, guard_request
+
+export register_activity_routes := func(server, ctx) {
+	server = server.route("GET", "/v1/activity", func(req) {
+		query := dict_get_or(req, "query", {})
+		permission := "activity.read"
+		page_size := 50
+		if dict_get_or(query, "export", "") == "1" {
+			permission = "activity.export"
+			page_size = 1000
+		}
+		guard := guard_request(req, ctx, permission)
+		if guard["ok"] == false { return guard["response"] }
+		cfg := ctx["cfg"]
+		where_sql := " WHERE status_code BETWEEN 100 AND 599"
+		args := []
+		before := to_string(dict_get_or(query, "before", ""))
+		if before != "" {
+			if len(before) > 15 || regex_replace(before, "[0-9]", "") != "" || to_int(before) < 1 {
+				return fail(cfg, 400, "invalid_cursor", "Invalid activity cursor", {})
+			}
+			where_sql = where_sql + " AND id < ?"
+			args = push(args, to_int(before))
+		}
+		for key in ["action", "actor", "target_type"] {
+			value := trim(to_string(dict_get_or(query, key, "")))
+			if value != "" {
+				if len(value) > 96 || regex_replace(value, "[a-zA-Z0-9_.:-]", "") != "" {
+					return fail(cfg, 400, "invalid_filter", "Invalid activity filter", {})
+				}
+				where_sql = where_sql + " AND " + key + " = ?"
+				args = push(args, value)
+			}
+		}
+		rows := []
+		try {
+			rows = db_query(ctx["db"], "SELECT id, created_at AS time, action, actor, status_code AS status, target_type, target_id FROM audit_log" + where_sql + " ORDER BY id DESC LIMIT ?", push(args, page_size + 1))
+		} except e {
+			return fail(cfg, 500, "activity_unavailable", "Could not read activity", {})
+		}
+		records := []
+		cursor := null
+		for row in rows {
+			if len(records) == page_size {
+				cursor = records[page_size - 1]["id"]
+				break
+			}
+			actor := row["actor"]
+			if actor != "anonymous" && regex_replace(actor, "^(token:[a-f0-9]{12}|(session|user):[A-Za-z0-9_-]{1,70})$", "") != "" {
+				row["actor"] = "actor:" + substring(sha256(actor), 0, 12)
+			}
+			if regex_replace(row["action"], "^[a-zA-Z][a-zA-Z0-9_.:-]{0,95}$", "") != "" { row["action"] = "other" }
+			if regex_replace(row["target_type"], "^[a-zA-Z][a-zA-Z0-9_.:-]{0,95}$", "") != "" { row["target_type"] = null }
+			if regex_replace(row["target_id"], "^([0-9]{1,18}|[a-zA-Z][a-zA-Z0-9_-]{1,63})$", "") != "" { row["target_id"] = null }
+			records = push(records, row)
+		}
+		return json_response(200, {"ok": true, "data": {"records": records, "next_before": cursor}})
+	})
+	return server
+}

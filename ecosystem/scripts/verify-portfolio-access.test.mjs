@@ -50,3 +50,21 @@ test("all extension settings enforce separate roles, site sessions and immediate
   for (const token of [pluginAdmin,themeAdmin]) await expect("/v1/auth/session",token,200,"DELETE");
   for (const {path,authorized} of paths) await expect(path,authorized,401);
 });
+
+test("native activity separates review from export and excludes private audit data",async t=>{
+  const site=await fixtureCms(t);
+  const token=await user(site,"activity_view",["activity.read"]);
+  const exporter=await user(site,"activity_extract",["activity.export"]);
+  const read=(suffix,session)=>fetch(site.base+"/v1/activity"+suffix,{headers:session?{"X-CMS-Session":session}:{}});
+  assert.equal((await read("")).status,401);
+  assert.equal((await read("?export=1",token)).status,403);
+  assert.equal((await read("?export=1",exporter)).status,200);
+  assert.equal((await read("?before=bad",token)).status,400);
+  const response=await read("",token);
+  assert.equal(response.status,200);
+  const {data}=await response.json();
+  assert.ok(data.records.length);
+  for(const record of data.records)assert.deepEqual(Object.keys(record).sort(),["action","actor","id","status","target_id","target_type","time"]);
+  const older=(await (await read("?before="+data.records[0].id,token)).json()).data;
+  assert.ok(older.records.every(row=>row.id<data.records[0].id));
+});

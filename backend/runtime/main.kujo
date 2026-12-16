@@ -5,6 +5,7 @@ from backend.core.utils import dict_get_or
 from backend.routes.content_types import register_content_type_routes
 from backend.routes.content_migrations import register_content_migration_routes
 from backend.routes.taxonomies import register_taxonomy_routes
+from backend.routes.activity import register_activity_routes
 from backend.routes.entries import register_entry_routes
 from backend.routes.media import register_media_routes
 from backend.routes.menus import register_menu_routes
@@ -701,6 +702,7 @@ server = server.route("HEAD", "/v1/openapi.json", func(req) {
 server = register_content_type_routes(server, ctx)
 server = register_taxonomy_routes(server, ctx)
 server = register_entry_routes(server, ctx)
+server = register_activity_routes(server, ctx)
 server = register_content_workflow_routes(server, ctx)
 server = register_content_migration_routes(server, ctx)
 server = register_delivery_routes(server, ctx)
