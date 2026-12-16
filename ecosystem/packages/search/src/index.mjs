@@ -146,10 +146,12 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
   `);
   let state = { ready: false, indexed: 0, truncated: false, last_refresh: null, degraded: false };
   let inFlight;
+  let batchEnabled = false;
 
   async function collect() {
     const records = new Map();
     const seen = new Set();
+    let batch = true;
     const signal = AbortSignal.timeout(9_000);
     let offset = 0;
     let truncated = false;
@@ -161,6 +163,7 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
           typeof data.pagination?.has_more !== "boolean" || data.pagination.offset !== offset) {
         throw new Error("Invalid CMS site-index response.");
       }
+      batch &&= data.record_batch_limit === VERIFY_CONCURRENCY;
       for (const raw of data.items) {
         if (typeof raw?.id !== "string" || seen.has(raw.id)) throw new Error("The CMS site index changed while paging.");
         seen.add(raw.id);
@@ -168,17 +171,17 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
         if (record) records.set(record.id, record);
       }
       truncated ||= data.truncated === true;
-      if (!data.pagination.has_more) return { records, truncated };
+      if (!data.pagination.has_more) return { records, truncated, batch };
       const next = data.pagination.next_offset;
       if (next !== offset + data.items.length || next <= offset) throw new Error("Invalid CMS site-index pagination.");
       offset = next;
     }
-    return { records, truncated: true };
+    return { records, truncated: true, batch };
   }
 
   async function rebuild() {
     try {
-      const { records, truncated } = await collect();
+      const { records, truncated, batch } = await collect();
       database.exec("BEGIN");
       try {
         database.exec("DELETE FROM documents; DELETE FROM terms;");
@@ -193,6 +196,7 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
         database.exec("ROLLBACK");
         throw error;
       }
+      batchEnabled = batch;
       state = { ready: true, indexed: records.size, truncated, last_refresh: new Date().toISOString(), degraded: false };
       return state;
     } catch (error) {
@@ -222,12 +226,31 @@ export function openIndex({ cmsOrigin, siteOrigin = cmsOrigin, weights = default
       for (let offset = 0; offset < snapshot.length && results.length < limit;) {
         const width = sawStale ? VERIFY_CONCURRENCY : Math.min(VERIFY_CONCURRENCY, limit - results.length);
         const candidates = snapshot.slice(offset, offset + width);
+        let checked;
+        if (batchEnabled && candidates.length > 1) {
+          const ids = candidates.map(candidate => candidate.id);
+          const { status, data } = await fetchJson(cms + "/v1/webmcp/record?" + new URLSearchParams({ ids: ids.join(",") }),
+            { maxBytes: candidates.length * 128 * 1024, signal });
+          const items = data?.data?.items;
+          if (status !== 200 || data?.ok !== true || !Array.isArray(items) || items.length > ids.length) {
+            throw new Error("CMS search eligibility cannot be verified.");
+          }
+          checked = new Map();
+          for (const item of items) {
+            if (!ids.includes(item?.id) || checked.has(item.id)) throw new Error("Invalid CMS candidate response.");
+            checked.set(item.id, item);
+          }
+        }
         const batch = await Promise.all(candidates.map(async (candidate) => {
-          const { status, data } = await fetchJson(cms + "/v1/webmcp/record?" + new URLSearchParams({ id: candidate.id }),
-            { maxBytes: 128 * 1024, signal });
-          if (status === 404) return null;
-          if (status !== 200 || data?.ok !== true) throw new Error("CMS search eligibility cannot be verified.");
-          const current = project(data.data, site);
+          let record = checked?.get(candidate.id);
+          if (!checked) {
+            const { status, data } = await fetchJson(cms + "/v1/webmcp/record?" + new URLSearchParams({ id: candidate.id }),
+              { maxBytes: 128 * 1024, signal });
+            if (status === 404) return null;
+            if (status !== 200 || data?.ok !== true) throw new Error("CMS search eligibility cannot be verified.");
+            record = data.data;
+          }
+          const current = project(record, site);
           if (!current || JSON.stringify(current) !== candidate.projection) return null;
           return { id: current.id, type: current.type, url: current.url, title: current.title,
             description: current.description, language: current.language };

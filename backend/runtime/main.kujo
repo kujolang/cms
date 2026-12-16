@@ -296,7 +296,7 @@ func build_api_contract(cfg, schema_version) {
 			"/v1/webmcp/site": {"get": {"summary": "WebMCP site information", "x-auth": "public"}},
 			"/v1/webmcp/search": {"get": {"summary": "Search published WebMCP content", "x-auth": "public", "x-query": ["q", "limit", "content_type"]}},
 			"/v1/webmcp/content": {"get": {"summary": "List published WebMCP content", "x-auth": "public", "x-query": ["type", "taxonomy", "limit"]}},
-			"/v1/webmcp/record": {"get": {"summary": "Read one published WebMCP record", "x-auth": "public", "x-query": ["id", "url"]}},
+			"/v1/webmcp/record": {"get": {"summary": "Read one published WebMCP record or up to five by IDs", "x-auth": "public", "x-query": ["id", "url", "ids"]}},
 			"/v1/tenants": {"get": {"x-auth": "bearer", "x-query": ["limit", "offset", "sort_by", "sort_dir"]}, "post": {"x-auth": "bearer"}},
 			"/v1/tenants/update": {"post": {"x-auth": "bearer"}},
 			"/v1/tenants/disable": {"post": {"x-auth": "bearer"}},

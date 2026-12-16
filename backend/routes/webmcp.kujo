@@ -197,6 +197,43 @@ func load_public_records(ctx, max_scan, include_summary) {
 	return {"ok": true, "records": records, "truncated": truncated}
 }
 
+func public_record_batch(ctx, raw) {
+	cfg := ctx["cfg"]
+	ids := split(raw, ",")
+	if len(ids) < 1 || len(ids) > 5 || len(raw) > 1284 {
+		return fail(cfg, 400, "invalid_selector", "Provide up to five public record IDs", {})
+	}
+	clauses := []
+	params := []
+	for selector in ids {
+		parts := split(selector, ":")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || len(selector) > 256 {
+			return fail(cfg, 400, "invalid_selector", "Expected type:slug record IDs", {})
+		}
+		clauses = push(clauses, "(content_type_key = ? AND slug = ?)")
+		params = push(params, parts[0])
+		params = push(params, parts[1])
+	}
+	result := db_query_safe(ctx["db"], "SELECT id, content_type_key, title, slug, status, excerpt, body, meta_json, published_at, updated_at FROM entries WHERE status = 'published' AND (" + join(clauses, " OR ") + ") LIMIT 5", params)
+	if result["ok"] == false { return fail(cfg, 500, "webmcp_query_failed", "Failed to load public records", {}) }
+	rows := []
+	entry_ids := []
+	for row in result["rows"] {
+		if webmcp_entry_allowed(row, false) {
+			rows = push(rows, row)
+			entry_ids = push(entry_ids, row["id"])
+		}
+	}
+	taxonomies := load_taxonomies(ctx["db"], entry_ids)
+	if taxonomies["ok"] == false { return fail(cfg, 500, "webmcp_query_failed", "Failed to load public terms", {}) }
+	items := []
+	for row in rows {
+		groups := dict_get_or(taxonomies["groups"], to_string(row["id"]), {})
+		items = push(items, public_content_record(row, groups, cfg["site_url"], cfg["webmcp_summary_max_chars"]))
+	}
+	return ok(cfg, {"items": items})
+}
+
 func load_public_record(ctx, record_id, record_url) {
 	cfg := ctx["cfg"]
 	parts := split(record_id, ":")
@@ -340,6 +377,10 @@ export register_webmcp_routes := func(server, ctx) {
 		guard := public_guard(req, ctx); if guard["ok"] == false { return guard["response"] }
 		req = guard["request"]
 		query := public_query(req); id := trim(to_string(dict_get_or(query, "id", ""))); url := trim(to_string(dict_get_or(query, "url", "")))
+		if has_key(query, "ids") == 1 {
+			if has_key(query, "id") == 1 || has_key(query, "url") == 1 { return fail(ctx["cfg"], 400, "invalid_selector", "Use a single selector", {}) }
+			return public_record_batch(ctx, to_string(query["ids"]))
+		}
 		if (id == "" && url == "") || (id != "" && url != "") { return fail(ctx["cfg"], 400, "invalid_selector", "Provide exactly one of id or url", {}) }
 		if len(id) > 256 || len(url) > 2048 { return fail(ctx["cfg"], 400, "invalid_selector", "Selector exceeds its maximum length", {}) }
 		loaded := load_public_record(ctx, id, url)
@@ -361,7 +402,7 @@ export register_webmcp_routes := func(server, ctx) {
 		page_records := []; record_index := 0
 		for record in loaded["records"] { if record_index >= start && record_index < finish { page_records = push(page_records, record) }; record_index = record_index + 1 }
 		next_offset := null; if finish < total { next_offset = finish }
-		doc := site_payload(ctx, loaded); doc["schema"] = "kujo-cms-site-index/v1"; doc["generated_by"] = {"name": "kujo-cms", "version": ctx["cfg"]["service_version"]}; doc["items"] = page_records; doc["pagination"] = {"limit": limit_result["value"], "offset": start, "count": len(page_records), "total": total, "has_more": finish < total, "next_offset": next_offset}
+		doc := site_payload(ctx, loaded); doc["schema"] = "kujo-cms-site-index/v1"; doc["record_batch_limit"] = 5; doc["generated_by"] = {"name": "kujo-cms", "version": ctx["cfg"]["service_version"]}; doc["items"] = page_records; doc["pagination"] = {"limit": limit_result["value"], "offset": start, "count": len(page_records), "total": total, "has_more": finish < total, "next_offset": next_offset}
 		return api_json(200, doc, ctx["cfg"])
 	})
 	return server

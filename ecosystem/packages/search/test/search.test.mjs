@@ -30,7 +30,7 @@ async function run(server, t) {
   return "http://127.0.0.1:" + server.address().port;
 }
 
-async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights, metricsPath = ":memory:" } = {}) {
+async function fixture(t, { batch = false, maxDocuments, requestsPerMinute = 100, weights, metricsPath = ":memory:" } = {}) {
   const index = [
     row("best", { title: "Café walking paths" }),
     row("good", { summary: "Café walking paths", language: "fr-CA", taxonomies: { category: ["Outdoor Trips"] } }),
@@ -60,13 +60,17 @@ async function fixture(t, { maxDocuments, requestsPerMinute = 100, weights, metr
       const finish = offset + Number(url.searchParams.get("limit"));
       const hasMore = finish < index.length;
       return payload(200, {
-        schema: "kujo-cms-site-index/v1", items: index.slice(offset, finish),
+        schema: "kujo-cms-site-index/v1", record_batch_limit: batch ? 5 : undefined, items: index.slice(offset, finish),
         pagination: { offset, has_more: hasMore, next_offset: hasMore ? finish : null },
       });
     }
     if (url.pathname === "/v1/webmcp/record") {
       recordReads += 1;
       if (failure === "record") return payload(500, { error: "Unavailable" });
+      if (url.searchParams.has("ids")) {
+        const items = url.searchParams.get("ids").split(",").reverse().map(id => published.get(id)).filter(Boolean);
+        return payload(200, {ok:true,data:{items}});
+      }
       const current = published.get(url.searchParams.get("id"));
       return current ? payload(200, { ok: true, data: current }) : payload(404, { error: "Missing" });
     }
@@ -331,4 +335,13 @@ test("search configuration and preview expectations reject missing array entries
   for (const field of ["required_ids", "blocked_ids"]) {
     assert.throws(() => previewInput({ synthetic: true, q: "example", [field]: Array(1) }), /unique preview ID lists/u);
   }
+});
+
+test("batch eligibility preserves ranking and drops newly private records in one request", async t => {
+  const {query, published, recordReads} = await fixture(t, {batch:true});
+  assert.deepEqual((await query("walking")).results.map(row => row.id), ["article:best","article:good"]);
+  assert.equal(recordReads(),1);
+  published.delete("article:best");
+  assert.deepEqual((await query("walking")).results.map(row => row.id), ["article:good"]);
+  assert.equal(recordReads(),2);
 });

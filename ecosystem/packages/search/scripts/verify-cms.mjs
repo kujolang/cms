@@ -181,6 +181,10 @@ try {
     const [code] = await once(child, "close");
     return { code, result: stdout ? JSON.parse(stdout) : null, stderr };
   };
+  const batchPath = "/v1/webmcp/record?ids=article:public-lighthouse,article:draft-lighthouse";
+  const batch = check(await call(batchPath, {token:null}), 200);
+  assert.deepEqual(batch.items.map(item => item.id), ["article:public-lighthouse"]);
+  check(await call(batchPath + "&id=article:public-lighthouse", {token:null}), 400);
   const query = await search(words);
   assert.deepEqual(query.results.map((record) => record.id), ["article:public-lighthouse"]);
   const preview = await runPreview("article:public-lighthouse");
@@ -193,6 +197,7 @@ try {
   assert.equal(metrics.result.days[0].queries, 1);
   assert.equal(metrics.result.days[0].empty, 0);
   check(await call("/v1/entries/" + publicEntry.id, { method: "PATCH", body: { status: "draft" } }), 200);
+  assert.deepEqual(check(await call(batchPath, {token:null}), 200).items, []);
   assert.deepEqual((await runPreview(null)).result, { results: [], truncated: true, top_hit: null, expectation_met: true });
   const incomplete = await runPreview(null, true);
   assert.equal(incomplete.code, 1);

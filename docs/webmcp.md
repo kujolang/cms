@@ -50,3 +50,9 @@ The canonical registry is `webmcp_tool_registry()` in `backend/routes/webmcp.kuj
 6. Add contract and smoke coverage.
 
 Do not add mutations, private content, administrative data, secrets, or privileged connectors to this public registry. Put those operations in the authenticated Abilities API, which provides permission checks, confirmations, and audit receipts.
+
+For ranked search, hosts advertising record_batch_limit of 5 on the site
+index accept GET /v1/webmcp/record?ids=article:first,article:second. Use one
+to five comma-separated type:slug IDs instead of id or url. The data.items
+array omits missing and ineligible records and has no ordering guarantee.
+Reconcile by exact ID and projection before showing any indexed result.
