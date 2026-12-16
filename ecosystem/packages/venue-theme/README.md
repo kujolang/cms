@@ -15,3 +15,5 @@ Support includes published-only views, CMS header and footer menus, SEO metadata
 ## Install and host
 
 Build the independent source archive and detached digest with `npm run package` using Python 3.9+. Verify and pin the artifact in CMS before uploading. Activate it to select its configuration and run a separate `npm start` preview. At deployment set `CMS_BASE_URL`, `THEME_SITE_URL`, `THEME_PORT` (default 4339), `THEME_HOST` (loopback), and optional `THEME_WEBMCP=false`. Keep deployment routing and private service credentials at the operator’s ingress. Retain the previous frontend and a CMS backup for recovery.
+
+For each event, set time_zone to an IANA name such as America/Detroit. Missing or invalid zones display UTC. Set event_status to cancelled or sold_out to replace the ticket action with the same notice on the calendar and detail page. The site-wide box office remains available.
