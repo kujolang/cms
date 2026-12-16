@@ -161,6 +161,9 @@ test("Bluesky preserves approved public text and checks the fixed account and CM
   assert.equal(written.record.text, drafted.preview.text);
   assert.equal(delivered.receipt.id, "at://" + accountId + "/" + collection + "/" + written.rkey);
   assert.equal(delivered.receipt.url, "https://bsky.app/profile/" + accountId + "/post/" + written.rkey);
+  const checked = await f.call(route + "/" + drafted.id + "/verify", { actor: reviewer, body: { expected_revision: 1 } });
+  assert.equal(checked.verified, true);
+  assert.equal(f.writes.length, 1);
   assert.equal(await f.process(), null);
 });
 
