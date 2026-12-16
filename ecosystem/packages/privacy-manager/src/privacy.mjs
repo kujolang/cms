@@ -202,7 +202,18 @@ export function openPrivacy({ path, retentionSecret, now = Date.now, stores = []
       return { request_id:row.id, local_state:row.state, stores:items,
         external_state: !items.length ? "not_evaluated" : complete ? "receipts_recorded" : "pending" };
     },
-    recordReceipt(actor, requestId, {store, digest, expected_version}) {
+    erasurePlan(actor, requestId, {store, expected_version, apply}) {
+      manager(actor);
+      check(apply === true && typeof store === "string" && slug.test(store), 400, "Confirm the external store.");
+      const row = owned(actor, requestId, true);
+      check(row.subject !== actor.id, 403, "A manager cannot execute their own deletion.");
+      check(row.state === "completed" && row.kind === "deletion" && row.version === expected_version,
+        409, "Review the completed local deletion.");
+      const item = db.prepare("SELECT digest FROM request_stores WHERE request_id=? AND store=?").get(row.id,store);
+      check(item, 404, "Store not declared on this request.");
+      return { request_id: row.id, subject: row.subject, through_ms: row.created_at, store, digest: item.digest };
+    },
+    recordReceipt(actor, requestId, {store, digest, expected_version}, gateway = false) {
       manager(actor);
       check(typeof store === "string" && slug.test(store) && typeof digest === "string" &&
         /^[0-9a-f]{64}$/u.test(digest), 400, "Provide a store key and a SHA-256 receipt digest.");
@@ -216,7 +227,7 @@ export function openPrivacy({ path, retentionSecret, now = Date.now, stores = []
         if (!item.digest) {
           db.prepare("UPDATE request_stores SET digest=?, recorded_at=? WHERE request_id=? AND store=?")
             .run(digest,now(),row.id,store);
-          addAudit(actor,"request.receipt",row.id + ":" + store);
+          addAudit(actor,gateway ? "request.gateway_receipt" : "request.receipt",row.id + ":" + store);
         }
         return { request_id:row.id,store,reused:Boolean(item.digest) };
       });

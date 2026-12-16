@@ -46,11 +46,16 @@ async function read(request, fields) {
 }
 
 export function createPrivacyServer({
-  cmsOrigin, statusBearer, retentionSecret, stores, databasePath = ".data/privacy.sqlite", now,
+  cmsOrigin, statusBearer, retentionSecret, stores, erasureOrigin, erasureBearer, databasePath = ".data/privacy.sqlite", now,
 } = {}) {
   const base = origin(cmsOrigin);
   if (typeof statusBearer !== "string" || statusBearer.length < 32 || statusBearer === retentionSecret) {
     throw new Error("Configure distinct status and retention secrets.");
+  }
+  const gateway = erasureOrigin ? origin(erasureOrigin) : null;
+  if ((gateway || erasureBearer) && (!gateway || typeof erasureBearer !== "string" ||
+      !/^[!-~]{32,256}$/u.test(erasureBearer) || [statusBearer, retentionSecret].includes(erasureBearer))) {
+    throw new Error("Set a dedicated erasure gateway origin and bearer together.");
   }
   const service = digest("Bearer " + statusBearer);
   const store = openPrivacy({ path: databasePath, retentionSecret, now, stores });
@@ -134,8 +139,29 @@ export function createPrivacyServer({
         const result = store.request(actor, input.kind);
         return send(response, result.reused ? 200 : 201, result);
       }
-      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase|actions|coverage|receipts))?$/u.exec(pathname);
+      const detail = /^\/v1\/requests\/([a-f0-9-]{36})(?:\/(decision|export|erase|actions|coverage|receipts|erase-external))?$/u.exec(pathname);
       if (method === "GET" && detail?.[2] === "coverage") return send(response,200,store.coverage(actor, detail[1]));
+      if (method === "POST" && detail?.[2] === "erase-external") {
+        if (!gateway) throw new PrivacyError(503, "External erasure is not configured.");
+        const input = await read(request, ["store", "expected_version", "apply"]);
+        await active();
+        const { digest: existing, ...plan } = store.erasurePlan(actor, detail[1], input);
+        if (existing) return send(response, 200, { request_id: detail[1], store: input.store, reused: true });
+        const key = plan.request_id + ":" + plan.store;
+        const headers = { authorization: "Bearer " + erasureBearer };
+        const path = gateway + "/v1/erasures/" + encodeURIComponent(key);
+        const sent = await fetchJson(path, { method: "PUT", headers: { ...headers, "content-type": "application/json",
+          "idempotency-key": key }, body: JSON.stringify(plan) });
+        if (![200, 201, 202].includes(sent.status)) throw new PrivacyError(502, "Check erasure gateway status.");
+        const observed = await fetchJson(path, { headers, cache: "no-store" });
+        const receipt = observed.data;
+        if (observed.status !== 200 || receipt?.state !== "erased" ||
+            !Object.entries(plan).every(([name, value]) => receipt[name] === value) ||
+            typeof receipt.digest !== "string" || !/^[0-9a-f]{64}$/u.test(receipt.digest)) {
+          throw new PrivacyError(502, "External erasure is unconfirmed. Retry the same request.");
+        }
+        return send(response, 200, store.recordReceipt(actor, detail[1], { ...input, digest: receipt.digest }, true));
+      }
       if (method === "POST" && detail?.[2] === "receipts") {
         await active();
         return send(response,200,store.recordReceipt(actor, detail[1], await read(request, ["store","digest","expected_version"])));
@@ -177,6 +203,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     cmsOrigin: process.env.PRIVACY_CMS_ORIGIN ?? "http://127.0.0.1:4200",
     statusBearer: process.env.PRIVACY_STATUS_BEARER, retentionSecret: process.env.PRIVACY_RETENTION_SECRET,
     databasePath: process.env.PRIVACY_DATABASE_PATH,
+    erasureOrigin: process.env.PRIVACY_ERASURE_ORIGIN, erasureBearer: process.env.PRIVACY_ERASURE_BEARER,
     stores: process.env.PRIVACY_EXTERNAL_STORES?.split(",").map(value => value.trim()),
   });
   const host = process.env.PRIVACY_HOST ?? "127.0.0.1";

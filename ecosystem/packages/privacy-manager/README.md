@@ -76,3 +76,28 @@ CLI. receipts_recorded means every declared store has an operator attestation.
 It does not independently verify or perform an external deletion or export.
 Receipt records expire with the request. Adding evidence invalidates a pending
 retention preview of that request.
+
+### Optional erasure gateway
+
+A site with an authenticated deletion service can set PRIVACY_ERASURE_ORIGIN
+and a dedicated PRIVACY_ERASURE_BEARER of 32–256 printable non-space ASCII
+characters. Use a separate gateway or credential scope for each CMS site.
+Leave both unset to disable remote writes. Only configure stores the gateway
+can map to that site's CMS account IDs.
+
+After a completed local deletion, a manager other than the subject may POST
+`{"store":"crm","expected_version":3,"apply":true}` to
+`/v1/requests/ID/erase-external` using the current completed version. This
+can permanently erase data. Existing receipts suppress dispatch, including
+manual receipts. Review coverage before acting.
+
+The gateway must support idempotent PUT and GET at /v1/erasures/KEY, where
+KEY is the URL-encoded request ID, colon and store. The PUT JSON contains
+request_id, store, subject (CMS ID) and through_ms (request creation time).
+The gateway must preserve newer data and reject reuse with different
+parameters. Return JSON and HTTP 200, 201 or 202. A fresh GET must return
+200 and echo all four fields with state "erased" and a lowercase SHA-256
+digest of the remote receipt. Unknown outcomes require retrying the same
+request against the same gateway. No background retries run. The audit
+distinguishes gateway readback from operator attestations. Readback proves
+what the configured service reports, not physical destruction of backups.

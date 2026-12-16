@@ -198,3 +198,68 @@ test("operator receipts remain distinct from local erasure and expire with the r
   store.retention(manager,{expected_policy:1,apply:true,signature:plan.signature});
   assert.throws(()=>store.coverage(manager,id),{status:404});
 });
+
+test("external erasure binds the reviewed subject and store and checks independent readback before recording", async t => {
+  const { createServer } = await import("node:http");
+  const { once } = await import("node:events");
+  const { createPrivacyServer } = await import("../src/server.mjs");
+  async function listen(server) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    return "http://127.0.0.1:" + server.address().port;
+  }
+  const token = "cms_session_" + "a".repeat(64);
+  const secret = () => randomBytes(32).toString("hex");
+  const erasureBearer = secret();
+  const cmsOrigin = await listen(createServer((req, res) => {
+    const actor = req.headers["x-cms-session"] === token ? manager : subject;
+    const data = req.url === "/v1/auth/me" ? { authenticated: true, user: { ...actor, status: "active" } }
+      : { plugins: [{ status: "active", manifest: { key: "privacy_manager" } }] };
+    res.end(JSON.stringify({ ok: true, data }));
+  }));
+  let plan, wrong = true, calls = 0;
+  const erasureOrigin = await listen(createServer(async (req, res) => {
+    calls++;
+    assert.equal(req.headers.authorization, "Bearer " + erasureBearer);
+    assert.equal(req.headers["x-cms-session"], undefined);
+    if (req.method === "PUT") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      if (plan) assert.deepEqual(JSON.parse(body), plan);
+      plan = JSON.parse(body);
+      assert.equal(req.headers["idempotency-key"], plan.request_id + ":crm");
+      assert.equal(plan.subject, subject.id);
+      assert.ok(plan.through_ms > 0);
+      return res.end("{}");
+    }
+    assert.equal(req.url, "/v1/erasures/" + plan.request_id + "%3Acrm");
+    res.end(JSON.stringify({ ...plan, subject: wrong ? 99 : plan.subject, digest: "d".repeat(64), state: "erased" }));
+  }));
+  const base = await listen(createPrivacyServer({ cmsOrigin, erasureOrigin, erasureBearer,
+    databasePath: ":memory:", retentionSecret: secret(), statusBearer: secret(), stores: ["crm"] }));
+  async function call(path, input, status = 200, asSubject = false) {
+    const res = await fetch(base + "/v1/" + path, { method: "POST", headers: {
+      authorization: "Bearer " + (asSubject ? "cms_session_" + "b".repeat(64) : token),
+      "content-type": "application/json" }, body: JSON.stringify(input) });
+    const value = await res.json();
+    assert.equal(res.status, status, JSON.stringify(value));
+    return value;
+  }
+  await call("policy", { ...config, expected_version: 0 }, 201);
+  const path = "requests/" + (await call("requests", {kind:"deletion"}, 201, true)).request.id;
+  const endpoint = path + "/erase-external";
+  const input = { store: "crm", expected_version: 3, apply: true };
+  await call(endpoint, input, 409);
+  await call(path + "/decision", { expected_version: 1, decision: "approve" });
+  await call(path + "/erase", { expected_version: 2, apply: true });
+  await call(endpoint, input, 403, true);
+  await call(endpoint, { ...input, store: "missing" }, 404);
+  await call(endpoint, { ...input, apply: false }, 400);
+  assert.equal(calls, 0);
+  await call(endpoint, input, 502);
+  wrong = false;
+  assert.equal((await call(endpoint, input)).reused, false);
+  assert.equal((await call(endpoint, input)).reused, true);
+  assert.equal(calls, 4);
+});
