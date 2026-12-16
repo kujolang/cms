@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 const {cover,entryPath,h,head,menu,metadata,paginate,pager,paragraphs,publicLink,seo,slugPattern}=kit;
@@ -7,7 +8,7 @@ const titleLink=(entry)=>`<a href="${entryPath(entry)}">${h(entry.title)}</a>`;
 
 function layout(context,page) {
   const {settings,menus,pathname}=context;
-  return `<!doctype html><html lang="en"><head>${head(context,page)}</head><body><a class="skip" href="#main">Skip to content</a>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}</head><body><a class="skip" href="#main">Skip to content</a>
     <header class="mast width"><a class="brand" href="/">${h(settings.site_title)}</a><nav aria-label="Primary">${menu(menus.header,nav,pathname)}</nav></header>
     <main id="main" tabindex="-1">${page.body}</main><footer class="foot width"><a href="/">${h(settings.site_title)}</a>
     <nav aria-label="Footer">${menu(menus.footer,nav,pathname)}</nav></footer></body></html>`;

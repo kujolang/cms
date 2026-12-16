@@ -6,6 +6,7 @@ import { archive, detail, escape, failure, home } from "./app/templates.mjs";
 
 const cacheSeconds = 300;
 const files = new Map([
+  ["/assets/kujo-blocks.css", ["public/blocks.css", "text/css; charset=utf-8"]],
   ["/assets/journal.css", ["public/journal.css", "text/css; charset=utf-8"]],
   ["/assets/low-tide.webp", ["public/low-tide.webp", "image/webp"]],
 ]);

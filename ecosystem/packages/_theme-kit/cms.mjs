@@ -61,8 +61,9 @@ export function delivery(cmsOrigin, signal) {
     return data;
   }
 
-  async function list(type, { offset = 0, count = 24, author, fields = articleFields, terms = false } = {}) {
+  async function list(type, { offset = 0, count = 24, author, fields = articleFields, terms = false, relationship, parent } = {}) {
     const query = { content_type: type, status: "published", offset, limit: count, sort_by: "published_at", sort_dir: "desc" };
+    if (relationship) Object.assign(query, { relationship, parent_slug: parent });
     if (author && slugPattern.test(author)) query.author_id = author;
     if (terms) query.include = "terms";
     // Kujo's entries contract preserves URL lexemes for projections.
@@ -121,5 +122,24 @@ export function delivery(cmsOrigin, signal) {
     return { ...batch, truncated: batch.items.length < batch.total };
   }
 
-  return { fetchPublic, entry, list, navigation, recent, settingData, terms };
+  // Legacy hosts may ignore relationship filters. Never use their first page as a complete join.
+  async function related(type, relationship, parent) {
+    const items = [];
+    let total;
+    for (let offset = 0; offset < 10000; offset += 200) {
+      const page = await list(type, { relationship, parent, offset, count: 200 });
+      if (!Number.isSafeInteger(page.total) || page.total < 0 || (offset && total !== page.total)) {
+        throw new Error("Related content changed during pagination");
+      }
+      total = page.total;
+      for (const item of page.items) {
+        if (metadata(item.meta_json)[relationship] === parent) items.push(item);
+      }
+      if (items.length > 1000) throw new Error("Too many related entries");
+      if (offset + 200 >= total) return { items };
+    }
+    throw new Error("Relationship scan exceeded the legacy host budget");
+  }
+
+  return { fetchPublic, entry, list, navigation, recent, related, settingData, terms };
 }

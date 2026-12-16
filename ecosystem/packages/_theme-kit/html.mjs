@@ -152,7 +152,7 @@ export function head(context, page) {
   <meta property="og:url" content="${h(canonical)}"><meta property="og:type" content="${article ? "article" : "website"}">
   ${image ? `<meta property="og:image" content="${h(image)}">` : ""}
   ${data ? `<script type="application/ld+json">${data}</script>` : ""}
-  <link rel="stylesheet" href="/assets/theme.css"><link rel="alternate" type="application/rss+xml" href="/rss.xml">
+  <link rel="stylesheet" href="/assets/theme.css">${page.blocks ? '<link rel="stylesheet" href="/assets/kujo-blocks.css">' : ""}<link rel="alternate" type="application/rss+xml" href="/rss.xml">
   ${webmcp ? '<link rel="alternate" type="application/json" title="WebMCP discovery" href="/.well-known/kujo-webmcp.json"><script src="/assets/js/kujo-webmcp.js" data-kujo-webmcp data-kujo-webmcp-api="/v1/webmcp/" defer></script>' : ""}`;
 }
 

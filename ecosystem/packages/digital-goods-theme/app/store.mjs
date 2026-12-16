@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import {kit} from "../kit.mjs";
 
 const {cover,entryPath,h,head,menu,metadata,paginate,paragraphs,publicLink,seo,slugPattern}=kit;
@@ -103,7 +104,7 @@ export function makeTheme(manifest,profile) {
   const cartEnabled=Boolean(kind);
   function layout(context,page) {
     const {settings,menus,pathname}=context;
-    return `<!doctype html><html lang="en"><head>${head(context,page)}${cartEnabled?'<script type="module" src="/assets/cart.js"></script>':""}</head>
+    return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}${cartEnabled?'<script type="module" src="/assets/cart.js"></script>':""}</head>
       <body><a class="skip" href="#main">Skip to content</a><header class="mast width"><a class="brand" href="/">${h(settings.site_title)}</a>
       <nav aria-label="Main">${menu(menus.header,primary,pathname)}</nav><div class="actions">${link(settings.account_url,"Account","text-link")}
       ${cartEnabled?link("/cart","Cart","text-link"):""}</div></header><main id="main" tabindex="-1">${page.body}</main>

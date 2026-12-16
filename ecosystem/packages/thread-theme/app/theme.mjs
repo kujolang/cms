@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -22,7 +23,7 @@ function action(url, text, className = "action") {
 }
 function layout(context,page) {
   const { settings, menus, pathname } = context;
-  return `<!doctype html><html lang="en"><head>${head(context,page)}<script type="module" src="/assets/cart.js"></script></head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}<script type="module" src="/assets/cart.js"></script></head><body>
     <a class="skip" href="#main">Skip to content</a><header class="mast width">
     <a class="brand" href="/">${h(settings.site_title)}</a><nav aria-label="Main navigation">${menu(menus.header,standard,pathname)}</nav>
     <nav aria-label="Shopping"><ul>${publicLink(settings.account_url) ? `<li>${action(settings.account_url,"Account","bare")}</li>` : ""}<li><a href="/cart">Bag</a></li></ul></nav></header>

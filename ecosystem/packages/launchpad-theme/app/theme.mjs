@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -21,7 +22,7 @@ const stringList = (items) => Array.isArray(items) ? items.filter((item) => type
 
 function layout(context, page) {
   const { settings, menus, pathname } = context;
-  return `<!doctype html><html lang="en"><head>${head(context, page)}</head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context, page)}</head><body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="mast"><div class="width"><a class="brand" href="/"><i aria-hidden="true"></i>${h(settings.site_title)}</a>
       <nav aria-label="Primary">${menu(menus.header, nav, pathname)}</nav>${cta(settings, "cta mast-cta")}</div></header>

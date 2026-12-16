@@ -1,3 +1,4 @@
+import { documentLanguage, pageBlocks } from "./presentation.mjs";
 import { jsonObject, slugPattern } from "./cms.mjs";
 
 const encoded = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -72,9 +73,10 @@ function layout(context, body, { title, description, canonical, image, structure
   const summary = description || settings.site_description;
   const canonicalUrl = trustedLink(canonical, true) || new URL(pathname, siteOrigin).href;
   return `<!doctype html>
-<html lang="en">
+<html ${documentLanguage(context.settings)}>
 <head>
   <meta charset="utf-8">
+  <link rel="stylesheet" href="/assets/kujo-blocks.css">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escape(docTitle)}</title>
   <meta name="description" content="${escape(summary)}">
@@ -211,7 +213,7 @@ export function detail(context, entry, groups) {
     <header class="reader-header">${isArticle ? credit(entry, authorKey, authorName) : ""}<h1>${escape(entry.title)}</h1>
     ${entry.excerpt ? `<p class="deck">${escape(entry.excerpt)}</p>` : ""}</header>
     ${photo ? `<figure><img src="${escape(photo)}" alt="${escape(meta.cover_alt)}"></figure>` : ""}
-    <div class="prose">${prose(entry.body)}</div>
+    <div class="prose">${(!isArticle && pageBlocks(meta)) || prose(entry.body)}</div>
     ${isArticle ? `<footer class="story-footer">${termLinks(groups, new Set((entry.terms || []).map((term) => Number(term.id))))}
     <a class="text-link" href="/archive">← Back to the archive</a></footer>` : ""}</article>`, {
     title: typeof seo.title === "string" ? seo.title : entry.title,

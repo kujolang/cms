@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -10,7 +11,7 @@ function layout(context, page) {
   const subscribe = publicLink(settings.newsletter_url);
   const navigation = subscribe && !menus.header.some((item) => publicLink(item.url) === subscribe)
     ? [...(menus.header.length ? menus.header : standardNav), { label: "Subscribe", url: subscribe }] : menus.header;
-  return `<!doctype html><html lang="en"><head>${head(context, page)}</head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context, page)}</head><body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="mast">
     <a class="logo" href="/">${h(settings.site_title)}</a>

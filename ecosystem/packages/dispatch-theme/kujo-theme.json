@@ -35,6 +35,8 @@
   "settings_schema": {
     "type": "object",
     "properties": {
+      "site_language": { "type": "string", "maxLength": 35, "pattern": "^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$" },
+      "text_direction": { "type": "string", "maxLength": 4, "enum": ["auto", "ltr", "rtl"] },
       "site_title": {
         "type": "string",
         "maxLength": 120
@@ -55,6 +57,8 @@
     "additionalProperties": false
   },
   "defaults": {
+    "site_language": "en",
+    "text_direction": "auto",
     "site_title": "Northbank Dispatch",
     "site_description": "News from Northbank and the communities along its shore.",
     "page_size": 12,

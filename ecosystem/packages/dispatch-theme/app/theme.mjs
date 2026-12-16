@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -11,7 +12,7 @@ function linked(entry) {
 
 function layout(context, page) {
   const { menus, pathname, settings } = context;
-  return `<!doctype html><html lang="en"><head>${head(context, page)}</head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context, page)}</head><body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-head"><div class="site-head-inner">
     <a class="masthead" href="/">${h(settings.site_title)}</a>

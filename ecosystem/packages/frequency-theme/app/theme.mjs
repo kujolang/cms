@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 import { studioIllustration } from "./art.mjs";
@@ -8,7 +9,7 @@ const nav=Object.entries(sections).map(([url,{title}])=>({label:title,url}));
 const linked=(entry)=>`<a href="${entryPath(entry)}">${h(entry.title)}</a>`;
 function layout(context,page) {
   const {settings,menus,pathname}=context;
-  return `<!doctype html><html lang="en"><head>${head(context,page)}<link rel="alternate" type="application/rss+xml" title="Podcast feed" href="/podcast.xml"></head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}<link rel="alternate" type="application/rss+xml" title="Podcast feed" href="/podcast.xml"></head><body>
     <a class="skip" href="#main">Skip to content</a><header class="mast"><div class="width"><a class="brand" href="/">${h(settings.site_title)}</a>
     <nav aria-label="Primary">${menu(menus.header,nav,pathname)}</nav><a class="feed-link" href="/podcast.xml">Podcast feed</a></div></header>
     <main id="main" tabindex="-1">${page.body}</main><footer class="foot width"><strong>${h(settings.site_title)}</strong>

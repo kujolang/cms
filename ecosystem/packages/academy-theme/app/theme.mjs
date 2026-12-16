@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 const { cover, entryPath, h, head, menu, metadata, paginate, pager, paragraphs, publicLink, searchForm, seo, slugPattern } = kit;
@@ -11,7 +12,7 @@ function button(value,text,variant="button") {
 }
 function layout(context,page) {
   const {settings,pathname,menus}=context;
-  return `<!doctype html><html lang="en"><head>${head(context,page)}<script src="/assets/progress.js" type="module"></script></head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}<script src="/assets/progress.js" type="module"></script></head><body>
   <a class="skip" href="#main">Skip to content</a><header class="mast width"><a class="brand" href="/">${h(settings.site_title)}</a>
   <nav aria-label="Primary">${menu(menus.header,defaultNav,pathname)}</nav>${button(settings.learning_url,"Learning account","link-button")}</header>
   <main id="main" tabindex="-1">${page.body}</main><footer class="foot width"><a class="brand" href="/">${h(settings.site_title)}</a>
@@ -58,7 +59,7 @@ async function archive(context,type,title) {
 async function course(context,entry) {
   const {cms,settings}=context;
   const data=metadata(entry.meta_json);
-  const [all,teacher]=await Promise.all([cms.recent("lesson"),slugPattern.test(data.instructor_slug || "")
+  const [all,teacher]=await Promise.all([cms.related("lesson","course_slug",entry.slug),slugPattern.test(data.instructor_slug || "")
     ? cms.entry("instructor",data.instructor_slug): null]);
   const lessons=lessonsIn(all.items,entry.slug);
   const enroll=publicLink(data.enrollment_url) || settings.enrollment_url;
@@ -73,7 +74,7 @@ async function lesson(context,entry) {
   const {cms,settings}=context;
   const data=metadata(entry.meta_json);
   const courseSlug=slugPattern.test(data.course_slug || "") ? data.course_slug : "";
-  const [parent,feed]=courseSlug ? await Promise.all([cms.entry("course",courseSlug),cms.recent("lesson")]) : [null,{items:[]}];
+  const [parent,feed]=courseSlug ? await Promise.all([cms.entry("course",courseSlug),cms.related("lesson","course_slug",courseSlug)]) : [null,{items:[]}];
   const siblings=lessonsIn(feed.items,courseSlug);
   const current=siblings.findIndex((item)=>item.slug === entry.slug);
   const previous=current>0 ? siblings[current-1] : null;
@@ -94,7 +95,7 @@ async function detail(context,type,slug) {
   if (!entry) return null;
   if (type === "course") return course(context,entry);
   if (type === "lesson") return lesson(context,entry);
-  const associated=type === "instructor" ? (await context.cms.recent("course")).items.filter((item)=>metadata(item.meta_json).instructor_slug === slug) : [];
+  const associated=type === "instructor" ? (await context.cms.related("course","instructor_slug",slug)).items.filter((item)=>metadata(item.meta_json).instructor_slug === slug) : [];
   return {...seo(entry,""),body:`<article class="width detail"><h1>${h(entry.title)}</h1><p class="deck">${h(entry.excerpt)}</p>
     ${cover(entry)}<div class="prose">${paragraphs(entry.body)}</div>${associated.length ? `<section class="section"><h2>Courses</h2>${cards(associated)}</section>` : ""}</article>`};
 }

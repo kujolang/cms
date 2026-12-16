@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { kit } from "../kit.mjs";
 
 const {cover,entryPath,h,head,menu,metadata,paginate,pager,paragraphs,publicLink,published,seo,slugPattern}=kit;
@@ -14,7 +15,7 @@ export function professionalTheme(manifest,config) {
 
   function layout(context,page) {
     const {settings,menus,pathname}=context;
-    return `<!doctype html><html lang="en"><head>${head(context,page)}</head><body>
+    return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}</head><body>
       <a class="skip" href="#main">Skip to content</a><header class="mast"><div class="width mast-inner">
       <a class="brand" href="/">${h(settings.site_title)}</a><nav aria-label="Primary">${menu(menus.header,navItems,pathname)}</nav>
       ${action(settings[config.actionKey],config.navAction,"nav-action")}</div></header>

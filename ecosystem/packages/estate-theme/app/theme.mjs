@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -12,7 +13,7 @@ const shortText = (value) => typeof value === "string" && value.length <= 120 ? 
 function layout(context, page) {
   const { pathname, menus, settings } = context;
   const viewings = publicLink(settings.inquiry_url);
-  return `<!doctype html><html lang="en"><head>${head(context, page)}</head><body>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context, page)}</head><body>
     <a class="skip" href="#main">Skip to content</a><header class="mast width">
     <a class="brand" href="/">${h(settings.site_title)}</a>
     <nav aria-label="Main navigation">${menu(menus.header, nav, pathname)}</nav>${viewings ? `<a class="nav-inquiry" href="${h(viewings)}">${h(settings.inquiry_label)}</a>` : ""}</header>

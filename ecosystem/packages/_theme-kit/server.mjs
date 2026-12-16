@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { delivery, origin, responseText } from "./cms.mjs";
+import { pageBlocks } from "./presentation.mjs";
+import { metadata } from "./cms.mjs";
 import { h } from "./html.mjs";
 import { managedMedia } from "./media.mjs";
 
@@ -33,6 +35,7 @@ export function createThemeServer({ root, theme, cmsOrigin, siteOrigin, webmcp =
   const assets = new Map(Object.values(manifest.assets).flat().map((path) => [
     `/assets/${path.replace(/^public\//u, "")}`, new URL(path, root),
   ]));
+  assets.set("/assets/kujo-blocks.css", new URL("./blocks.css", import.meta.url));
   const siteMaps = new Map(manifest.content_types.map((type) => [
     `/sitemaps/content-type/${type}`, `/sitemaps/content-type/${type}`,
   ]));
@@ -93,7 +96,22 @@ export function createThemeServer({ root, theme, cmsOrigin, siteOrigin, webmcp =
       }
 
       [context.settings, context.menus] = await Promise.all([context.cms.settingData(manifest), context.cms.navigation()]);
+      // Reuse the entry the theme actually approved for this public detail route.
+      let document, pageTitle;
+      const readEntry = context.cms.entry;
+      context.cms.entry = async (...args) => {
+        const row = await readEntry(...args);
+        if (row?.content_type_key === "page" && pathname === "/page/" + row.slug) {
+          pageTitle = row.title;
+          document = pageBlocks(metadata(row.meta_json));
+        }
+        return row;
+      };
       const page = await theme.page(context);
+      if (page && document && (!page.status || page.status === 200)) {
+        page.body = '<article class="kujo-page-content"><h1>' + h(pageTitle) + '</h1>' + document + '</article>';
+        page.blocks = true;
+      }
       if (page) return response(request, reply, page.status || 200, layout(context, page));
       const missing = theme.missing(context);
       return response(request, reply, 404, layout(context, { ...missing, robots: "noindex,follow" }));

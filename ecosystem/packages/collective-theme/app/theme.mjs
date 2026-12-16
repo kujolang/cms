@@ -1,3 +1,4 @@
+import { documentLanguage } from "../kit.mjs";
 import { readFileSync } from "node:fs";
 import { kit } from "../kit.mjs";
 
@@ -19,7 +20,7 @@ function action(value,text,style="button") {
 
 function layout(context,page) {
   const {settings,menus,pathname}=context;
-  return `<!doctype html><html lang="en"><head>${head(context,page)}</head><body><a class="skip" href="#main">Skip to content</a>
+  return `<!doctype html><html ${documentLanguage(context.settings)}><head>${head(context,page)}</head><body><a class="skip" href="#main">Skip to content</a>
     <header class="mast"><div class="width"><a class="brand" href="/">${h(settings.site_title)}</a>
     <nav aria-label="Main navigation">${menu(menus.header,nav,pathname)}</nav>
     ${action(settings.account_url,"Member account","account")}</div></header>

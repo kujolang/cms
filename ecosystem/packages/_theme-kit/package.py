@@ -18,7 +18,7 @@ paths = [root / name for name in (
 for directory in ("app", "demo", "public", "screenshots", "test"):
     paths.extend(path for path in (root / directory).rglob("*") if path.is_file())
 entries = {path.relative_to(root).as_posix(): path for path in paths}
-for name in ("index.mjs", "cms.mjs", "html.mjs", "server.mjs", "seed.mjs", "media.mjs", "testing.mjs", "package.py"):
+for name in ("presentation.mjs", "blocks.mjs", "blocks.css", "index.mjs", "cms.mjs", "html.mjs", "server.mjs", "seed.mjs", "media.mjs", "testing.mjs", "package.py"):
     entries[f"_theme-kit/{name}"] = kit / name
 if len(entries) > 2000:
     raise SystemExit("Too many files for CMS archive ingestion")
