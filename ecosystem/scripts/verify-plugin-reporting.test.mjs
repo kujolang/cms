@@ -74,6 +74,7 @@ test("all 50 pinned plugins install, tool discovery agrees with the manifests, a
   assert.equal(plugins.length, 50);
   const providers = new Map();
   const expected = [];
+  const permissions = new Map();
   for (const { release } of plugins) {
     const receipt = JSON.parse(await readFile(join(ecosystem, release.receipt), "utf8"));
     const archive = join(ecosystem, release.directory, receipt.artifact);
@@ -85,7 +86,11 @@ test("all 50 pinned plugins install, tool discovery agrees with the manifests, a
     });
     assert.equal(uploaded.package.sha256, receipt.sha256);
     assert.equal(uploaded.extension.status, "inactive");
-    for (const ability of manifest.abilities ?? []) expected.push("kujo.plugin." + manifest.key + "." + ability.name);
+    for (const ability of manifest.abilities ?? []) {
+      const id = "kujo.plugin." + manifest.key + "." + ability.name;
+      expected.push(id);
+      permissions.set(id, ability.permission);
+    }
     if (["analytics", "forms_builder"].includes(manifest.key)) {
       const directory = join(scratch, manifest.key);
       await mkdir(directory);
@@ -144,6 +149,42 @@ test("all 50 pinned plugins install, tool discovery agrees with the manifests, a
   const descriptors = await request("/v1/ai/mcp/tools");
   assert.deepEqual(descriptors.tools.map(tool => tool.abilityId).filter(id => id.startsWith("kujo.plugin.")).sort(), expected.sort());
   assert.equal(new Set(descriptors.tools.map(tool => tool.name)).size, descriptors.tools.length);
+  for (const permission of new Set(permissions.values())) {
+    const role_key = "only_" + permission.replace(".", "_");
+    await request("/v1/auth/roles", { payload: { role_key, name: role_key, permissions: ["cms.read", permission] } });
+    const { token_secret } = await request("/v1/auth/tokens", { payload: { label: role_key, role_key } });
+    const headers = { Authorization: "Bearer " + token_secret, "content-type": "application/json" };
+    const scoped = descriptors.tools.filter(tool => permissions.get(tool.abilityId) === permission);
+    const names = scoped.map(tool => tool.name).sort();
+    const pluginNames = tools => tools.filter(tool => tool.name.startsWith("plugin-")).map(tool => tool.name).sort();
+    const response = await fetch(base + "/v1/ai/mcp/tools", { headers });
+    assert.equal(response.status, 200);
+    assert.deepEqual(pluginNames((await response.json()).data.tools), names, permission);
+    const cli = { cwd: repository, env: { ...process.env, ...env, CMS_API_TOKEN: token_secret } };
+    const { stdout } = await exec("bash", ["scripts/cms-ai.sh", "mcp-tools"], cli);
+    assert.deepEqual(pluginNames(JSON.parse(stdout).data.tools), names);
+    const rpc = abilityBridge && stdioClient(t, fixture, token_secret);
+    if (rpc) {
+      await rpc("initialize");
+      assert.deepEqual(pluginNames((await rpc("tools/list")).tools), names);
+    }
+    for (const tool of descriptors.tools.filter(tool => permissions.has(tool.abilityId) && !scoped.includes(tool))) {
+      const denied = await fetch(base + "/v1/abilities/" + tool.ability + "/run", {
+        method: "POST", headers, body: JSON.stringify({ input: {} }),
+      });
+      await denied.body?.cancel();
+      assert.equal(denied.status, 403, role_key + " " + tool.ability);
+      await assert.rejects(exec("bash", ["scripts/cms-ai.sh", "run", tool.ability, "{}"], cli),
+        error => error.code === 22 && error.stderr.includes("403"), tool.ability);
+      if (rpc) {
+        const result = await rpc("tools/call", { name: tool.name, arguments: {} }).catch(error => {
+          assert.match(error.message, /unknown tool|not found|not available|forbidden/i);
+          return { isError: true };
+        });
+        assert.equal(result.isError, true, tool.name);
+      }
+    }
+  }
   const viewer = await request("/v1/auth/tokens", { payload: { label: "read-only plugin fixture", role_key: "viewer" } });
   const view = await fetch(base + "/v1/ai/mcp/tools", { headers: { Authorization: "Bearer " + viewer.token_secret } });
   assert.equal(view.status, 200);
