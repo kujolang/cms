@@ -1,17 +1,17 @@
 {
   "schema": "kujo.cms.theme-deployment-matrix/v1",
-  "source_commit": "5b4ccee4f416ecf7636da97f633d5ff03417c38d",
-  "run": "https://github.com/kujolang/cms/actions/runs/49841251107",
+  "source_commit": "95c348aeeb554f0a8b609efab9ae8fe2f1182be0",
+  "run": "https://github.com/kujolang/cms/actions/runs/49846609241",
   "baseline": {
     "key": "journal",
     "archive_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0"
   },
-  "workcell_receipt": "wc-86e8bd442bc74c98901e3609816257e9",
+  "workcell_receipt": "wc-b57144f29d0d4cb298ad706985e5e3f2",
   "candidates": [
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "academy",
-      "archive_sha256": "722b629ff5cd68abb7ffe5bf18f635c11ccbebdeaa41e13c1f513260e3da3cf7",
+      "archive_sha256": "81858bc423e4037ae99fa85a4b749e8647a02d1f038fffaee8feea5d9dc447c0",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -26,7 +26,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "agency",
-      "archive_sha256": "e48b7ebf7296efd69901658d4bef7280cc714f77dbc2b487fe75c3be72f10cba",
+      "archive_sha256": "fab97e0024bce3b2a9f772c34ce8b13b7be80f4d4261d7cda99fa24187261346",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -41,7 +41,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "archive",
-      "archive_sha256": "73679febe94251a4266dd8778ceb453af4c219f6a7caad902ba31d53c4349b84",
+      "archive_sha256": "abaece978d6297ec574f32b3814560cfea7093da7c283ddd0d632059f396d6b3",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -56,7 +56,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "athletic",
-      "archive_sha256": "498bee0f2b73be615b3084a17353f20909bb82cb894bebe820ba6851f1b6ceb9",
+      "archive_sha256": "bcf15491721ccf3b448d5bd515576a169d02f9d5052a2a54ed66be17bd965a6f",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -71,7 +71,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "backstage",
-      "archive_sha256": "50425127a10de8807b78f10e4effc7d75b7a6122c7364a0596b4a752605e5e08",
+      "archive_sha256": "bb40ff79e6ba13bf45f98135667e7298068a8870bebe09774bed211234dd17ff",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -86,7 +86,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "blueprint",
-      "archive_sha256": "e067877ba0d4d2bb02efa381dd5fad8a990841a91121f861e2ce7fb5afb02596",
+      "archive_sha256": "da2200e81a16186b9eb6d312ea190e3d297ab7b8c9698c2803b25e71c9147c27",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -101,7 +101,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "byline",
-      "archive_sha256": "575932b3b1dd4fb35d59fbef13ab73b370d279b8c6a89e143aedaf31ea84085a",
+      "archive_sha256": "bf10a9f9f9dcf4ebc2dcb1da5b8aa2e83b5276bbcff892f3aabd3a2eb79cc7df",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -116,7 +116,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "cause",
-      "archive_sha256": "86f949b0deed0a33f65282fee6e90a18d052bc2c4810eca2b267223b29bff635",
+      "archive_sha256": "11cd3f279a323fa0829a8077d1b1442d03bf0618e2af7f5fbb603511207c46a1",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -131,7 +131,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "collective",
-      "archive_sha256": "d5151c77c80054dcda11da4e3d88d0209d739794155af23f86d37e94b3c25c14",
+      "archive_sha256": "fad03e964467e10e293d1dbec7ca5691286838b6311bbfd62e8ec9f887d9d3c2",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -146,7 +146,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "counsel",
-      "archive_sha256": "f2492b130f6b2a0bae7e2b31c3f1bac2e4b43895854e69adf0e402eda0c9ad48",
+      "archive_sha256": "5651710c2b309fe845abebd5f269f5af57056602d2a002f119ec23a866a44a77",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -161,7 +161,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "digital-goods",
-      "archive_sha256": "ad6ee7d615de3a6b2fe10cb3b9c8e49cb7e9998526d6df170f470f7bb0634dab",
+      "archive_sha256": "3d2dbe137fdec7d2e99ca2f3bac86eb259f6ea2a4979fb8eb1bc258214f6b85d",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -176,7 +176,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "dispatch",
-      "archive_sha256": "57f72d712f86828e90326fb5e7e6433d349a34eb875b51f5ae832ac3db16bd77",
+      "archive_sha256": "a0873e2bab400a4bb072d437d0ade9d20fefc66de5c4b82a2df2a12d930aa234",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -191,7 +191,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "editorial",
-      "archive_sha256": "465f5861a14500f7d65fda481770dde9f6464f2f2fac5df2c43e3988b26c2db4",
+      "archive_sha256": "6d9b68458d0ecfae4d00cdff837be40f2d64ba6bd38932397963f7afa288869c",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -206,7 +206,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "estate",
-      "archive_sha256": "f52351c9de2469d87bc29b85071deea6262b6f5b97536912c85ed2e16ebda689",
+      "archive_sha256": "07b1e1c643588ad80b6e250b3c0fb7d1c75902adf5d1a9f3103ae9b27f2f057d",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -221,7 +221,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "foundation",
-      "archive_sha256": "990854ff5b82880f670c0318d4932c52aa6284eeabeda4a0d95413a6329f1cba",
+      "archive_sha256": "ab6c25699aa2f53551ae8f0d166ddce0b46a6b7a407ab8ad08841347ce03bda5",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -236,7 +236,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "frequency",
-      "archive_sha256": "ad80cdffdf38cc308349ee4b0d73dee679a09913816132948caf4414e258803d",
+      "archive_sha256": "f2f73e26252a81dd910d4498bb125226d7fd94ba5cee3fcf05bcec07f37b209e",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -251,7 +251,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "index",
-      "archive_sha256": "401a53dabad07d24cd450fb443c22e05c24fd0602a32ef31d0f8078378769a0f",
+      "archive_sha256": "c34368ccbf240e55f1aad2c2cd57ff87148c9903fdabc8f5a60a82f8e6c1b13e",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -266,7 +266,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "launchpad",
-      "archive_sha256": "3a089e3a28ddc1d46cf4d3ddbf19082828a3315b13659d338f9dedc5bdf18abb",
+      "archive_sha256": "ee0426183f4b658bd4fd8040bb3c81bdaf44af697c93853051035efe91174b8d",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -281,7 +281,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "ledger",
-      "archive_sha256": "debf2160cd7725f939793be176017eebb6bea746bea6508434fe88c967154276",
+      "archive_sha256": "6d926ad2f4f45c11f35bec5b4ab722c5462dce7ed92779b07b7b3f4dae604c52",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -296,7 +296,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "market",
-      "archive_sha256": "7219b1b6b2ee48e32036fb69b80d6008bc0bb31567873c9e4949964b73aa685c",
+      "archive_sha256": "a539b82976cc759e0a95a99e58470315be8527c5ab0cadb38b958d4d09712487",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -311,7 +311,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "merchant",
-      "archive_sha256": "176e11262f935c8e095928e672541681323a60e6c485da915671f214fb715f41",
+      "archive_sha256": "15a56e36a4013b909ce4ed89646248415958fc9b499c1968bee1521172fa7b4e",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -326,7 +326,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "practice",
-      "archive_sha256": "a84770d5d907d1f39c2eecd3bdd85ae35370418ca23f1a8adca65591df7bbb7f",
+      "archive_sha256": "ae3fbfc2135fdad24056cb10df127a8e8e5a0e6c9367f607585af5e2382c2a45",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -341,7 +341,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "signal",
-      "archive_sha256": "690ca412e3bd5efd9d36090777ce233bf2826a9ce133ab73435f5cd1117a91f1",
+      "archive_sha256": "ec59187cf731a941d39865279b9d3df232c09a9366a6fdde37816ea021565032",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -356,7 +356,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "studio",
-      "archive_sha256": "a3ec4a96c5d99e5583ed986dad68ae910de68e98b1f2a1fe7607cc9ac8910bc7",
+      "archive_sha256": "0be1469ae0c6467f92ad65c14e7f70757fdcf0e056fdc0c10c2b620b3e650645",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -371,7 +371,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "supply",
-      "archive_sha256": "cfac6bf3ec545d5cd6bce9403ea007e3a1fe6152e2d2c7080f4690b60114dda3",
+      "archive_sha256": "a8ce9d9290606fdacad9bcd78dd46f829ea3f1636fbe50c41a20b24466696f52",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -386,7 +386,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "table",
-      "archive_sha256": "e333a67d829b7c56b8fe08d5a385f380c1d9eb7d3b5fbe967df552ea89374436",
+      "archive_sha256": "af9f4f70ce0720e07b949277b2eb2677cb29a1a107d876a293d51ced52ba4308",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -401,7 +401,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "thread",
-      "archive_sha256": "38d9ea5dc2f5f73aeb52012ea091a8c0924e4a79735e92157090f0af59bfb46f",
+      "archive_sha256": "fd5b94f7a1e818f27fe1d9ee77854a6406b8d1bafe07f251ad909936348ea06e",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -416,7 +416,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "tradesman",
-      "archive_sha256": "706d3d3c38125da91fa9f4fcbe3b434cd246280d9d8a75aaf3ab87ab1fb0e4a5",
+      "archive_sha256": "25cd3d0f8fbddbc814ccc73b3d261f6b0316491ba5cb08bf5cbb4ab8c6def3cb",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
@@ -431,7 +431,7 @@
     {
       "schema": "kujo.cms.theme-deployment-qualification/v1",
       "key": "venue",
-      "archive_sha256": "488e00e63ef589c287def7e3ed35ea1f2e9c09bf2e71b88ea9e0463708925fb4",
+      "archive_sha256": "32ac04527c6ff2ba37fca0b070d8e295ef5bd5b6c2506ec346fa5b4b06c4013e",
       "image": "sha256:aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292",
       "baseline_sha256": "b52120b7718e35dc210007a8831e9e680aa810fe65215871e8d3f599df1c57c0",
       "verified": [
