@@ -174,6 +174,14 @@ test("B06 publishes the Tradesman site with routed quote forms, bookings and mod
   const confirmation = await booked.text();
   assert.equal(booked.status, 201, confirmation);
   assert.match(confirmation, /Booking confirmed/u);
+  const moveLink = new URL(/href="([^"]+)">Change time/u.exec(confirmation)[1].replaceAll("&amp;", "&"));
+  const movePage = await fetch(gateway + moveLink.pathname + moveLink.search + "&zone=America%2FLos_Angeles");
+  assert.equal(movePage.status, 200);
+  assert.match(await movePage.text(), /Your time/u);
+  const move = {...Object.fromEntries(moveLink.searchParams),expected_start:slots[0].starts_at,starts_at:slots.at(-1).starts_at};
+  const moved = await browserForm("/reschedule", move);
+  assert.equal(moved.status, 200, await moved.text());
+  assert.equal((await browserForm("/reschedule", move)).status,409);
   const cancelLink = new URL(/href="([^"]+)">Manage cancellation/u.exec(confirmation)[1].replaceAll("&amp;", "&"));
   assert.equal(cancelLink.origin, site);
   assert.equal(cancelLink.pathname, "/cancel");

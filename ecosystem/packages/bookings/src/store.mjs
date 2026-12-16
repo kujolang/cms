@@ -53,7 +53,19 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
     const url = new URL("/cancel", publicOrigin);
     url.searchParams.set("id", row.id);
     url.searchParams.set("token", sign("cancel:" + row.id));
-    return { booking: reservation(row), reused, cancel_url: url.href };
+    const manage = new URL("/reschedule", publicOrigin);
+    manage.searchParams.set("id", row.id);
+    manage.searchParams.set("token", sign("move:" + row.id));
+    return { booking: reservation(row), reused, cancel_url: url.href, reschedule_url: manage.href };
+  }
+
+  function movable(id, token) {
+    check(typeof id === "string" && uuid.test(id) && typeof token === "string" && /^[a-z0-9_-]{43}$/iu.test(token) &&
+      timingSafeEqual(Buffer.from(sign("move:" + id)), Buffer.from(token)), 404, "Booking link was not found.");
+    const row = get.get(id);
+    check(row, 404, "Booking was not found.");
+    check(row.cancelled_at === null && row.starts_at > now() && row.redacted_at === null, 409, "This booking cannot be moved.");
+    return row;
   }
 
   return {
@@ -96,6 +108,28 @@ export function createBookingStore({ path, schedule, secret, publicOrigin, now =
         const confirmed = insert.get(randomUUID(), key, fingerprint, service_id, staff_id, start, selected.end,
           staff.time_zone, name, mailbox, consentVersion, now());
         return receipt(confirmed, false);
+      });
+    },
+    moveOptions(id, token, date) {
+      const row = movable(id, token);
+      const staff = schedule.staff.get(row.staff_id);
+      check(staff, 409, "Contact the operator to change this booking.");
+      const day = date ?? localClock(staff.clock, row.starts_at).date;
+      return { booking: reservation(row), availability: this.availability(row.service_id, row.staff_id, day) };
+    },
+    reschedule({id, token, expected_start, starts_at}) {
+      return tx(() => {
+        const row = movable(id, token);
+        const start = typeof starts_at === "string" ? Date.parse(starts_at) : NaN;
+        check(Number.isFinite(start) && new Date(start).toISOString() === starts_at, 400, "Choose an available time.");
+        check(expected_start === new Date(row.starts_at).toISOString(), 409, "Booking changed. Review its current time.");
+        const staff = schedule.staff.get(row.staff_id);
+        check(staff, 409, "Contact the operator to change this booking.");
+        const selected = candidateSlots(schedule, {serviceId:row.service_id, staffId:row.staff_id,
+          date: localClock(staff.clock, start).date, now:now()}).find(slot => slot.start === start);
+        check(selected && !conflicts.all(row.staff_id,selected.end,start).length, 409, "That time is unavailable. Your booking is unchanged.");
+        db.prepare("UPDATE reservations SET starts_at=?, ends_at=?, time_zone=? WHERE id=?").run(start,selected.end,staff.time_zone,id);
+        return reservation(get.get(id));
       });
     },
     cancelPublic(id, token) {

@@ -63,3 +63,7 @@ The private booking list includes appointments that overlap the selected period,
 For shift handoffs, narrow the private list by `service` and staff `zone`, or choose `view=schedule` to omit customer details. Page with `limit` and `offset`. Use `summary=true` for the full filtered appointment count and confirmed minutes that overlap the selected shift.
 
 A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.
+
+## Customer changes
+
+On /book visitors can enter an IANA time zone to compare their local date and time with staff availability. Keep both private receipt links. The move link offers a new slot with the same service and staff member. A move rechecks availability under the reservation lock and rejects a stale original start. A failed move leaves the appointment in place. The original cancellation link still works. Keep URL queries out of proxy logs. Forward both GET and POST on /reschedule to the bookings service.

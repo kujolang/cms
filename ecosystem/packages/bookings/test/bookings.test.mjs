@@ -187,3 +187,25 @@ test("retention reports whether another batch remains without applying its looka
   assert.deepEqual(store.retention(manager, { days: 90, apply: true }), { matched: 1, applied: true });
   assert.deepEqual(store.retention(manager, { days: 90 }), { matched: 0, applied: false });
 });
+
+test("self-service moves keep the original booking on conflict and reject stale or cancelled changes", t=>{
+  const {store,fields}=fixture(t);
+  const input=fields();
+  const booked=store.reserve(input);
+  const id=booked.booking.id;
+  const token=new URL(booked.reschedule_url).searchParams.get("token");
+  const cancel=new URL(booked.cancel_url).searchParams.get("token");
+  assert.throws(()=>store.moveOptions(id,cancel),{status:404});
+  const starts_at="2026-12-09T15:00:00.000Z";
+  const busy=store.reserve({...fields(),starts_at});
+  const move={id,token,expected_start:input.starts_at,starts_at};
+  assert.throws(()=>store.reschedule(move),{status:409});
+  assert.equal(store.moveOptions(id,token).booking.starts_at,input.starts_at);
+  store.cancelPublic(busy.booking.id,new URL(busy.cancel_url).searchParams.get("token"));
+  assert.equal(store.reschedule(move).starts_at,starts_at);
+  assert.equal(store.reserve(input).booking.starts_at,starts_at);
+  assert.throws(()=>store.reschedule(move),{status:409});
+  assert.ok(store.reserve(fields()).booking.id);
+  store.cancelPublic(id,cancel);
+  assert.throws(()=>store.moveOptions(id,token),{status:409});
+});

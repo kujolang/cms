@@ -14,6 +14,7 @@ export function createHomeServicesSite({ siteOrigin, theme, forms, bookings, rev
     route("/v1/availability", bookings, ["GET"]),
     route("/v1/bookings", bookings, ["POST"]),
     route("/cancel", bookings, ["GET", "POST"]),
+    route("/reschedule", bookings, ["GET", "POST"]),
     route("/testimonials/service-reviews", reviews),
     route("/v1/reviews/service-reviews", reviews, ["POST"]),
   ] });

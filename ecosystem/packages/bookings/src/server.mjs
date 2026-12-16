@@ -91,6 +91,18 @@ export function createBookingServer({
     if (write ? ++writes > 20 : ++slotsRead > 60) throw new BookingError(429, "Please try again later.");
   }
 
+  function timeOptions(time, zone) {
+    const format = new Intl.DateTimeFormat("en-US", { timeZone: time.time_zone, hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset" });
+    let local;
+    if (zone) {
+      try {
+        if (zone.length > 80 || !/^[a-zA-Z0-9_+/-]+$/.test(zone)) throw new Error();
+        local = new Intl.DateTimeFormat("en-US", { timeZone: zone, month:"short", day:"numeric", hour:"numeric", minute:"2-digit",timeZoneName:"shortOffset" });
+      } catch { throw new BookingError(400, "Enter a time zone such as America/Detroit."); }
+    }
+    return time.slots.map(slot => option(slot.starts_at, format.format(new Date(slot.starts_at)) +
+      (local ? " · Your time " + local.format(new Date(slot.starts_at)) : ""), false)).join("");
+  }
   function renderDate(params) {
     const list = store.services();
     const staffId = params.get("staff") ?? list.staff[0].id;
@@ -105,10 +117,10 @@ export function createBookingServer({
     const filters = '<form method="get" action="/book"><label>Staff <select name="staff">' + choices +
       '</select></label><label>Service <select name="service">' + offers +
       '</select></label><label>Date <input name="date" type="date" required value="' + escape(date) +
-      '"></label><button>Check availability</button></form>';
+      '"></label><p>Dates use ' + escape(time.time_zone) + '.</p><label>Your time zone (optional) <input name="zone" placeholder="America/Detroit" value="' +
+      escape(params.get("zone") ?? "") + '"></label><button>Check availability</button></form>';
     if (!time.slots.length) return htmlPage("Book an appointment", filters + "<p>No slots are currently available on this date.</p>");
-    const format = new Intl.DateTimeFormat("en-US", { timeZone: time.time_zone, hour: "numeric", minute: "2-digit", timeZoneName: "shortOffset" });
-    const times = time.slots.map((slot) => option(slot.starts_at, format.format(new Date(slot.starts_at)), false)).join("");
+    const times = timeOptions(time, params.get("zone"));
     const fields = '<input type="hidden" name="request_id" value="' + randomUUID() +
       '"><input type="hidden" name="service_id" value="' + escape(serviceId) +
       '"><input type="hidden" name="staff_id" value="' + escape(staffId) + '">';
@@ -134,6 +146,29 @@ export function createBookingServer({
         }
         return send(response, 200, store.availability(searchParams.get("service"), searchParams.get("staff"), searchParams.get("date")));
       }
+      if (pathname === "/reschedule" && ["GET","POST"].includes(method)) {
+        if (request.headers.origin && request.headers.origin !== site) throw new BookingError(403, "Use the original form.");
+        admit(method === "POST");
+        await active();
+        if (method === "POST") {
+          const { data, form } = await read(request, ["id","token","expected_start","starts_at"], true);
+          const result = store.reschedule(data);
+          return form ? send(response, 200, htmlPage("Booking moved", "<p>New start " + escape(result.starts_at) +
+            ". Your existing management links still work.</p>"), html) : send(response, 200, result);
+        }
+        const id = searchParams.get("id"), token = searchParams.get("token");
+        const {booking,availability} = store.moveOptions(id,token,searchParams.get("date"));
+        const hidden = '<input type="hidden" name="id" value="' + escape(id) + '"><input type="hidden" name="token" value="' + escape(token) + '">';
+        const options = timeOptions(availability, searchParams.get("zone"));
+        return send(response,200,htmlPage("Move your appointment",
+          '<p>Current start ' + escape(booking.starts_at) + '</p><form method="get" action="/reschedule">' + hidden +
+          '<label>Date in ' + escape(availability.time_zone) + ' <input required type="date" name="date" value="' + escape(availability.date) +
+          '"></label><label>Your time zone <input name="zone" value="' + escape(searchParams.get("zone") ?? "") +
+          '"></label><button>Check availability</button></form>' +
+          (options ? '<form method="post" action="/reschedule">' + hidden + '<input type="hidden" name="expected_start" value="' +
+            escape(booking.starts_at) + '"><label>New time <select name="starts_at">' + options +
+            '</select></label><button>Confirm move</button></form>' : '<p>Choose another day. Your existing appointment is unchanged.</p>')),html);
+      }
       if (method === "POST" && ["/v1/bookings", "/cancel"].includes(pathname)) {
         if (request.headers.origin && request.headers.origin !== site) throw new BookingError(403, "Use this service's original form.");
         admit(true);
@@ -145,8 +180,8 @@ export function createBookingServer({
         await active();
         const { data, form } = await read(request, ["request_id", "service_id", "staff_id", "starts_at", "customer", "email", "consent"], true);
         const result = store.reserve({ ...data, consentVersion });
-        return form ? send(response, 201, htmlPage("Booking confirmed", '<p>Keep your cancellation link.</p><a href="' +
-          escape(result.cancel_url) + '">Manage cancellation</a>'), html) : send(response, result.reused ? 200 : 201, result);
+        return form ? send(response, 201, htmlPage("Booking confirmed", '<p>Keep both private management links.</p><a href="' +
+          escape(result.cancel_url) + '">Manage cancellation</a> <a href="' + escape(result.reschedule_url) + '">Change time</a>'), html) : send(response, result.reused ? 200 : 201, result);
       }
       if (method === "GET" && pathname === "/cancel") {
         if (["id", "token"].some(key => searchParams.getAll(key).length !== 1)) {

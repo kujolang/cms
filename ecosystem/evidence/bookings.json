@@ -4,8 +4,8 @@
   "key": "bookings",
   "version": "1.0.0",
   "artifact": "bookings-1.0.0.zip",
-  "sha256": "d3f5b226e9ba932ccad4b4b48ba8e19d2c01f1ea603e838f90367d2a63cd09f0",
-  "size_bytes": 28155,
+  "sha256": "7fa1329c20d6e4dccfa0c61a832eb891ae387b6c12b30f93793dda0474e736e0",
+  "size_bytes": 29601,
   "file_count": 16,
-  "expanded_bytes": 74275
+  "expanded_bytes": 80934
 }
