@@ -1,4 +1,5 @@
 import { localId, money, origin, PaymentError, readJson } from "./contracts.mjs";
+import { checkoutStatus } from "./store.mjs";
 import { hostedCheckoutUrl } from "./stripe.mjs";
 
 const resendWindow = 23 * 60 * 60 * 1000;
@@ -150,6 +151,17 @@ export function paymentService(store, provider, commerce, now = Date.now) {
       if (order.session_id) return state(order);
       if (now() - order.created_at >= resendWindow) throw new PaymentError("Checkout recovery requires operator review after the resend window.", 409);
       return observe(order, await provider.createCheckout(order));
+    },
+    async compare(id) {
+      const order = get(id);
+      if (!order.session_id) throw new PaymentError("No Checkout session is linked yet.", 409);
+      const remote = await provider.retrieveCheckout(order.session_id, order);
+      const current = get(id);
+      if (current.session_id !== remote.id) throw new PaymentError("Checkout reference changed.", 409);
+      const observed = checkoutStatus(remote);
+      const intentMatches = (current.intent_id ?? null) === (remote.payment_intent ?? null);
+      return { order_id: id, local: current.status, provider: observed, intent_matches: intentMatches,
+        matches: observed === current.status && intentMatches, mode: "test" };
     },
     reconcile: (id) => reconcile(get(id)),
     async webhook(raw, signature, recurring) {

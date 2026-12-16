@@ -110,6 +110,9 @@ export function createPaymentsServer({
     if (recurring && method === "POST" && pathname === "/v1/admin/reconcile-donation-invoice") {
       return reply(response, 200, await recurring.reconcile((await json(request, ["invoice_id"])).invoice_id));
     }
+    if (method === "POST" && pathname === "/v1/admin/compare") {
+      return reply(response, 200, await service.compare((await json(request, ["order_id"])).order_id));
+    }
     if (method === "POST" && pathname === "/v1/admin/reconcile") {
       return reply(response, 200, await service.reconcile((await json(request, ["order_id"])).order_id));
     }

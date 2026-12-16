@@ -148,3 +148,5 @@ Once a checkout records a payment intent, later observations must match
 that reference so refunds stay bound to the original settled payment.
 
 A succeeded refund remains pending in the local outbox until Commerce acknowledges the original payment. Reconciliation then delivers the same refund receipt.
+
+An operator can POST an order_id to /v1/admin/compare to read the current Stripe test Checkout and compare status and payment intent without updating the ledger, calling Commerce or issuing a refund. A mismatch requires review. Use the separate reconciliation operation to apply observations.

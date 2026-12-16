@@ -5,6 +5,11 @@ import { DatabaseSync } from "node:sqlite";
 import { PaymentError } from "./contracts.mjs";
 import { openRecurring } from "./recurring.mjs";
 
+export function checkoutStatus(session) {
+  return session.payment_status === "paid" ? "paid" :
+    session.status === "expired" ? "expired" : session.status === "complete" ? "pending" : "open";
+}
+
 const terminalRefund = new Set(["succeeded", "failed", "canceled"]);
 
 export function openPayments(path, recurring = false) {
@@ -148,8 +153,7 @@ export function openPayments(path, recurring = false) {
             current.intent_id && session.payment_intent && session.payment_intent !== current.intent_id) {
           throw new PaymentError("Stripe returned a different payment reference.", 409);
         }
-        const observed = session.payment_status === "paid" ? "paid" :
-          session.status === "expired" ? "expired" : session.status === "complete" ? "pending" : "open";
+        const observed = checkoutStatus(session);
         const status = current.status === "paid" || current.status === "expired" && observed !== "paid" ||
           current.status === "pending" && observed === "open" ? current.status : observed;
         const intent = typeof session.payment_intent === "string" ? session.payment_intent : null;

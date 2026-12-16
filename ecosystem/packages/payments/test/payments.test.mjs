@@ -167,7 +167,13 @@ test("hosted checkout uses the held total and only a verified authoritative paym
   assert.equal((await request("/webhooks/stripe", signed(early))).status, 200);
   assert.equal((await (await integration("orders/" + orderId)).json()).status, "pending");
   assert.deepEqual(f.actions, []);
+  const compare = () => operator("compare", { order_id: orderId });
+  assert.equal((await (await compare()).json()).matches, true);
   f.paid();
+  assert.deepEqual(await (await compare()).json(), { order_id: orderId, local: "pending", provider: "paid",
+    matches: false, intent_matches: true, mode: "test" });
+  assert.equal((await (await integration("orders/" + orderId)).json()).status, "pending");
+  assert.deepEqual(f.actions, []);
   const verified = f.event("confirmed", "checkout.session.async_payment_succeeded");
   const expiredSignature = signed(verified, Math.floor(Date.now() / 1000) - 600);
   assert.equal((await request("/webhooks/stripe", expiredSignature)).status, 401);
@@ -176,6 +182,7 @@ test("hosted checkout uses the held total and only a verified authoritative paym
   assert.equal((await request("/webhooks/stripe", changedBody)).status, 401);
   assert.equal((await request("/webhooks/stripe", signed({ ...verified, livemode: true }))).status, 422);
   f.invalidTotal();
+  assert.equal((await compare()).status, 502);
   assert.equal((await request("/webhooks/stripe", signed(verified))).status, 502);
   assert.equal(f.actions.length, 0);
 });
