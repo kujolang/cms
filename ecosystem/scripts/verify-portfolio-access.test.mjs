@@ -93,3 +93,13 @@ test("published slug history is opt-in, direct, and never overrides a current en
   await request("/v1/entries",{payload:{...entry,status:"draft"}});
   assert.equal((await fetch(alias)).status,404);
 });
+
+test("entry and SEO searches decode multiword phrases and projected fields once",async t=>{
+  const {request,base}=await fixtureCms(t);
+  const entry=await request("/v1/entries",{payload:{content_type_key:"article",title:"Blue river & hills",slug:"blue-river",body:"Details",status:"published"}});
+  const params=new URLSearchParams({q:"Blue river & hills",fields:"id,slug"});
+  const list=await (await fetch(base+"/v1/entries?"+params)).json();
+  assert.deepEqual(list.data.items,[{id:entry.id,slug:entry.slug}]);
+  const seo=await request("/v1/seo/entries?"+params);
+  assert.deepEqual(seo.items.map(row=>row.id),[entry.id]);
+});

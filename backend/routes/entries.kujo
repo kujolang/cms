@@ -133,7 +133,7 @@ export register_entry_routes := func(server, ctx) {
 		req = guard["request"]
 		cfg := ctx["cfg"]
 		db := ctx["db"]
-		query := dict_get_or(req, "query", {})
+		query := dict_get_or(req, "query_decoded", dict_get_or(req, "query", {}))
 		list_query := parse_list_query(query, {"default_limit": 25, "max_limit": 100, "default_offset": 0, "default_sort_by": "updated_at", "default_sort_dir": "desc", "allowed_sort_fields": ["id", "title", "status", "updated_at", "published_at"]})
 		where_sql := " WHERE 1=1"
 		params := []
@@ -242,7 +242,7 @@ export register_entry_routes := func(server, ctx) {
 
 		cfg := ctx["cfg"]
 		db := ctx["db"]
-		query := dict_get_or(req, "query", {})
+		query := dict_get_or(req, "query_decoded", dict_get_or(req, "query", {}))
 		content_type_filter := trim(to_string(dict_get_or(query, "content_type", "")))
 		status_filter := trim(to_string(dict_get_or(query, "status", "")))
 		auth_context := dict_get_or(guard, "auth", {})

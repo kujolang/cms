@@ -3,7 +3,7 @@ from backend.core.http import fail, guard_request
 
 export register_activity_routes := func(server, ctx) {
 	server = server.route("GET", "/v1/activity", func(req) {
-		query := dict_get_or(req, "query", {})
+		query := dict_get_or(req, "query_decoded", dict_get_or(req, "query", {}))
 		permission := "activity.read"
 		page_size := 50
 		if dict_get_or(query, "export", "") == "1" {
