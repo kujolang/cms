@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { fixtureCms } from "../blueprints/fixture.mjs";
+
+const missions = JSON.parse(await readFile(new URL("../mission.json",import.meta.url))).missions;
+const plugins = missions.filter(row=>row.kind==="plugin");
+const themes = missions.filter(row=>row.kind==="theme");
+const secret = () => randomBytes(32).toString("hex");
+
+async function user(site,role_key,permissions) {
+  const {request}=site;
+  await request("/v1/auth/roles",{payload:{role_key,name:role_key,permissions}});
+  const actor=await request("/v1/users",{payload:{role_key,username:role_key,display_name:role_key,
+    email:role_key+"@example.test",status:"active",password_hash:secret(),password_salt:secret()}});
+  return (await request("/v1/auth/sessions",{payload:{user_id:actor.id}})).session.token;
+}
+
+test("all extension settings enforce separate roles, site sessions and immediate revocation", {timeout:150000}, async t=>{
+  assert.equal(plugins.length,50);
+  assert.equal(themes.length,30);
+  const site=await fixtureCms(t);
+  const other=await fixtureCms(t);
+  const pluginAdmin=await user(site,"plugin_scope",["cms.read","admin.plugins"]);
+  const themeAdmin=await user(site,"theme_scope",["cms.read","admin.settings"]);
+  const unrelated=await user(other,"other_scope",["cms.read","admin.plugins","admin.settings"]);
+  const paths=[];
+  async function expect(path,token,status,method="GET"){
+    const response=await fetch(site.base+path,{method,headers:token?{"X-CMS-Session":token}:{}});
+    await response.body?.cancel();
+    assert.equal(response.status,status,method+" "+path);
+  }
+  for (const {artifacts,kind} of [...plugins,...themes]) {
+    const manifest=JSON.parse(await readFile(new URL("../"+artifacts[0],import.meta.url)));
+    const installed=await site.request("/v1/"+kind+"s/install",{payload:{manifest}});
+    const id=installed[kind]?.id ?? installed.id ?? installed.extension?.id;
+    assert.ok(Number.isSafeInteger(id),manifest.key+" "+Object.keys(installed));
+    const targets=["/v1/extensions/settings/"+kind+"/"+id];
+    if(kind==="plugin") targets.push("/v1/extensions/plugins/"+manifest.key);
+    for (const path of targets) {
+      const authorized=kind==="plugin"?pluginAdmin:themeAdmin;
+      await expect(path,authorized,200);
+      await expect(path,kind==="plugin"?themeAdmin:pluginAdmin,403);
+      await expect(path,unrelated,401);
+      await expect(path,null,401);
+      paths.push({path,authorized});
+    }
+  }
+  for (const token of [pluginAdmin,themeAdmin]) await expect("/v1/auth/session",token,200,"DELETE");
+  for (const {path,authorized} of paths) await expect(path,authorized,401);
+});
