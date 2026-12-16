@@ -161,7 +161,7 @@ test("all 50 pinned plugins install, tool discovery agrees with the manifests, a
 
   const analytics = "plugin-analytics/analytics-breakdown";
   const forms = "plugin-forms_builder/forms-overview";
-  const input = { group: "campaign", event: "conversion", campaign: "spring" };
+  const input = { group: "campaign", event: "conversion", campaign: "spring", path: "/" };
   const traffic = await request("/v1/abilities/" + analytics + "/run", { payload: { input } });
   assert.deepEqual(traffic.result.rows, [{ value: "spring", count: 1 }]);
   const { stdout } = await exec("bash", ["scripts/cms-ai.sh", "run", analytics, JSON.stringify(input)],

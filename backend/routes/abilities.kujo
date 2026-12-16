@@ -425,6 +425,16 @@ func safe_runtime_component(value) {
 	return {"ok": true, "value": component_text}
 }
 
+// Query values can carry a page path. Path placeholders and parameter names
+// still require a single unreserved component.
+func runtime_query_value(value) {
+	text := to_string(value)
+	if len(text) < 1 || len(text) > 512 || regex_replace(text, "[A-Za-z0-9_./~-]", "") != "" {
+		return {"ok": false, "value": ""}
+	}
+	return {"ok": true, "value": regex_replace(text, "/", "%2F")}
+}
+
 func plugin_runtime_request(ctx, plugin_key, method_value, path_value, input) {
 	method_text := to_upper(trim(to_string(method_value)))
 	if method_text != "GET" && method_text != "POST" && method_text != "PUT" && method_text != "PATCH" && method_text != "DELETE" { return {"ok": false, "status": 422, "code": "invalid_plugin_runtime_method", "message": "Plugin ability method is not supported"} }
@@ -459,7 +469,7 @@ func plugin_runtime_request(ctx, plugin_key, method_value, path_value, input) {
 			query_value := input[query_key]
 			if query_key_text != "confirmed" && contains(path_input_keys, query_key_text) == false && (type(query_value) == "string" || type(query_value) == "int" || type(query_value) == "float" || type(query_value) == "bool") {
 				query_key_component := safe_runtime_component(query_key_text)
-				query_value_component := safe_runtime_component(query_value)
+				query_value_component := runtime_query_value(query_value)
 				if query_key_component["ok"] == false || query_value_component["ok"] == false { return {"ok": false, "status": 400, "code": "invalid_query_parameter", "message": "Plugin query parameters must use URL-safe characters"} }
 				plugin_runtime_request_url = plugin_runtime_request_url + plugin_query_separator + query_key_component["value"] + "=" + query_value_component["value"]
 				plugin_query_separator = "&"
