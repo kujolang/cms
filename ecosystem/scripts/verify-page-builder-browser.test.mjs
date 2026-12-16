@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { test } from "node:test";
@@ -13,8 +14,10 @@ import { createPageBuilder } from "../packages/page-builder/src/server.mjs";
 const chromium = process.env.CMS_PAGE_BUILDER_CHROMIUM;
 const secret = () => randomBytes(32).toString("hex");
 
-async function connectBrowser(t, scratch) {
-  const profile = await mkdtemp(join(scratch, "chromium-"));
+async function connectBrowser(t) {
+  // The CMS fixture removes its scratch tree before later teardown hooks run.
+  // Keep Chrome's live profile outside that tree until its process exits.
+  const profile = await mkdtemp(join(tmpdir(), "cms-browser-"));
   const chrome = spawn(chromium, [
     "--headless", "--no-sandbox", "--no-first-run", "--disable-background-networking",
     "--disable-default-apps", "--site-per-process", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
@@ -23,13 +26,20 @@ async function connectBrowser(t, scratch) {
     try {
       if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) {
         const ended = once(chrome, "exit");
-        chrome.kill();
-        await ended;
+        const force = setTimeout(() => {
+          if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
+        }, 3000);
+        try {
+          chrome.kill("SIGTERM");
+          await ended;
+        } finally {
+          clearTimeout(force);
+        }
       }
     } finally {
       // Chromium helpers may still own the write end after the browser exits.
       chrome.stderr.destroy();
-      await rm(profile, { recursive: true, force: true });
+      await rm(profile, { recursive: true, force: true, maxRetries: 5 });
     }
   });
   let stderr = "";
@@ -140,7 +150,7 @@ async function waitFor(check, description) {
 test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   timeout: 60_000, skip: !chromium,
 }, async t => {
-  const { base, env, request, scratch } = await fixtureCms(t, {
+  const { base, env, request } = await fixtureCms(t, {
     CMS_MEDIA_PUBLIC_BASE_URL: "/media", CMS_MEDIA_STORAGE_ADAPTER: "filesystem",
   });
   const probe = createServer().listen(0, "127.0.0.1");
@@ -189,7 +199,7 @@ test("Chromium previews a real CMS blocks-only draft and saves a revision", {
   } });
   assert.equal(draft.body, "");
 
-  const { send, evaluate, logs, received, evaluatePreview } = await connectBrowser(t, scratch);
+  const { send, evaluate, logs, received, evaluatePreview } = await connectBrowser(t);
   await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 950, deviceScaleFactor: 1, mobile: false });
   const navigation = await send("Page.navigate", { url: editorOrigin + "/" });
   assert.equal(navigation.errorText, undefined);
