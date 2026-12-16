@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -80,6 +80,13 @@ export function openEvents({ path, now = Date.now }) {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=1000;
+    CREATE TABLE IF NOT EXISTS event_queue (
+      sequence INTEGER PRIMARY KEY AUTOINCREMENT, event_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL, schedule TEXT NOT NULL, UNIQUE(event_id,user_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS event_queue_expiry ON event_queue(expires_at);
+    CREATE INDEX IF NOT EXISTS event_queue_order ON event_queue(event_id,sequence,expires_at);
+    CREATE TABLE IF NOT EXISTS registration_schedule (registration_id TEXT PRIMARY KEY, schedule TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS registrations (
       id TEXT PRIMARY KEY, event_id INTEGER NOT NULL, event_slug TEXT NOT NULL, user_id INTEGER NOT NULL,
       state TEXT NOT NULL, registered_at TEXT NOT NULL, cancelled_at TEXT, attended_at TEXT,
@@ -123,6 +130,26 @@ export function openEvents({ path, now = Date.now }) {
     return data;
   }
   function available(event) { return Math.max(0, event.capacity - count.get(event.id).n - holds.get(event.id, now()).n); }
+  const scheduleHash = event => createHash("sha256").update(JSON.stringify(
+    [event.starts_at,event.ends_at,event.venue,event.agenda,event.ticket_url,event.ticket_price])).digest("hex");
+  const queued = db.prepare("SELECT * FROM event_queue WHERE event_id=? AND user_id=? AND expires_at>?");
+  const leave = db.prepare("DELETE FROM event_queue WHERE event_id=? AND user_id=?");
+  const ahead = db.prepare("SELECT count(*) AS n FROM event_queue WHERE event_id=? AND expires_at>? AND sequence<?");
+  const remember = db.prepare("INSERT OR REPLACE INTO registration_schedule VALUES(?,?)");
+  function position(event, user, current) {
+    const item = queued.get(event.id,user,current);
+    return {item, ahead:ahead.get(event.id,current,item?.sequence ?? Number.MAX_SAFE_INTEGER).n};
+  }
+  function statusFor(actor,event) {
+    const current = now();
+    const {item,ahead:before} = position(event,actor.id,current);
+    const registration = find.get(event.id,actor.id);
+    const registered = registration?.state === "registered";
+    const prior = registered ? db.prepare("SELECT schedule FROM registration_schedule WHERE registration_id=?").get(registration.id)?.schedule : item?.schedule;
+    return {registered, position:item ? before + 1 : null, expires_at:item ? new Date(item.expires_at).toISOString() : null,
+      can_register:!registered && !event.ticket_price && !event.ticket_url && Date.parse(event.starts_at)>current && available(event)>before,
+      schedule_changed:prior ? prior !== scheduleHash(event) : null, starts_at:event.starts_at, ends_at:event.ends_at, venue:event.venue};
+  }
   function ticketView(row) {
     return { order_id: row.id, status: row.state === "held" && row.expires_at <= now() ? "expired" : row.state,
       total_minor: row.amount_minor, currency: row.currency, event_slug: row.event_slug,
@@ -151,7 +178,32 @@ export function openEvents({ path, now = Date.now }) {
   }
   const unexpiredHold = row => row.state === "held" && row.expires_at > now();
   return {
-    places: available,
+    places(event) {
+      if (event.ticket_price || event.ticket_url) return available(event);
+      return Math.max(0,available(event)-ahead.get(event.id,now(),Number.MAX_SAFE_INTEGER).n);
+    },
+    waitlist(actor,event,action="status") {
+      check(id(actor.id),403,"Sign in to manage the waitlist.");
+      check(["join","leave","status"].includes(action),400,"Invalid waitlist action.");
+      return tx(()=>{
+        const current=now();
+        if(action==="leave") leave.run(event.id,actor.id);
+        if(action==="join"){
+          db.prepare("DELETE FROM event_queue WHERE sequence IN (SELECT sequence FROM event_queue WHERE expires_at<=? ORDER BY expires_at LIMIT 200)").run(current);
+          check(!event.ticket_url && !event.ticket_price && Date.parse(event.starts_at)>current,409,"Only upcoming free events support the waitlist.");
+          check(find.get(event.id,actor.id)?.state!=="registered",409,"You already have a place.");
+          const queue=position(event,actor.id,current);
+          if(!queue.item){
+            check(available(event)<=queue.ahead,409,"A place is available. Register directly.");
+            check(queue.ahead<10000,409,"The waitlist is full.");
+            leave.run(event.id,actor.id);
+            db.prepare("INSERT INTO event_queue(event_id,user_id,expires_at,schedule) VALUES(?,?,?,?)")
+              .run(event.id,actor.id,Math.min(current+86400000,Date.parse(event.starts_at)),scheduleHash(event));
+          }
+        }
+        return statusFor(actor,event);
+      });
+    },
     register(actor, event) {
       check(id(actor.id), 403, "A CMS user must register.");
       return tx(() => {
@@ -160,8 +212,10 @@ export function openEvents({ path, now = Date.now }) {
         check(!event.ticket_url, 409, "This event uses external ticket registration.");
         check(!event.ticket_price, 409, "This event requires verified checkout.");
         check(Date.parse(event.starts_at) > now(), 409, "Registration is closed.");
-        check(available(event) > 0, 409, "The event is at capacity.");
+        check(available(event) > position(event,actor.id,now()).ahead, 409, "The event is at capacity or places are reserved for the waitlist.");
         const row = registerFor(event.id, event.slug, actor.id, prior, "free");
+        leave.run(event.id,actor.id);
+        remember.run(row.id,scheduleHash(event));
         return { ...view(row), reused: false };
       });
     },

@@ -178,3 +178,28 @@ test("attendees can paginate their own registration history beyond the default 1
   assert.equal((await get("?offset=0&offset=1")).status, 400);
   assert.equal((await get("?limit=101")).status, 400);
 });
+
+test("free event waitlist protects order, reports schedule changes and releases expired priority",t=>{
+  let clock=yearStart;
+  const store=openEvents({path:":memory:",now:()=>clock});
+  t.after(()=>store.close());
+  const event={...publicEvent(raw()),capacity:1};
+  const first=store.register(user,event);
+  assert.throws(()=>store.waitlist(user,event,"join"),{status:409});
+  assert.equal(store.waitlist(other,event,"join").position,1);
+  assert.equal(store.waitlist(other,event,"join").position,1);
+  assert.equal(store.waitlist(administrator,event,"join").position,2);
+  const moved={...event,venue:{name:"New address",address:"Other street"}};
+  assert.equal(store.waitlist(other,moved).schedule_changed,true);
+  assert.equal(store.waitlist(user,moved).schedule_changed,true);
+  store.cancel(user,first.id);
+  assert.equal(store.places(event),0);
+  assert.equal(store.waitlist(other,event).can_register,true);
+  assert.throws(()=>store.register(administrator,event),{status:409});
+  assert.equal(store.waitlist(other,event,"leave").position,null);
+  assert.equal(store.waitlist(administrator,event).position,1);
+  clock+=86400001;
+  assert.equal(store.places(event),1);
+  assert.equal(store.register(user,event).state,"registered");
+  assert.throws(()=>store.waitlist(other,{...event,ticket_url:"https://tickets.example"},"join"),{status:409});
+});

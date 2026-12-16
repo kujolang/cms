@@ -154,6 +154,10 @@ try {
   const other = [second, first][winnerIndex];
   const bookingId = claims[winnerIndex].data.id;
   assert.equal((await request(path, { method: "POST", token: winner })).data.id, bookingId);
+  const queuePath = "/v1/me/events/" + fixture.slug + "/waitlist";
+  assert.equal((await request(queuePath)).status,401);
+  assert.equal((await request(queuePath+"/join",{method:"POST",token:other})).data.position,1);
+  assert.equal((await request(queuePath,{token:winner})).data.position,null);
   const rosterPath = "/v1/admin/events/" + article.id + "/registrations";
   assert.equal((await request(rosterPath, { token: winner })).status, 403);
   assert.equal((await request(rosterPath, { token: manager })).data.registrations.length, 1);
@@ -164,6 +168,8 @@ try {
   assert.equal((await request("/v1/registrations/" + bookingId + "/cancel", { method: "POST", token: winner })).status, 409);
   await request("/v1/registrations/" + bookingId + "/attendance", { token: manager, body: { present: false } });
   assert.equal((await request("/v1/registrations/" + bookingId + "/cancel", { method: "POST", token: winner })).status, 200);
+  assert.equal((await request(queuePath,{token:other})).data.can_register,true);
+  assert.equal((await request(path,{method:"POST",token:winner})).status,409);
   assert.equal((await request(path, { method: "POST", token: other })).status, 201);
   const stat = check(await call("/v1/abilities/plugin-events/events-status/run", { method: "POST", body: { input: {} } }), 200);
   assert.deepEqual(stat.result, { registrations: 1 });

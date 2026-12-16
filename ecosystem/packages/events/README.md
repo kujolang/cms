@@ -65,3 +65,9 @@ Events managers can narrow the private roster with `attendance=checked-in`, `att
 Managers can filter roster check-in work by registration time (`from` and `until` in epoch milliseconds) or by latest local ticket association (`tickets=paid|refunded|free`). New registrations record the current association even when a returning attendee reuses a registration ID. Older rows use stored paid or refunded ticket evidence when available. Set a bounded `limit` and follow `next_offset`. `summary=true` returns filtered attendance totals and `view=counts` skips individual attendee rows.
 
 A paged operator response includes `truncated: true` when matches remain beyond the supported offset and `next_offset` is null. Narrow the filters to continue.
+
+## Free event waitlist
+
+Use a signed-in CMS session with POST /v1/me/events/{slug}/waitlist/join or /leave and GET /v1/me/events/{slug}/waitlist. The same paths work in the CLI. The account view reports only your position, expiry, current schedule, venue and whether the schedule changed since joining or registering. Check this view for updates. The connector does not send email.
+
+Priority lasts 24 hours from joining or until the event starts, whichever comes first. After a cancellation, the earliest waiting accounts have first claim on available places. Submit the regular registration request to claim a place. Joining twice does not extend priority. Paid and externally ticketed events do not accept waitlist requests.

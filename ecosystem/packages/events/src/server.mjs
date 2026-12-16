@@ -224,6 +224,11 @@ export function createEventsServer({
       }
       const myTicket = /^\/v1\/me\/tickets\/([a-f0-9-]{36})$/u.exec(pathname);
       if (method === "GET" && myTicket && orderReference.test(myTicket[1])) return send(response, 200, store.ticket(myTicket[1], actor));
+      const waiting = /^\/v1\/me\/events\/([a-z][a-z0-9_-]{0,63})\/waitlist(?:\/(join|leave))?$/u.exec(pathname);
+      if (waiting && method === (waiting[2] ? "POST" : "GET")) {
+        await active();
+        return send(response,200,store.waitlist(actor,await visible(waiting[1]),waiting[2]));
+      }
       const register = /^\/v1\/events\/([a-z][a-z0-9_-]{0,63})\/registrations$/u.exec(pathname);
       if (method === "POST" && register) {
         await active();
