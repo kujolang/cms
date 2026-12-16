@@ -24,11 +24,33 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "base_cents": {
+        "title": "Base postage in cents",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
+      },
+      "per_kilo": {
+        "title": "Each started kilogram in cents",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
+      },
+      "free_cents": {
+        "title": "Free delivery threshold in cents",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000000
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "base_cents": 500,
+    "per_kilo": 150,
+    "free_cents": 10000
+  },
   "connectors": [
     {
       "key": "shipping",

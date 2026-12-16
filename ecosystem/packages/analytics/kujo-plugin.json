@@ -23,11 +23,31 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "grouping": {
+        "title": "Group report by",
+        "type": "string",
+        "enum": [
+          "day",
+          "event",
+          "path",
+          "campaign",
+          "referrer"
+        ]
+      },
+      "report_days": {
+        "title": "Reporting window in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "grouping": "day",
+    "report_days": 30
+  },
   "connectors": [
     {
       "key": "analytics",

@@ -23,11 +23,27 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "channels": {
+        "title": "Delivery channel",
+        "type": "string",
+        "enum": [
+          "website",
+          "newsletter",
+          "social"
+        ]
+      },
+      "review_required": {
+        "title": "Require editorial review",
+        "type": "boolean"
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "channels": "website",
+    "review_required": true
+  },
   "connectors": [
     {
       "key": "publishing_house",

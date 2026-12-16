@@ -24,11 +24,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "model_kind": {
+        "title": "Primary field type",
+        "type": "string",
+        "enum": [
+          "text",
+          "date",
+          "number",
+          "boolean"
+        ]
+      },
+      "mandatory": {
+        "title": "Require a value",
+        "type": "boolean"
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "model_kind": "text",
+    "mandatory": true
+  },
   "connectors": [
     {
       "key": "content_models",

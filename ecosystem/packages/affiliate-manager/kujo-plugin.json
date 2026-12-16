@@ -24,11 +24,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "commission_bps": {
+        "title": "Commission basis points",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000
+      },
+      "hold_days": {
+        "title": "Refund window in days",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 365
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "commission_bps": 800,
+    "hold_days": 30
+  },
   "connectors": [
     {
       "key": "affiliate_manager",

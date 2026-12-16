@@ -20,9 +20,25 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "daily_copies": {
+        "title": "Daily copies",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90
+      },
+      "weekly_copies": {
+        "title": "Weekly copies",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 52
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "daily_copies": 7,
+    "weekly_copies": 4
+  },
   "distribution": {}
 }

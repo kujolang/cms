@@ -5,12 +5,45 @@
   "version": "1.0.0",
   "description": "Validated portable sections for CMS content, with semantic rendering and reusable patterns.",
   "license": "MIT",
-  "author": {"name": "Kujo"},
-  "compatibility": {"cms": ">=1.2.1"},
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1"
+  },
   "runtime": "browser",
-  "capabilities": ["blocks.validate", "blocks.render"],
+  "capabilities": [
+    "blocks.validate",
+    "blocks.render"
+  ],
   "events": [],
-  "settings_schema": {"type": "object", "properties": {}, "additionalProperties": false},
-  "defaults": {},
+  "settings_schema": {
+    "type": "object",
+    "properties": {
+      "heading_level": {
+        "title": "Section heading",
+        "type": "string",
+        "enum": [
+          "H2",
+          "H3",
+          "H4"
+        ]
+      },
+      "alignment": {
+        "title": "Text alignment",
+        "type": "string",
+        "enum": [
+          "start",
+          "center",
+          "end"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "defaults": {
+    "heading_level": "H2",
+    "alignment": "start"
+  },
   "distribution": {}
 }

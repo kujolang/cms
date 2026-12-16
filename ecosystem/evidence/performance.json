@@ -4,8 +4,8 @@
   "key": "performance",
   "version": "1.0.0",
   "artifact": "performance-1.0.0.zip",
-  "sha256": "2fb1f51530eced30ffcc3bdfa2550c63acba341fc544b4b49bc6012df4c3a7f1",
-  "size_bytes": 13380,
+  "sha256": "d5429ad522ef55c7a6c1cb4e8fe90da96221bb0895f5c20ed9bdeecca686660d",
+  "size_bytes": 13476,
   "file_count": 11,
-  "expanded_bytes": 31989
+  "expanded_bytes": 32343
 }

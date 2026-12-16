@@ -4,8 +4,8 @@
   "key": "donations",
   "version": "1.0.0",
   "artifact": "donations-1.0.0.zip",
-  "sha256": "91b7ded3e23867564dec9580ea66bc882bcb6145cd5c17e83e09f954237290a6",
-  "size_bytes": 32241,
+  "sha256": "019409e72482681638c66ce3b4082e4e1281c8030d55b0f343ffb3c349290e84",
+  "size_bytes": 32320,
   "file_count": 18,
-  "expanded_bytes": 85204
+  "expanded_bytes": 85576
 }

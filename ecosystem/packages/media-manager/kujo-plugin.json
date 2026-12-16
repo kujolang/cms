@@ -63,13 +63,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "max_kib": {
+        "title": "Image budget in KiB",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 10000
+      },
+      "alt_required": {
+        "title": "Check image descriptions",
+        "type": "boolean"
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "max_kib": 500,
+    "alt_required": true
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

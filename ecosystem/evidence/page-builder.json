@@ -4,8 +4,8 @@
   "key": "page_builder",
   "version": "1.0.0",
   "artifact": "page-builder-1.0.0.zip",
-  "sha256": "814b8560689403af2970b604a1cca5d3ccda764a2079d13a978ef407b0b2d1d2",
-  "size_bytes": 30187,
+  "sha256": "a0020dd43447458dc93d96e88e781cf0f80cefaa433411c812594eb82b7c5fa6",
+  "size_bytes": 30298,
   "file_count": 16,
-  "expanded_bytes": 85839
+  "expanded_bytes": 86211
 }

@@ -4,8 +4,8 @@
   "key": "ai_editorial_assistant",
   "version": "1.0.0",
   "artifact": "ai-editorial-assistant-1.0.0.zip",
-  "sha256": "13a90128120338872467f9e5de1792e2fe45bb9408d54dfb1ae4c8fd54959dcd",
-  "size_bytes": 11915,
+  "sha256": "4201a2af171d84087ef6d435ce031f3cc855f84ae6b65ff9b25cab67c56902e0",
+  "size_bytes": 12017,
   "file_count": 10,
-  "expanded_bytes": 28034
+  "expanded_bytes": 28421
 }

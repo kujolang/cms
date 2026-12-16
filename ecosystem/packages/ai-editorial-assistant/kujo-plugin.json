@@ -25,11 +25,30 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "task": {
+        "title": "Editorial task",
+        "type": "string",
+        "enum": [
+          "summary",
+          "outline",
+          "metadata",
+          "rewrite"
+        ]
+      },
+      "max_words": {
+        "title": "Target word count",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 2000
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "task": "summary",
+    "max_words": 120
+  },
   "connectors": [
     {
       "key": "ai_editorial_assistant",

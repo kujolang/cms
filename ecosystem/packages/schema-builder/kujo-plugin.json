@@ -19,9 +19,36 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "schema_type": {
+        "title": "Structured data type",
+        "type": "string",
+        "enum": [
+          "Article",
+          "WebPage",
+          "Event",
+          "Organization"
+        ]
+      },
+      "language": {
+        "title": "Content language",
+        "type": "string",
+        "enum": [
+          "en",
+          "es",
+          "fr",
+          "de",
+          "it",
+          "pt",
+          "ja"
+        ]
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "schema_type": "Article",
+    "language": "en"
+  },
   "distribution": {}
 }

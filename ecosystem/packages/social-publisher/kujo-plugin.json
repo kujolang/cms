@@ -72,10 +72,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "network": {
+        "title": "Draft network",
+        "type": "string",
+        "enum": [
+          "Bluesky",
+          "Mastodon",
+          "LinkedIn"
+        ]
+      },
+      "reserve_chars": {
+        "title": "Characters reserved for a link",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
       }
     }
   },
-  "defaults": {},
+  "defaults": {
+    "network": "Bluesky",
+    "reserve_chars": 25
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

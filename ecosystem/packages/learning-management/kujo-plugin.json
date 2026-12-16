@@ -69,13 +69,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "passing_percent": {
+        "title": "Passing percentage",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "attempt_limit": {
+        "title": "Attempt limit",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "passing_percent": 80,
+    "attempt_limit": 3
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

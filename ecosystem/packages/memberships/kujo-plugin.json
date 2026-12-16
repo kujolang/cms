@@ -68,13 +68,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "term_days": {
+        "title": "Membership term in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "grace_days": {
+        "title": "Renewal grace days",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 90
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "term_days": 365,
+    "grace_days": 7
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

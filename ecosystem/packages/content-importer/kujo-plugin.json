@@ -23,11 +23,29 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "separator": {
+        "title": "Column separator",
+        "type": "string",
+        "enum": [
+          "comma",
+          "tab",
+          "semicolon"
+        ]
+      },
+      "batch_size": {
+        "title": "Rows per batch",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "separator": "comma",
+    "batch_size": 25
+  },
   "connectors": [
     {
       "key": "content_importer",

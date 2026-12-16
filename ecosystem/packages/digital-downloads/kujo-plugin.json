@@ -23,11 +23,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "access_hours": {
+        "title": "Access window in hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "download_limit": {
+        "title": "Downloads per purchase",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "access_hours": 48,
+    "download_limit": 3
+  },
   "connectors": [
     {
       "key": "digital_downloads",

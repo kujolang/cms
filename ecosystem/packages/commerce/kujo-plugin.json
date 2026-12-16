@@ -24,11 +24,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "reserve_units": {
+        "title": "Safety stock",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
+      },
+      "low_units": {
+        "title": "Low stock warning",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "reserve_units": 2,
+    "low_units": 5
+  },
   "connectors": [
     {
       "key": "commerce",

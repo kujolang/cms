@@ -165,13 +165,31 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "result_limit": {
+        "title": "Result limit",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
+      },
+      "match_mode": {
+        "title": "Match keywords",
+        "type": "string",
+        "enum": [
+          "all",
+          "any",
+          "exact"
+        ]
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "result_limit": 10,
+    "match_mode": "all"
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

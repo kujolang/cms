@@ -69,13 +69,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "response_days": {
+        "title": "Internal response goal in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "reminder_days": {
+        "title": "Days before goal to remind",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 30
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "response_days": 21,
+    "reminder_days": 3
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

@@ -68,10 +68,25 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "goal_cents": {
+        "title": "Fundraising goal in cents",
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 100000000
+      },
+      "suggested_cents": {
+        "title": "Suggested gift in cents",
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 1000000
       }
     }
   },
-  "defaults": {},
+  "defaults": {
+    "goal_cents": 100000,
+    "suggested_cents": 2500
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

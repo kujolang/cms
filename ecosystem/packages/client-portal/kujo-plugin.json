@@ -21,9 +21,28 @@
   "abilities": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "review_days": {
+        "title": "File review window in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "audience": {
+        "title": "Message audience",
+        "type": "string",
+        "enum": [
+          "project team",
+          "client",
+          "internal"
+        ]
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "review_days": 14,
+    "audience": "project team"
+  },
   "distribution": {}
 }

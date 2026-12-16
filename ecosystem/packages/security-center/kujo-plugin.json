@@ -24,11 +24,30 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "max_age": {
+        "title": "Evidence shelf life in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 180
+      },
+      "severity": {
+        "title": "Review threshold",
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low",
+          "critical"
+        ]
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "max_age": 14,
+    "severity": "high"
+  },
   "connectors": [
     {
       "key": "security_center",

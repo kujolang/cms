@@ -4,8 +4,8 @@
   "key": "popup-builder",
   "version": "1.0.0",
   "artifact": "popup-builder-1.0.0.zip",
-  "sha256": "ac3ea59d303515649c53494daba477961e56c057336f5ae51f639d1d0c485292",
-  "size_bytes": 19387,
+  "sha256": "537125a34e7ad6266b89533a2b834ea8beb14a9e690ba7249fcfddcf708ab630",
+  "size_bytes": 19514,
   "file_count": 15,
-  "expanded_bytes": 47491
+  "expanded_bytes": 47874
 }

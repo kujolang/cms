@@ -20,9 +20,27 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "listing_type": {
+        "title": "Listing category",
+        "type": "string",
+        "enum": [
+          "business",
+          "place",
+          "person",
+          "organization"
+        ]
+      },
+      "show_contact": {
+        "title": "Include public contact",
+        "type": "boolean"
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "listing_type": "business",
+    "show_contact": false
+  },
   "distribution": {}
 }

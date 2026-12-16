@@ -15,7 +15,7 @@ function send(response, status, data, type = json) {
   const body = type === json ? JSON.stringify(data) : data;
   response.writeHead(status, { "cache-control": "no-store", "content-type": type, "content-length": Buffer.byteLength(body),
     "x-content-type-options": "nosniff", "referrer-policy": "no-referrer",
-    "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'none'; style-src 'sha256-lynkxtYW0IIyELEyekKma51Onq/dM66BwWz/+qkyDGs='; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     ...(status === 413 ? { connection: "close" } : {}) });
   response.end(body);
 }
@@ -48,9 +48,16 @@ async function read(request, fields, allowForm = false) {
   return { data, form };
 }
 
+const eventClock = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+});
+function eventTime(instant) {
+  return '<time datetime="' + escape(instant) + '">' + eventClock.format(new Date(instant)) + ' UTC</time>';
+}
+
 function htmlPage(title, body) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' +
-    title + "</title></head><body><main><h1>" + title + "</h1>" + body + "</main></body></html>";
+    title + "</title><style>*{box-sizing:border-box}\nbody{margin:0;background:#f3f6f3;color:#1c352a;font:16px/1.55 system-ui,sans-serif}\nmain{width:min(44rem,96%);margin:clamp(12px,5vw,68px) auto;padding:clamp(16px,5vw,48px);border:1px solid #d7e2da;border-radius:16px;background:white;overflow-wrap:anywhere}\nh1,h2,h3{line-height:1.2;letter-spacing:-.025em}h1{margin-top:0;font-size:clamp(1.6rem,5vw,2.2rem)}\nform,fieldset{min-width:0;display:grid;gap:16px;margin:20px 0}fieldset{padding:16px;border:1px solid #c5d3cb;border-radius:10px}\nlabel,legend{font-weight:600}label{min-width:0;display:block}\ninput,select,textarea,button{max-width:100%;font:inherit;color:inherit;accent-color:#17553d}\ninput:not([type=checkbox],[type=radio],[type=hidden]),select,textarea{display:block;width:100%;min-height:46px;background:#fff;border-radius:7px;padding:9px 12px;border:1px solid #82968a;margin-top:6px}\ntextarea{resize:vertical;min-height:8em}input:is([type=checkbox],[type=radio]){width:18px;height:18px;vertical-align:middle}\nbutton{cursor:pointer;background:#18543c;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-weight:650;white-space:normal}\nbutton:hover{background:#103d2b}a{color:#15583f;text-underline-offset:3px}:focus-visible{outline:3px solid #3070a1;outline-offset:3px}\ntable{display:block;overflow:auto}th,td{text-align:left;padding:8px}form p{margin:0}</style></head><body><main><h1>" + title + "</h1>" + body + "</main></body></html>";
 }
 
 const escape = (value) => String(value).replace(/[&<>"']/gu, (part) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[part]);
@@ -135,7 +142,7 @@ export function createEventsServer({
   }
 
   function renderEvent(event) {
-    const agenda = event.agenda.map((item) => "<li>" + escape(item.starts_at) + " · " + escape(item.title) + "</li>").join("");
+    const agenda = event.agenda.map((item) => "<li>" + eventTime(item.starts_at) + " · " + escape(item.title) + "</li>").join("");
     const speakers = event.speakers.map((speaker) => "<li><strong>" + escape(speaker.name) + "</strong> " + escape(speaker.bio) + "</li>").join("");
     let price = "";
     if (event.ticket_price) {
@@ -145,7 +152,7 @@ export function createEventsServer({
     }
     const tickets = event.ticket_url ? '<p><a href="' + escape(event.ticket_url) + '">External tickets</a></p>' :
       price + "<p>" + event.places_remaining + " " + (event.ticket_price ? "paid ticket spaces" : "spaces") + " available for CMS account holders.</p>";
-    return htmlPage(escape(event.title), "<p>" + escape(event.description) + "</p><p>" + escape(event.starts_at) +
+    return htmlPage(escape(event.title), "<p>" + escape(event.description) + "</p><p>" + eventTime(event.starts_at) +
       " · " + escape(event.venue.name) + " · " + escape(event.venue.address) + "</p>" + tickets +
       (agenda ? "<h2>Agenda</h2><ul>" + agenda + "</ul>" : "") + (speakers ? "<h2>Speakers</h2><ul>" + speakers + "</ul>" : ""));
   }
@@ -169,7 +176,7 @@ export function createEventsServer({
         const list = await schedule(searchParams);
         if (eventRoute[1]) return send(response, 200, list);
         const links = list.events.map((event) => '<li><a href="/events/' + event.slug + '">' + escape(event.title) +
-          "</a> · " + escape(event.starts_at) + "</li>").join("");
+          "</a> · " + eventTime(event.starts_at) + "</li>").join("");
         return send(response, 200, htmlPage("Upcoming events", links ? "<ul>" + links + "</ul>" : "<p>No upcoming events.</p>"), html);
       }
 

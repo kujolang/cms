@@ -63,13 +63,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "slot_minutes": {
+        "title": "Appointment minutes",
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 480
+      },
+      "buffer_minutes": {
+        "title": "Turnaround minutes",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 120
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "slot_minutes": 45,
+    "buffer_minutes": 15
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

@@ -4,8 +4,8 @@
   "key": "agent_control_center",
   "version": "1.0.0",
   "artifact": "agent-control-center-1.0.0.zip",
-  "sha256": "9b9f6f7afdc8bf35d9bdd0f2f6aba600e9a513921b7f669c4693d431c460abeb",
-  "size_bytes": 29281,
+  "sha256": "ab485ec3a44b53ea8c08dfa4e332cbca9f56b28089f9a50926fadd1fea29ee14",
+  "size_bytes": 29365,
   "file_count": 18,
-  "expanded_bytes": 77830
+  "expanded_bytes": 78169
 }

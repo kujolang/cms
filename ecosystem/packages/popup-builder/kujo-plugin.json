@@ -19,9 +19,28 @@
   "abilities": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "trigger": {
+        "title": "Opening trigger",
+        "type": "string",
+        "enum": [
+          "delay",
+          "scroll",
+          "manual"
+        ]
+      },
+      "cooldown_days": {
+        "title": "Dismissal cooldown in days",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 365
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "trigger": "delay",
+    "cooldown_days": 7
+  },
   "distribution": {}
 }

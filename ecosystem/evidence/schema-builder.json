@@ -4,8 +4,8 @@
   "key": "schema_builder",
   "version": "1.0.0",
   "artifact": "schema-builder-1.0.0.zip",
-  "sha256": "f7afcd09a24d1519eed35177ff8c5f9ca402542abe7f89c9b74bf5f97b4bace3",
-  "size_bytes": 10880,
+  "sha256": "6f329a3bbf5ebee4d91cf00a8d17e3b2b37e7f7a33a65a7f3d31a9dd532138e7",
+  "size_bytes": 11005,
   "file_count": 10,
-  "expanded_bytes": 26286
+  "expanded_bytes": 26788
 }

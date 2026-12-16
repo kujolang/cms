@@ -69,10 +69,25 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "review_hours": {
+        "title": "Assignment lifetime in hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "allowance": {
+        "title": "Capability budget",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50
       }
     }
   },
-  "defaults": {},
+  "defaults": {
+    "review_hours": 24,
+    "allowance": 3
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

@@ -67,13 +67,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "rate_percent": {
+        "title": "Discount percent",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "min_total": {
+        "title": "Minimum spend in cents",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000000
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "rate_percent": 15,
+    "min_total": 2500
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

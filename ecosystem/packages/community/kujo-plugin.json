@@ -68,13 +68,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "report_limit": {
+        "title": "Escalate after reports",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "age_hours": {
+        "title": "Review target in hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "report_limit": 3,
+    "age_hours": 24
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

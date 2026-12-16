@@ -23,11 +23,30 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "action_filter": {
+        "title": "Default action",
+        "type": "string",
+        "enum": [
+          "entry.compose",
+          "entry.create",
+          "media.upload",
+          "ability.execute"
+        ]
+      },
+      "review_days": {
+        "title": "Review window in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 90
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "action_filter": "entry.compose",
+    "review_days": 7
+  },
   "connectors": [
     {
       "key": "activity_log",

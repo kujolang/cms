@@ -64,13 +64,31 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "open_days": {
+        "title": "Listing duration in days",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "workplace": {
+        "title": "Workplace",
+        "type": "string",
+        "enum": [
+          "remote",
+          "hybrid",
+          "on-site"
+        ]
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "open_days": 30,
+    "workplace": "remote"
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

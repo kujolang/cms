@@ -74,13 +74,42 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "source_locale": {
+        "title": "Source language",
+        "type": "string",
+        "enum": [
+          "en",
+          "es",
+          "fr",
+          "de",
+          "it",
+          "pt",
+          "ja"
+        ]
+      },
+      "target_locale": {
+        "title": "Target language",
+        "type": "string",
+        "enum": [
+          "fr",
+          "es",
+          "en",
+          "de",
+          "it",
+          "pt",
+          "ja"
+        ]
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "source_locale": "en",
+    "target_locale": "fr"
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

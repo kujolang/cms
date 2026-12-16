@@ -68,13 +68,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "send_size": {
+        "title": "Recipients per batch",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      "pause_minutes": {
+        "title": "Minutes between batches",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1440
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "send_size": 100,
+    "pause_minutes": 5
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

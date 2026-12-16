@@ -5,33 +5,98 @@
   "version": "1.0.0",
   "description": "Create Stripe test-mode hosted checkout sessions, reconcile signed events and track refunds without collecting card data.",
   "license": "MIT",
-  "author": { "name": "Kujo" },
-  "compatibility": { "cms": ">=1.2.1 <2.0.0", "node": ">=24.22.3 <25 || >=26.13.1" },
+  "author": {
+    "name": "Kujo"
+  },
+  "compatibility": {
+    "cms": ">=1.2.1 <2.0.0",
+    "node": ">=24.22.3 <25 || >=26.13.1"
+  },
   "runtime": "connector",
-  "capabilities": ["payments.checkout", "payments.observe", "payments.reconcile", "payments.refund"],
+  "capabilities": [
+    "payments.checkout",
+    "payments.observe",
+    "payments.reconcile",
+    "payments.refund"
+  ],
   "events": [],
-  "connectors": [{
-    "key": "payments-stripe", "label": "Stripe Payments", "mode": "plugin_runtime",
-    "purpose": "Trusted payment-state and reconciliation counts from a Stripe test-mode connector.", "approval_required": false
-  }],
-  "abilities": [{
-    "name": "payments.summary", "description": "Read test-mode reconciliation counts without viewing orders or payment credentials.",
-    "method": "GET", "path": "/v1/admin/summary", "permission": "admin.plugins",
-    "input_schema": { "type": "object", "additionalProperties": false },
-    "output_schema": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "incomplete": { "type": "integer" }, "paid": { "type": "integer" }, "undelivered": { "type": "integer" },
-        "pending_refunds": { "type": "integer" }
-      },
-      "required": ["incomplete", "paid", "undelivered", "pending_refunds"]
+  "connectors": [
+    {
+      "key": "payments-stripe",
+      "label": "Stripe Payments",
+      "mode": "plugin_runtime",
+      "purpose": "Trusted payment-state and reconciliation counts from a Stripe test-mode connector.",
+      "approval_required": false
     }
-  }],
+  ],
+  "abilities": [
+    {
+      "name": "payments.summary",
+      "description": "Read test-mode reconciliation counts without viewing orders or payment credentials.",
+      "method": "GET",
+      "path": "/v1/admin/summary",
+      "permission": "admin.plugins",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "incomplete": {
+            "type": "integer"
+          },
+          "paid": {
+            "type": "integer"
+          },
+          "undelivered": {
+            "type": "integer"
+          },
+          "pending_refunds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incomplete",
+          "paid",
+          "undelivered",
+          "pending_refunds"
+        ]
+      }
+    }
+  ],
   "settings_schema": {
     "type": "object",
     "additionalProperties": false,
-    "properties": { "service_url": { "type": "string", "format": "uri" } }
+    "properties": {
+      "service_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "currency": {
+        "title": "Reconciliation currency",
+        "type": "string",
+        "enum": [
+          "USD",
+          "EUR",
+          "GBP",
+          "CAD"
+        ]
+      },
+      "tolerance_cents": {
+        "title": "Variance alert in cents",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000
+      }
+    }
   },
-  "defaults": {},
-  "distribution": { "repository": "https://github.com/kujolang/cms" }
+  "defaults": {
+    "currency": "USD",
+    "tolerance_cents": 0
+  },
+  "distribution": {
+    "repository": "https://github.com/kujolang/cms"
+  }
 }

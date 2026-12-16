@@ -20,9 +20,33 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "medium": {
+        "title": "Campaign medium",
+        "type": "string",
+        "enum": [
+          "email",
+          "social",
+          "referral",
+          "display"
+        ]
+      },
+      "source_name": {
+        "title": "Campaign source",
+        "type": "string",
+        "enum": [
+          "newsletter",
+          "website",
+          "partner",
+          "community"
+        ]
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "medium": "email",
+    "source_name": "newsletter"
+  },
   "distribution": {}
 }

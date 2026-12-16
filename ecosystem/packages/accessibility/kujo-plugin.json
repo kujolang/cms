@@ -19,9 +19,29 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "contrast_level": {
+        "title": "WCAG target",
+        "type": "string",
+        "enum": [
+          "AA",
+          "AAA"
+        ]
+      },
+      "text_size": {
+        "title": "Text size",
+        "type": "string",
+        "enum": [
+          "normal",
+          "large"
+        ]
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "contrast_level": "AA",
+    "text_size": "normal"
+  },
   "distribution": {}
 }

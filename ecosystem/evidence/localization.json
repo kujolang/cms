@@ -4,8 +4,8 @@
   "key": "localization",
   "version": "1.0.0",
   "artifact": "localization-1.0.0.zip",
-  "sha256": "af0d2aeaf5c93655bbab5b0f5f6832e763d65cbd97db27702d960cac793b232d",
-  "size_bytes": 23028,
+  "sha256": "531f34f98992b29062ae7e7662ee2d9fabb7f8ef623e13036fd71bc15bd325f2",
+  "size_bytes": 23114,
   "file_count": 13,
-  "expanded_bytes": 62103
+  "expanded_bytes": 62629
 }

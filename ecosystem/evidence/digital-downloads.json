@@ -4,8 +4,8 @@
   "key": "digital_downloads",
   "version": "1.0.0",
   "artifact": "digital-downloads-1.0.0.zip",
-  "sha256": "4e25eea894fae74df191bb6602bfed680822bee14f7ab88621b86f9db35792ff",
-  "size_bytes": 15908,
+  "sha256": "ab2c8e62e42b19563c68266bf84294c8eb2560b20a94f4f674c983d80b88ebf7",
+  "size_bytes": 16006,
   "file_count": 12,
-  "expanded_bytes": 41648
+  "expanded_bytes": 41997
 }

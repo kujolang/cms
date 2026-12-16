@@ -24,11 +24,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "response_ms": {
+        "title": "Response budget in milliseconds",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 60000
+      },
+      "size_kib": {
+        "title": "Transfer budget in KiB",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 50000
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "response_ms": 600,
+    "size_kib": 1024
+  },
   "connectors": [
     {
       "key": "performance",

@@ -68,13 +68,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "review_hours": {
+        "title": "Review time in hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+      },
+      "separate_review": {
+        "title": "Require a different reviewer",
+        "type": "boolean"
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "review_hours": 48,
+    "separate_review": true
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

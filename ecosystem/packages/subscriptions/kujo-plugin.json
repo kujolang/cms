@@ -72,10 +72,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "billing_cycle": {
+        "title": "Billing cycle",
+        "type": "string",
+        "enum": [
+          "monthly",
+          "quarterly",
+          "yearly"
+        ]
+      },
+      "reminder_days": {
+        "title": "Reminder days before renewal",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 28
       }
     }
   },
-  "defaults": {},
+  "defaults": {
+    "billing_cycle": "monthly",
+    "reminder_days": 7
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

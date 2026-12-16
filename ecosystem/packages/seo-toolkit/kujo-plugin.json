@@ -19,9 +19,25 @@
   "events": [],
   "settings_schema": {
     "type": "object",
-    "properties": {},
+    "properties": {
+      "title_limit": {
+        "title": "Title length target",
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 120
+      },
+      "description_limit": {
+        "title": "Description length target",
+        "type": "integer",
+        "minimum": 40,
+        "maximum": 320
+      }
+    },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "title_limit": 60,
+    "description_limit": 160
+  },
   "distribution": {}
 }

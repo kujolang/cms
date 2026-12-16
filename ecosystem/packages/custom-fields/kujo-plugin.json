@@ -84,13 +84,29 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "field_type": {
+        "title": "Field type",
+        "type": "string",
+        "enum": [
+          "text",
+          "date",
+          "number"
+        ]
+      },
+      "mandatory": {
+        "title": "Required field",
+        "type": "boolean"
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "field_type": "text",
+    "mandatory": true
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

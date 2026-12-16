@@ -68,13 +68,30 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "response_hours": {
+        "title": "Response goal in hours",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 168
+      },
+      "default_channel": {
+        "title": "Follow-up channel",
+        "type": "string",
+        "enum": [
+          "email",
+          "phone"
+        ]
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "response_hours": 4,
+    "default_channel": "email"
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

@@ -215,3 +215,9 @@ The native component acceptance workflow runs from unpacked, verified ZIPs:
 ```sh
 node --test ecosystem/scripts/verify-native-packages.mjs
 ```
+
+### Studio plugin defaults
+
+All 50 plugin ZIPs ship typed defaults for the Studio workspace. They control previews, report inputs and draft preparation. Service credentials, access control and live service policies remain separate. For a previous installation, replace the ZIP with its current 1.0.0 build. Retained settings override the new defaults. The settings endpoint returns the supported scalar fields and requires the latest revision when saving.
+
+Run `node --test ecosystem/scripts/verify-{studio-settings,extension-settings,public-layouts}.test.mjs` with the local packages built. Run `node ecosystem/scripts/prepare-local-catalog.mjs --plugins --blueprints` to stage the catalog without publishing.

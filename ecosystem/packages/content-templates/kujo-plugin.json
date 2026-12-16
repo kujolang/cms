@@ -83,13 +83,33 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "pattern": {
+        "title": "Starting layout",
+        "type": "string",
+        "enum": [
+          "article",
+          "announcement",
+          "workshop"
+        ]
+      },
+      "heading_level": {
+        "title": "Section heading",
+        "type": "string",
+        "enum": [
+          "H2",
+          "H3"
+        ]
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "pattern": "article",
+    "heading_level": "H2"
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

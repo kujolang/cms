@@ -24,11 +24,26 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "link_limit": {
+        "title": "Links before moderation",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 20
+      },
+      "character_limit": {
+        "title": "Comment length limit",
+        "type": "integer",
+        "minimum": 20,
+        "maximum": 5000
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "link_limit": 1,
+    "character_limit": 1000
+  },
   "connectors": [
     {
       "key": "comments",

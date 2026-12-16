@@ -262,13 +262,30 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "redirect_code": {
+        "title": "Redirect status",
+        "type": "string",
+        "enum": [
+          "301",
+          "302",
+          "307",
+          "308"
+        ]
+      },
+      "keep_query": {
+        "title": "Preserve query parameters",
+        "type": "boolean"
       }
     },
     "required": [
       "service_url"
     ]
   },
-  "defaults": {},
+  "defaults": {
+    "redirect_code": "301",
+    "keep_query": false
+  },
   "distribution": {
     "repository": "https://github.com/kujolang/cms"
   }

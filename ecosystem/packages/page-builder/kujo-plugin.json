@@ -24,11 +24,29 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "preview_width": {
+        "title": "Preview width",
+        "type": "string",
+        "enum": [
+          "phone",
+          "tablet",
+          "desktop"
+        ]
+      },
+      "gutter": {
+        "title": "Side padding in pixels",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 96
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "preview_width": "phone",
+    "gutter": 24
+  },
   "connectors": [
     {
       "key": "page_builder",

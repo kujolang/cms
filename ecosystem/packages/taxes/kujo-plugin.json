@@ -23,11 +23,28 @@
       "service_url": {
         "type": "string",
         "format": "uri"
+      },
+      "rate_bps": {
+        "title": "Tax rate in basis points",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000
+      },
+      "price_mode": {
+        "title": "Price basis",
+        "type": "string",
+        "enum": [
+          "exclusive",
+          "inclusive"
+        ]
       }
     },
     "additionalProperties": false
   },
-  "defaults": {},
+  "defaults": {
+    "rate_bps": 825,
+    "price_mode": "exclusive"
+  },
   "connectors": [
     {
       "key": "taxes",
