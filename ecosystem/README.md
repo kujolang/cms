@@ -221,3 +221,11 @@ node --test ecosystem/scripts/verify-native-packages.mjs
 All 50 plugin ZIPs ship typed defaults for the Studio workspace. They control previews, report inputs and draft preparation. Service credentials, access control and live service policies remain separate. For a previous installation, replace the ZIP with its current 1.0.0 build. Retained settings override the new defaults. The settings endpoint returns the supported scalar fields and requires the latest revision when saving.
 
 Run `node --test ecosystem/scripts/verify-{studio-settings,extension-settings,public-layouts}.test.mjs` with the local packages built. Run `node ecosystem/scripts/prepare-local-catalog.mjs --plugins --blueprints` to stage the catalog without publishing.
+
+### Run the 50 plugin workflows
+
+Use a disposable checkout with built plugin ZIPs, locked dependencies installed, the Kujo and RunLedger binaries on PATH, Python Playwright and Chromium. Set CHROME_BIN to the Chromium executable. Use a SQLite CLI with read-only WAL support. The runner expects the reviewed Dispatch and Publishing House Factory sibling checkouts, including the retained public Factory demo. Override DISPATCH_REPO and CMS_PUBLISHING_FACTORY_FIXTURE if needed.
+
+Run `node ecosystem/scripts/verify-plugin-workflows.mjs` from the CMS root for each package in mission order and then the cross-package integrations. To isolate a failure, append plugin IDs such as `P14 P22 P48`. A filtered run omits cross-package suites. The runner connects the local package fixtures and treats skipped tests as failures.
+
+These checks exercise disposable CMS users, stored state, browser actions and local service contracts. Payment, mail and editorial adapters use controlled fixtures. They cannot certify a hosted checkout, a remote inbox or a model account. Do not inject production credentials into the suite.
