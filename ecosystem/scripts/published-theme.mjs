@@ -59,4 +59,3 @@ export async function startPublishedTheme(t, key, settings) {
     },
   };
 }
-

@@ -12,6 +12,7 @@ for (const folder of (await readdir(new URL("../packages/", import.meta.url))).f
   const key = folder.slice(0, -6);
   test(key + " public keyboard journey", { skip: !chromium, timeout: 50000 }, async t => {
     const { site } = await startPublishedTheme(t, key);
-    await run("python3", [script, chromium, site, key], { timeout: 30000 });
+    const { stdout } = await run("python3", [script, chromium, site, key], { timeout: 30000 });
+    if (stdout.trim()) t.diagnostic(stdout.trim());
   });
 }

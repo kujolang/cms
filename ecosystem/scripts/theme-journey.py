@@ -1,39 +1,11 @@
 """Keyboard and accessibility tree checks against installed public themes."""
+import json
+from pathlib import Path
 import sys
+from time import sleep
 from playwright.sync_api import sync_playwright
 
-DESTINATIONS = {
-    "academy": "/course/drawing-as-observation",
-    "agency": "/case_study/museum-wayfinding",
-    "archive": "/photo_collection/water-marks",
-    "athletic": "/class_session/tuesday-starter",
-    "backstage": "/event/signal-house-session",
-    "blueprint": "/project/courtyard-reading-room",
-    "byline": "/book/small-places",
-    "cause": "/program/seed-starter-table",
-    "collective": "/membership_tier/reading-circle",
-    "counsel": "/practice_area/business-transitions",
-    "digital-goods": "/product/signal-desk",
-    "dispatch": "/article/dispatch-northbank-rail",
-    "editorial": "/issue/the-public-life",
-    "estate": "/property/ridge-view-cottage",
-    "foundation": "/page/foundation-contact",
-    "frequency": "/episode/walking-the-station",
-    "index": "/document/getting-started-v1",
-    "journal": "/article/journal-when-the-tide-goes-out",
-    "launchpad": "/feature/incident-notes",
-    "ledger": "/page/ledger-contact",
-    "market": "/product_listing/brickhouse-ceramic-cup",
-    "merchant": "/product/salt-jar",
-    "practice": "/page/practice-appointments",
-    "signal": "/issue/going-the-long-way",
-    "studio": "/project/festival-reading-list",
-    "supply": "/product/field-repair-case",
-    "table": "/menu_item/pear-and-almond-cake",
-    "thread": "/product/yard-trouser",
-    "tradesman": "/page/request-a-quote",
-    "venue": "/event/evening-in-the-small-room",
-}
+DESTINATIONS = json.loads(Path(__file__).with_name("theme-journeys.json").read_text())
 
 
 def check_document(page, session):
@@ -53,7 +25,18 @@ def journey(browser, origin, destination, width):
                if route.request.url.startswith(origin + "/") else route.abort())
     page.set_default_timeout(5000)
     session = page.context.new_cdp_session(page)
-    assert page.goto(origin + "/").status == 200
+    # The isolated CMS may still be settling immediately after seeding.
+    # Retry only transient unavailability and preserve the status trace.
+    statuses = []
+    for pause in (0, 0.15, 0.5):
+        if pause:
+            sleep(pause)
+        statuses.append(page.goto(origin + "/").status)
+        if statuses[-1] != 503:
+            break
+    assert statuses[-1] == 200, (origin, width, statuses)
+    if len(statuses) > 1:
+        print("Home readiness", width, statuses)
     check_document(page, session)
     for _ in range(100):
         page.keyboard.press("Tab")
